@@ -55,8 +55,8 @@ function remotes() {
 const packageJson = JSON.parse(readFileSync('package.json', 'utf8'))
 const migrations = existsSync('supabase/migrations')
   ? readdirSync('supabase/migrations')
-      .filter((file) => file.endsWith('.sql'))
-      .sort()
+    .filter((file) => file.endsWith('.sql'))
+    .sort()
   : []
 const isGitRepository = existsSync('.git')
 
