@@ -1,0 +1,370 @@
+@import 'tailwindcss';
+
+/* =============================================================================
+   Design tokens — iOS
+   =============================================================================
+
+   The visual direction follows Apple's interface guidelines, so the product
+   feels at home next to the phone the agency staff carry all day.
+
+   Colour       Grouped backgrounds: a light grey canvas with white surfaces
+                on it, system blue as the single interactive colour, and the
+                system status colours tinted behind text rather than filled,
+                so a table of twenty rows stays calm. Light and dark follow
+                the user's choice or the device; the dark palette lives in the base layer
+                and overrides these same names, so components never branch on
+                the mode.
+
+   Ramps        The 50–200 steps are tints behind text, 400–700 are fills and
+                text, 800 is strong text on a tint and 900 is a deep panel
+                that always carries white text. In dark mode the tints turn
+                dark and 800 turns light, so those pairings hold in both.
+
+   Type         Inter (SF Pro on Apple devices) for the interface, one mono for
+                identifiers. Registration plates, VINs and contract references
+                are set in mono with wide tracking, the way they appear on the
+                documents themselves. Every figure uses tabular numerals so
+                columns of money line up on the decimal.
+
+   Shape        Continuous-feeling rounded corners, soft diffuse shadows, and
+                translucent, blurred bars over scrolling content.
+   ========================================================================== */
+
+@theme {
+  /* ---- Surfaces & structure -------------------------------------------- */
+  --color-canvas: #f2f2f7;
+  --color-canvas-sunken: #e5e5ea;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f9f9fb;
+  --color-surface-inset: #f2f2f7;
+
+  --color-line: #e5e5ea;
+  --color-line-strong: #d1d1d6;
+
+  /* ---- Text ------------------------------------------------------------- */
+  --color-ink: #1c1c1e;
+  --color-ink-muted: #636366;
+  --color-ink-subtle: #86868b;
+  --color-ink-inverse: #ffffff;
+
+  /* ---- Brand: system blue ------------------------------------------------ */
+  --color-brand-50: #eef5ff;
+  --color-brand-100: #ddebff;
+  --color-brand-200: #bcd8ff;
+  --color-brand-300: #8cbcff;
+  --color-brand-400: #4f9aff;
+  --color-brand-500: #1a7fff;
+  --color-brand-600: #0077ed;
+  --color-brand-700: #0071e3;
+  --color-brand-800: #0058b0;
+  --color-brand-900: #003a75;
+
+  /* The "on" state of a switch is green on iOS, not the brand blue. */
+  --color-toggle-on: #34c759;
+
+  /* ---- Status --------------------------------------------------------- */
+  --color-positive-50: #e9f8ee;
+  --color-positive-100: #d3f1dc;
+  --color-positive-200: #b0e3c0;
+  --color-positive-600: #248a3d;
+  --color-positive-700: #1b6b2f;
+
+  --color-info-50: #f0f0fd;
+  --color-info-200: #cbcaf5;
+  --color-info-600: #5856d6;
+  --color-info-700: #3634a3;
+
+  --color-caution-50: #fff5e6;
+  --color-caution-200: #ffd9a3;
+  --color-caution-600: #c25e00;
+  --color-caution-700: #8f4700;
+
+  --color-critical-50: #fff0ef;
+  --color-critical-200: #ffc9c5;
+  --color-critical-600: #d70015;
+  --color-critical-700: #a3000f;
+
+  /* ---- Chart series ------------------------------------------------------
+   * Separate from both the brand and the status ramps: status colours are
+   * reserved for status — money coming in is not "good news" and money going
+   * out is not an error. Teal and purple stay apart under the common colour
+   * vision deficiencies and keep at least 3:1 against the chart surface.
+   */
+  --color-chart-revenue: #0a7d8c;
+  --color-chart-expenses: #a550a7;
+  --color-chart-grid: #ececf0;
+
+  --color-neutral-badge-50: #f2f2f7;
+  --color-neutral-badge-200: #d8d8dc;
+  --color-neutral-badge-600: #636366;
+
+  /* ---- Type ------------------------------------------------------------- */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', 'Inter', 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-mono:
+    ui-monospace, SFMono-Regular, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono',
+    monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+  /* ---- Shape -------------------------------------------------------------- */
+  --radius: 0.375rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.375rem;
+
+  /* ---- Elevation ------------------------------------------------------- */
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 8px -2px rgb(0 0 0 / 0.06);
+  --shadow-overlay:
+    0 0 0 0.5px rgb(0 0 0 / 0.06), 0 12px 32px -8px rgb(0 0 0 / 0.18),
+    0 4px 10px -4px rgb(0 0 0 / 0.08);
+}
+
+@layer base {
+  /*
+   * Dark palette: the same names, so components never branch on the mode.
+   * `data-theme` is set before first paint by public/theme-init.js from the
+   * saved choice, or from the device when the choice is "system".
+   */
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-canvas: #000000;
+    --color-canvas-sunken: #0d0d0f;
+    --color-surface: #1c1c1e;
+    --color-surface-muted: #232325;
+    --color-surface-inset: #2c2c2e;
+
+    --color-line: #38383a;
+    --color-line-strong: #48484a;
+
+    --color-ink: #f5f5f7;
+    --color-ink-muted: #aeaeb2;
+    --color-ink-subtle: #8e8e93;
+    --color-ink-inverse: #ffffff;
+
+    --color-brand-50: #0a2138;
+    --color-brand-100: #0d2b4a;
+    --color-brand-200: #143d68;
+    --color-brand-300: #1f5a96;
+    --color-brand-400: #3d8ef0;
+    --color-brand-500: #409cff;
+    --color-brand-600: #3395ff;
+    --color-brand-700: #0a84ff;
+    --color-brand-800: #8cc4ff;
+    --color-brand-900: #0a2a4d;
+
+    --color-toggle-on: #30d158;
+
+    --color-positive-50: #0e2a17;
+    --color-positive-100: #12361e;
+    --color-positive-200: #1d5730;
+    --color-positive-600: #30d158;
+    --color-positive-700: #6ee38b;
+
+    --color-info-50: #1a1a3d;
+    --color-info-200: #33337a;
+    --color-info-600: #7d7aff;
+    --color-info-700: #a5a3ff;
+
+    --color-caution-50: #33230a;
+    --color-caution-200: #6b4a12;
+    --color-caution-600: #ff9f0a;
+    --color-caution-700: #ffc266;
+
+    --color-critical-50: #3a1311;
+    --color-critical-200: #6e2420;
+    --color-critical-600: #ff453a;
+    --color-critical-700: #ff7b73;
+
+    --color-chart-revenue: #40c8e0;
+    --color-chart-expenses: #da8fff;
+    --color-chart-grid: #2c2c2e;
+
+    --color-neutral-badge-50: #2c2c2e;
+    --color-neutral-badge-200: #48484a;
+    --color-neutral-badge-600: #aeaeb2;
+
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-overlay:
+      0 0 0 0.5px rgb(255 255 255 / 0.08), 0 12px 32px -8px rgb(0 0 0 / 0.6),
+      0 4px 10px -4px rgb(0 0 0 / 0.4);
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'cv05' 1;
+  }
+
+  /* Money and counts must align on the decimal in every table and tile. */
+  table,
+  [data-numeric] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--color-ink);
+    margin: 0;
+  }
+
+  /* A single, unmistakable focus treatment across the whole product. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 100;
+    padding: 0.5rem 1rem;
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    border-radius: var(--radius);
+  }
+
+  .skip-link:focus {
+    left: 0.5rem;
+    top: 0.5rem;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-200);
+    color: var(--color-ink);
+  }
+
+  /* Firefox scrollbars in the sidebar and long tables. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-line-strong);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /*
+   * Identifier treatment: registration plates, VINs and contract references.
+   * Mono, tracked out and slightly raised — the way they read on the document
+   * the staff member is holding.
+   */
+  .identifier {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /*
+   * Entry animation for floating surfaces (menus, popovers). Short enough to
+   * feel immediate; the reduced-motion rule in the base layer neutralises it.
+   */
+  .overlay-enter {
+    animation: overlay-enter 160ms cubic-bezier(0.2, 0.9, 0.3, 1.05);
+  }
+
+  @keyframes overlay-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-2px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Section eyebrows and table column headers. */
+  .eyebrow {
+    font-size: var(--text-2xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-ink-subtle);
+  }
+}
+
+/* Public landing typography & locked light palette. */
+.marketing-landing {
+  color-scheme: light;
+  --color-canvas: #f2f2f7;
+  --color-canvas-sunken: #e5e5ea;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f9f9fb;
+  --color-surface-inset: #f2f2f7;
+  --color-line: #e5e5ea;
+  --color-line-strong: #d1d1d6;
+  --color-ink: #1c1c1e;
+  --color-ink-muted: #636366;
+  --color-ink-subtle: #86868b;
+  --color-ink-inverse: #ffffff;
+  --color-brand-50: #eef5ff;
+  --color-brand-100: #ddebff;
+  --color-brand-200: #bcd8ff;
+  --color-brand-300: #8cbcff;
+  --color-brand-400: #4f9aff;
+  --color-brand-500: #1a7fff;
+  --color-brand-600: #0077ed;
+  --color-brand-700: #0071e3;
+  --color-brand-800: #0058b0;
+  --color-brand-900: #003a75;
+  --font-sans: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
+}
+
+.marketing-landing h1,
+.marketing-landing h2 {
+  font-family: 'Urbanist Variable', var(--font-sans);
+}

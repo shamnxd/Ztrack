@@ -1,0 +1,365 @@
+import { asNumber } from '@/features/subscription/domain'
+import { getSupabaseClient } from '@/lib/supabase/client'
+import { toAppError } from '@/lib/supabase/errors'
+import { invokeEdgeFunction } from '@/lib/supabase/invoke-function'
+import type {
+  BillingInterval,
+  DemoRequestStatus,
+  PlanLimits,
+  PlatformAdminRow,
+  PlatformAgencyDetailRow,
+  PlatformAgencyRow,
+  PlatformDashboardRow,
+  PlatformDemoRequestRow,
+  PlatformPaymentRow,
+  PlatformPaymentStatus,
+  PlatformPlanRow,
+  PlatformRevenueRow,
+  PlatformSettingsRow,
+  SubscriptionStatus,
+} from '@/types/database'
+
+function asMinor(value: number | string | null): number | null {
+  return value === null ? null : asNumber(value)
+}
+
+/** True only when this session is the admin account and belongs to no agency. */
+export async function resolvePlatformOperator(): Promise<boolean> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase.from('platform_operators').select('user_id').maybeSingle()
+  if (error) throw toAppError(error)
+  if (!data) return false
+
+  const membership = await supabase.from('organization_members').select('organization_id').limit(1)
+  if (membership.error) throw toAppError(membership.error)
+  return (membership.data ?? []).length === 0
+}
+
+/**
+ * After a successful password sign-in on the admin page.
+ *
+ * An agency membership is reported and left signed in, so the page can show
+ * the refusal and then end the session. Otherwise, verifies that the signed-in
+ * account holds an existing platform operator seat.
+ */
+export async function finishAdminSignIn(): Promise<'admin' | 'agency' | 'unavailable'> {
+  const supabase = getSupabaseClient()
+  const membership = await supabase.from('organization_members').select('organization_id').limit(1)
+  if (membership.error) throw toAppError(membership.error)
+  if ((membership.data ?? []).length > 0) return 'agency'
+
+  const existing = await supabase.from('platform_operators').select('user_id').maybeSingle()
+  if (existing.error) throw toAppError(existing.error)
+  if (!existing.data) return 'unavailable'
+
+  return 'admin'
+}
+
+export async function fetchPlatformDashboard(): Promise<PlatformDashboardRow> {
+  const { data, error } = await getSupabaseClient().rpc('platform_dashboard_summary')
+  if (error) throw toAppError(error)
+  const row = (data ?? [])[0]
+  return {
+    total_agencies: asNumber(row?.total_agencies),
+    new_agencies_30d: asNumber(row?.new_agencies_30d),
+    paying_agencies: asNumber(row?.paying_agencies),
+    free_agencies: asNumber(row?.free_agencies),
+    attention_agencies: asNumber(row?.attention_agencies),
+    failed_payments_30d: asNumber(row?.failed_payments_30d),
+  }
+}
+
+export async function fetchPlatformDirectory(): Promise<PlatformAgencyRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_agency_directory')
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    amount_minor: asMinor(row.amount_minor),
+    interval_count: row.interval_count === null ? null : Number(row.interval_count),
+  }))
+}
+
+export async function fetchPlatformAgency(
+  organizationId: string,
+): Promise<PlatformAgencyDetailRow> {
+  const { data, error } = await getSupabaseClient().rpc('platform_agency_detail', {
+    p_organization_id: organizationId,
+  })
+  if (error) throw toAppError(error)
+  const row = (data ?? [])[0]
+  if (!row) throw toAppError({ message: 'That agency does not exist.', code: 'P0002' })
+  return {
+    ...row,
+    amount_minor: asMinor(row.amount_minor),
+    member_count: asNumber(row.member_count),
+    vehicle_count: asNumber(row.vehicle_count),
+  }
+}
+
+export async function fetchPlatformRevenue(): Promise<PlatformRevenueRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_revenue_summary')
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    monthly_recurring_minor: asNumber(row.monthly_recurring_minor),
+    subscription_count: asNumber(row.subscription_count),
+    collected_this_month_minor: asNumber(row.collected_this_month_minor),
+  }))
+}
+
+export async function fetchPlatformPayments(filter: {
+  status?: PlatformPaymentStatus | null
+  organizationId?: string | null
+  limit?: number
+}): Promise<PlatformPaymentRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_list_payments', {
+    p_status: filter.status ?? null,
+    p_organization_id: filter.organizationId ?? null,
+    p_limit: filter.limit ?? 100,
+  })
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({ ...row, amount_minor: asNumber(row.amount_minor) }))
+}
+
+export function normalizeFeaturesList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+    .filter((item) => item.length > 0)
+}
+
+export function normalizePlanLimits(raw: unknown): PlanLimits {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const record = raw as Record<string, unknown>
+  const limits: PlanLimits = {}
+  if (typeof record.max_vehicles === 'number' && Number.isFinite(record.max_vehicles)) {
+    limits.max_vehicles = record.max_vehicles
+  }
+  if (typeof record.max_team_members === 'number' && Number.isFinite(record.max_team_members)) {
+    limits.max_team_members = record.max_team_members
+  }
+  if (typeof record.gps_tracking === 'boolean') limits.gps_tracking = record.gps_tracking
+  if (typeof record.financing === 'boolean') limits.financing = record.financing
+  if (typeof record.reports === 'boolean') limits.reports = record.reports
+  return limits
+}
+
+export async function fetchPlatformPlans(): Promise<PlatformPlanRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_list_plans')
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    amount_minor: asNumber(row.amount_minor),
+    interval_count: Number(row.interval_count),
+    trial_days: Number(row.trial_days ?? 0),
+    badge_text: row.badge_text ?? null,
+    is_highlighted: Boolean(row.is_highlighted),
+    features: normalizeFeaturesList(row.features),
+    limits: normalizePlanLimits(row.limits),
+    sort_order: Number(row.sort_order),
+    subscriber_count: asNumber(row.subscriber_count),
+  }))
+}
+
+export async function createPlatformPlan(input: {
+  name: string
+  description: string | null
+  amountMinor: number
+  currency: string
+  interval: BillingInterval
+  trialDays?: number
+  badgeText?: string | null
+  isHighlighted?: boolean
+  features?: string[]
+  limits?: PlanLimits
+}): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('platform_create_plan', {
+    p_name: input.name,
+    p_description: input.description,
+    p_amount_minor: input.amountMinor,
+    p_currency: input.currency,
+    p_billing_interval: input.interval,
+    p_trial_days: input.trialDays ?? 0,
+    p_badge_text: input.badgeText ?? null,
+    p_is_highlighted: input.isHighlighted ?? false,
+    p_features: input.features ?? [],
+    p_limits: input.limits ?? {},
+  })
+  if (error) throw toAppError(error)
+}
+
+export async function updatePlatformPlan(input: {
+  planId: string
+  name: string
+  description: string | null
+  sortOrder: number | null
+  trialDays?: number | null
+  badgeText?: string | null
+  isHighlighted?: boolean | null
+  features?: string[] | null
+  limits?: PlanLimits | null
+}): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('platform_update_plan', {
+    p_plan_id: input.planId,
+    p_name: input.name,
+    p_description: input.description,
+    p_sort_order: input.sortOrder,
+    p_trial_days: input.trialDays ?? null,
+    p_badge_text: input.badgeText ?? null,
+    p_is_highlighted: input.isHighlighted ?? null,
+    p_features: input.features ?? null,
+    p_limits: input.limits ?? null,
+  })
+  if (error) throw toAppError(error)
+}
+
+export async function setPlatformPlanActive(planId: string, active: boolean): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('platform_set_plan_active', {
+    p_plan_id: planId,
+    p_active: active,
+  })
+  if (error) throw toAppError(error)
+}
+
+export async function setDefaultPlatformPlan(planId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('platform_set_default_plan', {
+    p_plan_id: planId,
+  })
+  if (error) throw toAppError(error)
+}
+
+/**
+ * Puts an agency on a plan (null for the default plan). Goes through the
+ * subscription function, which cancels any Razorpay subscription first.
+ */
+export async function setAgencyPlan(
+  organizationId: string,
+  planId: string | null,
+  status: SubscriptionStatus,
+): Promise<void> {
+  await invokeEdgeFunction('agency-subscription', {
+    action: 'admin-change',
+    organizationId,
+    planId,
+    status,
+  })
+}
+
+export async function fetchPlatformSettings(): Promise<PlatformSettingsRow> {
+  const { data, error } = await getSupabaseClient().rpc('platform_get_settings')
+  if (error) throw toAppError(error)
+  return (
+    (data ?? [])[0] ?? {
+      company_name: null,
+      support_email: null,
+      last_webhook_at: null,
+      last_webhook_event: null,
+    }
+  )
+}
+
+export async function updatePlatformSettings(input: {
+  companyName: string | null
+  supportEmail: string | null
+}): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('platform_update_settings', {
+    p_company_name: input.companyName,
+    p_support_email: input.supportEmail,
+  })
+  if (error) throw toAppError(error)
+}
+
+export interface RazorpayStatus {
+  configured: boolean
+  mode: 'test' | 'live' | null
+  source: 'database' | 'env' | 'none'
+  keyIdMasked: string | null
+  webhookSecretSet: boolean
+  webhookUrl: string
+  connectedAt: string | null
+}
+
+export function fetchRazorpayStatus(): Promise<RazorpayStatus> {
+  return invokeEdgeFunction<RazorpayStatus>('agency-subscription', { action: 'admin-status' })
+}
+
+export function connectRazorpayIntegration(input: {
+  keyId: string
+  keySecret: string
+  webhookSecret: string
+}): Promise<RazorpayStatus> {
+  return invokeEdgeFunction<RazorpayStatus>('agency-subscription', {
+    action: 'admin-connect-razorpay',
+    ...input,
+  })
+}
+
+export function disconnectRazorpayIntegration(): Promise<RazorpayStatus> {
+  return invokeEdgeFunction<RazorpayStatus>('agency-subscription', {
+    action: 'admin-disconnect-razorpay',
+  })
+}
+
+export async function fetchPlatformAdmins(): Promise<PlatformAdminRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_list_admins')
+  if (error) throw toAppError(error)
+  return data ?? []
+}
+
+/** Creates a new admin account. The signed-in admin's session stays put. */
+export async function createPlatformAdmin(input: {
+  fullName: string
+  email: string
+  password: string
+}): Promise<void> {
+  await invokeEdgeFunction('platform-admins', {
+    action: 'create',
+    full_name: input.fullName,
+    email: input.email,
+    password: input.password,
+  })
+}
+
+/** Changes the signed-in admin's own password after re-verifying the current one. */
+export async function setOwnAdminPassword(
+  currentPassword: string,
+  password: string,
+): Promise<void> {
+  await invokeEdgeFunction('platform-admins', {
+    action: 'set-password',
+    current_password: currentPassword,
+    password,
+  })
+}
+
+/** Sends a password reset email to another admin account. */
+export async function sendAdminResetEmail(userId: string): Promise<void> {
+  await invokeEdgeFunction('platform-admins', { action: 'send-reset-email', user_id: userId })
+}
+
+export async function removePlatformAdmin(userId: string): Promise<void> {
+  await invokeEdgeFunction('platform-admins', { action: 'remove', user_id: userId })
+}
+
+export async function fetchPlatformDemoRequests(filter: {
+  status?: DemoRequestStatus | null
+  limit?: number
+}): Promise<PlatformDemoRequestRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_list_demo_requests', {
+    p_status: filter.status ?? null,
+    p_limit: filter.limit ?? 200,
+  })
+  if (error) throw toAppError(error)
+  return data ?? []
+}
+
+export async function updatePlatformDemoRequestStatus(
+  requestId: string,
+  status: DemoRequestStatus,
+): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('platform_update_demo_request_status', {
+    p_request_id: requestId,
+    p_status: status,
+  })
+  if (error) throw toAppError(error)
+}

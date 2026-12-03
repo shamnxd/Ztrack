@@ -1,0 +1,91 @@
+# Lean VPS override for official Supabase self-hosted `docker/docker-compose.yml`.
+#
+# Usage (from the Supabase docker directory, after copying or symlinking this file):
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml up -d
+#
+# To start Studio temporarily for SSH-tunnel inspection only:
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml --profile admin up -d studio meta
+#   ssh -N -L 8000:127.0.0.1:8000 user@your-vps
+
+services:
+  # ---------------------------------------------------------------------------
+  # Turn OFF heavy / unused services for Ztrack (saves ~1.5-2.5 GB RAM)
+  # ---------------------------------------------------------------------------
+  realtime:
+    profiles: ['disabled']
+
+  imgproxy:
+    profiles: ['disabled']
+
+  supavisor:
+    profiles: ['disabled']
+
+  # Keep Studio & pg-meta off unless explicitly started with `--profile admin`.
+  studio:
+    profiles: ['admin']
+
+  meta:
+    profiles: ['admin']
+
+  # Allow storage to start cleanly while imgproxy is disabled.
+  storage:
+    depends_on: !override
+      db:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------
+  # Bind API gateway & Postgres strictly to localhost; Nginx/Caddy exposes HTTPS 443.
+  # ---------------------------------------------------------------------------
+  api-gw:
+    ports: !override
+      - '127.0.0.1:${API_GW_HTTP_PORT:-8000}:8000'
+
+  db:
+    ports: !override
+      - '127.0.0.1:5432:5432'
+
+  # ---------------------------------------------------------------------------
+  # Hardened GoTrue Auth settings matching Phase 3 production baseline
+  # ---------------------------------------------------------------------------
+  auth:
+    extra_hosts:
+      - '${SMTP_HOST:-mail.zkqy.in}:host-gateway'
+    environment:
+      GOTRUE_DISABLE_SIGNUP: 'false'
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: 'false'
+      GOTRUE_PASSWORD_MIN_LENGTH: '8'
+      GOTRUE_PASSWORD_REQUIRED_CHARACTERS: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789'
+      GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION: 'true'
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: 'true'
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: 'true'
+      GOTRUE_SMTP_MAX_FREQUENCY: '60s'
+      GOTRUE_MAILER_EXTERNAL_HOSTS: '${APP_DOMAIN:-ztrack.zkqy.in}'
+
+  # ---------------------------------------------------------------------------
+  # Edge Functions mounted alongside Supabase's `volumes/functions/main` router
+  # ---------------------------------------------------------------------------
+  functions:
+    extra_hosts:
+      - '${SMTP_HOST:-mail.zkqy.in}:host-gateway'
+    volumes:
+      - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/_shared:/home/deno/functions/_shared:ro,Z
+      - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/agency-subscription:/home/deno/functions/agency-subscription:ro,Z
+      - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/gps-provider:/home/deno/functions/gps-provider:ro,Z
+      - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/platform-admins:/home/deno/functions/platform-admins:ro,Z
+      - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/razorpay-webhook:/home/deno/functions/razorpay-webhook:ro,Z
+      - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/team-invitations:/home/deno/functions/team-invitations:ro,Z
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN}
+      TEAM_APP_URL: ${TEAM_APP_URL:-${APP_ORIGIN}}
+      TEAM_EMAIL_PROVIDER: ${TEAM_EMAIL_PROVIDER:-}
+      TEAM_EMAIL_API_KEY: ${TEAM_EMAIL_API_KEY:-${RESEND_API_KEY:-}}
+      TEAM_EMAIL_FROM: ${TEAM_EMAIL_FROM:-${INVITE_FROM_EMAIL:-}}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      INVITE_FROM_EMAIL: ${INVITE_FROM_EMAIL:-}

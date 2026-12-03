@@ -1,0 +1,15 @@
+.git
+.github
+node_modules
+dist
+dist-ssr
+coverage
+.env
+.env.*
+!.env.example
+supabase/.branches
+supabase/.temp
+supabase/.env
+*.log
+*.tsbuildinfo
+.vite

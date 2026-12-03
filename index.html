@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/ztrack-logo.webp" />
+    <meta name="theme-color" content="#f2f2f7" />
+    <script src="/theme-init.js"></script>
+    <style>
+      .skip-link {
+        position: absolute;
+        left: -9999px;
+        top: 0;
+      }
+      .skip-link:focus {
+        left: 0.5rem;
+        top: 0.5rem;
+      }
+    </style>
+    <meta
+      name="description"
+      content="%VITE_APP_NAME% — Vehicle Rental Management SaaS: vehicles, contracts, customers, payments and reporting for vehicle rental agencies."
+    />
+    <!-- The publisher, not the agency using it: this names who wrote the software. -->
+    <meta name="author" content="ZKQY Technologies" />
+    <!--
+      `/` is a public marketing page for a signed-out visitor now, so this
+      origin is indexable. Everything behind sign-in still requires a session
+      regardless of what a crawler does — Row Level Security is the actual
+      boundary, not this tag.
+    -->
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="%VITE_APP_NAME% · Vehicle Rental Management SaaS" />
+    <meta
+      property="og:description"
+      content="%VITE_APP_NAME% — Vehicle Rental Management SaaS: vehicles, contracts, customers, payments and reporting for vehicle rental agencies."
+    />
+    <!--
+      No Referer, ever.
+
+      An invitation link carries a bearer token in its fragment. Fragments are
+      not sent in a Referer header, but the surrounding path still is, and
+      "/accept-invite" arriving at a third party is a signal about a person that
+      nothing here needs to emit. The same policy protects every other route: a
+      contract, customer and vehicle id all appear in this product's URLs.
+    -->
+    <meta name="referrer" content="no-referrer" />
+    <title>%VITE_APP_NAME% · Vehicle Rental Management SaaS</title>
+  </head>
+  <body>
+    <a href="#main" class="skip-link">Skip to main content</a>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,114 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { Link, useNavigate } from 'react-router-dom'
+
+import { paths } from '@/app/routes/paths'
+import { Alert, Button, Field, Input } from '@/components/ui'
+import { signUp } from '@/features/auth/api'
+import { AuthLayout } from '@/features/auth/components/AuthLayout'
+import { type SignUpInput, signUpSchema } from '@/features/auth/schemas'
+import { toErrorMessage } from '@/lib/supabase/errors'
+
+/**
+ * Step 1 of registration: creates the user account only.
+ *
+ * Agency name, country, currency, and time zone are collected right after
+ * sign-up on `/welcome` (and editable afterwards in Settings) so registration
+ * stays fast and clutter-free.
+ */
+export function SignUpPage() {
+  const navigate = useNavigate()
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<SignUpInput>({
+    resolver: zodResolver(signUpSchema),
+    defaultValues: {
+      fullName: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+    },
+  })
+
+  const onSubmit = handleSubmit(async (values) => {
+    setFormError(null)
+    try {
+      const result = await signUp(values)
+      if (result.hasSession) {
+        void navigate(paths.createAgency, { replace: true })
+      } else {
+        void navigate(paths.confirmEmail, { replace: true, state: { email: result.email } })
+      }
+    } catch (error) {
+      setFormError(toErrorMessage(error))
+    }
+  })
+
+  return (
+    <AuthLayout
+      title="Create your account"
+      description="Start with your login details. You will set up your agency workspace next."
+      footer={
+        <>
+          Already have an account?{' '}
+          <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
+        {formError ? <Alert tone="critical">{formError}</Alert> : null}
+
+        <Field label="Your name" error={errors.fullName?.message} required>
+          <Input
+            autoComplete="name"
+            autoFocus
+            placeholder="Amara Diallo"
+            {...register('fullName')}
+          />
+        </Field>
+
+        <Field label="Work email" error={errors.email?.message} required>
+          <Input
+            type="email"
+            autoComplete="email"
+            placeholder="you@agency.com"
+            {...register('email')}
+          />
+        </Field>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Password"
+            error={errors.password?.message}
+            hint="At least 8 characters."
+            required
+          >
+            <Input type="password" autoComplete="new-password" {...register('password')} />
+          </Field>
+
+          <Field label="Confirm password" error={errors.confirmPassword?.message} required>
+            <Input type="password" autoComplete="new-password" {...register('confirmPassword')} />
+          </Field>
+        </div>
+
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          fullWidth
+          isLoading={isSubmitting}
+          className="rounded-full font-semibold"
+        >
+          Continue
+        </Button>
+      </form>
+    </AuthLayout>
+  )
+}

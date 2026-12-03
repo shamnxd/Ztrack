@@ -1,0 +1,204 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ToastProvider } from '@/components/ui'
+import { AppError } from '@/lib/supabase/errors'
+import { BillingPage } from '@/pages/billing/BillingPage'
+import type { AgencyPaymentRow, AgencyPlanOverviewRow, AgencyPlanRow } from '@/types/database'
+
+import { subscribeToPlan, verifyPayment } from './api'
+import { openRazorpayCheckout } from './razorpay-checkout'
+
+vi.mock('@/features/workspace/workspace-context', () => ({
+  useOrganization: () => ({ id: 'org-1', default_currency: 'INR', time_zone: 'UTC', locale: 'en' }),
+}))
+
+const overview: AgencyPlanOverviewRow = {
+  plan_id: 'free',
+  plan_name: 'Free',
+  plan_description: null,
+  amount_minor: 0,
+  currency: 'INR',
+  billing_interval: 'month',
+  trial_days: 0,
+  features: ['Rentals & contracts'],
+  limits: { max_vehicles: 5, max_team_members: 2 },
+  vehicle_count: 2,
+  member_count: 1,
+  status: 'active',
+  provider: 'free',
+  current_period_end: null,
+  pending_plan_id: null,
+  pending_plan_name: null,
+  pending_razorpay_subscription_id: null,
+  company_name: 'Ztrack Ltd',
+  support_email: 'help@ztrack.test',
+}
+
+const plans: AgencyPlanRow[] = [
+  {
+    id: 'free',
+    name: 'Free',
+    description: null,
+    amount_minor: 0,
+    currency: 'INR',
+    billing_interval: 'month',
+    trial_days: 0,
+    badge_text: null,
+    is_highlighted: false,
+    features: ['Rentals & contracts'],
+    limits: { max_vehicles: 5, max_team_members: 2 },
+    is_default: true,
+    is_current: true,
+  },
+  {
+    id: 'growth',
+    name: 'Growth',
+    description: 'For a growing fleet',
+    amount_minor: 99900,
+    currency: 'INR',
+    billing_interval: 'month',
+    trial_days: 0,
+    badge_text: 'Most popular',
+    is_highlighted: true,
+    features: ['Up to 30 vehicles', 'Conflict lock calendar'],
+    limits: { max_vehicles: 30, max_team_members: 10 },
+    is_default: false,
+    is_current: false,
+  },
+]
+
+const payments: AgencyPaymentRow[] = []
+
+vi.mock('./api', () => ({
+  fetchPlanOverview: vi.fn(() => Promise.resolve(overview)),
+  fetchAvailablePlans: vi.fn(() => Promise.resolve(plans)),
+  fetchPaymentHistory: vi.fn(() => Promise.resolve(payments)),
+  subscribeToPlan: vi.fn(),
+  verifyPayment: vi.fn(() => Promise.resolve()),
+}))
+
+vi.mock('./razorpay-checkout', () => ({
+  openRazorpayCheckout: vi.fn(),
+}))
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <MemoryRouter>
+          <BillingPage />
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
+  )
+}
+
+describe('BillingPage', () => {
+  beforeEach(() => {
+    vi.mocked(subscribeToPlan).mockReset()
+    vi.mocked(verifyPayment).mockClear()
+    vi.mocked(openRazorpayCheckout).mockReset()
+  })
+
+  it('shows the current plan and the plans to choose, with no setup options', async () => {
+    renderPage()
+
+    expect(await screen.findByText('Your plan')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Buy' })).toBeInTheDocument()
+    expect(screen.getByText('For a growing fleet')).toBeInTheDocument()
+    expect(screen.getByText('help@ztrack.test')).toBeInTheDocument()
+    expect(screen.queryByText(/stripe/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/configure|secret|api key/i)).not.toBeInTheDocument()
+  })
+
+  it('opens Razorpay Checkout for a paid plan and verifies the payment', async () => {
+    vi.mocked(subscribeToPlan).mockResolvedValue({
+      ok: true,
+      state: 'checkout',
+      keyId: 'rzp_test_abc',
+      subscriptionId: 'sub_1',
+      planName: 'Growth',
+      prefill: { email: 'owner@agency.test', name: 'Owner' },
+    })
+    vi.mocked(openRazorpayCheckout).mockResolvedValue({
+      kind: 'paid',
+      response: {
+        razorpay_payment_id: 'pay_1',
+        razorpay_subscription_id: 'sub_1',
+        razorpay_signature: 'a'.repeat(64),
+      },
+    })
+
+    renderPage()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Buy' }))
+
+    await waitFor(() =>
+      expect(verifyPayment).toHaveBeenCalledWith({
+        organizationId: 'org-1',
+        paymentId: 'pay_1',
+        subscriptionId: 'sub_1',
+        signature: 'a'.repeat(64),
+      }),
+    )
+    expect(subscribeToPlan).toHaveBeenCalledWith('org-1', 'growth')
+    expect(vi.mocked(openRazorpayCheckout).mock.calls[0]?.[0]).toMatchObject({
+      keyId: 'rzp_test_abc',
+      subscriptionId: 'sub_1',
+      businessName: 'Ztrack Ltd',
+    })
+  })
+
+  it('does not verify anything when Checkout is closed', async () => {
+    vi.mocked(subscribeToPlan).mockResolvedValue({
+      ok: true,
+      state: 'checkout',
+      keyId: 'rzp_test_abc',
+      subscriptionId: 'sub_1',
+      planName: 'Growth',
+      prefill: { email: null, name: null },
+    })
+    vi.mocked(openRazorpayCheckout).mockResolvedValue({ kind: 'dismissed' })
+
+    renderPage()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Buy' }))
+
+    await waitFor(() => expect(openRazorpayCheckout).toHaveBeenCalled())
+    expect(verifyPayment).not.toHaveBeenCalled()
+  })
+
+  it('shows the server refusal when paid plans are not available', async () => {
+    vi.mocked(subscribeToPlan).mockRejectedValue(
+      new AppError('configuration', 'Paid plans are not available yet.'),
+    )
+
+    renderPage()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Buy' }))
+
+    expect(await screen.findByText('Paid plans are not available yet.')).toBeInTheDocument()
+    expect(openRazorpayCheckout).not.toHaveBeenCalled()
+  })
+
+  it('shows plan limits, usage, and trial CTA when trial days are configured', async () => {
+    const trialPlans: AgencyPlanRow[] = [
+      plans[0]!,
+      { ...plans[1]!, trial_days: 14, name: 'Pro Fleet' },
+    ]
+    const apiModule = await import('./api')
+    vi.mocked(apiModule.fetchAvailablePlans).mockResolvedValueOnce(trialPlans)
+
+    renderPage()
+
+    expect(await screen.findByText('Pro Fleet')).toBeInTheDocument()
+    expect(screen.getByText('14-day trial')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start 14-day trial' })).toBeInTheDocument()
+    expect(screen.getByText('2 / 5')).toBeInTheDocument()
+  })
+})

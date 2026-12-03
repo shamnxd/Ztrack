@@ -1,0 +1,18 @@
+# Ztrack Web container running the prebuilt GHCR image behind aaPanel Nginx.
+# Bound strictly to 127.0.0.1:3080 so aaPanel Nginx terminates TLS for ztrack.zkqy.in.
+
+services:
+  web:
+    container_name: ztrack-web
+    image: ${ZTRACK_WEB_IMAGE:-ghcr.io/shamnxd/ztrack:latest}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-https://ztrack.zkqy.in}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY}
+        VITE_APP_NAME: ${VITE_APP_NAME:-Ztrack}
+    restart: unless-stopped
+    mem_limit: 128m
+    ports:
+      - '127.0.0.1:${ZTRACK_WEB_PORT:-3080}:80'
