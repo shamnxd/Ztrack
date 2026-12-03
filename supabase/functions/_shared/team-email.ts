@@ -112,29 +112,77 @@ function renderHtml(message: InvitationMessage): string {
    * has agreed to anything, and often by a webmail client that will forward it.
    */
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light"></head>
-<body style="margin:0;padding:24px;background:#f6f6f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1c1c19;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e6e6e2;border-radius:12px;">
-    <tr><td style="padding:28px 28px 8px 28px;">
-      <p style="margin:0 0 16px 0;font-size:15px;line-height:22px;">
-        ${inviter ? `${inviter} has invited you` : 'You have been invited'} to join
-        <strong>${agency}</strong> on Ztrack as <strong>${role}</strong>.
-      </p>
-      <p style="margin:0 0 24px 0;font-size:14px;line-height:21px;color:#5c5c55;">
-        Ztrack is the system ${agency} uses to run its fleet, contracts and finances.
-      </p>
-      <a href="${href}" style="display:inline-block;background:#12876a;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:11px 20px;border-radius:8px;">Join ${agency}</a>
-      <p style="margin:24px 0 0 0;font-size:13px;line-height:20px;color:#5c5c55;">
-        This invitation expires on ${expires}. If you were not expecting it, you can ignore this message — nothing happens until you accept.
-      </p>
-    </td></tr>
-    <tr><td style="padding:16px 28px 24px 28px;border-top:1px solid #f0f0ec;">
-      <p style="margin:0;font-size:12px;line-height:18px;color:#8a8a80;word-break:break-all;">
-        If the button does not work, open this link:<br>${href}
-      </p>
-    </td></tr>
-  </table>
-</body></html>`
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Join ${agency} on Ztrack</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f2f2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1c1c1e;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
+      You have been invited to join ${agency} on Ztrack as ${role}.
+    </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f2f2f7;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background-color:#ffffff;border:1px solid #e5e5ea;border-radius:14px;overflow:hidden;">
+            <tr>
+              <td style="padding:24px 32px 18px 32px;border-bottom:1px solid #f2f2f7;">
+                <table role="presentation" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="background-color:#0071e3;color:#ffffff;font-size:13px;font-weight:700;letter-spacing:0.04em;padding:5px 10px;border-radius:7px;">
+                      ZTRACK
+                    </td>
+                    <td style="padding-left:10px;font-size:13px;color:#636366;">
+                      Vehicle Rental Management
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px 32px 24px 32px;">
+                <h1 style="margin:0 0 12px 0;font-size:20px;line-height:28px;font-weight:700;color:#1c1c1e;">
+                  Join ${agency} on Ztrack
+                </h1>
+                <p style="margin:0 0 14px 0;font-size:15px;line-height:23px;color:#3a3a3c;">
+                  ${inviter ? `${inviter} has invited you` : 'You have been invited'} to join <strong>${agency}</strong> on Ztrack as <strong>${role}</strong>.
+                </p>
+                <p style="margin:0 0 16px 0;font-size:14px;line-height:22px;color:#636366;">
+                  Ztrack is the platform ${agency} uses to run its fleet, contracts, and finances.
+                </p>
+                <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0;">
+                  <tr>
+                    <td align="center" style="border-radius:9px;background-color:#0071e3;">
+                      <a href="${href}" style="display:inline-block;padding:12px 24px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:9px;">
+                        Join ${agency}
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:0;font-size:13px;line-height:20px;color:#636366;">
+                  This invitation expires on ${expires}. If you were not expecting it, you can safely ignore this message — nothing happens until you accept.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 32px 24px 32px;background-color:#f9f9fb;border-top:1px solid #e5e5ea;">
+                <p style="margin:0 0 10px 0;font-size:12px;line-height:18px;color:#86868b;word-break:break-all;">
+                  If the button does not work, copy and open this link:<br />
+                  <a href="${href}" style="color:#0071e3;text-decoration:underline;">${href}</a>
+                </p>
+                <p style="margin:0;font-size:12px;line-height:18px;color:#86868b;">
+                  Sent by Ztrack &middot; ZKQY Technologies &middot; ztrack.zkqy.in
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`
 }
 
 function renderText(message: InvitationMessage): string {
@@ -397,49 +445,6 @@ export async function deliverInvitation(
     }
   }
 
-
-  if (provider === 'smtp') {
-    const host = (config.smtpHost ?? '').trim()
-    const port = config.smtpPort ?? 587
-    const user = (config.smtpUser ?? '').trim()
-    const pass = config.smtpPass ?? ''
-    if (!host || !user || !pass || !from || !Number.isFinite(port)) {
-      return {
-        state: 'failed',
-        detail: 'The SMTP provider is named but host, credentials, or sender address is missing.',
-      }
-    }
-    const envelopeFrom = extractAddress(from)
-    const envelopeTo = extractAddress(message.to)
-    if (!envelopeFrom.includes('@') || !envelopeTo.includes('@')) {
-      return { state: 'failed', detail: 'Invalid sender or recipient email address.' }
-    }
-    try {
-      await sendSmtp({
-        host,
-        port,
-        user,
-        pass,
-        envelopeFrom,
-        envelopeTo,
-        rawMessage: buildSmtpMimeMessage(message, from),
-      })
-    } catch (error) {
-      const code = error instanceof Error && error.message.startsWith('SMTP_STATUS_')
-        ? error.message.replace('SMTP_STATUS_', '')
-        : null
-      return {
-        state: 'failed',
-        detail: code
-          ? `The email server refused the message (SMTP ${code}).`
-          : 'The email server could not be reached.',
-      }
-    }
-    return {
-      state: 'accepted_by_provider',
-      detail: 'The email provider accepted the message. Receipt is not confirmed.',
-    }
-  }
 
   if (provider !== 'resend') {
     return { state: 'failed', detail: `Unsupported email provider: ${provider}.` }
