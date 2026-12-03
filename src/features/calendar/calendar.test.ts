@@ -37,7 +37,7 @@ import {
 
 const PARIS = 'Europe/Paris'
 const KATHMANDU = 'Asia/Kathmandu'
-const CASABLANCA = 'Africa/Casablanca'
+const LAGOS = 'Africa/Lagos'
 
 const at = (iso: string) => new Date(iso)
 
@@ -323,12 +323,12 @@ describe('ranges', () => {
 
   it('reads an anchor date from the URL in the agency zone', () => {
     const fallback = at('2028-01-01T00:00:00Z')
-    const anchor = anchorFromIso('2028-06-08', CASABLANCA, fallback)
+    const anchor = anchorFromIso('2028-06-08', LAGOS, fallback)
 
     expect(anchor.toISOString()).toBe('2028-06-07T23:00:00.000Z') // 00:00 in +01:00
-    expect(anchorFromIso('nonsense', CASABLANCA, fallback)).toBe(fallback)
-    expect(anchorFromIso(null, CASABLANCA, fallback)).toBe(fallback)
-    expect(anchorFromIso('2028-13-01', CASABLANCA, fallback)).toBe(fallback)
+    expect(anchorFromIso('nonsense', LAGOS, fallback)).toBe(fallback)
+    expect(anchorFromIso(null, LAGOS, fallback)).toBe(fallback)
+    expect(anchorFromIso('2028-13-01', LAGOS, fallback)).toBe(fallback)
   })
 
   it('asks for a day more than it shows at each end', () => {

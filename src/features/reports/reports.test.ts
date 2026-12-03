@@ -52,7 +52,7 @@ import type { ReportBusinessSummaryRow, ReportCustomerBalanceRow } from '@/types
  */
 
 const LISBON = 'Europe/Lisbon'
-const CASABLANCA = 'Africa/Casablanca'
+const LAGOS = 'Africa/Lagos'
 const LOCALE = 'en-GB'
 
 // -----------------------------------------------------------------------------
@@ -72,7 +72,7 @@ describe('the report period', () => {
   })
 
   it('resolves the same month differently for an agency in another zone', () => {
-    // Lisbon and Casablanca happen to share an offset in July, which is exactly
+    // Lisbon and Lagos happen to share an offset in July (+01:00), which is
     // why a zone comparison needs a pair that genuinely differs.
     const now = new Date('2032-07-15T12:00:00Z')
     const lisbon = resolveReportPeriod('this-month', LISBON, now)
@@ -86,7 +86,7 @@ describe('the report period', () => {
   it('agrees with an agency that shares its offset', () => {
     const now = new Date('2032-07-15T12:00:00Z')
     expect(resolveReportPeriod('this-month', LISBON, now).from.toISOString()).toBe(
-      resolveReportPeriod('this-month', CASABLANCA, now).from.toISOString(),
+      resolveReportPeriod('this-month', LAGOS, now).from.toISOString(),
     )
   })
 
@@ -747,7 +747,7 @@ describe('regressions', () => {
   it('writes a hire date in the agency zone, not in UTC', () => {
     /*
      * `last_rental_starts_at` is a timestamp, not a date column. Sliced in UTC
-     * it reported a hire that began at 00:30 in Casablanca as the previous day.
+     * it reported a hire that began at 00:30 in Lagos (UTC+1) as the previous day.
      */
     const { contents } = exportCustomerBalances(
       {
@@ -771,12 +771,12 @@ describe('regressions', () => {
           paid_minor: 0,
           outstanding_minor: 10_000,
           deposits_held_minor: 0,
-          // 00:30 on 1 July in Casablanca is 23:30 on 30 June in UTC.
+          // 00:30 on 1 July in Lagos (UTC+1) is 23:30 on 30 June in UTC.
           last_rental_starts_at: '2032-06-30T23:30:00Z',
           total_rows: 1,
         },
       ],
-      { timeZone: 'Africa/Casablanca' },
+      { timeZone: LAGOS },
     )
 
     expect(contents).toContain('2032-07-01')
