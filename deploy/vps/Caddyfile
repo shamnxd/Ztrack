@@ -22,7 +22,7 @@
   # ---------------------------------------------------------------------------
   # Reverse-proxy Supabase REST, Auth, Storage, and Edge Functions -> Kong
   # ---------------------------------------------------------------------------
-  @supabase_api path /rest/* /auth/* /storage/* /functions/* /graphql/*
+  @supabase_api path /rest/v1/* /auth/v1/* /storage/v1/* /functions/v1/* /graphql/v1*
   handle @supabase_api {
     reverse_proxy 127.0.0.1:8000
   }
