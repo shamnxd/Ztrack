@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, Sparkles } from 'lucide-react'
+import { Check, Plus, Sparkles, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { ErrorState } from '@/components/feedback/ErrorState'
@@ -292,7 +292,13 @@ function PlanRow({ plan, onChanged }: { plan: PlatformPlanRow; onChanged: () => 
   )
 }
 
-function CreatePlan({ onCreated }: { onCreated: () => Promise<void> }) {
+function CreatePlan({
+  onCreated,
+  onCancel,
+}: {
+  onCreated: () => Promise<void>
+  onCancel: () => void
+}) {
   const toast = useToast()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -391,6 +397,12 @@ function CreatePlan({ onCreated }: { onCreated: () => Promise<void> }) {
       <CardHeader
         title="New plan"
         description="Configure recurring monthly or yearly billing, free trial days, fleet/team limits, and the features shown on your Pricing page. Price and interval stay fixed once created; names, trials, limits, and features remain editable."
+        actions={
+          <Button size="sm" variant="ghost" onClick={onCancel} disabled={creating}>
+            <X className="me-1 size-3.5" aria-hidden="true" />
+            Close
+          </Button>
+        }
       />
       <CardBody className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -511,9 +523,14 @@ function CreatePlan({ onCreated }: { onCreated: () => Promise<void> }) {
         </label>
 
         {error ? <p className="text-critical-700 text-[0.8125rem]">{error}</p> : null}
-        <Button variant="primary" isLoading={creating} onClick={() => void create()}>
-          {createPair ? 'Create monthly & annual plans' : 'Create plan'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" isLoading={creating} onClick={() => void create()}>
+            {createPair ? 'Create monthly & annual plans' : 'Create plan'}
+          </Button>
+          <Button variant="ghost" disabled={creating} onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
       </CardBody>
     </Card>
   )
@@ -523,6 +540,7 @@ function CreatePlan({ onCreated }: { onCreated: () => Promise<void> }) {
 export function AdminPlansPage() {
   const client = useQueryClient()
   const plans = usePlatformPlans()
+  const [showCreate, setShowCreate] = useState(false)
   const refresh = () => client.invalidateQueries({ queryKey: ['platform'] })
 
   return (
@@ -531,7 +549,25 @@ export function AdminPlansPage() {
         eyebrow="Admin"
         title="Plans"
         description="Visible plans appear live on your public pricing section and every agency’s Billing page. Paid plans renew automatically via Razorpay Subscriptions."
+        actions={
+          !showCreate ? (
+            <Button variant="primary" onClick={() => setShowCreate(true)}>
+              <Plus className="me-1.5 size-4" aria-hidden="true" />
+              New plan
+            </Button>
+          ) : null
+        }
       />
+
+      {showCreate ? (
+        <CreatePlan
+          onCreated={async () => {
+            await refresh()
+            setShowCreate(false)
+          }}
+          onCancel={() => setShowCreate(false)}
+        />
+      ) : null}
 
       <Card>
         <CardHeader title="All plans" />
@@ -553,8 +589,6 @@ export function AdminPlansPage() {
           </ul>
         )}
       </Card>
-
-      <CreatePlan onCreated={refresh} />
     </div>
   )
 }
