@@ -86,6 +86,7 @@ interface Context {
   razorpay: RazorpayClient | null
   user: { id: string; email: string | null; name: string | null }
   supabaseUrl: string
+  publicBaseUrl: string
 }
 
 interface PlanRow {
@@ -161,6 +162,22 @@ interface SubscriptionRow {
   pending_razorpay_subscription_id: string | null
 }
 
+function resolvePublicBaseUrl(supabaseUrl: string): string {
+  const candidates = [
+    Deno.env.get('PUBLIC_SUPABASE_URL'),
+    Deno.env.get('APP_ORIGIN'),
+    Deno.env.get('TEAM_APP_URL'),
+    supabaseUrl,
+  ]
+  for (const raw of candidates) {
+    const value = (raw ?? '').trim().replace(/\/+$/, '')
+    if (value.startsWith('https://') || value.startsWith('http://')) {
+      return value
+    }
+  }
+  return supabaseUrl.replace(/\/+$/, '')
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders({ 'Referrer-Policy': 'no-referrer' }) })
@@ -216,6 +233,7 @@ Deno.serve(async (request) => {
           : null,
     },
     supabaseUrl,
+    publicBaseUrl: resolvePublicBaseUrl(supabaseUrl),
   }
 
   const action = typeof body.action === 'string' ? body.action : ''
@@ -567,7 +585,7 @@ async function adminChange(context: Context, body: Record<string, unknown>): Pro
   return json({ ok: true })
 }
 
-function formatStatusResponse(runtime: RazorpayRuntime, supabaseUrl: string) {
+function formatStatusResponse(runtime: RazorpayRuntime, publicBaseUrl: string) {
   return {
     ok: true,
     configured: runtime.config !== null,
@@ -575,7 +593,7 @@ function formatStatusResponse(runtime: RazorpayRuntime, supabaseUrl: string) {
     source: runtime.source,
     keyIdMasked: runtime.keyIdMasked,
     webhookSecretSet: runtime.webhookSecret.length > 0,
-    webhookUrl: `${supabaseUrl}/functions/v1/razorpay-webhook`,
+    webhookUrl: `${publicBaseUrl}/functions/v1/razorpay-webhook`,
     connectedAt: runtime.connectedAt,
   }
 }
@@ -592,7 +610,7 @@ async function adminStatus(context: Context): Promise<Response> {
         keyIdMasked: context.keyIdMasked,
         connectedAt: context.connectedAt,
       },
-      context.supabaseUrl,
+      context.publicBaseUrl,
     ),
   )
 }
@@ -659,7 +677,7 @@ async function adminConnectRazorpay(
         keyIdMasked: maskRazorpayKeyId(keyId),
         connectedAt: nowIso,
       },
-      context.supabaseUrl,
+      context.publicBaseUrl,
     ),
   )
 }
@@ -701,7 +719,7 @@ async function adminDisconnectRazorpay(context: Context): Promise<Response> {
         keyIdMasked: null,
         connectedAt: null,
       },
-      context.supabaseUrl,
+      context.publicBaseUrl,
     ),
   )
 }
