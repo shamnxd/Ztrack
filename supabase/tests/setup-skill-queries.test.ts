@@ -64,7 +64,7 @@ describe('ztrack-setup skill queries', () => {
     expect(Number(rls?.rls_off)).toBe(0)
 
     const buckets = await db.sql<{ id: string; public: boolean }>(query('storage.buckets'))
-    expect(buckets).toHaveLength(7)
+    expect(buckets).toHaveLength(8)
     expect(buckets.every((bucket) => bucket.public === false)).toBe(true)
 
     const triggers = await db.sql<{ tgname: string }>(query('pg_trigger'))

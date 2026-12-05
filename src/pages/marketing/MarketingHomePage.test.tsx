@@ -170,7 +170,15 @@ describe('MarketingHomePage', () => {
 })
 
 describe('PricingPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('lists INR plans, switches billing interval, and toggles plan FAQs', async () => {
+    vi.spyOn(supabaseClientModule, 'getSupabaseClient').mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
+    } as unknown as ReturnType<typeof supabaseClientModule.getSupabaseClient>)
+
     const user = userEvent.setup()
     render(
       <AuthContext.Provider value={authValue('unauthenticated')}>

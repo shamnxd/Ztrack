@@ -427,11 +427,11 @@ describe('the seam between the Edge Function and membership', () => {
      *
      * Team is what made it reachable, so the regression lives here.
      */
-    const roleIn = source.slice(source.indexOf('async function roleIn('))
-    const body = roleIn.slice(0, roleIn.indexOf('\n}'))
+    const membershipIn = source.slice(source.indexOf('async function membershipIn('))
+    const body = membershipIn.slice(0, membershipIn.indexOf('\n}'))
 
     expect(body).toContain(".eq('organization_id'")
-    expect(body, 'roleIn does not filter by the calling user').toContain(".eq('user_id'")
+    expect(body, 'membershipIn does not filter by the calling user').toContain(".eq('user_id'")
     expect(body).toContain(".eq('status', 'active')")
   })
 
