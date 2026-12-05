@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 import { Badge } from '@/components/ui'
 import { normalizeFeaturesList, normalizePlanLimits } from '@/features/platform/api'
+import { rememberPreferredPlan } from '@/features/subscription/preferred-plan'
 import { formatMoney } from '@/lib/money/money'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils/cn'
@@ -354,6 +355,11 @@ export function DynamicPricingSection({
                     variant={plan.is_highlighted ? 'primary' : 'secondary'}
                     className="w-full rounded-full font-semibold"
                     trailingIcon={<ArrowUpRight className="size-4" aria-hidden="true" />}
+                    onClick={() => {
+                      if (!plan.id.startsWith('fallback-')) {
+                        rememberPreferredPlan(plan.id)
+                      }
+                    }}
                   />
                 </div>
               </div>

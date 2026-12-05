@@ -75,7 +75,6 @@ export function AdminDemoRequestsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Admin"
         title="Demo requests"
         description="Client details submitted from the homepage Book a demo modal, newest first."
       />

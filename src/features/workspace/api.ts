@@ -1,7 +1,8 @@
+import { normalizePlanLimits } from '@/features/platform/api'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { AppError, toAppError } from '@/lib/supabase/errors'
 import { detectImageType } from '@/lib/supabase/storage'
-import type { Organization, OrganizationSettings, TablesUpdate } from '@/types/database'
+import type { Organization, OrganizationSettings, PlanLimits, TablesUpdate } from '@/types/database'
 
 import type { WorkspaceMembership } from './workspace-context'
 
@@ -16,14 +17,30 @@ import type { WorkspaceMembership } from './workspace-context'
 export async function fetchWorkspaces(userId: string): Promise<WorkspaceMembership[]> {
   const supabase = getSupabaseClient()
 
-  const [organizationsResult, membershipsResult] = await Promise.all([
-    supabase.from('organizations').select('*'),
-    supabase.from('organization_members').select('*').eq('user_id', userId).eq('status', 'active'),
-  ])
+  const [organizationsResult, membershipsResult, planSelectedResult, planLimitsResult] =
+    await Promise.all([
+      supabase.from('organizations').select('*'),
+      supabase
+        .from('organization_members')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('status', 'active'),
+      supabase.rpc('my_plan_selected_organizations'),
+      supabase.rpc('my_agency_plan_limits'),
+    ])
 
   if (organizationsResult.error) throw toAppError(organizationsResult.error)
   if (membershipsResult.error) throw toAppError(membershipsResult.error)
+  if (planSelectedResult.error) throw toAppError(planSelectedResult.error)
+  if (planLimitsResult.error) throw toAppError(planLimitsResult.error)
 
+  const planSelectedOrgIds = new Set(planSelectedResult.data ?? [])
+  const planLimitsByOrgId = new Map<string, PlanLimits>(
+    (planLimitsResult.data ?? []).map((row) => [
+      row.organization_id,
+      normalizePlanLimits(row.limits),
+    ]),
+  )
   const organizationsById = new Map<string, Organization>(
     (organizationsResult.data ?? []).map((organization) => [organization.id, organization]),
   )
@@ -33,7 +50,16 @@ export async function fetchWorkspaces(userId: string): Promise<WorkspaceMembersh
       const organization = organizationsById.get(membership.organization_id)
       // A membership without a readable organization means the row was removed
       // between the two queries. Drop it rather than rendering a broken entry.
-      return organization ? [{ organization, membership }] : []
+      return organization
+        ? [
+            {
+              organization,
+              membership,
+              planSelected: planSelectedOrgIds.has(organization.id),
+              planLimits: planLimitsByOrgId.get(organization.id) ?? {},
+            },
+          ]
+        : []
     })
     .sort((a, b) => a.organization.name.localeCompare(b.organization.name))
 }

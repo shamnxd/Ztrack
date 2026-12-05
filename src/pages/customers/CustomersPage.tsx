@@ -141,7 +141,6 @@ export function CustomersPage() {
     <div className="space-y-6">
       <PageHeader
         title="Customers"
-        eyebrow="Operations"
         description={
           total > 0
             ? `${total} ${total === 1 ? 'customer' : 'customers'} on file for ${organization.name}.`

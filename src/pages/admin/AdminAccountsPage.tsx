@@ -116,7 +116,6 @@ export function AdminAccountsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Admin"
         title="Admins"
         description="Accounts that can sign in to this area. An agency account cannot be added here."
       />

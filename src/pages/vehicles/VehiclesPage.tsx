@@ -191,7 +191,6 @@ export function VehiclesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Vehicles"
-        eyebrow="Fleet"
         description={`Every vehicle ${organization.name} operates, and what each one is doing right now.`}
         actions={addAction}
       />

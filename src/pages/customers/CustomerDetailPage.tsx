@@ -489,7 +489,6 @@ function PageHeaderRow({
         </span>
 
         <div className="min-w-0 space-y-1.5">
-          <p className="eyebrow">Customer</p>
           <h1 className="text-xl leading-7 font-semibold tracking-tight">{name}</h1>
           <p className="text-ink-muted text-[0.8125rem]">
             {[customer.phone, customer.email].filter(Boolean).join(' · ') || 'No contact details'}

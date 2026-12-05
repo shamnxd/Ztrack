@@ -41,7 +41,6 @@ export function AdminDashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Admin"
         title="Dashboard"
         description="Agencies, subscriptions and payments across Ztrack."
       />

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { AuthContext, type AuthContextValue } from '@/features/auth/auth-context'
 import * as platformApi from '@/features/platform/api'
+import * as supportApi from '@/features/support/api'
 import { setThemePreference } from '@/lib/theme/theme'
 import { MarketingHomePage } from '@/pages/marketing/MarketingHomePage'
 
@@ -101,6 +102,28 @@ describe('AdminNotificationBell', () => {
       },
     ])
 
+    vi.spyOn(supportApi, 'fetchPlatformSupportTickets').mockResolvedValue([
+      {
+        id: 'ticket-1',
+        ticket_number: 'SUP-00001',
+        organization_id: 'org-1',
+        organization_name: 'Deccan Mobility',
+        subject: 'Need help with invoice',
+        category: 'billing',
+        priority: 'normal',
+        status: 'open',
+        created_by: 'user-1',
+        creator_name: 'Amara',
+        creator_email: 'amara@deccan.test',
+        comment_count: 1,
+        last_reply_at: '2026-12-01T18:45:00.000Z',
+        last_reply_by_role: 'agency',
+        has_unread: true,
+        resolved_at: null,
+        created_at: '2026-12-01T18:45:00.000Z',
+      },
+    ])
+
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -115,16 +138,17 @@ describe('AdminNotificationBell', () => {
       </QueryClientProvider>,
     )
 
-    const trigger = await screen.findByRole('button', { name: /Admin notifications, 2 unread/i })
+    const trigger = await screen.findByRole('button', { name: /Admin notifications, 3 unread/i })
     await user.click(trigger)
 
     expect(await screen.findByText('Rohan Mehta')).toBeInTheDocument()
     expect(screen.getByText('Mehta Fleet Rentals · 11-30 vehicles')).toBeInTheDocument()
-    expect(screen.getByText('Deccan Mobility')).toBeInTheDocument()
+    expect(screen.getAllByText('Deccan Mobility').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('Need help with invoice')).toBeInTheDocument()
     expect(screen.getByText('Failed')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Clear payments/i }))
-    expect(screen.queryByText('Deccan Mobility')).not.toBeInTheDocument()
+    expect(screen.queryByText('Failed')).not.toBeInTheDocument()
     expect(screen.getByText('Rohan Mehta')).toBeInTheDocument()
   })
 })

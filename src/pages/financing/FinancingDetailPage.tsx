@@ -156,7 +156,6 @@ export function FinancingDetailPage() {
 
       <PageHeader
         title={`${agreement.vehicle_make} ${agreement.vehicle_model}`}
-        eyebrow="Financing"
         description={
           <span className="flex flex-wrap items-center gap-x-2">
             <Link

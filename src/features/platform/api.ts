@@ -1,3 +1,4 @@
+import { PLAN_FEATURES } from '@/features/subscription/features'
 import { asNumber } from '@/features/subscription/domain'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
@@ -138,9 +139,11 @@ export function normalizePlanLimits(raw: unknown): PlanLimits {
   if (typeof record.max_team_members === 'number' && Number.isFinite(record.max_team_members)) {
     limits.max_team_members = record.max_team_members
   }
-  if (typeof record.gps_tracking === 'boolean') limits.gps_tracking = record.gps_tracking
-  if (typeof record.financing === 'boolean') limits.financing = record.financing
-  if (typeof record.reports === 'boolean') limits.reports = record.reports
+  for (const feature of PLAN_FEATURES) {
+    if (typeof record[feature.key] === 'boolean') {
+      limits[feature.key] = record[feature.key] as boolean
+    }
+  }
   return limits
 }
 

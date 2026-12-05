@@ -218,12 +218,17 @@ export function TeamMembersTable({
                     <span className="block truncate">{member.email ?? '—'}</span>
                   </td>
                   <td className="px-4 py-2.5">
-                    <Badge tone={ROLE_TONE[member.role]}>
-                      {member.role === 'owner' ? (
-                        <ShieldCheck className="size-3" aria-hidden="true" />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge tone={ROLE_TONE[member.role]}>
+                        {member.role === 'owner' ? (
+                          <ShieldCheck className="size-3" aria-hidden="true" />
+                        ) : null}
+                        {ROLE_LABELS[member.role]}
+                      </Badge>
+                      {Object.keys(member.permission_overrides ?? {}).length > 0 ? (
+                        <Badge tone="brand">Custom RBAC</Badge>
                       ) : null}
-                      {ROLE_LABELS[member.role]}
-                    </Badge>
+                    </div>
                   </td>
                   <td className="text-ink-muted px-4 py-2.5 whitespace-nowrap">
                     {formatDate(new Date(member.joined_at), { locale, timeZone })}
@@ -260,6 +265,9 @@ export function TeamMembersTable({
                     <span className="text-ink-subtle text-[0.75rem]">(you)</span>
                   ) : null}
                   <Badge tone={ROLE_TONE[member.role]}>{ROLE_LABELS[member.role]}</Badge>
+                  {Object.keys(member.permission_overrides ?? {}).length > 0 ? (
+                    <Badge tone="brand">Custom RBAC</Badge>
+                  ) : null}
                 </div>
                 <p className="text-ink-muted mt-0.5 truncate text-[0.75rem]">
                   {member.email ?? '—'}

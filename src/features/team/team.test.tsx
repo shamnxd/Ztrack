@@ -31,6 +31,7 @@ const member = (over: Partial<TeamMemberRow> = {}): TeamMemberRow => ({
   joined_at: '2026-03-01T09:00:00Z',
   job_title: null,
   is_self: false,
+  permission_overrides: {},
   ...over,
 })
 
@@ -50,6 +51,7 @@ const invitation = (over: Partial<TeamInvitationRow> = {}): TeamInvitationRow =>
   accepted_at: null,
   resend_available_at: null,
   total_count: 1,
+  permission_overrides: {},
   ...over,
 })
 
@@ -394,6 +396,58 @@ describe('the invite dialog', () => {
       'No email provider is configured for this project.',
     )
   })
+
+  it('shows the action-level RBAC permission breakdown and updates it when role changes', async () => {
+    const user = userEvent.setup()
+    render(<InviteDialog {...props} assignableRoles={['admin', 'manager', 'staff']} />)
+
+    expect(screen.getByText('RBAC permissions · Staff')).toBeInTheDocument()
+    const staffTable = screen.getByRole('table', { name: 'Staff role permissions' })
+    const reportsRow = within(staffTable).getByText('Reports').closest('tr')!
+    expect(within(reportsRow).getByText('View not allowed')).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText(/Role/), 'manager')
+
+    expect(await screen.findByText('RBAC permissions · Manager')).toBeInTheDocument()
+    const managerTable = screen.getByRole('table', { name: 'Manager role permissions' })
+    const managerReportsRow = within(managerTable).getByText('Reports').closest('tr')!
+    expect(within(managerReportsRow).getByText('View allowed')).toBeInTheDocument()
+  })
+
+  it('allows customizing permissions per module when inviting a member', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn().mockResolvedValue({
+      outcome: 'created',
+      invitationId: 'i-10',
+      delivery: 'not_configured',
+      deliveryDetail: null,
+      manualLink: null,
+    })
+    render(
+      <InviteDialog
+        {...props}
+        actorRole="admin"
+        onSubmit={onSubmit}
+        assignableRoles={['admin', 'manager', 'staff']}
+      />,
+    )
+
+    const reportsToggle = screen.getByRole('checkbox', { name: 'Reports View' })
+    expect(reportsToggle).toHaveAttribute('aria-checked', 'false')
+
+    await user.click(reportsToggle)
+    expect(reportsToggle).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('Custom')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/Email address/), 'custom@agency.test')
+    await user.click(screen.getByRole('button', { name: 'Send invitation' }))
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      email: 'custom@agency.test',
+      role: 'staff',
+      permissionOverrides: { 'reports.view': true },
+    })
+  })
 })
 
 // -----------------------------------------------------------------------------
@@ -433,6 +487,30 @@ describe('changing a role', () => {
 
     const options = within(screen.getByLabelText(/Role/)).getAllByRole('option')
     expect(options.map((node) => node.textContent)).toEqual(['Administrator', 'Manager', 'Staff'])
+  })
+
+  it('lets admins edit permissions for an existing member without changing their base role', async () => {
+    const user = userEvent.setup()
+    const onConfirm = vi.fn().mockResolvedValue(undefined)
+    render(
+      <ChangeRoleDialog
+        member={member({ role: 'staff', display_name: 'Sara Bennani' })}
+        actorRole="admin"
+        isPending={false}
+        onCancel={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Change role' })).toBeDisabled()
+
+    await user.click(screen.getByRole('checkbox', { name: 'Reports View' }))
+
+    const saveBtn = screen.getByRole('button', { name: 'Save permissions' })
+    expect(saveBtn).toBeEnabled()
+    await user.click(saveBtn)
+
+    expect(onConfirm).toHaveBeenCalledWith('staff', { 'reports.view': true })
   })
 })
 

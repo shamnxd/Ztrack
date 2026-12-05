@@ -92,7 +92,6 @@ export function ExpenseNewPage() {
     <div className="space-y-6">
       <PageHeader
         title="Record a cost"
-        eyebrow="Finance"
         description="What the agency spent, and what it belongs to."
         actions={
           <ButtonLink variant="ghost" leadingIcon={<X />} to={paths.expenses}>

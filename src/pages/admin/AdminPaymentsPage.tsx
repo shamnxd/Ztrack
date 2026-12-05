@@ -35,7 +35,6 @@ export function AdminPaymentsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Admin"
         title="Payments"
         description="Subscription charges Razorpay reported, newest first."
       />

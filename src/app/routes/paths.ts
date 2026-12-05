@@ -17,17 +17,25 @@ export const paths = {
   customerNew: '/customers/new',
   /** Detail route; build with `customerDetailPath(id)`. */
   customerDetail: '/customers/:customerId',
+  drivers: '/drivers',
+  tollsFines: '/tolls-fines',
 
   vehicles: '/vehicles',
   vehicleNew: '/vehicles/new',
   /** Detail route; build with `vehicleDetail(id)`. */
   vehicleDetail: '/vehicles/:vehicleId',
+  maintenance: '/maintenance',
+  compliance: '/compliance',
   gpsTracking: '/gps-tracking',
 
   expenses: '/expenses',
   expenseNew: '/expenses/new',
   /** Detail route; build with `expenseDetailPath(id)`. */
   expenseDetail: '/expenses/:expenseId',
+  receivables: '/receivables',
+  payables: '/payables',
+  invoices: '/invoices',
+  deposits: '/deposits',
   financing: '/financing',
   financingNew: '/financing/new',
   /** Detail route; build with `financingDetailPath(id)`. */
@@ -37,6 +45,7 @@ export const paths = {
   notifications: '/notifications',
   team: '/team',
   billing: '/billing',
+  support: '/support',
   settings: '/settings',
   adminLogin: '/admin-login',
   /** Platform operator. Outside the agency shell. */
@@ -48,6 +57,7 @@ export const paths = {
   adminPayments: '/admin/payments',
   adminIntegrations: '/admin/integrations',
   adminDemos: '/admin/demos',
+  adminSupport: '/admin/support',
   adminAccounts: '/admin/accounts',
   adminSettings: '/admin/settings',
 
@@ -60,6 +70,7 @@ export const paths = {
   /** Carries its token in the URL fragment, never the query string. */
   acceptInvite: '/accept-invite',
   createAgency: '/welcome',
+  selectPlan: '/select-plan',
 } as const
 
 export type AppPath = (typeof paths)[keyof typeof paths]

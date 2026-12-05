@@ -190,7 +190,6 @@ export function RentalsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Rentals"
-        eyebrow="Operations"
         description={`Every contract ${organization.name} is running, and what each one needs next.`}
         actions={
           canCreate ? (

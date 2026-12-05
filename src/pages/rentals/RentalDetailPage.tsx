@@ -227,7 +227,6 @@ export function RentalDetailPage() {
 
       <PageHeader
         title={rental.reference}
-        eyebrow="Rental contract"
         description={RENTAL_STATUS_DESCRIPTIONS[rental.status]}
         actions={
           <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { Bell, CalendarCheck, CheckCheck, CreditCard, X } from 'lucide-react'
+import { Bell, CalendarCheck, CheckCheck, CreditCard, LifeBuoy, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -28,8 +28,10 @@ export function AdminNotificationBell({ className }: AdminNotificationBellProps)
   const {
     demoRequests,
     payments,
+    supportTickets,
     demoCount,
     paymentCount,
+    supportCount,
     totalCount,
     isLoading,
     isError,
@@ -81,7 +83,7 @@ export function AdminNotificationBell({ className }: AdminNotificationBellProps)
                 Notifications
               </Dialog.Title>
               <Dialog.Description className="text-ink-subtle truncate text-[0.75rem]">
-                Demo requests &amp; agency payments
+                Support tickets, demo requests &amp; payments
               </Dialog.Description>
             </div>
 
@@ -120,11 +122,62 @@ export function AdminNotificationBell({ className }: AdminNotificationBellProps)
                 <EmptyState
                   size="sm"
                   title="All caught up"
-                  description="New demo requests and agency payments requiring attention appear here."
+                  description="New support tickets, demo requests, and agency payments requiring attention appear here."
                 />
               </div>
             ) : (
               <div className="divide-line divide-y">
+                {supportCount > 0 ? (
+                  <section aria-label="Support tickets">
+                    <div className="bg-surface-muted/70 border-line flex items-center justify-between border-b px-4 py-2">
+                      <span className="eyebrow">Support tickets ({supportCount})</span>
+                      <Link
+                        to={paths.adminSupport}
+                        onClick={() => setIsOpen(false)}
+                        className="text-brand-700 text-[0.75rem] font-medium hover:underline"
+                      >
+                        Open inbox
+                      </Link>
+                    </div>
+                    <ul className="divide-line divide-y">
+                      {supportTickets.map((ticket) => (
+                        <li key={ticket.id}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsOpen(false)
+                              void navigate(paths.adminSupport)
+                            }}
+                            className="hover:bg-surface-muted/60 flex w-full items-start gap-3 px-4 py-3 text-start transition-colors"
+                          >
+                            <span className="bg-critical-50 text-critical-700 mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md">
+                              <LifeBuoy className="size-3.5" aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-ink truncate text-[0.8125rem] font-medium">
+                                  {ticket.organization_name}
+                                </p>
+                                <Badge tone="critical">{ticket.ticket_number}</Badge>
+                              </div>
+                              <p className="text-ink-muted truncate text-[0.75rem]">
+                                {ticket.subject}
+                              </p>
+                              <p className="text-ink-subtle mt-0.5 truncate text-[0.6875rem]">
+                                {ticket.creator_name} ·{' '}
+                                {formatDateTime(new Date(ticket.last_reply_at), {
+                                  locale: 'en',
+                                  timeZone: 'UTC',
+                                })}
+                              </p>
+                            </div>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+
                 {demoCount > 0 ? (
                   <section aria-label="Demo requests">
                     <div className="bg-surface-muted/70 border-line flex items-center justify-between border-b px-4 py-2">
@@ -236,6 +289,16 @@ export function AdminNotificationBell({ className }: AdminNotificationBellProps)
           </div>
 
           <div className="border-line bg-surface-muted flex shrink-0 items-center justify-around border-t px-4 py-2.5 text-[0.8125rem] font-medium">
+            <Link
+              to={paths.adminSupport}
+              onClick={() => setIsOpen(false)}
+              className="text-brand-700 hover:underline"
+            >
+              Support
+            </Link>
+            <span className="text-line-strong" aria-hidden="true">
+              ·
+            </span>
             <Link
               to={paths.adminDemos}
               onClick={() => setIsOpen(false)}

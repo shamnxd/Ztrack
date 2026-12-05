@@ -42,7 +42,7 @@ export function DialogContent({
 }: DialogContentProps) {
   return (
     <Primitive.Portal>
-      <Primitive.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" />
+      <Primitive.Overlay className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]" />
       <Primitive.Content
         className={cn(
           'bg-surface border-line fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)]',

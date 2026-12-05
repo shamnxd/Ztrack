@@ -207,7 +207,6 @@ export function ExpensesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Expenses"
-        eyebrow="Finance"
         description={`What ${organization.name} spends, and what each cost belongs to.`}
         actions={
           <div className="flex flex-wrap items-center gap-2">

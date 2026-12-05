@@ -139,6 +139,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       organization: active?.organization ?? null,
       membership: active?.membership ?? null,
       role: active?.membership.role ?? null,
+      planSelected: active ? Boolean(active.planSelected) : false,
+      planLimits: active?.planLimits ?? {},
       error: error instanceof Error ? error : error ? new Error(String(error)) : null,
       switchOrganization,
       refresh,

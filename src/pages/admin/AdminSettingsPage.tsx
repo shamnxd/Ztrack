@@ -178,11 +178,7 @@ export function AdminSettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow="Admin"
-        title="Settings"
-        description="Your company details and payments."
-      />
+      <PageHeader title="Settings" description="Your company details and payments." />
 
       <Card>
         <CardHeader title="Company" />

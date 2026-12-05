@@ -11,6 +11,8 @@ import type { OrgRole } from '@/types/database'
 import { INVITABLE_ROLES, ROLE_INVITE_HINT } from '../domain'
 import type { IssueInvitationResult } from '../api'
 
+import { RolePermissionsMatrix } from './RolePermissionsMatrix'
+
 /**
  * The invite dialog.
  *
@@ -35,9 +37,12 @@ type InviteInput = z.infer<typeof inviteSchema>
 export interface InviteDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  actorRole?: OrgRole | null
   assignableRoles: readonly Exclude<OrgRole, 'owner'>[]
   isPending: boolean
-  onSubmit: (input: InviteInput) => Promise<IssueInvitationResult>
+  onSubmit: (
+    input: InviteInput & { permissionOverrides: Record<string, boolean> },
+  ) => Promise<IssueInvitationResult>
   /**
    * Called when an invitation was created but nothing could carry it.
    *
@@ -57,12 +62,14 @@ export interface InviteDialogProps {
 export function InviteDialog({
   open,
   onOpenChange,
+  actorRole,
   assignableRoles,
   isPending,
   onSubmit,
   onManualLink,
 }: InviteDialogProps) {
   const [formError, setFormError] = useState<string | null>(null)
+  const [permissionOverrides, setPermissionOverrides] = useState<Record<string, boolean>>({})
 
   const roles = assignableRoles.length > 0 ? assignableRoles : INVITABLE_ROLES
 
@@ -80,6 +87,7 @@ export function InviteDialog({
   const handleOpenChange = (next: boolean) => {
     if (!next) {
       setFormError(null)
+      setPermissionOverrides({})
       reset()
     }
     onOpenChange(next)
@@ -90,7 +98,7 @@ export function InviteDialog({
   const submit = handleSubmit(async (values) => {
     setFormError(null)
     try {
-      const outcome = await onSubmit(values)
+      const outcome = await onSubmit({ ...values, permissionOverrides })
       if (outcome.outcome === 'already_member') {
         setFormError('That person is already a member of this agency.')
         return
@@ -115,7 +123,7 @@ export function InviteDialog({
       <DialogContent
         title="Invite someone"
         description="They join this agency only — nothing else in their account changes."
-        size="md"
+        size="lg"
         footer={
           <>
             <Button variant="ghost" onClick={() => handleOpenChange(false)} disabled={isPending}>
@@ -154,9 +162,19 @@ export function InviteDialog({
           <Field label="Role" error={errors.role?.message} hint={ROLE_INVITE_HINT[role]} required>
             <Select
               options={roles.map((value) => ({ value, label: ROLE_LABELS[value] }))}
-              {...register('role')}
+              {...register('role', {
+                onChange: () => setPermissionOverrides({}),
+              })}
             />
           </Field>
+
+          <RolePermissionsMatrix
+            role={role}
+            overrides={permissionOverrides}
+            editable
+            actorRole={actorRole}
+            onChange={setPermissionOverrides}
+          />
 
           <p className="text-ink-subtle text-[0.75rem] leading-4">
             Ownership is not something an invitation can grant. It moves through Transfer ownership,

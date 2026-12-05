@@ -1,14 +1,20 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { paths } from '@/app/routes/paths'
+import { ToastProvider } from '@/components/ui'
 import { AuthContext, type AuthContextValue } from '@/features/auth/auth-context'
+import * as subscriptionApi from '@/features/subscription/api'
 import {
   WorkspaceContext,
   type WorkspaceContextValue,
 } from '@/features/workspace/workspace-context'
 import { CreateAgencyPage } from '@/pages/onboarding/CreateAgencyPage'
+import { SelectPlanPage } from '@/pages/onboarding/SelectPlanPage'
+import type { Organization } from '@/types/database'
 
 import { SignInPage } from './SignInPage'
 import { SignUpPage } from './SignUpPage'
@@ -108,5 +114,99 @@ describe('Auth & onboarding pages', () => {
 
     await user.selectOptions(countrySelect, 'AE')
     expect(currencySelect.value).toBe('AED')
+  })
+
+  it('requires selecting a plan on SelectPlanPage before completing sign-up', async () => {
+    const user = userEvent.setup()
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    const org = {
+      id: 'org-1',
+      name: 'Deccan Fleet Rentals',
+      country_code: 'IN',
+      default_currency: 'INR',
+      time_zone: 'Asia/Kolkata',
+      locale: 'en-IN',
+      created_at: '2026-12-04T00:00:00Z',
+      updated_at: '2026-12-04T00:00:00Z',
+    } as Organization
+
+    vi.spyOn(subscriptionApi, 'fetchAvailablePlans').mockResolvedValue([
+      {
+        id: 'plan-free',
+        name: 'Starter',
+        description: 'For getting started.',
+        amount_minor: 0,
+        currency: 'INR',
+        billing_interval: 'month',
+        trial_days: 0,
+        badge_text: null,
+        is_highlighted: false,
+        features: ['Up to 5 vehicles'],
+        limits: { max_vehicles: 5 },
+        is_default: true,
+        is_current: true,
+      },
+      {
+        id: 'plan-growth',
+        name: 'Growth',
+        description: 'For active fleets.',
+        amount_minor: 249900,
+        currency: 'INR',
+        billing_interval: 'month',
+        trial_days: 14,
+        badge_text: 'Most popular',
+        is_highlighted: true,
+        features: ['Up to 30 vehicles'],
+        limits: { max_vehicles: 30 },
+        is_default: false,
+        is_current: false,
+      },
+    ])
+
+    const selectFreeSpy = vi.spyOn(subscriptionApi, 'selectFreePlan').mockResolvedValue(undefined)
+    const refreshSpy = vi.fn().mockResolvedValue(undefined)
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <AuthContext.Provider value={{ ...authValue, status: 'authenticated' }}>
+            <WorkspaceContext.Provider
+              value={{
+                ...workspaceValue,
+                status: 'ready',
+                organization: org,
+                role: 'owner',
+                planSelected: false,
+                refresh: refreshSpy,
+              }}
+            >
+              <MemoryRouter initialEntries={[paths.selectPlan]}>
+                <Routes>
+                  <Route path={paths.selectPlan} element={<SelectPlanPage />} />
+                  <Route path={paths.overview} element={<p>Workspace overview</p>} />
+                </Routes>
+              </MemoryRouter>
+            </WorkspaceContext.Provider>
+          </AuthContext.Provider>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+
+    const submitButton = await screen.findByRole('button', { name: /Select a plan to continue/i })
+    expect(submitButton).toBeDisabled()
+
+    await user.click(await screen.findByRole('radio', { name: /Starter/i }))
+
+    const confirmButton = screen.getByRole('button', { name: /Complete sign-up with Starter/i })
+    expect(confirmButton).toBeEnabled()
+
+    await user.click(confirmButton)
+
+    expect(selectFreeSpy).toHaveBeenCalledWith('org-1', 'plan-free')
+    expect(refreshSpy).toHaveBeenCalled()
+    expect(await screen.findByText('Workspace overview')).toBeInTheDocument()
   })
 })

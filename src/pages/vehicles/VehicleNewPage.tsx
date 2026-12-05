@@ -43,7 +43,6 @@ export function VehicleNewPage() {
 
       <PageHeader
         title="Add a vehicle"
-        eyebrow="Fleet"
         description="Only the make, model, plate, rate and odometer are needed to start. Everything else can follow."
       />
 

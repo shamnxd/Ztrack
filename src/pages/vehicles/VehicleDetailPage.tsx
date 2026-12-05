@@ -197,7 +197,6 @@ export function VehicleDetailPage() {
       ) : null}
 
       <PageHeader
-        eyebrow="Fleet"
         title={`${vehicle.make} ${vehicle.model}`}
         description={
           <span className="flex flex-wrap items-center gap-2">

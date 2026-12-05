@@ -41,7 +41,6 @@ export function CustomerNewPage() {
 
       <PageHeader
         title="Add a customer"
-        eyebrow="Operations"
         description="A name is all that is needed to start. Identification and licence details are recorded on the profile, where a scan can be attached at the same time."
       />
 

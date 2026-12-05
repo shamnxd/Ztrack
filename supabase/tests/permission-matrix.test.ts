@@ -35,6 +35,16 @@ const PERMISSION_TARGETS: Partial<
   'vehicleDocuments.update': { table: 'vehicle_documents', command: 'update' },
   'vehicleDocuments.delete': { table: 'vehicle_documents', command: 'delete' },
 
+  'drivers.view': { table: 'drivers', command: 'select' },
+  'drivers.create': { table: 'drivers', command: 'insert' },
+  'drivers.update': { table: 'drivers', command: 'update' },
+  'drivers.delete': { table: 'drivers', command: 'delete' },
+
+  'maintenance.view': { table: 'maintenance_records', command: 'select' },
+  'maintenance.create': { table: 'maintenance_records', command: 'insert' },
+  'maintenance.update': { table: 'maintenance_records', command: 'update' },
+  'maintenance.delete': { table: 'maintenance_records', command: 'delete' },
+
   'customers.view': { table: 'customers', command: 'select' },
   'customers.create': { table: 'customers', command: 'insert' },
   'customers.update': { table: 'customers', command: 'update' },
@@ -50,6 +60,11 @@ const PERMISSION_TARGETS: Partial<
   'rentals.update': { table: 'rentals', command: 'update' },
   'rentals.delete': { table: 'rentals', command: 'delete' },
 
+  'tolls.view': { table: 'tolls_and_fines', command: 'select' },
+  'tolls.create': { table: 'tolls_and_fines', command: 'insert' },
+  'tolls.update': { table: 'tolls_and_fines', command: 'update' },
+  'tolls.delete': { table: 'tolls_and_fines', command: 'delete' },
+
   'payments.view': { table: 'payments', command: 'select' },
   'payments.create': { table: 'payments', command: 'insert' },
   'payments.update': { table: 'payments', command: 'update' },
@@ -63,6 +78,16 @@ const PERMISSION_TARGETS: Partial<
   // Creating a supplier while recording a repair; changing the category list.
   'expenseVendors.manage': { table: 'expense_vendors', command: 'insert' },
   'expenseCategories.manage': { table: 'expense_categories', command: 'insert' },
+
+  'payables.view': { table: 'ap_bills', command: 'select' },
+  'payables.create': { table: 'ap_bills', command: 'insert' },
+  'payables.update': { table: 'ap_bills', command: 'update' },
+  'payables.delete': { table: 'ap_bills', command: 'delete' },
+
+  'invoices.view': { table: 'invoices', command: 'select' },
+  'invoices.create': { table: 'invoices', command: 'insert' },
+  'invoices.update': { table: 'invoices', command: 'update' },
+  'invoices.delete': { table: 'invoices', command: 'delete' },
 
   'financing.view': { table: 'financing_agreements', command: 'select' },
   'financing.create': { table: 'financing_agreements', command: 'insert' },
@@ -182,8 +207,12 @@ function expressionFor(table: string, command: string): string | null {
     : (match.using_expression ?? match.check_expression)
 }
 
-/** Does the policy expression enforce at least `role`? */
-function enforcesRole(expression: string, role: OrgRole): boolean {
+/** Does the policy expression enforce at least `role` (or the matching per-member `permission`)? */
+function enforcesRole(expression: string, role: OrgRole, permission: Permission): boolean {
+  const escaped = permission.replaceAll('.', '\\.')
+  if (new RegExp(`has_permission\\([^)]*'${escaped}'`).test(expression)) {
+    return true
+  }
   if (role === 'staff') {
     // staff is the lowest rank, so plain membership is equivalent.
     return (
@@ -221,7 +250,7 @@ describe('interface permissions match database policies', () => {
 
       expect(expression, `no ${command} policy exists on public.${table}`).not.toBeNull()
       expect(
-        enforcesRole(expression!, role),
+        enforcesRole(expression!, role, permission),
         `${permission} expects '${role}' but the ${command} policy on ${table} is: ${expression}`,
       ).toBe(true)
     },

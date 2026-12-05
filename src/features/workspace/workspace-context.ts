@@ -1,12 +1,15 @@
 import { createContext, useContext } from 'react'
 
+import { type PlanFeatureKey, isPlanFeatureEnabled } from '@/features/subscription/features'
 import type { Permission } from '@/lib/authz/permissions'
 import { can } from '@/lib/authz/permissions'
-import type { Organization, OrganizationMember, OrgRole } from '@/types/database'
+import type { Organization, OrganizationMember, OrgRole, PlanLimits } from '@/types/database'
 
 export interface WorkspaceMembership {
   readonly organization: Organization
   readonly membership: OrganizationMember
+  readonly planSelected?: boolean
+  readonly planLimits?: PlanLimits
 }
 
 export type WorkspaceStatus = 'loading' | 'ready' | 'no-organization' | 'error'
@@ -19,6 +22,10 @@ export interface WorkspaceContextValue {
   readonly organization: Organization | null
   readonly membership: OrganizationMember | null
   readonly role: OrgRole | null
+  /** Whether the active agency has completed plan selection (defaults to true in test mocks). */
+  readonly planSelected?: boolean
+  /** Active plan quotas and feature toggles for the current agency. */
+  readonly planLimits?: PlanLimits
   readonly error: Error | null
   readonly switchOrganization: (organizationId: string) => void
   readonly refresh: () => Promise<void>
@@ -58,5 +65,15 @@ export function useRole(): OrgRole | null {
  * controls, it does not secure them.
  */
 export function usePermission(permission: Permission): boolean {
-  return can(useWorkspace().role, permission)
+  const { role, membership } = useWorkspace()
+  return can(role, permission, membership?.permission_overrides)
+}
+
+/**
+ * Whether the active subscription plan includes a given module or capability.
+ * Defaults to true when rendered without a WorkspaceProvider (e.g. isolated component tests).
+ */
+export function usePlanFeature(feature: PlanFeatureKey): boolean {
+  const context = useContext(WorkspaceContext)
+  return isPlanFeatureEnabled(context?.planLimits, feature)
 }

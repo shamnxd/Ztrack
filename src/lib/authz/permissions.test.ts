@@ -102,4 +102,18 @@ describe('permission matrix', () => {
     expect(can('admin', 'financing.delete')).toBe(false)
     expect(can('owner', 'financing.delete')).toBe(true)
   })
+
+  it('applies per-member permission overrides without bypassing owner-only privileges', () => {
+    expect(can('staff', 'reports.view', { 'reports.view': true })).toBe(true)
+    expect(can('manager', 'reports.view', { 'reports.view': false })).toBe(false)
+    expect(
+      can('admin', 'billing.manage', {
+        'billing.manage': true,
+        'team.transferOwnership': true,
+        'financing.delete': true,
+      }),
+    ).toBe(false)
+    expect(can('admin', 'team.transferOwnership', { 'team.transferOwnership': true })).toBe(false)
+    expect(can('admin', 'financing.delete', { 'financing.delete': true })).toBe(false)
+  })
 })

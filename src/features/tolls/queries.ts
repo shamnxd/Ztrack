@@ -1,0 +1,78 @@
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { rentalKeys } from '@/features/rentals/queries'
+import { useOrganization } from '@/features/workspace/workspace-context'
+import type { TollAndFine } from '@/types/database'
+
+import {
+  type SaveTollFineInput,
+  billTollFineToRental,
+  createTollOrFine,
+  deleteTollOrFine,
+  fetchTollsAndFines,
+  updateTollOrFine,
+} from './api'
+
+export const tollKeys = {
+  all: (organizationId: string) => ['organization', organizationId, 'tolls'] as const,
+}
+
+function invalidateTolls(client: QueryClient, organizationId: string): Promise<void> {
+  return client.invalidateQueries({ queryKey: tollKeys.all(organizationId) })
+}
+
+export function useTollsAndFines() {
+  const organization = useOrganization()
+  return useQuery({
+    queryKey: tollKeys.all(organization.id),
+    queryFn: () => fetchTollsAndFines(organization.id),
+    staleTime: 20_000,
+  })
+}
+
+export function useCreateTollOrFine() {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: SaveTollFineInput) => createTollOrFine(organization.id, input),
+    onSuccess: () => invalidateTolls(client, organization.id),
+  })
+}
+
+export function useUpdateTollOrFine() {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ recordId, input }: { recordId: string; input: SaveTollFineInput }) =>
+      updateTollOrFine(recordId, input),
+    onSuccess: () => invalidateTolls(client, organization.id),
+  })
+}
+
+export function useBillTollToRental() {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ record, rentalId }: { record: TollAndFine; rentalId: string }) =>
+      billTollFineToRental(organization.id, record, rentalId),
+    onSuccess: () =>
+      Promise.all([
+        invalidateTolls(client, organization.id),
+        client.invalidateQueries({ queryKey: rentalKeys.all(organization.id) }),
+        client.invalidateQueries({ queryKey: ['organization', organization.id, 'finance'] }),
+      ]),
+  })
+}
+
+export function useDeleteTollOrFine() {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (recordId: string) => deleteTollOrFine(recordId),
+    onSuccess: () => invalidateTolls(client, organization.id),
+  })
+}

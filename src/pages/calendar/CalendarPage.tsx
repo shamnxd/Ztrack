@@ -372,7 +372,6 @@ export function CalendarPage() {
     <div className="space-y-6">
       <PageHeader
         title="Calendar"
-        eyebrow="Operations"
         description={`What ${organization.name} has out, what is coming back, and what is free.`}
         actions={
           <div className="flex flex-wrap items-center gap-2">

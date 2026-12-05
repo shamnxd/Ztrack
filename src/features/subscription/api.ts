@@ -61,6 +61,15 @@ export type SubscribeResult =
       prefill: { email: string | null; name: string | null }
     }
 
+/** Confirms an active zero-price plan directly during onboarding (works without Edge Functions). */
+export async function selectFreePlan(organizationId: string, planId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('agency_select_free_plan', {
+    p_organization_id: organizationId,
+    p_plan_id: planId,
+  })
+  if (error) throw toAppError(error)
+}
+
 /** Moves to a free plan at once, or returns what Razorpay Checkout needs for a paid one. */
 export function subscribeToPlan(organizationId: string, planId: string): Promise<SubscribeResult> {
   return invokeEdgeFunction<SubscribeResult>(FUNCTION, {

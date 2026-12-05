@@ -1,25 +1,33 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
 import { Alert, Button, Field, Input } from '@/components/ui'
 import { signUp } from '@/features/auth/api'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { type SignUpInput, signUpSchema } from '@/features/auth/schemas'
+import { rememberPreferredPlan } from '@/features/subscription/preferred-plan'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 /**
  * Step 1 of registration: creates the user account only.
  *
  * Agency name, country, currency, and time zone are collected right after
- * sign-up on `/welcome` (and editable afterwards in Settings) so registration
- * stays fast and clutter-free.
+ * sign-up on `/welcome`, followed by mandatory plan selection on `/select-plan`.
  */
 export function SignUpPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [formError, setFormError] = useState<string | null>(null)
+
+  const planFromQuery = searchParams.get('plan')
+  useEffect(() => {
+    if (planFromQuery) {
+      rememberPreferredPlan(planFromQuery)
+    }
+  }, [planFromQuery])
 
   const {
     register,
@@ -52,7 +60,7 @@ export function SignUpPage() {
   return (
     <AuthLayout
       title="Create your account"
-      description="Start with your login details. You will set up your agency workspace next."
+      description="Step 1 of 3 · Start with your login details. You will set up your agency and choose a plan next."
       footer={
         <>
           Already have an account?{' '}

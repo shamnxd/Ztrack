@@ -9,6 +9,7 @@ export interface PrimaryCtaProps {
   size?: ButtonSize
   className?: string
   trailingIcon?: ReactNode
+  onClick?: () => void
 }
 
 /**
@@ -23,6 +24,7 @@ export function PrimaryCta({
   size = 'lg',
   className,
   trailingIcon,
+  onClick,
 }: PrimaryCtaProps) {
   const { status } = useAuth()
   const isAuthenticated = status === 'authenticated'
@@ -34,6 +36,7 @@ export function PrimaryCta({
       size={size}
       className={className}
       trailingIcon={trailingIcon}
+      onClick={onClick}
     >
       {isAuthenticated ? 'Open dashboard' : 'Start your agency'}
     </ButtonLink>

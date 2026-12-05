@@ -174,7 +174,6 @@ export function AdminAgenciesPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Admin"
         title="Agencies"
         description="Every agency that signed up, the plan it is on, and its subscription status. Changing a plan here cancels any Razorpay subscription the agency had."
       />

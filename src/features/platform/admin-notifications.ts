@@ -1,7 +1,12 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 
 import { useAuth } from '@/features/auth/auth-context'
-import type { PlatformDemoRequestRow, PlatformPaymentRow } from '@/types/database'
+import { usePlatformSupportTickets } from '@/features/support/queries'
+import type {
+  PlatformDemoRequestRow,
+  PlatformPaymentRow,
+  PlatformSupportTicketRow,
+} from '@/types/database'
 
 import { usePlatformDemoRequests, usePlatformPayments } from './queries'
 
@@ -100,8 +105,10 @@ export function paymentNeedsAdminAttention(
 export interface AdminNotificationsResult {
   demoRequests: PlatformDemoRequestRow[]
   payments: PlatformPaymentRow[]
+  supportTickets: PlatformSupportTicketRow[]
   demoCount: number
   paymentCount: number
+  supportCount: number
   totalCount: number
   isLoading: boolean
   isError: boolean
@@ -119,9 +126,14 @@ export function useAdminNotifications(): AdminNotificationsResult {
 
   const demosQuery = usePlatformDemoRequests({ status: 'new', limit: 50 })
   const paymentsQuery = usePlatformPayments({ limit: 50 })
+  const supportQuery = usePlatformSupportTickets()
 
   const demoRequests = useMemo(() => demosQuery.data ?? [], [demosQuery.data])
   const allPayments = useMemo(() => paymentsQuery.data ?? [], [paymentsQuery.data])
+  const supportTickets = useMemo(
+    () => (supportQuery.data ?? []).filter((ticket) => ticket.has_unread),
+    [supportQuery.data],
+  )
 
   const payments = useMemo(() => {
     const latestTimestamp = allPayments.reduce(
@@ -154,17 +166,19 @@ export function useAdminNotifications(): AdminNotificationsResult {
   }, [allPayments, userId])
 
   const refetch = useCallback(async () => {
-    await Promise.all([demosQuery.refetch(), paymentsQuery.refetch()])
-  }, [demosQuery, paymentsQuery])
+    await Promise.all([demosQuery.refetch(), paymentsQuery.refetch(), supportQuery.refetch()])
+  }, [demosQuery, paymentsQuery, supportQuery])
 
   return {
     demoRequests,
     payments,
+    supportTickets,
     demoCount: demoRequests.length,
     paymentCount: payments.length,
-    totalCount: demoRequests.length + payments.length,
-    isLoading: demosQuery.isLoading || paymentsQuery.isLoading,
-    isError: demosQuery.isError || paymentsQuery.isError,
+    supportCount: supportTickets.length,
+    totalCount: demoRequests.length + payments.length + supportTickets.length,
+    isLoading: demosQuery.isLoading || paymentsQuery.isLoading || supportQuery.isLoading,
+    isError: demosQuery.isError || paymentsQuery.isError || supportQuery.isError,
     acknowledgePayment,
     acknowledgeAllPayments,
     refetch,

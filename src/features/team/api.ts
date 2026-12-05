@@ -212,9 +212,16 @@ export async function createInvitation(
   organizationId: string,
   email: string,
   role: Exclude<OrgRole, 'owner'>,
+  permissionOverrides: Record<string, boolean> = {},
 ): Promise<IssueInvitationResult> {
   const body = await invokeInvitationFunction<IssueResponse>(
-    { action: 'create', organization_id: organizationId, email, role },
+    {
+      action: 'create',
+      organization_id: organizationId,
+      email,
+      role,
+      permission_overrides: permissionOverrides,
+    },
     'The invitation could not be created.',
   )
 
@@ -324,11 +331,13 @@ export async function changeMemberRole(
   organizationId: string,
   userId: string,
   role: Exclude<OrgRole, 'owner'>,
+  permissionOverrides?: Record<string, boolean> | null,
 ): Promise<void> {
   const { error } = await getSupabaseClient().rpc('change_team_member_role', {
     p_organization_id: organizationId,
     p_user_id: userId,
     p_role: role,
+    p_permission_overrides: permissionOverrides ?? null,
   })
 
   if (error) throw toTeamError(error)

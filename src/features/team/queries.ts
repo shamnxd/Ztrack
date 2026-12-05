@@ -102,8 +102,12 @@ export function useInviteMember() {
   const client = useQueryClient()
 
   return useMutation({
-    mutationFn: (input: { email: string; role: Exclude<OrgRole, 'owner'> }) =>
-      createInvitation(organization.id, input.email, input.role),
+    mutationFn: (input: {
+      email: string
+      role: Exclude<OrgRole, 'owner'>
+      permissionOverrides?: Record<string, boolean>
+    }) =>
+      createInvitation(organization.id, input.email, input.role, input.permissionOverrides ?? {}),
     onSuccess: () => invalidateTeam(client, organization.id),
   })
 }
@@ -143,8 +147,17 @@ export function useChangeMemberRole() {
   const client = useQueryClient()
 
   return useMutation({
-    mutationFn: (input: { userId: string; role: Exclude<OrgRole, 'owner'> }) =>
-      changeMemberRole(organization.id, input.userId, input.role),
+    mutationFn: (input: {
+      userId: string
+      role: Exclude<OrgRole, 'owner'>
+      permissionOverrides?: Record<string, boolean> | null
+    }) =>
+      changeMemberRole(
+        organization.id,
+        input.userId,
+        input.role,
+        input.permissionOverrides ?? null,
+      ),
     onSuccess: async () => {
       await invalidateTeam(client, organization.id)
       await refresh()

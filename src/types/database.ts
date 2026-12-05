@@ -127,6 +127,17 @@ export type FinancingMode = 'simple' | 'amortizing'
 export type FinancingFrequency = 'weekly' | 'biweekly' | 'monthly' | 'quarterly'
 export type FinancingPaymentPurpose = 'installment' | 'extra' | 'payoff' | 'fee'
 export type FinancingPaymentStatus = 'recorded' | 'voided'
+export type DriverType = 'chauffeur' | 'freelance' | 'commercial'
+export type DriverStatus = 'active' | 'on_trip' | 'off_duty' | 'suspended'
+export type ApBillStatus = 'unpaid' | 'partially_paid' | 'paid' | 'voided'
+export type MaintenanceServiceType =
+  'preventive' | 'repair' | 'tire' | 'inspection' | 'bodywork' | 'other'
+export type MaintenanceStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled'
+export type TollFineKind = 'toll' | 'traffic_fine' | 'parking_fine' | 'late_fee' | 'other'
+export type TollFineStatus =
+  'unbilled' | 'billed_to_rental' | 'paid_by_agency' | 'disputed' | 'waived'
+export type InvoiceDocumentType = 'tax_invoice' | 'credit_note'
+export type InvoiceStatus = 'draft' | 'issued' | 'paid' | 'voided'
 export type FinancingDocumentKind =
   'agreement' | 'statement' | 'payoff_letter' | 'receipt' | 'other'
 export type FinancingChangeKind = 'correction' | 'status' | 'void'
@@ -246,6 +257,7 @@ type OrganizationMemberRow = {
   organization_id: string
   user_id: string
   role: OrgRole
+  permission_overrides: Record<string, boolean>
   status: MemberStatus
   job_title: string | null
   invited_by: string | null
@@ -1660,12 +1672,162 @@ export type SubscriptionProvider = 'free' | 'razorpay' | 'manual'
 
 export type PlatformPaymentStatus = 'created' | 'authorized' | 'captured' | 'failed' | 'refunded'
 
+type DriverRow = {
+  id: string
+  organization_id: string
+  full_name: string
+  phone: string | null
+  email: string | null
+  driver_type: DriverType
+  status: DriverStatus
+  default_vehicle_id: string | null
+  license_number: string | null
+  license_class: string | null
+  license_country: string | null
+  license_issued_on: string | null
+  license_expires_on: string | null
+  commercial_permit_number: string | null
+  commercial_permit_expires_on: string | null
+  currency: string
+  daily_allowance_minor: number
+  notes: string | null
+  archived_at: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+type ApBillRow = {
+  id: string
+  organization_id: string
+  vendor_id: string | null
+  driver_id: string | null
+  vehicle_id: string | null
+  category_id: string | null
+  payee_name: string
+  bill_number: string | null
+  description: string
+  currency: string
+  issued_on: string
+  due_on: string
+  total_minor: number
+  amount_paid_minor: number
+  balance_due_minor: number
+  status: ApBillStatus
+  notes: string | null
+  void_reason: string | null
+  voided_at: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+type ApBillPaymentRow = {
+  id: string
+  organization_id: string
+  bill_id: string
+  amount_minor: number
+  currency: string
+  paid_on: string
+  method: PaymentMethod
+  reference: string | null
+  notes: string | null
+  voided_at: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+type MaintenanceRecordRow = {
+  id: string
+  organization_id: string
+  vehicle_id: string
+  vendor_id: string | null
+  service_type: MaintenanceServiceType
+  status: MaintenanceStatus
+  title: string
+  description: string | null
+  workshop_name: string | null
+  scheduled_on: string | null
+  completed_on: string | null
+  odometer_km: number | null
+  next_service_on: string | null
+  next_service_odometer_km: number | null
+  currency: string
+  estimated_cost_minor: number
+  actual_cost_minor: number
+  notes: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+type TollAndFineRow = {
+  id: string
+  organization_id: string
+  vehicle_id: string
+  rental_id: string | null
+  driver_id: string | null
+  rental_line_item_id: string | null
+  kind: TollFineKind
+  status: TollFineStatus
+  occurred_at: string
+  due_on: string | null
+  reference_number: string | null
+  authority_or_plaza: string | null
+  description: string
+  currency: string
+  amount_minor: number
+  notes: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+type InvoiceRow = {
+  id: string
+  organization_id: string
+  rental_id: string | null
+  customer_id: string
+  document_type: InvoiceDocumentType
+  invoice_number: string
+  status: InvoiceStatus
+  currency: string
+  issued_on: string
+  due_on: string | null
+  subtotal_minor: number
+  tax_rate_bps: number
+  tax_minor: number
+  total_minor: number
+  tax_label: string | null
+  line_summary: string
+  notes: string | null
+  voided_at: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
 export type PlanLimits = {
   max_vehicles?: number | null
   max_team_members?: number | null
-  gps_tracking?: boolean
+  calendar?: boolean
+  drivers?: boolean
+  maintenance?: boolean
+  compliance?: boolean
+  tolls_and_fines?: boolean
+  accounts_receivable?: boolean
+  accounts_payable?: boolean
+  invoices?: boolean
+  security_deposits?: boolean
+  expenses?: boolean
   financing?: boolean
+  gps_tracking?: boolean
   reports?: boolean
+  pdf_contracts?: boolean
+  csv_exports?: boolean
+  custom_branding?: boolean
+  support?: boolean
 }
 
 /** The agency's own plan, as its owner sees it. */
@@ -1860,6 +2022,68 @@ export type PlatformDemoRequestRow = {
   updated_at: string
 }
 
+export type SupportTicketCategory = 'general' | 'billing' | 'bug' | 'feature_request' | 'account'
+
+export type SupportTicketPriority = 'low' | 'normal' | 'high' | 'urgent'
+
+export type SupportTicketStatus =
+  'open' | 'in_progress' | 'waiting_on_customer' | 'resolved' | 'closed'
+
+export type SupportAuthorRole = 'agency' | 'admin'
+
+export type AgencySupportTicketRow = {
+  id: string
+  ticket_number: string
+  subject: string
+  category: SupportTicketCategory
+  priority: SupportTicketPriority
+  status: SupportTicketStatus
+  created_by: string
+  creator_name: string
+  creator_email: string | null
+  comment_count: number
+  last_reply_at: string
+  last_reply_by_role: SupportAuthorRole
+  has_unread: boolean
+  resolved_at: string | null
+  created_at: string
+}
+
+export type PlatformSupportTicketRow = AgencySupportTicketRow & {
+  organization_id: string
+  organization_name: string
+}
+
+export type SupportCommentRow = {
+  id: string
+  ticket_id: string
+  author_id: string | null
+  author_role: SupportAuthorRole
+  author_name: string
+  body: string
+  attachment_path: string | null
+  attachment_name: string | null
+  attachment_content_type: string | null
+  attachment_byte_size: number | null
+  created_at: string
+}
+
+export type AgencySupportUnreadRow = {
+  unread_count: number
+  latest_reply_at: string | null
+  latest_ticket: string | null
+  latest_subject: string | null
+  latest_author: string | null
+}
+
+export type PlatformSupportUnreadRow = {
+  unread_count: number
+  latest_reply_at: string | null
+  latest_ticket: string | null
+  latest_subject: string | null
+  latest_agency: string | null
+}
+
 // -----------------------------------------------------------------------------
 // Notifications & Reminders
 //
@@ -1972,6 +2196,7 @@ export type TeamMemberRow = {
   joined_at: string
   job_title: string | null
   is_self: boolean
+  permission_overrides: Record<string, boolean>
 }
 
 export type TeamInvitationRow = {
@@ -1991,6 +2216,7 @@ export type TeamInvitationRow = {
   /** Null until something has actually been sent. */
   resend_available_at: string | null
   total_count: number
+  permission_overrides: Record<string, boolean>
 }
 
 export type TeamEventRow = {
@@ -2681,6 +2907,90 @@ export interface Database {
         Update: never
         Relationships: []
       }
+      drivers: {
+        Row: DriverRow
+        Insert: Insertable<
+          DriverRow,
+          'organization_id' | 'full_name' | 'currency',
+          'id' | 'created_by' | ManagedColumns
+        >
+        Update: Updatable<DriverRow, 'id' | 'organization_id' | 'created_by' | ManagedColumns>
+        Relationships: []
+      }
+      ap_bills: {
+        Row: ApBillRow
+        Insert: Insertable<
+          ApBillRow,
+          'organization_id' | 'payee_name' | 'description' | 'currency' | 'due_on' | 'total_minor',
+          'id' | 'amount_paid_minor' | 'balance_due_minor' | 'created_by' | ManagedColumns
+        >
+        Update: Updatable<
+          ApBillRow,
+          | 'id'
+          | 'organization_id'
+          | 'amount_paid_minor'
+          | 'balance_due_minor'
+          | 'created_by'
+          | ManagedColumns
+        >
+        Relationships: []
+      }
+      ap_bill_payments: {
+        Row: ApBillPaymentRow
+        Insert: Insertable<
+          ApBillPaymentRow,
+          'organization_id' | 'bill_id' | 'amount_minor' | 'currency',
+          'id' | 'created_by' | ManagedColumns
+        >
+        Update: Updatable<
+          ApBillPaymentRow,
+          'id' | 'organization_id' | 'bill_id' | 'created_by' | ManagedColumns
+        >
+        Relationships: []
+      }
+      maintenance_records: {
+        Row: MaintenanceRecordRow
+        Insert: Insertable<
+          MaintenanceRecordRow,
+          'organization_id' | 'vehicle_id' | 'title' | 'currency',
+          'id' | 'created_by' | ManagedColumns
+        >
+        Update: Updatable<
+          MaintenanceRecordRow,
+          'id' | 'organization_id' | 'created_by' | ManagedColumns
+        >
+        Relationships: []
+      }
+      tolls_and_fines: {
+        Row: TollAndFineRow
+        Insert: Insertable<
+          TollAndFineRow,
+          | 'organization_id'
+          | 'vehicle_id'
+          | 'occurred_at'
+          | 'description'
+          | 'currency'
+          | 'amount_minor',
+          'id' | 'created_by' | ManagedColumns
+        >
+        Update: Updatable<TollAndFineRow, 'id' | 'organization_id' | 'created_by' | ManagedColumns>
+        Relationships: []
+      }
+      invoices: {
+        Row: InvoiceRow
+        Insert: Insertable<
+          InvoiceRow,
+          | 'organization_id'
+          | 'customer_id'
+          | 'invoice_number'
+          | 'currency'
+          | 'total_minor'
+          | 'line_summary',
+          'id' | 'created_by' | ManagedColumns
+        >
+        Update: Updatable<InvoiceRow, 'id' | 'organization_id' | 'created_by' | ManagedColumns>
+        Relationships: []
+      }
       /*
        * `notifications` was removed in 20260822100000. Its replacement is not a
        * table a client reads: conditions are derived on every call and personal
@@ -2976,6 +3286,18 @@ export interface Database {
         Args: { p_organization_id: string }
         Returns: AgencyPlanRow[]
       }
+      agency_select_free_plan: {
+        Args: { p_organization_id: string; p_plan_id: string }
+        Returns: undefined
+      }
+      my_plan_selected_organizations: {
+        Args: Record<string, never>
+        Returns: string[]
+      }
+      my_agency_plan_limits: {
+        Args: Record<string, never>
+        Returns: { organization_id: string; limits: PlanLimits }[]
+      }
       agency_payment_history: {
         Args: { p_organization_id: string; p_limit?: number }
         Returns: AgencyPaymentRow[]
@@ -3104,6 +3426,85 @@ export interface Database {
         Args: { p_request_id: string; p_status: DemoRequestStatus }
         Returns: undefined
       }
+      agency_list_support_tickets: {
+        Args: { p_organization_id: string }
+        Returns: AgencySupportTicketRow[]
+      }
+      agency_list_support_comments: {
+        Args: { p_organization_id: string; p_ticket_id: string }
+        Returns: SupportCommentRow[]
+      }
+      agency_create_support_ticket: {
+        Args: {
+          p_organization_id: string
+          p_subject: string
+          p_category?: SupportTicketCategory
+          p_priority?: SupportTicketPriority
+          p_message: string
+          p_ticket_id?: string | null
+          p_attachment_path?: string | null
+          p_attachment_name?: string | null
+          p_attachment_content_type?: string | null
+          p_attachment_byte_size?: number | null
+        }
+        Returns: string
+      }
+      agency_reply_support_ticket: {
+        Args: {
+          p_organization_id: string
+          p_ticket_id: string
+          p_body: string
+          p_attachment_path?: string | null
+          p_attachment_name?: string | null
+          p_attachment_content_type?: string | null
+          p_attachment_byte_size?: number | null
+        }
+        Returns: string
+      }
+      agency_mark_support_ticket_read: {
+        Args: { p_organization_id: string; p_ticket_id: string }
+        Returns: undefined
+      }
+      agency_support_unread_summary: {
+        Args: { p_organization_id: string }
+        Returns: AgencySupportUnreadRow[]
+      }
+      agency_set_support_ticket_status: {
+        Args: { p_organization_id: string; p_ticket_id: string; p_status: 'open' | 'resolved' }
+        Returns: undefined
+      }
+      platform_list_support_tickets: {
+        Args: { p_status?: SupportTicketStatus | null; p_limit?: number }
+        Returns: PlatformSupportTicketRow[]
+      }
+      platform_list_support_comments: {
+        Args: { p_ticket_id: string }
+        Returns: SupportCommentRow[]
+      }
+      platform_reply_support_ticket: {
+        Args: {
+          p_ticket_id: string
+          p_body: string
+          p_status?: SupportTicketStatus | null
+          p_attachment_path?: string | null
+          p_attachment_name?: string | null
+          p_attachment_content_type?: string | null
+          p_attachment_byte_size?: number | null
+        }
+        Returns: string
+      }
+      platform_mark_support_ticket_read: {
+        Args: { p_ticket_id: string }
+        Returns: undefined
+      }
+      platform_support_unread_summary: {
+        Args: Record<string, never>
+        Returns: PlatformSupportUnreadRow[]
+      }
+      platform_update_support_ticket_status: {
+        Args: { p_ticket_id: string; p_status: SupportTicketStatus }
+        Returns: undefined
+      }
       notification_feed: {
         Args: {
           p_organization_id: string
@@ -3171,7 +3572,12 @@ export interface Database {
         Returns: TeamInvitationMessageRow[]
       }
       create_team_invitation: {
-        Args: { p_organization_id: string; p_email: string; p_role: OrgRole }
+        Args: {
+          p_organization_id: string
+          p_email: string
+          p_role: OrgRole
+          p_permission_overrides?: Record<string, boolean>
+        }
         Returns: TeamInvitationIssueRow[]
       }
       resend_team_invitation: {
@@ -3191,7 +3597,12 @@ export interface Database {
         Returns: AcceptInvitationRow[]
       }
       change_team_member_role: {
-        Args: { p_organization_id: string; p_user_id: string; p_role: OrgRole }
+        Args: {
+          p_organization_id: string
+          p_user_id: string
+          p_role: OrgRole
+          p_permission_overrides?: Record<string, boolean> | null
+        }
         Returns: void
       }
       remove_team_member: {
@@ -3476,3 +3887,9 @@ export type ExpenseAttachment = Tables<'expense_attachments'>
 export type ExpenseChangeEvent = Tables<'expense_change_events'>
 export type ExpenseLedgerEntry = Database['public']['Views']['expense_ledger']['Row']
 export type RentalConflict = RentalConflictRow
+export type Driver = Tables<'drivers'>
+export type ApBill = Tables<'ap_bills'>
+export type ApBillPayment = Tables<'ap_bill_payments'>
+export type MaintenanceRecord = Tables<'maintenance_records'>
+export type TollAndFine = Tables<'tolls_and_fines'>
+export type InvoiceRecord = Tables<'invoices'>

@@ -1,0 +1,425 @@
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  FileWarning,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+} from 'lucide-react'
+import { type FormEvent, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+
+import { paths, vehicleDetailPath } from '@/app/routes/paths'
+import { ErrorState } from '@/components/feedback/ErrorState'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  Dialog,
+  DialogContent,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  SkeletonTable,
+  useToast,
+} from '@/components/ui'
+import { useDrivers } from '@/features/drivers/queries'
+import { useVehicleOptions } from '@/features/expenses/queries'
+import { KpiStrip } from '@/features/finance/components/KpiStrip'
+import {
+  type ComplianceItem,
+  buildUnifiedComplianceItems,
+  complianceLabel,
+  complianceTone,
+} from '@/features/fleet-ops/domain'
+import { useAllVehicleDocuments, useRenewVehicleDocument } from '@/features/fleet-ops/queries'
+import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import { type ComplianceState, DEFAULT_COMPLIANCE_LEAD_DAYS } from '@/lib/compliance/expiry'
+import { formatDate, parseIsoDate } from '@/lib/datetime/format'
+import { toErrorMessage } from '@/lib/supabase/errors'
+import { useNow } from '@/lib/utils/useNow'
+
+function RenewVehicleDocumentDialog({
+  item,
+  onClose,
+}: {
+  item: ComplianceItem | null
+  onClose: () => void
+}) {
+  const toast = useToast()
+  const renewDoc = useRenewVehicleDocument()
+  const doc = item?.rawVehicleDocument
+
+  const [documentNumber, setDocumentNumber] = useState(doc?.document_number ?? '')
+  const [issuer, setIssuer] = useState(doc?.issuer ?? '')
+  const [expiresOn, setExpiresOn] = useState(doc?.expires_on ?? '')
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!doc) return
+    setError(null)
+    if (!expiresOn) {
+      setError('Enter the renewed expiry date.')
+      return
+    }
+    try {
+      await renewDoc.mutateAsync({
+        documentId: doc.id,
+        expiresOn,
+        documentNumber: documentNumber.trim() || null,
+        issuer: issuer.trim() || null,
+      })
+      toast.success(
+        'Document renewed',
+        `${item.documentLabel} updated for ${item.subLabel ?? item.entityLabel}.`,
+      )
+      onClose()
+    } catch (cause) {
+      setError(toErrorMessage(cause))
+    }
+  }
+
+  return (
+    <Dialog open={item !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        title={item ? `Renew ${item.documentLabel}` : 'Renew document'}
+        description={
+          item ? `${item.entityLabel}${item.subLabel ? ` (${item.subLabel})` : ''}` : undefined
+        }
+        size="md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={onClose} disabled={renewDoc.isPending}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="renew-doc-form"
+              variant="primary"
+              isLoading={renewDoc.isPending}
+            >
+              Save renewal
+            </Button>
+          </>
+        }
+      >
+        <form id="renew-doc-form" onSubmit={(e) => void submit(e)} className="space-y-4">
+          {error ? <Alert tone="critical">{error}</Alert> : null}
+          <Field label="New expiry date" required>
+            <Input type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Policy / document #">
+              <Input
+                maxLength={100}
+                value={documentNumber}
+                onChange={(e) => setDocumentNumber(e.target.value)}
+                placeholder="Updated reference number"
+              />
+            </Field>
+            <Field label="Issuer / insurer">
+              <Input
+                maxLength={120}
+                value={issuer}
+                onChange={(e) => setIssuer(e.target.value)}
+                placeholder="Insurer or transport authority"
+              />
+            </Field>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function CompliancePage() {
+  const organization = useOrganization()
+  const nowMs = useNow()
+  const now = useMemo(() => new Date(nowMs), [nowMs])
+  const canUpdateVehicleDocs = usePermission('vehicles.update')
+
+  const [search, setSearch] = useState('')
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'vehicle' | 'driver'>('all')
+  const [stateFilter, setStateFilter] = useState<'all' | ComplianceState>('all')
+  const [renewTarget, setRenewTarget] = useState<ComplianceItem | null>(null)
+
+  const docsQuery = useAllVehicleDocuments()
+  const vehiclesQuery = useVehicleOptions()
+  const driversQuery = useDrivers(false)
+
+  const isLoading = docsQuery.isLoading || vehiclesQuery.isLoading || driversQuery.isLoading
+  const loadError = docsQuery.error ?? vehiclesQuery.error ?? driversQuery.error
+
+  const items = useMemo(() => {
+    return buildUnifiedComplianceItems({
+      vehicleDocuments: docsQuery.data ?? [],
+      vehicles: vehiclesQuery.data ?? [],
+      drivers: driversQuery.data ?? [],
+      timeZone: organization.time_zone,
+      leadDays: DEFAULT_COMPLIANCE_LEAD_DAYS,
+      now,
+    })
+  }, [docsQuery.data, vehiclesQuery.data, driversQuery.data, organization.time_zone, now])
+
+  const kpis = useMemo(() => {
+    const expired = items.filter((i) => i.state === 'expired').length
+    const dueSoon = items.filter((i) => i.state === 'due-soon').length
+    const unrecorded = items.filter((i) => i.state === 'unrecorded').length
+    const valid = items.filter((i) => i.state === 'valid').length
+    return { expired, dueSoon, unrecorded, valid }
+  }, [items])
+
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLowerCase()
+    return items.filter((item) => {
+      if (scopeFilter !== 'all' && item.scope !== scopeFilter) return false
+      if (stateFilter !== 'all' && item.state !== stateFilter) return false
+      if (!needle) return true
+      return (
+        item.entityLabel.toLowerCase().includes(needle) ||
+        (item.subLabel ?? '').toLowerCase().includes(needle) ||
+        item.documentLabel.toLowerCase().includes(needle) ||
+        (item.documentNumber ?? '').toLowerCase().includes(needle)
+      )
+    })
+  }, [items, search, scopeFilter, stateFilter])
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Compliance & renewals"
+        description={`Track expiring vehicle insurance, registration, road tax, and driver licences (${DEFAULT_COMPLIANCE_LEAD_DAYS}-day warning window).`}
+      />
+
+      <KpiStrip
+        isLoading={isLoading}
+        items={[
+          {
+            label: 'Expired',
+            value: String(kpis.expired),
+            hint: 'Immediate renewal required',
+            icon: ShieldAlert,
+            tone: kpis.expired > 0 ? 'critical' : 'default',
+          },
+          {
+            label: `Due within ${DEFAULT_COMPLIANCE_LEAD_DAYS}d`,
+            value: String(kpis.dueSoon),
+            hint: 'Upcoming expirations needing action',
+            icon: Clock,
+            tone: kpis.dueSoon > 0 ? 'caution' : 'default',
+          },
+          {
+            label: 'Missing expiry',
+            value: String(kpis.unrecorded),
+            hint: 'Records without an expiry date',
+            icon: AlertTriangle,
+          },
+          {
+            label: 'Valid',
+            value: String(kpis.valid),
+            hint: 'Compliant documents & licences',
+            icon: CheckCircle2,
+            tone: 'positive',
+          },
+        ]}
+      />
+
+      <Card>
+        <CardBody className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-[14rem] flex-1">
+            <Search
+              className="text-ink-subtle pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <Input
+              className="ps-9"
+              placeholder="Search vehicle, plate, driver, policy or licence #..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <Select
+            className="w-40"
+            value={scopeFilter}
+            options={[
+              { value: 'all', label: 'All scopes' },
+              { value: 'vehicle', label: 'Vehicles only' },
+              { value: 'driver', label: 'Drivers only' },
+            ]}
+            onChange={(e) => setScopeFilter(e.target.value as 'all' | 'vehicle' | 'driver')}
+          />
+          <Select
+            className="w-44"
+            value={stateFilter}
+            options={[
+              { value: 'all', label: 'All statuses' },
+              { value: 'expired', label: 'Expired' },
+              { value: 'due-soon', label: 'Due soon' },
+              { value: 'unrecorded', label: 'Missing expiry' },
+              { value: 'valid', label: 'Valid' },
+            ]}
+            onChange={(e) => setStateFilter(e.target.value as 'all' | ComplianceState)}
+          />
+        </CardBody>
+      </Card>
+
+      {isLoading ? (
+        <SkeletonTable rows={6} columns={5} />
+      ) : loadError ? (
+        <Card>
+          <CardBody>
+            <ErrorState
+              error={loadError}
+              title="Compliance records could not be loaded"
+              onRetry={() => {
+                void docsQuery.refetch()
+                void vehiclesQuery.refetch()
+                void driversQuery.refetch()
+              }}
+            />
+          </CardBody>
+        </Card>
+      ) : filtered.length === 0 ? (
+        <Card>
+          <CardBody>
+            <EmptyState
+              icon={FileWarning}
+              title={
+                items.length === 0
+                  ? 'No compliance documents recorded yet'
+                  : 'No documents match this filter'
+              }
+              description={
+                items.length === 0
+                  ? 'Add vehicle documents on any vehicle detail page or driver licences in Drivers.'
+                  : 'Adjust the scope or status filter to inspect other records.'
+              }
+            />
+          </CardBody>
+        </Card>
+      ) : (
+        <Card>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[54rem] text-[0.8125rem]">
+              <thead>
+                <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                    Vehicle or driver
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                    Document / licence
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                    Expiry date
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                    Status
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-line divide-y">
+                {filtered.map((item) => (
+                  <tr key={item.id} className="hover:bg-surface-muted/50">
+                    <td className="px-4 py-2.5">
+                      {item.scope === 'vehicle' ? (
+                        <>
+                          <Link
+                            to={vehicleDetailPath(item.entityId)}
+                            className="text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
+                          >
+                            {item.subLabel ?? item.entityLabel}
+                          </Link>
+                          <p className="text-ink-subtle text-xs">Vehicle · {item.entityLabel}</p>
+                        </>
+                      ) : (
+                        <>
+                          <Link
+                            to={paths.drivers}
+                            className="text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
+                          >
+                            {item.entityLabel}
+                          </Link>
+                          <p className="text-ink-subtle text-xs">
+                            Driver{item.subLabel ? ` · ${item.subLabel}` : ''}
+                          </p>
+                        </>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <p className="text-ink font-medium">{item.documentLabel}</p>
+                      <p className="text-ink-subtle text-xs">
+                        {item.documentNumber ? `#${item.documentNumber}` : 'No number'}
+                        {item.issuer ? ` · ${item.issuer}` : ''}
+                      </p>
+                    </td>
+                    <td className="px-4 py-2.5 text-xs">
+                      {item.expiresOn ? (
+                        <span className="text-ink">
+                          {formatDate(
+                            parseIsoDate(item.expiresOn, organization.time_zone) ??
+                              new Date(item.expiresOn),
+                            {
+                              locale: organization.locale,
+                              timeZone: organization.time_zone,
+                            },
+                          )}
+                        </span>
+                      ) : (
+                        <span className="text-ink-subtle">Not set</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Badge tone={complianceTone(item.state)}>{complianceLabel(item)}</Badge>
+                    </td>
+                    <td className="px-4 py-2.5 text-end">
+                      {item.scope === 'vehicle' &&
+                      item.rawVehicleDocument &&
+                      canUpdateVehicleDocs ? (
+                        <Button
+                          size="sm"
+                          variant={item.state === 'valid' ? 'ghost' : 'secondary'}
+                          onClick={() => setRenewTarget(item)}
+                        >
+                          <RefreshCw className="size-3.5" aria-hidden="true" />
+                          Renew
+                        </Button>
+                      ) : (
+                        <Link
+                          to={
+                            item.scope === 'vehicle'
+                              ? vehicleDetailPath(item.entityId)
+                              : paths.drivers
+                          }
+                          className="text-brand-700 hover:underline text-xs font-medium"
+                        >
+                          Update
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {renewTarget !== null ? (
+        <RenewVehicleDocumentDialog
+          key={renewTarget.id}
+          item={renewTarget}
+          onClose={() => setRenewTarget(null)}
+        />
+      ) : null}
+    </div>
+  )
+}

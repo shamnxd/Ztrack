@@ -176,7 +176,7 @@ export function GpsTrackingPage() {
   if (connections.isError) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Fleet" title="GPS tracking" />
+        <PageHeader title="GPS tracking" />
         <ErrorState error={connections.error} onRetry={() => void connections.refetch()} />
       </div>
     )
@@ -185,7 +185,7 @@ export function GpsTrackingPage() {
   if (connections.isPending) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Fleet" title="GPS tracking" />
+        <PageHeader title="GPS tracking" />
         <Skeleton className="h-64 w-full" />
       </div>
     )
@@ -195,7 +195,6 @@ export function GpsTrackingPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Fleet"
           title="GPS tracking"
           description="Read vehicle positions from the tracking account your fleet already uses."
         />
@@ -277,7 +276,6 @@ export function GpsTrackingPage() {
   return (
     <div className="flex min-h-0 flex-col gap-4">
       <PageHeader
-        eyebrow="Fleet"
         title="GPS tracking"
         description={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">

@@ -9,6 +9,8 @@ import {
   RequireNoOrganization,
   RequireOrganization,
   RequirePermission,
+  RequirePlanFeature,
+  RequirePlanPending,
   RequirePlatformAdmin,
   WithWorkspace,
 } from './guards'
@@ -69,6 +71,11 @@ const AdminDemoRequestsPage = lazyWithRetry(() =>
     default: module.AdminDemoRequestsPage,
   })),
 )
+const AdminSupportPage = lazyWithRetry(() =>
+  import('@/pages/admin/AdminSupportPage').then((module) => ({
+    default: module.AdminSupportPage,
+  })),
+)
 const AdminSettingsPage = lazyWithRetry(() =>
   import('@/pages/admin/AdminSettingsPage').then((module) => ({
     default: module.AdminSettingsPage,
@@ -122,6 +129,31 @@ const ExpenseDetailPage = lazyWithRetry(() =>
     default: module.ExpenseDetailPage,
   })),
 )
+const ReceivablesPage = lazyWithRetry(() =>
+  import('@/pages/finance/ReceivablesPage').then((module) => ({
+    default: module.ReceivablesPage,
+  })),
+)
+const PayablesPage = lazyWithRetry(() =>
+  import('@/pages/finance/PayablesPage').then((module) => ({ default: module.PayablesPage })),
+)
+const DepositsPage = lazyWithRetry(() =>
+  import('@/pages/finance/DepositsPage').then((module) => ({ default: module.DepositsPage })),
+)
+const InvoicesPage = lazyWithRetry(() =>
+  import('@/pages/finance/InvoicesPage').then((module) => ({ default: module.InvoicesPage })),
+)
+const MaintenancePage = lazyWithRetry(() =>
+  import('@/pages/fleet/MaintenancePage').then((module) => ({ default: module.MaintenancePage })),
+)
+const CompliancePage = lazyWithRetry(() =>
+  import('@/pages/fleet/CompliancePage').then((module) => ({ default: module.CompliancePage })),
+)
+const TollsFinesPage = lazyWithRetry(() =>
+  import('@/pages/operations/TollsFinesPage').then((module) => ({
+    default: module.TollsFinesPage,
+  })),
+)
 
 const FinancingPage = lazyWithRetry(() =>
   import('@/pages/financing/FinancingPage').then((module) => ({ default: module.FinancingPage })),
@@ -152,6 +184,9 @@ const TeamPage = lazyWithRetry(() =>
 const BillingPage = lazyWithRetry(() =>
   import('@/pages/billing/BillingPage').then((module) => ({ default: module.BillingPage })),
 )
+const SupportPage = lazyWithRetry(() =>
+  import('@/pages/support/SupportPage').then((module) => ({ default: module.SupportPage })),
+)
 const NotificationsPage = lazyWithRetry(() =>
   import('@/pages/notifications/NotificationsPage').then((module) => ({
     default: module.NotificationsPage,
@@ -160,6 +195,9 @@ const NotificationsPage = lazyWithRetry(() =>
 
 const CustomersPage = lazyWithRetry(() =>
   import('@/pages/customers/CustomersPage').then((module) => ({ default: module.CustomersPage })),
+)
+const DriversPage = lazyWithRetry(() =>
+  import('@/pages/drivers/DriversPage').then((module) => ({ default: module.DriversPage })),
 )
 const CustomerNewPage = lazyWithRetry(() =>
   import('@/pages/customers/CustomerNewPage').then((module) => ({
@@ -202,6 +240,11 @@ const AcceptInvitePage = lazyWithRetry(() =>
 const CreateAgencyPage = lazyWithRetry(() =>
   import('@/pages/onboarding/CreateAgencyPage').then((module) => ({
     default: module.CreateAgencyPage,
+  })),
+)
+const SelectPlanPage = lazyWithRetry(() =>
+  import('@/pages/onboarding/SelectPlanPage').then((module) => ({
+    default: module.SelectPlanPage,
   })),
 )
 
@@ -267,6 +310,7 @@ export function AppRouter() {
                 <Route path={paths.adminPayments} element={<AdminPaymentsPage />} />
                 <Route path={paths.adminIntegrations} element={<AdminIntegrationsPage />} />
                 <Route path={paths.adminDemos} element={<AdminDemoRequestsPage />} />
+                <Route path={paths.adminSupport} element={<AdminSupportPage />} />
                 <Route path={paths.adminAccounts} element={<AdminAccountsPage />} />
                 <Route path={paths.adminSettings} element={<AdminSettingsPage />} />
               </Route>
@@ -274,6 +318,9 @@ export function AppRouter() {
             <Route element={<WithWorkspace />}>
               <Route element={<RequireNoOrganization />}>
                 <Route path={paths.createAgency} element={<CreateAgencyPage />} />
+              </Route>
+              <Route element={<RequirePlanPending />}>
+                <Route path={paths.selectPlan} element={<SelectPlanPage />} />
               </Route>
 
               <Route element={<RequireOrganization />}>
@@ -289,14 +336,25 @@ export function AppRouter() {
                     <Route element={<RequirePermission permission="vehicles.create" />}>
                       <Route path={paths.vehicleNew} element={<VehicleNewPage />} />
                     </Route>
+                    <Route element={<RequirePlanFeature feature="compliance" />}>
+                      <Route path={paths.compliance} element={<CompliancePage />} />
+                    </Route>
+                  </Route>
+
+                  <Route element={<RequirePlanFeature feature="maintenance" />}>
+                    <Route element={<RequirePermission permission="maintenance.view" />}>
+                      <Route path={paths.maintenance} element={<MaintenancePage />} />
+                    </Route>
                   </Route>
 
                   {/* Tracking. Viewing sits with the manager, not the desk: a
                       vehicle's position during an active rental is a customer's
                       movements. Connecting a provider and assigning a device are
                       gated separately again, inside the page. */}
-                  <Route element={<RequirePermission permission="gps.view" />}>
-                    <Route path={paths.gpsTracking} element={<GpsTrackingPage />} />
+                  <Route element={<RequirePlanFeature feature="gps_tracking" />}>
+                    <Route element={<RequirePermission permission="gps.view" />}>
+                      <Route path={paths.gpsTracking} element={<GpsTrackingPage />} />
+                    </Route>
                   </Route>
 
                   {/* Rentals. Viewing is gated separately from creating, so a
@@ -312,7 +370,9 @@ export function AppRouter() {
                     {/* The Calendar reads the same rentals under the same
                         permission: it is a view over the domain, not a second
                         way into it. */}
-                    <Route path={paths.calendar} element={<CalendarPage />} />
+                    <Route element={<RequirePlanFeature feature="calendar" />}>
+                      <Route path={paths.calendar} element={<CalendarPage />} />
+                    </Route>
                   </Route>
 
                   {/* Customers. Viewing is gated separately from creating, so
@@ -326,32 +386,77 @@ export function AppRouter() {
                     </Route>
                   </Route>
 
+                  {/* Drivers. Company chauffeurs, freelance and fleet drivers. */}
+                  <Route element={<RequirePlanFeature feature="drivers" />}>
+                    <Route element={<RequirePermission permission="drivers.view" />}>
+                      <Route path={paths.drivers} element={<DriversPage />} />
+                    </Route>
+                  </Route>
+
+                  {/* Tolls & Traffic Fines. */}
+                  <Route element={<RequirePlanFeature feature="tolls_and_fines" />}>
+                    <Route element={<RequirePermission permission="tolls.view" />}>
+                      <Route path={paths.tollsFines} element={<TollsFinesPage />} />
+                    </Route>
+                  </Route>
+
+                  {/* Finance Ledgers: AR, AP, Security Deposits, Invoices. */}
+                  <Route element={<RequirePlanFeature feature="accounts_receivable" />}>
+                    <Route element={<RequirePermission permission="payments.view" />}>
+                      <Route path={paths.receivables} element={<ReceivablesPage />} />
+                    </Route>
+                  </Route>
+
+                  <Route element={<RequirePlanFeature feature="accounts_payable" />}>
+                    <Route element={<RequirePermission permission="payables.view" />}>
+                      <Route path={paths.payables} element={<PayablesPage />} />
+                    </Route>
+                  </Route>
+
+                  <Route element={<RequirePlanFeature feature="security_deposits" />}>
+                    <Route element={<RequirePermission permission="payments.view" />}>
+                      <Route path={paths.deposits} element={<DepositsPage />} />
+                    </Route>
+                  </Route>
+
+                  <Route element={<RequirePlanFeature feature="invoices" />}>
+                    <Route element={<RequirePermission permission="invoices.view" />}>
+                      <Route path={paths.invoices} element={<InvoicesPage />} />
+                    </Route>
+                  </Route>
+
                   {/* Costs. Reading the ledger is what most of the desk needs;
                       recording one is a separate permission again. */}
-                  <Route element={<RequirePermission permission="expenses.view" />}>
-                    <Route path={paths.expenses} element={<ExpensesPage />} />
-                    <Route path={paths.expenseDetail} element={<ExpenseDetailPage />} />
-                    <Route element={<RequirePermission permission="expenses.create" />}>
-                      <Route path={paths.expenseNew} element={<ExpenseNewPage />} />
+                  <Route element={<RequirePlanFeature feature="expenses" />}>
+                    <Route element={<RequirePermission permission="expenses.view" />}>
+                      <Route path={paths.expenses} element={<ExpensesPage />} />
+                      <Route path={paths.expenseDetail} element={<ExpenseDetailPage />} />
+                      <Route element={<RequirePermission permission="expenses.create" />}>
+                        <Route path={paths.expenseNew} element={<ExpenseNewPage />} />
+                      </Route>
                     </Route>
                   </Route>
 
                   {/* Financing. Viewing is a manager's; recording an agreement
                       or a lender payment is an administrator's, because both
                       move a balance the agency owes. */}
-                  <Route element={<RequirePermission permission="financing.view" />}>
-                    <Route path={paths.financing} element={<FinancingPage />} />
-                    <Route path={paths.financingDetail} element={<FinancingDetailPage />} />
-                    <Route element={<RequirePermission permission="financing.create" />}>
-                      <Route path={paths.financingNew} element={<FinancingNewPage />} />
+                  <Route element={<RequirePlanFeature feature="financing" />}>
+                    <Route element={<RequirePermission permission="financing.view" />}>
+                      <Route path={paths.financing} element={<FinancingPage />} />
+                      <Route path={paths.financingDetail} element={<FinancingDetailPage />} />
+                      <Route element={<RequirePermission permission="financing.create" />}>
+                        <Route path={paths.financingNew} element={<FinancingNewPage />} />
+                      </Route>
                     </Route>
                   </Route>
 
                   {/* Reports. A manager's, like Financing and Tracking: it
                       combines financial, customer and location data, and the
                       front desk needs none of it. */}
-                  <Route element={<RequirePermission permission="reports.view" />}>
-                    <Route path={paths.reports} element={<ReportsPage />} />
+                  <Route element={<RequirePlanFeature feature="reports" />}>
+                    <Route element={<RequirePermission permission="reports.view" />}>
+                      <Route path={paths.reports} element={<ReportsPage />} />
+                    </Route>
                   </Route>
 
                   {/* Notifications. No permission of its own: the feed decides
@@ -372,6 +477,11 @@ export function AppRouter() {
                       agency_plan_overview, not by a missing menu entry. */}
                   <Route element={<RequirePermission permission="billing.manage" />}>
                     <Route path={paths.billing} element={<BillingPage />} />
+                  </Route>
+
+                  {/* Help & support. Gated by the subscription plan's `support` feature toggle. */}
+                  <Route element={<RequirePlanFeature feature="support" />}>
+                    <Route path={paths.support} element={<SupportPage />} />
                   </Route>
 
                   {/*

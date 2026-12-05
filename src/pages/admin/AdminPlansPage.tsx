@@ -25,6 +25,11 @@ import {
   updatePlatformPlan,
 } from '@/features/platform/api'
 import { usePlatformPlans } from '@/features/platform/queries'
+import {
+  PLAN_FEATURES,
+  type PlanFeatureKey,
+  disabledPlanFeatures,
+} from '@/features/subscription/features'
 import { priceLabel } from '@/features/subscription/domain'
 import { getCurrencyFractionDigits } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
@@ -38,7 +43,21 @@ function parseFeaturesText(text: string): string[] {
     .slice(0, 20)
 }
 
-function buildLimits(maxVehicles: string, maxTeamMembers: string): PlanLimits {
+type FeatureFlagsState = Record<PlanFeatureKey, boolean>
+
+function initialFeatureFlags(limits?: PlanLimits): FeatureFlagsState {
+  const flags = {} as FeatureFlagsState
+  for (const feature of PLAN_FEATURES) {
+    flags[feature.key] = limits ? limits[feature.key] !== false : true
+  }
+  return flags
+}
+
+function buildLimits(
+  maxVehicles: string,
+  maxTeamMembers: string,
+  featureFlags: FeatureFlagsState,
+): PlanLimits {
   const limits: PlanLimits = {}
   const vehicles = maxVehicles.trim()
   if (vehicles !== '') {
@@ -50,7 +69,65 @@ function buildLimits(maxVehicles: string, maxTeamMembers: string): PlanLimits {
     const num = Number(members)
     if (Number.isInteger(num) && num >= 1) limits.max_team_members = num
   }
+  for (const feature of PLAN_FEATURES) {
+    limits[feature.key] = featureFlags[feature.key]
+  }
   return limits
+}
+
+function PlanFeatureToggles({
+  flags,
+  onChange,
+  onToggleAll,
+}: {
+  flags: FeatureFlagsState
+  onChange: (key: PlanFeatureKey, enabled: boolean) => void
+  onToggleAll: (enabled: boolean) => void
+}) {
+  const enabledCount = PLAN_FEATURES.filter((feature) => flags[feature.key]).length
+
+  return (
+    <div className="border-line bg-surface rounded-md border p-3.5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-ink text-[0.8125rem] font-medium">
+            Modules &amp; capabilities ({enabledCount}/{PLAN_FEATURES.length} enabled)
+          </p>
+          <p className="text-ink-subtle text-[0.75rem]">
+            Disabled modules are hidden from the agency sidebar and blocked across routes and APIs.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="ghost" onClick={() => onToggleAll(true)}>
+            Enable all
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => onToggleAll(false)}>
+            Disable all
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        {PLAN_FEATURES.map((feature) => (
+          <label
+            key={feature.key}
+            className="border-line hover:border-line-strong flex cursor-pointer items-start justify-between gap-3 rounded-md border px-3 py-2.5 transition-colors"
+          >
+            <span className="min-w-0 space-y-0.5">
+              <span className="text-ink block text-[0.8125rem] font-medium">{feature.label}</span>
+              <span className="text-ink-subtle block text-[0.75rem] leading-4">
+                {feature.description}
+              </span>
+            </span>
+            <Switch
+              checked={flags[feature.key]}
+              onChange={(event) => onChange(feature.key, event.target.checked)}
+            />
+          </label>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 function limitsSummary(limits: PlanLimits): string {
@@ -64,6 +141,12 @@ function limitsSummary(limits: PlanLimits): string {
     typeof limits.max_team_members === 'number'
       ? `Up to ${limits.max_team_members} team seats`
       : 'Unlimited team seats',
+  )
+  const disabled = disabledPlanFeatures(limits)
+  parts.push(
+    disabled.length === 0
+      ? 'All features enabled'
+      : `${PLAN_FEATURES.length - disabled.length}/${PLAN_FEATURES.length} features enabled`,
   )
   return parts.join(' · ')
 }
@@ -82,6 +165,9 @@ function PlanRow({ plan, onChanged }: { plan: PlatformPlanRow; onChanged: () => 
   )
   const [maxTeamMembers, setMaxTeamMembers] = useState(
     plan.limits.max_team_members != null ? String(plan.limits.max_team_members) : '',
+  )
+  const [featureFlags, setFeatureFlags] = useState<FeatureFlagsState>(() =>
+    initialFeatureFlags(plan.limits),
   )
   const [featuresText, setFeaturesText] = useState(plan.features.join('\n'))
   const [busy, setBusy] = useState(false)
@@ -140,6 +226,16 @@ function PlanRow({ plan, onChanged }: { plan: PlatformPlanRow; onChanged: () => 
 
           {plan.description ? (
             <p className="text-ink-subtle text-[0.75rem]">{plan.description}</p>
+          ) : null}
+
+          {disabledPlanFeatures(plan.limits).length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {disabledPlanFeatures(plan.limits).map((feature) => (
+                <Badge key={feature.key} tone="neutral">
+                  No {feature.label}
+                </Badge>
+              ))}
+            </div>
           ) : null}
 
           {plan.features.length > 0 ? (
@@ -253,6 +349,16 @@ function PlanRow({ plan, onChanged }: { plan: PlatformPlanRow; onChanged: () => 
             </Field>
           </div>
 
+          <PlanFeatureToggles
+            flags={featureFlags}
+            onChange={(key, enabled) => setFeatureFlags((prev) => ({ ...prev, [key]: enabled }))}
+            onToggleAll={(enabled) => {
+              const next = {} as FeatureFlagsState
+              for (const feature of PLAN_FEATURES) next[feature.key] = enabled
+              setFeatureFlags(next)
+            }}
+          />
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="inline-flex cursor-pointer items-center gap-2.5 text-[0.8125rem]">
               <Switch
@@ -276,7 +382,7 @@ function PlanRow({ plan, onChanged }: { plan: PlatformPlanRow; onChanged: () => 
                       badgeText: badgeText.trim(),
                       isHighlighted,
                       features: parseFeaturesText(featuresText),
-                      limits: buildLimits(maxVehicles, maxTeamMembers),
+                      limits: buildLimits(maxVehicles, maxTeamMembers, featureFlags),
                     }),
                   'Plan saved',
                 )
@@ -312,6 +418,7 @@ function CreatePlan({
   const [isHighlighted, setIsHighlighted] = useState(false)
   const [maxVehicles, setMaxVehicles] = useState('')
   const [maxTeamMembers, setMaxTeamMembers] = useState('')
+  const [featureFlags, setFeatureFlags] = useState<FeatureFlagsState>(() => initialFeatureFlags())
   const [featuresText, setFeaturesText] = useState(
     'Up to 30 vehicles and 10 team members\nAvailability calendar & conflict lock\nVehicle financing & expiry alerts',
   )
@@ -351,7 +458,7 @@ function CreatePlan({
         badgeText: badgeText.trim() === '' ? null : badgeText.trim(),
         isHighlighted,
         features: parseFeaturesText(featuresText),
-        limits: buildLimits(maxVehicles, maxTeamMembers),
+        limits: buildLimits(maxVehicles, maxTeamMembers, featureFlags),
       }
 
       if (createPair && major > 0) {
@@ -384,6 +491,9 @@ function CreatePlan({
       setYearlyPrice('')
       setBadgeText('')
       setIsHighlighted(false)
+      setMaxVehicles('')
+      setMaxTeamMembers('')
+      setFeatureFlags(initialFeatureFlags())
       await onCreated()
     } catch (createError) {
       setError(toErrorMessage(createError))
@@ -514,6 +624,16 @@ function CreatePlan({
           </Field>
         </div>
 
+        <PlanFeatureToggles
+          flags={featureFlags}
+          onChange={(key, enabled) => setFeatureFlags((prev) => ({ ...prev, [key]: enabled }))}
+          onToggleAll={(enabled) => {
+            const next = {} as FeatureFlagsState
+            for (const feature of PLAN_FEATURES) next[feature.key] = enabled
+            setFeatureFlags(next)
+          }}
+        />
+
         <label className="inline-flex cursor-pointer items-center gap-2.5 text-[0.8125rem]">
           <Switch
             checked={isHighlighted}
@@ -546,7 +666,6 @@ export function AdminPlansPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Admin"
         title="Plans"
         description="Visible plans appear live on your public pricing section and every agency’s Billing page. Paid plans renew automatically via Razorpay Subscriptions."
         actions={

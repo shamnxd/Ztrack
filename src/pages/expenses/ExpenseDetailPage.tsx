@@ -172,7 +172,6 @@ export function ExpenseDetailPage() {
 
       <PageHeader
         title={expense.description ?? 'Untitled cost'}
-        eyebrow="Cost"
         description={`${money(expense.amount_minor)} · ${formatDate(
           new Date(`${expense.incurred_on}T00:00:00Z`),
           { locale, timeZone: 'UTC' },

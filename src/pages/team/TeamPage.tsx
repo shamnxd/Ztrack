@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react'
 
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -27,7 +26,7 @@ import {
 import { TeamActivity } from '@/features/team/components/TeamActivity'
 import { TeamMembersTable } from '@/features/team/components/TeamMembersTable'
 import { recordManualLinkShown } from '@/features/team/api'
-import { ROLE_SUMMARY, assignableRoles } from '@/features/team/domain'
+import { assignableRoles } from '@/features/team/domain'
 import {
   EVENTS_PAGE_SIZE,
   INVITATIONS_PAGE_SIZE,
@@ -157,7 +156,6 @@ export function TeamPage() {
   const invitationTotal = invitationsQuery.data?.[0]?.total_count ?? 0
   const invitationsFiltered = search.trim().length > 0
 
-  const isOnlyMember = members.length === 1
   const canInviteRoles = assignableRoles(role, 'staff')
 
   /*
@@ -170,7 +168,7 @@ export function TeamPage() {
   if (membersQuery.isError) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Agency" title="Team" />
+        <PageHeader title="Team" />
         <Card>
           <ErrorState error={membersQuery.error} onRetry={() => void membersQuery.refetch()} />
         </Card>
@@ -237,7 +235,6 @@ export function TeamPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Agency"
         title="Team"
         description={`Who can work in ${organization.name}, and what they can do.`}
         actions={
@@ -252,26 +249,6 @@ export function TeamPage() {
           ) : undefined
         }
       />
-
-      {/*
-        A new agency has exactly one person in it. Rather than an empty state
-        that implies something is missing, say what the roles are — this is the
-        moment somebody is deciding who to bring in and as what.
-      */}
-      {!membersQuery.isPending && isOnlyMember && canManage ? (
-        <Alert tone="info" title="It is just you so far">
-          <p className="mb-2">
-            Invite the people who work with you and give each of them the access their job needs.
-          </p>
-          <ul className="space-y-1">
-            {(['admin', 'manager', 'staff'] as const).map((value) => (
-              <li key={value} className="text-[0.8125rem] leading-5">
-                <span className="font-medium">{ROLE_LABELS[value]}</span> — {ROLE_SUMMARY[value]}
-              </li>
-            ))}
-          </ul>
-        </Alert>
-      ) : null}
 
       <Card>
         <CardHeader
@@ -461,6 +438,7 @@ export function TeamPage() {
       <InviteDialog
         open={inviteOpen}
         onOpenChange={setInviteOpen}
+        actorRole={role}
         assignableRoles={canInviteRoles}
         isPending={invite.isPending}
         onSubmit={(input) => invite.mutateAsync(input)}
@@ -488,13 +466,24 @@ export function TeamPage() {
         actorRole={role}
         isPending={changeRole.isPending}
         onCancel={() => setRoleTarget(null)}
-        onConfirm={async (nextRole) => {
+        onConfirm={async (nextRole, nextOverrides) => {
           if (!roleTarget) return
-          await changeRole.mutateAsync({ userId: roleTarget.user_id, role: nextRole })
-          toast.success(
-            'Role changed',
-            `${roleTarget.display_name} is now ${ROLE_LABELS[nextRole]}.`,
-          )
+          await changeRole.mutateAsync({
+            userId: roleTarget.user_id,
+            role: nextRole,
+            permissionOverrides: nextOverrides,
+          })
+          if (nextRole === roleTarget.role) {
+            toast.success(
+              'Permissions updated',
+              `Custom RBAC permissions updated for ${roleTarget.display_name}.`,
+            )
+          } else {
+            toast.success(
+              'Role changed',
+              `${roleTarget.display_name} is now ${ROLE_LABELS[nextRole]}.`,
+            )
+          }
           setRoleTarget(null)
         }}
       />

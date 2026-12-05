@@ -182,7 +182,6 @@ export function AdminAgencyDetailPage() {
     <div className="flex flex-col gap-6">
       {back}
       <PageHeader
-        eyebrow="Agency"
         title={row.name}
         description={`Signed up ${shortDate(row.signed_up_at)}`}
         actions={

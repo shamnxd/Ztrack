@@ -4,6 +4,7 @@ import {
   CreditCard,
   LayoutDashboard,
   Layers,
+  LifeBuoy,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -17,6 +18,7 @@ import { paths } from '@/app/routes/paths'
 import { BrandMark } from '@/components/brand/Wordmark'
 import { useAuth } from '@/features/auth/auth-context'
 import { useAdminNotifications } from '@/features/platform/admin-notifications'
+import { usePlatformSupportAlert } from '@/features/support/useSupportAlertWatcher'
 import { getAppName } from '@/lib/config/env'
 import { cn } from '@/lib/utils/cn'
 import { initialsFrom } from '@/lib/utils/monogram'
@@ -27,6 +29,7 @@ const NAV_ITEMS = [
   { to: paths.admin, label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: paths.adminAgencies, label: 'Agencies', icon: Building2, end: false },
   { to: paths.adminDemos, label: 'Demo requests', icon: CalendarCheck, end: false },
+  { to: paths.adminSupport, label: 'Help & support', icon: LifeBuoy, end: false },
   { to: paths.adminPlans, label: 'Plans', icon: Layers, end: false },
   { to: paths.adminPayments, label: 'Payments', icon: CreditCard, end: false },
   { to: paths.adminIntegrations, label: 'Integrations', icon: Plug, end: false },
@@ -56,10 +59,12 @@ export function AdminSidebar({
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const { demoCount, paymentCount } = useAdminNotifications()
+  const supportCount = usePlatformSupportAlert()
 
   const badgeCounts: Partial<Record<string, number>> = {
     [paths.adminDemos]: demoCount,
     [paths.adminPayments]: paymentCount,
+    [paths.adminSupport]: supportCount,
   }
 
   const metadata = user?.user_metadata as { full_name?: unknown } | undefined
@@ -128,19 +133,31 @@ export function AdminSidebar({
                       <item.icon className="size-4 shrink-0" aria-hidden="true" />
                       {!isCollapsed ? <span className="flex-1 truncate">{item.label}</span> : null}
                       {!isCollapsed && count > 0 ? (
-                        <span
-                          className={cn(
-                            'inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold tabular-nums',
-                            isActive ? 'bg-white/20 text-white' : 'bg-brand-50 text-brand-700',
-                          )}
-                        >
-                          {count > 99 ? '99+' : count}
+                        <span className="inline-flex items-center gap-1.5">
+                          {item.to === paths.adminSupport ? (
+                            <span
+                              aria-hidden="true"
+                              className="bg-critical-600 size-2 rounded-full"
+                            />
+                          ) : null}
+                          <span
+                            className={cn(
+                              'inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold tabular-nums',
+                              isActive
+                                ? 'bg-white/20 text-white'
+                                : item.to === paths.adminSupport
+                                  ? 'bg-critical-600 text-white'
+                                  : 'bg-brand-50 text-brand-700',
+                            )}
+                          >
+                            {count > 99 ? '99+' : count}
+                          </span>
                         </span>
                       ) : null}
                       {isCollapsed && count > 0 ? (
                         <span
                           aria-hidden="true"
-                          className="bg-critical-600 border-surface-muted absolute end-2 top-2 size-1.5 rounded-full border"
+                          className="bg-critical-600 border-surface-muted absolute end-2 top-2 size-2 rounded-full border"
                         />
                       ) : null}
                     </>

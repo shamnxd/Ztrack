@@ -48,8 +48,20 @@ import {
 import { WialonAdapter } from '../_shared/wialon-adapter.ts'
 
 type Role = 'owner' | 'admin' | 'manager' | 'staff'
+type GpsPermission = 'gps.view' | 'gps.connect' | 'gps.assign' | 'gps.sync'
 
 const ROLE_RANK: Record<Role, number> = { owner: 40, admin: 30, manager: 20, staff: 10 }
+const GPS_MIN_ROLE: Record<GpsPermission, Role> = {
+  'gps.view': 'manager',
+  'gps.connect': 'admin',
+  'gps.assign': 'admin',
+  'gps.sync': 'admin',
+}
+
+interface MemberAuth {
+  role: Role
+  overrides: Record<string, boolean>
+}
 
 /** How long one agency's refresh serves every tab that asks. */
 const REFRESH_COALESCE_SECONDS = 20
@@ -235,25 +247,36 @@ Deno.serve(async (request) => {
  * what the Team review had not looked at, because Team is what made it
  * reachable.
  */
-async function roleIn(
+async function membershipIn(
   asUser: SupabaseClient,
   organizationId: string,
   userId: string,
-): Promise<Role | null> {
+): Promise<MemberAuth | null> {
   const { data } = await asUser
     .from('organization_members')
-    .select('role')
+    .select('role, permission_overrides')
     .eq('organization_id', organizationId)
     .eq('user_id', userId)
     .eq('status', 'active')
     .maybeSingle()
 
   const role = data?.role as Role | undefined
-  return role ?? null
+  if (!role) return null
+  const rawOverrides = data?.permission_overrides
+  const overrides: Record<string, boolean> =
+    rawOverrides && typeof rawOverrides === 'object' && !Array.isArray(rawOverrides)
+      ? (rawOverrides as Record<string, boolean>)
+      : {}
+  return { role, overrides }
 }
 
-function atLeast(role: Role | null, minimum: Role): boolean {
-  return role !== null && ROLE_RANK[role] >= ROLE_RANK[minimum]
+function hasGpsPermission(member: MemberAuth | null, permission: GpsPermission): boolean {
+  if (!member) return false
+  if (member.role === 'owner') return true
+  if (typeof member.overrides[permission] === 'boolean') {
+    return member.overrides[permission]
+  }
+  return ROLE_RANK[member.role] >= ROLE_RANK[GPS_MIN_ROLE[permission]]
 }
 
 /**
@@ -266,7 +289,7 @@ function atLeast(role: Role | null, minimum: Role): boolean {
 async function resolveConnection(
   asUser: SupabaseClient,
   connectionId: unknown,
-  minimum: Role,
+  permission: GpsPermission,
   userId: string,
 ): Promise<
   { ok: true; connection: Record<string, unknown>; role: Role } | { ok: false; response: Response }
@@ -285,15 +308,15 @@ async function resolveConnection(
     return { ok: false, response: failure('not_found', 'That connection was not found.', 404) }
   }
 
-  const role = await roleIn(asUser, data.organization_id as string, userId)
-  if (!atLeast(role, minimum)) {
+  const member = await membershipIn(asUser, data.organization_id as string, userId)
+  if (!hasGpsPermission(member, permission)) {
     return {
       ok: false,
       response: failure('permission_denied', 'You do not have access to do that.', 403),
     }
   }
 
-  return { ok: true, connection: data, role: role as Role }
+  return { ok: true, connection: data, role: member!.role }
 }
 
 /**
@@ -415,8 +438,8 @@ async function handleTest(
 
   // The organization comes from the body here because nothing has been saved
   // yet — so it is checked against the caller's own membership before use.
-  const role = await roleIn(asUser, organizationId, userId)
-  if (!atLeast(role, 'admin')) {
+  const member = await membershipIn(asUser, organizationId, userId)
+  if (!hasGpsPermission(member, 'gps.connect')) {
     return failure('permission_denied', 'Only an administrator can connect a provider.', 403)
   }
 
@@ -433,7 +456,7 @@ async function handleTest(
   )
 
   if (typeof body.connectionId === 'string' && body.connectionId !== '') {
-    const resolved = await resolveConnection(asUser, body.connectionId, 'admin', userId)
+    const resolved = await resolveConnection(asUser, body.connectionId, 'gps.connect', userId)
     if (!resolved.ok) return resolved.response
 
     const tooSoon = await throttle(service, body.connectionId, 'test', TEST_MIN_SECONDS)
@@ -498,7 +521,7 @@ async function handleSave(
 
   if (typeof body.connectionId === 'string' && body.connectionId !== '') {
     // Rotating the credential on a connection that already exists.
-    const resolved = await resolveConnection(asUser, body.connectionId, 'admin', userId)
+    const resolved = await resolveConnection(asUser, body.connectionId, 'gps.connect', userId)
     if (!resolved.ok) return resolved.response
     connectionId = resolved.connection.id as string
     organizationId = resolved.connection.organization_id as string
@@ -508,8 +531,8 @@ async function handleSave(
       return failure('malformed_config', 'No agency was named.')
     }
 
-    const role = await roleIn(asUser, requested, userId)
-    if (!atLeast(role, 'admin')) {
+    const member = await membershipIn(asUser, requested, userId)
+    if (!hasGpsPermission(member, 'gps.connect')) {
       return failure('permission_denied', 'Only an administrator can connect a provider.', 403)
     }
     organizationId = requested
@@ -574,7 +597,7 @@ async function handleSync(
   const resolved = await resolveConnection(
     asUser,
     body.connectionId,
-    mode === 'sync' ? 'admin' : 'manager',
+    mode === 'sync' ? 'gps.sync' : 'gps.view',
     userId,
   )
   if (!resolved.ok) return resolved.response
@@ -717,8 +740,8 @@ async function handleHistory(
     return failure('not_found', 'That vehicle has no tracking device assigned.', 404)
   }
 
-  const role = await roleIn(asUser, resolved.organization_id as string, userId)
-  if (!atLeast(role, 'manager')) {
+  const member = await membershipIn(asUser, resolved.organization_id as string, userId)
+  if (!hasGpsPermission(member, 'gps.view')) {
     return failure('permission_denied', 'You do not have access to tracking history.', 403)
   }
 
@@ -779,7 +802,7 @@ async function handleDisconnect(
   body: Record<string, unknown>,
   userId: string,
 ): Promise<Response> {
-  const resolved = await resolveConnection(asUser, body.connectionId, 'admin', userId)
+  const resolved = await resolveConnection(asUser, body.connectionId, 'gps.connect', userId)
   if (!resolved.ok) return resolved.response
 
   const service = serviceClient(url, key)

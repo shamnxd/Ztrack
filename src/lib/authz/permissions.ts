@@ -97,6 +97,16 @@ export const PERMISSIONS = {
   'vehicleDocuments.update': 'manager',
   'vehicleDocuments.delete': 'admin',
 
+  'drivers.view': 'staff',
+  'drivers.create': 'manager',
+  'drivers.update': 'manager',
+  'drivers.delete': 'admin',
+
+  'maintenance.view': 'staff',
+  'maintenance.create': 'manager',
+  'maintenance.update': 'manager',
+  'maintenance.delete': 'admin',
+
   'customers.view': 'staff',
   'customers.create': 'staff',
   'customers.update': 'staff',
@@ -114,6 +124,11 @@ export const PERMISSIONS = {
   'rentals.create': 'staff',
   'rentals.update': 'staff',
   'rentals.delete': 'manager',
+
+  'tolls.view': 'staff',
+  'tolls.create': 'staff',
+  'tolls.update': 'staff',
+  'tolls.delete': 'manager',
 
   'payments.view': 'staff',
   'payments.create': 'staff',
@@ -135,6 +150,16 @@ export const PERMISSIONS = {
   // changes how every historical cost reads — so it belongs to an administrator.
   'expenseVendors.manage': 'manager',
   'expenseCategories.manage': 'admin',
+
+  'payables.view': 'manager',
+  'payables.create': 'manager',
+  'payables.update': 'manager',
+  'payables.delete': 'admin',
+
+  'invoices.view': 'staff',
+  'invoices.create': 'manager',
+  'invoices.update': 'manager',
+  'invoices.delete': 'admin',
 
   /*
    * Financing keeps the boundary the foundation set: terms are commercially
@@ -181,11 +206,29 @@ export const PERMISSIONS = {
 
 export type Permission = keyof typeof PERMISSIONS
 
+export type PermissionOverrides = Readonly<Record<string, boolean>>
+
 export function requiredRoleFor(permission: Permission): OrgRole {
   return PERMISSIONS[permission]
 }
 
-/** True when a member holding `role` may attempt `permission`. */
-export function can(role: OrgRole | null | undefined, permission: Permission): boolean {
-  return hasMinRole(role, PERMISSIONS[permission])
+/**
+ * True when a member holding `role` (and optional per-member overrides) may
+ * attempt `permission`. Owner-level privileges cannot be delegated by override.
+ */
+export function can(
+  role: OrgRole | null | undefined,
+  permission: Permission,
+  overrides?: PermissionOverrides | null,
+): boolean {
+  if (!role) return false
+  if (role === 'owner') return true
+
+  const minRole = PERMISSIONS[permission]
+  if (minRole === 'owner') return false
+
+  if (overrides && typeof overrides[permission] === 'boolean') {
+    return overrides[permission]
+  }
+  return hasMinRole(role, minRole)
 }

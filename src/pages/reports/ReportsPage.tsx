@@ -56,7 +56,11 @@ import {
   useRentalValues,
   useUtilisationSeries,
 } from '@/features/reports/queries'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { cn } from '@/lib/utils/cn'
 import type { ReportExpenseDimension } from '@/types/database'
@@ -85,6 +89,7 @@ export function ReportsPage() {
   const organization = useOrganization()
   const toast = useToast()
   const canSeeCustomers = usePermission('customers.view')
+  const hasCsvExports = usePlanFeature('csv_exports')
   const [searchParams, setSearchParams] = useSearchParams()
 
   // Frozen at mount: a period derived from a moving clock would re-resolve on
@@ -298,7 +303,6 @@ export function ReportsPage() {
 
   const header = (
     <PageHeader
-      eyebrow="Finance"
       title="Reports"
       description="What the fleet earned, what it cost to run, and where the money stands."
     />
@@ -328,8 +332,8 @@ export function ReportsPage() {
       compare={compare}
       onCompareChange={(value) => patch({ compare: value ? '1' : null })}
       comparisonLabel={comparison.label}
-      onExport={exportable ? onExport : undefined}
-      exportDisabled={summary.isPending}
+      onExport={exportable && hasCsvExports ? onExport : undefined}
+      exportDisabled={summary.isPending || !hasCsvExports}
     />
   )
 
@@ -360,7 +364,7 @@ export function ReportsPage() {
   if (summary.isError) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Finance" title="Reports" />
+        <PageHeader title="Reports" />
         <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
       </div>
     )

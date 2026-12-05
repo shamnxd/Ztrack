@@ -72,7 +72,7 @@ export function CreateAgencyPage() {
     try {
       await createOrganization(values)
       await refresh()
-      void navigate(paths.overview, { replace: true })
+      void navigate(paths.selectPlan, { replace: true })
     } catch (error) {
       setFormError(toErrorMessage(error))
     }
@@ -81,7 +81,7 @@ export function CreateAgencyPage() {
   return (
     <AuthLayout
       title="Set up your agency"
-      description="Add your workspace name and regional defaults to finish getting started."
+      description="Step 2 of 3 · Add your workspace name and regional defaults. Next you will choose a plan."
       footer={
         <div className="space-y-2">
           <p className="text-ink-subtle text-[0.75rem]">
@@ -142,7 +142,7 @@ export function CreateAgencyPage() {
           isLoading={isSubmitting}
           className="rounded-full font-semibold"
         >
-          Continue to workspace
+          Continue to choose a plan
         </Button>
       </form>
     </AuthLayout>

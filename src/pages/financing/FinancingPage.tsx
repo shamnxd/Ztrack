@@ -173,7 +173,6 @@ export function FinancingPage() {
     <div className="space-y-6">
       <PageHeader
         title="Financing"
-        eyebrow="Finance"
         description="What the agency owes on its fleet, and what it has actually paid."
         actions={
           <div className="flex flex-wrap items-center gap-2">

@@ -1,0 +1,122 @@
+import { getSupabaseClient } from '@/lib/supabase/client'
+import { toAppError } from '@/lib/supabase/errors'
+import type { Driver, DriverStatus, DriverType, TablesInsert, TablesUpdate } from '@/types/database'
+
+export interface CreateDriverInput {
+  readonly organizationId: string
+  readonly fullName: string
+  readonly phone: string | null
+  readonly email: string | null
+  readonly driverType: DriverType
+  readonly status: DriverStatus
+  readonly defaultVehicleId: string | null
+  readonly licenseNumber: string | null
+  readonly licenseClass: string | null
+  readonly licenseCountry: string | null
+  readonly licenseIssuedOn: string | null
+  readonly licenseExpiresOn: string | null
+  readonly commercialPermitNumber: string | null
+  readonly commercialPermitExpiresOn: string | null
+  readonly currency: string
+  readonly dailyAllowanceMinor: number
+  readonly notes: string | null
+}
+
+export type UpdateDriverInput = Omit<CreateDriverInput, 'organizationId'>
+
+export async function fetchDrivers(
+  organizationId: string,
+  includeArchived = false,
+): Promise<Driver[]> {
+  let request = getSupabaseClient()
+    .from('drivers')
+    .select('*')
+    .eq('organization_id', organizationId)
+    .order('full_name', { ascending: true })
+
+  if (!includeArchived) {
+    request = request.is('archived_at', null)
+  }
+
+  const { data, error } = await request
+  if (error) throw toAppError(error)
+  return data ?? []
+}
+
+export async function createDriver(input: CreateDriverInput): Promise<Driver> {
+  const payload: TablesInsert<'drivers'> = {
+    organization_id: input.organizationId,
+    full_name: input.fullName,
+    phone: input.phone,
+    email: input.email,
+    driver_type: input.driverType,
+    status: input.status,
+    default_vehicle_id: input.defaultVehicleId,
+    license_number: input.licenseNumber,
+    license_class: input.licenseClass,
+    license_country: input.licenseCountry,
+    license_issued_on: input.licenseIssuedOn,
+    license_expires_on: input.licenseExpiresOn,
+    commercial_permit_number: input.commercialPermitNumber,
+    commercial_permit_expires_on: input.commercialPermitExpiresOn,
+    currency: input.currency,
+    daily_allowance_minor: input.dailyAllowanceMinor,
+    notes: input.notes,
+  }
+
+  const { data, error } = await getSupabaseClient()
+    .from('drivers')
+    .insert(payload)
+    .select('*')
+    .single()
+  if (error) throw toAppError(error)
+  return data
+}
+
+export async function updateDriver(driverId: string, input: UpdateDriverInput): Promise<Driver> {
+  const payload: TablesUpdate<'drivers'> = {
+    full_name: input.fullName,
+    phone: input.phone,
+    email: input.email,
+    driver_type: input.driverType,
+    status: input.status,
+    default_vehicle_id: input.defaultVehicleId,
+    license_number: input.licenseNumber,
+    license_class: input.licenseClass,
+    license_country: input.licenseCountry,
+    license_issued_on: input.licenseIssuedOn,
+    license_expires_on: input.licenseExpiresOn,
+    commercial_permit_number: input.commercialPermitNumber,
+    commercial_permit_expires_on: input.commercialPermitExpiresOn,
+    currency: input.currency,
+    daily_allowance_minor: input.dailyAllowanceMinor,
+    notes: input.notes,
+  }
+
+  const { data, error } = await getSupabaseClient()
+    .from('drivers')
+    .update(payload)
+    .eq('id', driverId)
+    .select('*')
+    .single()
+
+  if (error) throw toAppError(error)
+  return data
+}
+
+export async function setDriverArchived(driverId: string, archived: boolean): Promise<Driver> {
+  const { data, error } = await getSupabaseClient()
+    .from('drivers')
+    .update({ archived_at: archived ? new Date().toISOString() : null })
+    .eq('id', driverId)
+    .select('*')
+    .single()
+
+  if (error) throw toAppError(error)
+  return data
+}
+
+export async function deleteDriver(driverId: string): Promise<void> {
+  const { error } = await getSupabaseClient().from('drivers').delete().eq('id', driverId)
+  if (error) throw toAppError(error)
+}

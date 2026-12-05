@@ -15,11 +15,15 @@ import type { OrgRole } from '@/types/database'
 import {
   RequireAnonymous,
   RequireAuth,
+  RequireNoOrganization,
   RequireOrganization,
   RequirePermission,
+  RequirePlanFeature,
+  RequirePlanPending,
   RequirePlatformAdmin,
 } from './guards'
 import { paths } from './paths'
+import type { PlanLimits } from '@/types/database'
 
 type OperatorQuery = {
   data: boolean | undefined
@@ -57,6 +61,8 @@ function authValue(status: AuthStatus): AuthContextValue {
 function workspaceValue(
   status: WorkspaceStatus,
   role: OrgRole | null = 'staff',
+  planSelected = true,
+  planLimits: PlanLimits = {},
 ): WorkspaceContextValue {
   return {
     status,
@@ -64,6 +70,8 @@ function workspaceValue(
     organization: null,
     membership: null,
     role,
+    planSelected,
+    planLimits,
     error: null,
     switchOrganization: () => undefined,
     refresh: () => Promise.resolve(),
@@ -81,18 +89,26 @@ function renderRoutes(options: {
   auth: AuthStatus
   workspace?: WorkspaceStatus
   role?: OrgRole | null
+  planSelected?: boolean
+  planLimits?: PlanLimits
   children: ReactNode
 }) {
   return render(
     <AuthContext.Provider value={authValue(options.auth)}>
       <WorkspaceContext.Provider
-        value={workspaceValue(options.workspace ?? 'ready', options.role ?? 'staff')}
+        value={workspaceValue(
+          options.workspace ?? 'ready',
+          options.role ?? 'staff',
+          options.planSelected ?? true,
+          options.planLimits ?? {},
+        )}
       >
         <MemoryRouter initialEntries={[options.initialPath]}>
           <Routes>
             {options.children}
             <Route path={paths.signIn} element={<p>Sign in screen</p>} />
             <Route path={paths.createAgency} element={<p>Create agency screen</p>} />
+            <Route path={paths.selectPlan} element={<p>Select plan screen</p>} />
           </Routes>
         </MemoryRouter>
       </WorkspaceContext.Provider>
@@ -429,6 +445,136 @@ describe('RequireOrganization', () => {
 
     expect(screen.getByText('Admin dashboard')).toBeInTheDocument()
     expect(screen.queryByText('Agency workspace')).not.toBeInTheDocument()
+  })
+
+  it('redirects an owner whose agency has not selected a plan yet to /select-plan', () => {
+    renderRoutes({
+      initialPath: '/app',
+      auth: 'authenticated',
+      workspace: 'ready',
+      role: 'owner',
+      planSelected: false,
+      children: (
+        <Route element={<RequireOrganization />}>
+          <Route path="/app" element={<p>Agency workspace</p>} />
+        </Route>
+      ),
+    })
+
+    expect(screen.getByText('Select plan screen')).toBeInTheDocument()
+    expect(screen.queryByText('Agency workspace')).not.toBeInTheDocument()
+  })
+
+  it('blocks a non-owner whose agency has not selected a plan yet', () => {
+    renderRoutes({
+      initialPath: '/app',
+      auth: 'authenticated',
+      workspace: 'ready',
+      role: 'staff',
+      planSelected: false,
+      children: (
+        <Route element={<RequireOrganization />}>
+          <Route path="/app" element={<p>Agency workspace</p>} />
+        </Route>
+      ),
+    })
+
+    expect(screen.getByText('Agency setup is incomplete')).toBeInTheDocument()
+    expect(screen.queryByText('Agency workspace')).not.toBeInTheDocument()
+  })
+})
+
+describe('RequirePlanPending & RequireNoOrganization', () => {
+  it('allows an owner with planSelected=false onto /select-plan', () => {
+    renderRoutes({
+      initialPath: paths.selectPlan,
+      auth: 'authenticated',
+      workspace: 'ready',
+      role: 'owner',
+      planSelected: false,
+      children: (
+        <Route element={<RequirePlanPending />}>
+          <Route path={paths.selectPlan} element={<p>Plan selection form</p>} />
+        </Route>
+      ),
+    })
+
+    expect(screen.getByText('Plan selection form')).toBeInTheDocument()
+  })
+
+  it('sends an owner who already selected a plan away from /select-plan to overview', () => {
+    renderRoutes({
+      initialPath: paths.selectPlan,
+      auth: 'authenticated',
+      workspace: 'ready',
+      role: 'owner',
+      planSelected: true,
+      children: (
+        <>
+          <Route element={<RequirePlanPending />}>
+            <Route path={paths.selectPlan} element={<p>Plan selection form</p>} />
+          </Route>
+          <Route path={paths.overview} element={<p>Agency overview</p>} />
+        </>
+      ),
+    })
+
+    expect(screen.getByText('Agency overview')).toBeInTheDocument()
+    expect(screen.queryByText('Plan selection form')).not.toBeInTheDocument()
+  })
+
+  it('redirects an owner with pending plan selection away from /welcome to /select-plan', () => {
+    renderRoutes({
+      initialPath: paths.createAgency,
+      auth: 'authenticated',
+      workspace: 'ready',
+      role: 'owner',
+      planSelected: false,
+      children: (
+        <Route element={<RequireNoOrganization />}>
+          <Route path={paths.createAgency} element={<p>Onboarding form</p>} />
+        </Route>
+      ),
+    })
+
+    expect(screen.getByText('Select plan screen')).toBeInTheDocument()
+    expect(screen.queryByText('Onboarding form')).not.toBeInTheDocument()
+  })
+})
+
+describe('RequirePlanFeature', () => {
+  it('renders the module when the plan feature is enabled or omitted', () => {
+    renderRoutes({
+      initialPath: '/gps',
+      auth: 'authenticated',
+      role: 'owner',
+      planLimits: { gps_tracking: true },
+      children: (
+        <Route element={<RequirePlanFeature feature="gps_tracking" />}>
+          <Route path="/gps" element={<p>GPS map</p>} />
+        </Route>
+      ),
+    })
+
+    expect(screen.getByText('GPS map')).toBeInTheDocument()
+  })
+
+  it('blocks the module and links owners to Billing when disabled on the plan', () => {
+    renderRoutes({
+      initialPath: '/gps',
+      auth: 'authenticated',
+      role: 'owner',
+      planLimits: { gps_tracking: false },
+      children: (
+        <Route element={<RequirePlanFeature feature="gps_tracking" />}>
+          <Route path="/gps" element={<p>GPS map</p>} />
+        </Route>
+      ),
+    })
+
+    expect(screen.queryByText('GPS map')).not.toBeInTheDocument()
+    expect(screen.getByText(/GPS tracking is not included in your plan/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /View plans/i })).toHaveAttribute('href', paths.billing)
   })
 })
 

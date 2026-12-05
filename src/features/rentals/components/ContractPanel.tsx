@@ -14,6 +14,7 @@ import {
   Input,
   useToast,
 } from '@/components/ui'
+import { usePlanFeature } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalContract } from '@/types/database'
@@ -54,6 +55,7 @@ export function ContractPanel({
   timeZone,
 }: ContractPanelProps) {
   const toast = useToast()
+  const hasPdfContracts = usePlanFeature('pdf_contracts')
   const contractsQuery = useRentalContracts(rentalId)
   const issueContract = useIssueContract(rentalId)
   const signContract = useSignContract()
@@ -109,7 +111,9 @@ export function ContractPanel({
         contract.version === 1 ? 'Contract issued' : `Version ${contract.version} issued`,
         'The document is frozen as it stands now.',
       )
-      await generate(contract, { download: false })
+      if (hasPdfContracts) {
+        await generate(contract, { download: false })
+      }
     } catch (error) {
       toast.error('Could not issue the contract', toErrorMessage(error))
     }
@@ -183,19 +187,27 @@ export function ContractPanel({
                       Sign
                     </Button>
                   ) : null}
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    leadingIcon={<Download />}
-                    onClick={() => void generate(contract)}
-                    isLoading={generating === contract.id}
-                  >
-                    PDF
-                  </Button>
+                  {hasPdfContracts ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      leadingIcon={<Download />}
+                      onClick={() => void generate(contract)}
+                      isLoading={generating === contract.id}
+                    >
+                      PDF
+                    </Button>
+                  ) : null}
                 </div>
               </li>
             ))}
           </ul>
+        ) : null}
+
+        {!hasPdfContracts && contracts.length > 0 ? (
+          <Alert tone="info">
+            PDF contract generation is not included in your current subscription plan.
+          </Alert>
         ) : null}
       </CardBody>
 

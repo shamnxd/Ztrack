@@ -182,7 +182,6 @@ export function FinancingNewPage() {
     <div className="space-y-6">
       <PageHeader
         title="Add financing"
-        eyebrow="Finance"
         description="A loan, a lease or an instalment plan against one vehicle."
         actions={
           <ButtonLink variant="ghost" leadingIcon={<X />} to={paths.financing}>

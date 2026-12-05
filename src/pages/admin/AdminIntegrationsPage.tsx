@@ -102,7 +102,6 @@ export function AdminIntegrationsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Admin"
         title="Integrations"
         description="Connect payment gateways and review platform services used across every agency workspace."
       />

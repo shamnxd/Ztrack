@@ -26,6 +26,7 @@ import { updateOrganization } from '@/features/workspace/api'
 import {
   useOrganization,
   usePermission,
+  usePlanFeature,
   useWorkspace,
 } from '@/features/workspace/workspace-context'
 import { ROLE_LABELS } from '@/lib/authz/permissions'
@@ -68,6 +69,8 @@ export function SettingsPage() {
   const organization = useOrganization()
   const { role, refresh } = useWorkspace()
   const canEdit = usePermission('organization.update')
+  const hasCustomBranding = usePlanFeature('custom_branding')
+  const canEditBranding = canEdit && hasCustomBranding
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
@@ -227,7 +230,6 @@ export function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        eyebrow="Agency"
         description={`Details, branding, contract wording and preferences for ${organization.name}.`}
       />
 
@@ -443,13 +445,19 @@ export function SettingsPage() {
             title="Branding"
             description="The mark that appears in the workspace and at the head of every document."
           >
+            {!hasCustomBranding ? (
+              <Alert tone="info">
+                Custom agency branding is not included in your current plan. Upgrade on Billing to
+                upload a custom logo.
+              </Alert>
+            ) : null}
             <Card>
               <CardHeader
                 title="Agency logo"
                 description="Shown in the sidebar, on contracts and on receipts."
               />
               <CardBody>
-                <LogoUploader organization={organization} canEdit={canEdit} />
+                <LogoUploader organization={organization} canEdit={canEditBranding} />
               </CardBody>
             </Card>
           </Section>
@@ -460,7 +468,13 @@ export function SettingsPage() {
             title="Contract terms"
             description="Your own wording and tax rate, printed on every contract you issue."
           >
-            <ContractTermsSection canEdit={canEdit} onDirtyChange={setIsTermsDirty} />
+            {!hasCustomBranding ? (
+              <Alert tone="info">
+                Custom contract wording is not included in your current plan. Upgrade on Billing to
+                customize contract terms.
+              </Alert>
+            ) : null}
+            <ContractTermsSection canEdit={canEditBranding} onDirtyChange={setIsTermsDirty} />
           </Section>
 
           {/*

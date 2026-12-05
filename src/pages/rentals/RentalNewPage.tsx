@@ -289,7 +289,6 @@ export function RentalNewPage() {
     <div className="space-y-6">
       <PageHeader
         title="New rental"
-        eyebrow="Operations"
         description="Pick the dates first — everything else follows from what is free."
         actions={
           <ButtonLink variant="ghost" leadingIcon={<X />} to={paths.rentals}>

@@ -224,10 +224,26 @@ async function handleIssue(
       return failure('malformed_request', 'Choose administrator, manager or staff.')
     }
 
+    let permissionOverrides: Record<string, boolean> = {}
+    if (body.permission_overrides !== undefined && body.permission_overrides !== null) {
+      if (typeof body.permission_overrides !== 'object' || Array.isArray(body.permission_overrides)) {
+        return failure('malformed_request', 'Permission overrides must be a JSON object.')
+      }
+      for (const [key, val] of Object.entries(
+        body.permission_overrides as Record<string, unknown>,
+      )) {
+        if (typeof val !== 'boolean') {
+          return failure('malformed_request', 'Permission override values must be boolean.')
+        }
+        permissionOverrides[key] = val
+      }
+    }
+
     const { data, error } = await asUser.rpc('create_team_invitation', {
       p_organization_id: organizationId,
       p_email: email,
       p_role: role,
+      p_permission_overrides: permissionOverrides,
     })
 
     if (error) return rpcFailure(error)

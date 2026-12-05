@@ -106,6 +106,8 @@ async function invalidateRentals(client: QueryClient, organizationId: string): P
     // Reports read the same money from the same tables, so a recorded
     // payment or cost has to move them too.
     client.invalidateQueries({ queryKey: ['organization', organizationId, 'reports'] }),
+    // Accounts Receivable & Security Deposits ledgers read rental_board balances.
+    client.invalidateQueries({ queryKey: ['organization', organizationId, 'finance'] }),
   ])
 }
 

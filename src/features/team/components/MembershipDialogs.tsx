@@ -7,6 +7,8 @@ import type { OrgRole, TeamMemberRow } from '@/types/database'
 
 import { ROLE_SUMMARY, assignableRoles } from '../domain'
 
+import { RolePermissionsMatrix } from './RolePermissionsMatrix'
+
 /**
  * The three dialogs that change who can do what.
  *
@@ -18,12 +20,25 @@ import { ROLE_SUMMARY, assignableRoles } from '../domain'
 
 // -----------------------------------------------------------------------------
 
+function overridesEqual(
+  a: Readonly<Record<string, boolean>> | null | undefined,
+  b: Readonly<Record<string, boolean>> | null | undefined,
+): boolean {
+  const entriesA = Object.entries(a ?? {})
+  const entriesB = Object.entries(b ?? {})
+  if (entriesA.length !== entriesB.length) return false
+  return entriesA.every(([key, value]) => b?.[key] === value)
+}
+
 export interface ChangeRoleDialogProps {
   member: TeamMemberRow | null
   actorRole: OrgRole | null
   isPending: boolean
   onCancel: () => void
-  onConfirm: (role: Exclude<OrgRole, 'owner'>) => Promise<void>
+  onConfirm: (
+    role: Exclude<OrgRole, 'owner'>,
+    permissionOverrides: Record<string, boolean>,
+  ) => Promise<void>
 }
 
 export function ChangeRoleDialog({
@@ -35,6 +50,7 @@ export function ChangeRoleDialog({
 }: ChangeRoleDialogProps) {
   const options = member ? assignableRoles(actorRole, member.role) : []
   const [role, setRole] = useState<Exclude<OrgRole, 'owner'>>('staff')
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({})
   const [error, setError] = useState<string | null>(null)
 
   /*
@@ -49,13 +65,19 @@ export function ChangeRoleDialog({
   if (member && member.user_id !== shownFor) {
     setShownFor(member.user_id)
     setRole(member.role === 'owner' ? 'staff' : member.role)
+    setOverrides({ ...(member.permission_overrides ?? {}) })
     setError(null)
   }
+
+  const hasOverrideChanges = member
+    ? !overridesEqual(overrides, member.permission_overrides)
+    : false
+  const isUnchanged = member?.role === role && !hasOverrideChanges
 
   const submit = async () => {
     setError(null)
     try {
-      await onConfirm(role)
+      await onConfirm(role, overrides)
     } catch (cause) {
       setError(toErrorMessage(cause))
     }
@@ -95,7 +117,7 @@ export function ChangeRoleDialog({
       <DialogContent
         title="Change role"
         description={member ? `What ${member.display_name} can do in this agency.` : undefined}
-        size="md"
+        size="lg"
         footer={
           <>
             <Button variant="ghost" onClick={onCancel} disabled={isPending}>
@@ -105,9 +127,9 @@ export function ChangeRoleDialog({
               variant="primary"
               onClick={() => void submit()}
               isLoading={isPending}
-              disabled={member?.role === role}
+              disabled={isUnchanged}
             >
-              Change role
+              {member?.role === role && hasOverrideChanges ? 'Save permissions' : 'Change role'}
             </Button>
           </>
         }
@@ -118,10 +140,26 @@ export function ChangeRoleDialog({
           <Field label="Role" hint={ROLE_SUMMARY[role]}>
             <Select
               value={role}
-              onChange={(event) => setRole(event.target.value as Exclude<OrgRole, 'owner'>)}
+              onChange={(event) => {
+                const nextRole = event.target.value as Exclude<OrgRole, 'owner'>
+                setRole(nextRole)
+                setOverrides(
+                  member && nextRole === member.role
+                    ? { ...(member.permission_overrides ?? {}) }
+                    : {},
+                )
+              }}
               options={options.map((value) => ({ value, label: ROLE_LABELS[value] }))}
             />
           </Field>
+
+          <RolePermissionsMatrix
+            role={role}
+            overrides={overrides}
+            editable
+            actorRole={actorRole}
+            onChange={setOverrides}
+          />
 
           <p className="text-ink-subtle text-[0.75rem] leading-4">
             This takes effect immediately, everywhere. They do not need to sign out and back in.
