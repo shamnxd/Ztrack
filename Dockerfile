@@ -22,6 +22,7 @@ FROM nginx:1.27-alpine AS runtime
 
 COPY deploy/vps/nginx-web.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
+RUN rm -f /usr/share/nginx/html/.htaccess
 
 EXPOSE 80
 

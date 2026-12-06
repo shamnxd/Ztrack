@@ -20,8 +20,10 @@ import {
   useToast,
 } from '@/components/ui'
 import { useCustomerList } from '@/features/customers/queries'
+import { useResolvedInvoiceTemplatePrefs } from '@/features/finance/invoice-presets'
 import {
   INVOICE_TYPE_LABELS,
+  type InvoiceNumberOptions,
   computeInvoiceTaxAndTotal,
   suggestNextInvoiceNumber,
 } from '@/features/finance/invoices'
@@ -33,6 +35,7 @@ import {
 } from '@/features/finance/queries'
 import { addCharge, removeCharge } from '@/features/rentals/api'
 import { invalidateRentals, useRentalList } from '@/features/rentals/queries'
+import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { addDaysInTimeZone, toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
@@ -102,6 +105,7 @@ function invoiceToForm(record: InvoiceRecord): InvoiceFormValues {
 function InvoiceFormBody({
   existing,
   existingInvoices,
+  numberingOptions,
   rentals,
   customers,
   initialRentalId,
@@ -109,6 +113,7 @@ function InvoiceFormBody({
 }: {
   existing: InvoiceRecord | null
   existingInvoices: readonly InvoiceRecord[]
+  numberingOptions: InvoiceNumberOptions
   rentals: readonly RentalBoardEntry[]
   customers: readonly CustomerDirectoryEntry[]
   initialRentalId?: string
@@ -141,7 +146,7 @@ function InvoiceFormBody({
     const base = emptyInvoiceForm(
       today,
       defaultDue,
-      suggestNextInvoiceNumber(existingInvoices, 'tax_invoice'),
+      suggestNextInvoiceNumber(existingInvoices, 'tax_invoice', numberingOptions),
     )
     if (initialRentalId) {
       const matched = rentals.find((r) => r.id === initialRentalId)
@@ -187,7 +192,7 @@ function InvoiceFormBody({
       documentType,
       invoiceNumber: existing
         ? prev.invoiceNumber
-        : suggestNextInvoiceNumber(existingInvoices, documentType),
+        : suggestNextInvoiceNumber(existingInvoices, documentType, numberingOptions),
     }))
   }
 
@@ -576,13 +581,19 @@ export function InvoiceFormPage() {
   const initialCustomerId = searchParams.get('customerId') ?? undefined
   const isEdit = Boolean(invoiceId)
 
+  const organization = useOrganization()
   const invoiceQuery = useInvoice(invoiceId)
   const invoicesQuery = useInvoices()
   const rentalsQuery = useRentalList({ status: 'all', pageSize: 100, sort: 'starting_desc' })
   const customersQuery = useCustomerList({ pageSize: 100, sort: 'name' })
+  const settingsQuery = useOrganizationSettings()
+  const templatePrefs = useResolvedInvoiceTemplatePrefs(settingsQuery.data, organization.id)
 
   const loadingLookups =
-    rentalsQuery.isPending || customersQuery.isPending || invoicesQuery.isPending
+    rentalsQuery.isPending ||
+    customersQuery.isPending ||
+    invoicesQuery.isPending ||
+    settingsQuery.isPending
 
   if ((isEdit && invoiceQuery.isPending) || loadingLookups) {
     return (
@@ -626,6 +637,12 @@ export function InvoiceFormPage() {
   const rentals = rentalsQuery.data?.rows ?? []
   const customers = customersQuery.data?.rows ?? []
   const existingInvoices = invoicesQuery.data ?? []
+  const numberingOptions: InvoiceNumberOptions = {
+    invoicePrefix: templatePrefs.invoicePrefix,
+    creditNotePrefix: templatePrefs.creditNotePrefix,
+    startingNumber: templatePrefs.invoiceStartNumber,
+    includeYear: templatePrefs.invoiceIncludeYear,
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -648,6 +665,7 @@ export function InvoiceFormPage() {
         key={existing?.id ?? `new-${initialRentalId ?? ''}-${initialCustomerId ?? ''}`}
         existing={existing}
         existingInvoices={existingInvoices}
+        numberingOptions={numberingOptions}
         rentals={rentals}
         customers={customers}
         initialRentalId={initialRentalId}

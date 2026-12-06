@@ -1,4 +1,4 @@
-import { List, Map as MapIcon, MapPinned, Plug, RefreshCw, Search, SearchX } from 'lucide-react'
+import { List, Map as MapIcon, MapPinned, Plug, RefreshCw, SearchX } from 'lucide-react'
 import { Suspense, lazy, useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -11,7 +11,8 @@ import {
   Dialog,
   DialogContent,
   EmptyState,
-  Input,
+  Field,
+  ListToolbar,
   PageHeader,
   Select,
   Skeleton,
@@ -151,6 +152,7 @@ export function GpsTrackingPage() {
   }, [fleet.data, freshness, hire])
 
   const selected = rows.find((row) => row.vehicle_id === selectedVehicleId) ?? null
+  const activeMapFilterCount = (freshness !== 'any' ? 1 : 0) + (hire !== 'any' ? 1 : 0)
 
   async function onRefresh() {
     if (!connection) return
@@ -363,63 +365,60 @@ export function GpsTrackingPage() {
 
       {tab === 'map' ? (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[12rem] flex-1">
-              <Search
-                className="text-ink-subtle pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2"
-                aria-hidden="true"
+          <ListToolbar
+            search={search}
+            onSearchChange={(value) => patchParams({ q: value })}
+            searchPlaceholder="Plate, make, model or device"
+            searchAriaLabel="Search tracked vehicles"
+            activeFilterCount={activeMapFilterCount}
+            onClearAll={() => patchParams({ state: null, hire: null })}
+            filterGridClassName="lg:grid-cols-2"
+            rightSlot={
+              <div className="border-line flex overflow-hidden rounded-md border lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobileView('list')}
+                  aria-pressed={mobileView === 'list'}
+                  className={cn(
+                    'flex h-9 items-center gap-1.5 px-3 text-[0.8125rem]',
+                    mobileView === 'list' ? 'bg-surface-inset text-ink' : 'text-ink-muted',
+                  )}
+                >
+                  <List className="size-3.5" aria-hidden="true" />
+                  List
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileView('map')}
+                  aria-pressed={mobileView === 'map'}
+                  className={cn(
+                    'border-line flex h-9 items-center gap-1.5 border-s px-3 text-[0.8125rem]',
+                    mobileView === 'map' ? 'bg-surface-inset text-ink' : 'text-ink-muted',
+                  )}
+                >
+                  <MapIcon className="size-3.5" aria-hidden="true" />
+                  Map
+                </button>
+              </div>
+            }
+          >
+            <Field label="Position age">
+              <Select
+                aria-label="Position age"
+                value={freshness}
+                onChange={(event) => patchParams({ state: event.target.value })}
+                options={FRESHNESS_OPTIONS.map((option) => ({ ...option }))}
               />
-              <Input
-                aria-label="Search tracked vehicles"
-                className="ps-9"
-                placeholder="Plate, make, model or device"
-                value={search}
-                onChange={(event) => patchParams({ q: event.target.value })}
+            </Field>
+            <Field label="Hire status">
+              <Select
+                aria-label="Hire status"
+                value={hire}
+                onChange={(event) => patchParams({ hire: event.target.value })}
+                options={HIRE_OPTIONS.map((option) => ({ ...option }))}
               />
-            </div>
-            <Select
-              aria-label="Position age"
-              className="w-44"
-              value={freshness}
-              onChange={(event) => patchParams({ state: event.target.value })}
-              options={FRESHNESS_OPTIONS.map((option) => ({ ...option }))}
-            />
-            <Select
-              aria-label="Hire status"
-              className="w-40"
-              value={hire}
-              onChange={(event) => patchParams({ hire: event.target.value })}
-              options={HIRE_OPTIONS.map((option) => ({ ...option }))}
-            />
-
-            {/* Below lg there is not room for a map and a list at once. */}
-            <div className="border-line flex overflow-hidden rounded-md border lg:hidden">
-              <button
-                type="button"
-                onClick={() => setMobileView('list')}
-                aria-pressed={mobileView === 'list'}
-                className={cn(
-                  'flex h-9 items-center gap-1.5 px-3 text-[0.8125rem]',
-                  mobileView === 'list' ? 'bg-surface-inset text-ink' : 'text-ink-muted',
-                )}
-              >
-                <List className="size-3.5" aria-hidden="true" />
-                List
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileView('map')}
-                aria-pressed={mobileView === 'map'}
-                className={cn(
-                  'border-line flex h-9 items-center gap-1.5 border-s px-3 text-[0.8125rem]',
-                  mobileView === 'map' ? 'bg-surface-inset text-ink' : 'text-ink-muted',
-                )}
-              >
-                <MapIcon className="size-3.5" aria-hidden="true" />
-                Map
-              </button>
-            </div>
-          </div>
+            </Field>
+          </ListToolbar>
 
           {fleet.isError ? (
             <ErrorState error={fleet.error} onRetry={() => void fleet.refetch()} />

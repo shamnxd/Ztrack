@@ -35,7 +35,7 @@
 
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2'
 
-import { corsHeaders } from '../_shared/cors.ts'
+import { corsHeaders, serveWithCors } from '../_shared/cors.ts'
 import { sanitizeRpcMessage } from '../_shared/safe-error.ts'
 import {
   buildAcceptUrl,
@@ -122,70 +122,72 @@ function formatExpiry(iso: string): string {
   return new Date(iso).toISOString().slice(0, 10)
 }
 
-Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders({ 'Referrer-Policy': 'no-referrer' }) })
-  }
-  if (request.method !== 'POST') return failure('malformed_request', 'Use POST.', 405)
+Deno.serve(
+  serveWithCors(
+    async (request) => {
+      if (request.method !== 'POST') return failure('malformed_request', 'Use POST.', 405)
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+      const supabaseUrl = Deno.env.get('SUPABASE_URL')
+      const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
 
-  if (!supabaseUrl || !anonKey) {
-    return failure('not_configured', 'Team invitations are not configured.', 500)
-  }
+      if (!supabaseUrl || !anonKey) {
+        return failure('not_configured', 'Team invitations are not configured.', 500)
+      }
 
-  let body: Record<string, unknown>
-  try {
-    body = (await request.json()) as Record<string, unknown>
-  } catch {
-    return failure('malformed_request', 'That request could not be read.')
-  }
+      let body: Record<string, unknown>
+      try {
+        body = (await request.json()) as Record<string, unknown>
+      } catch {
+        return failure('malformed_request', 'That request could not be read.')
+      }
 
-  const action = typeof body.action === 'string' ? body.action : ''
+      const action = typeof body.action === 'string' ? body.action : ''
 
-  try {
-    if (action === 'preview') {
-      return await handlePreview(request, body, supabaseUrl)
-    }
+      try {
+        if (action === 'preview') {
+          return await handlePreview(request, body, supabaseUrl)
+        }
 
-    /*
-     * Everything below needs a real person. `verify_jwt` is off for this
-     * function so the anonymous preview can reach it at all, which means the
-     * caller is established here rather than by the platform: a request whose
-     * Authorization header is not a live user session gets nothing.
-     */
-    const authorization = request.headers.get('Authorization') ?? ''
-    if (!authorization.toLowerCase().startsWith('bearer ')) {
-      return failure('auth_error', 'Sign in to manage invitations.', 401)
-    }
+        /*
+         * Everything below needs a real person. `verify_jwt` is off for this
+         * function so the anonymous preview can reach it at all, which means the
+         * caller is established here rather than by the platform: a request whose
+         * Authorization header is not a live user session gets nothing.
+         */
+        const authorization = request.headers.get('Authorization') ?? ''
+        if (!authorization.toLowerCase().startsWith('bearer ')) {
+          return failure('auth_error', 'Sign in to manage invitations.', 401)
+        }
 
-    const asUser = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: authorization } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    })
+        const asUser = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: authorization } },
+          auth: { persistSession: false, autoRefreshToken: false },
+        })
 
-    const { data: auth, error: authError } = await asUser.auth.getUser()
-    if (authError || !auth?.user) {
-      return failure('auth_error', 'Sign in to manage invitations.', 401)
-    }
+        const { data: auth, error: authError } = await asUser.auth.getUser()
+        if (authError || !auth?.user) {
+          return failure('auth_error', 'Sign in to manage invitations.', 401)
+        }
 
-    switch (action) {
-      case 'create':
-        return await handleIssue(asUser, body, 'create')
-      case 'resend':
-        return await handleIssue(asUser, body, 'resend')
-      default:
-        return failure('malformed_request', 'That is not something invitations can do.')
-    }
-  } catch (error) {
-    // The category only. An exception thrown around a fetch can carry the
-    // request that was made, and that request carried the invitation link.
-    const category = error instanceof Error ? error.name : 'unknown'
-    console.error(`team-invitations ${action} failed: ${category}`)
-    return failure('unexpected', 'The invitation could not be processed.', 500)
-  }
-})
+        switch (action) {
+          case 'create':
+            return await handleIssue(asUser, body, 'create')
+          case 'resend':
+            return await handleIssue(asUser, body, 'resend')
+          default:
+            return failure('malformed_request', 'That is not something invitations can do.')
+        }
+      } catch (error) {
+        // The category only. An exception thrown around a fetch can carry the
+        // request that was made, and that request carried the invitation link.
+        const category = error instanceof Error ? error.name : 'unknown'
+        console.error(`team-invitations ${action} failed: ${category}`)
+        return failure('unexpected', 'The invitation could not be processed.', 500)
+      }
+    },
+    { 'Referrer-Policy': 'no-referrer' },
+  ),
+)
 
 // -----------------------------------------------------------------------------
 
@@ -226,7 +228,10 @@ async function handleIssue(
 
     let permissionOverrides: Record<string, boolean> = {}
     if (body.permission_overrides !== undefined && body.permission_overrides !== null) {
-      if (typeof body.permission_overrides !== 'object' || Array.isArray(body.permission_overrides)) {
+      if (
+        typeof body.permission_overrides !== 'object' ||
+        Array.isArray(body.permission_overrides)
+      ) {
         return failure('malformed_request', 'Permission overrides must be a JSON object.')
       }
       for (const [key, val] of Object.entries(

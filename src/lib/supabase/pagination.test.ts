@@ -41,7 +41,7 @@ describe('supabase pagination helpers', () => {
     expect(buildPagedResult(['a', 'b'], 52, 2, 25).pageCount).toBe(3)
   })
 
-  it('strips PostgREST or-filter separator characters', () => {
-    expect(escapeForOrFilter('  KL-01, (test)  ')).toBe('KL-01   test')
+  it('strips PostgREST or-filter separator and wildcard characters', () => {
+    expect(escapeForOrFilter('  KL-01, (test)*  ')).toBe('KL-01   test')
   })
 })

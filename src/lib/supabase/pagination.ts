@@ -42,5 +42,5 @@ export function buildPagedResult<T>(
 
 /** Strips PostgREST `.or(...)` syntax delimiters from user search strings. */
 export function escapeForOrFilter(term: string): string {
-  return term.replace(/[,()]/g, ' ').trim()
+  return term.replace(/[,()*]/g, ' ').trim()
 }

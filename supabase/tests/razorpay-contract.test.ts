@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { corsHeaders } from '../functions/_shared/cors.ts'
+import { corsHeaders, serveWithCors } from '../functions/_shared/cors.ts'
 import {
   cancelQuietly,
   createRazorpayClient,
@@ -222,16 +222,34 @@ describe('Edge Function hardening contracts', () => {
     ).toBe('The last admin account cannot be removed.')
   })
 
-  it('uses APP_ORIGIN for CORS when configured and falls back to * when unset', () => {
+  it('uses APP_ORIGIN for CORS allowlists and falls back to * when unset', async () => {
     const previous = process.env.APP_ORIGIN
     try {
       delete process.env.APP_ORIGIN
       expect(corsHeaders()['Access-Control-Allow-Origin']).toBe('*')
+      expect(corsHeaders()['X-Content-Type-Options']).toBe('nosniff')
 
-      process.env.APP_ORIGIN = 'https://app.example.com'
-      const headers = corsHeaders()
-      expect(headers['Access-Control-Allow-Origin']).toBe('https://app.example.com')
-      expect(headers.Vary).toBe('Origin')
+      process.env.APP_ORIGIN = 'https://app.example.com, https://admin.example.com/'
+      const matched = corsHeaders({}, 'https://admin.example.com')
+      expect(matched['Access-Control-Allow-Origin']).toBe('https://admin.example.com')
+      expect(matched.Vary).toBe('Origin')
+
+      const unmatched = corsHeaders({}, 'https://evil.example.com')
+      expect(unmatched['Access-Control-Allow-Origin']).toBe('https://app.example.com')
+
+      const handler = serveWithCors(
+        () => Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 })),
+        { 'Referrer-Policy': 'no-referrer' },
+      )
+      const res = await handler(
+        new Request('https://fn.example.com', {
+          method: 'POST',
+          headers: { origin: 'https://admin.example.com' },
+        }),
+      )
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe('https://admin.example.com')
+      expect(res.headers.get('Referrer-Policy')).toBe('no-referrer')
+      expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
     } finally {
       if (previous === undefined) delete process.env.APP_ORIGIN
       else process.env.APP_ORIGIN = previous
@@ -240,10 +258,15 @@ describe('Edge Function hardening contracts', () => {
 
   it('checks admin status before service-role calls in platform-admins', () => {
     const src = readFileSync(
-      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../functions/platform-admins/index.ts'),
+      path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        '../functions/platform-admins/index.ts',
+      ),
       'utf8',
     )
-    expect(src.indexOf("rpc('platform_list_admins')")).toBeLessThan(src.indexOf('createClient(supabaseUrl, serviceKey'))
+    expect(src.indexOf("rpc('platform_list_admins')")).toBeLessThan(
+      src.indexOf('createClient(supabaseUrl, serviceKey'),
+    )
     expect(src).toContain('requestedUserId !== callerId')
     expect(src).toContain('signInWithPassword')
     expect(src).toContain('admin.signOut(')

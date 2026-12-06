@@ -19,6 +19,7 @@ import {
 import { ContractTermsSection } from '@/features/rentals/components/ContractTermsSection'
 import { NotificationPreferences } from '@/features/notifications/components/NotificationPreferences'
 import { AboutSection } from '@/features/settings/components/AboutSection'
+import { InvoiceTemplatesSection } from '@/features/settings/components/InvoiceTemplatesSection'
 import { AppearanceSection } from '@/features/settings/components/AppearanceSection'
 import { LogoUploader } from '@/features/settings/components/LogoUploader'
 import { SettingsNav } from '@/features/settings/components/SettingsNav'
@@ -41,6 +42,7 @@ const SECTION_IDS = [
   'regional',
   'branding',
   'contract',
+  'invoices',
   'notifications',
   'appearance',
   'about',
@@ -78,6 +80,7 @@ export function SettingsPage() {
   const location = useLocation()
   const [formError, setFormError] = useState<string | null>(null)
   const [isTermsDirty, setIsTermsDirty] = useState(false)
+  const [isInvoiceDirty, setIsInvoiceDirty] = useState(false)
 
   const hash = location.hash.replace('#', '')
   const activeSection: SectionId = isSectionId(hash) ? hash : 'general'
@@ -214,6 +217,7 @@ export function SettingsPage() {
     { id: 'regional', label: 'Regional', isDirty: isRegionalDirty },
     { id: 'branding', label: 'Branding' },
     { id: 'contract', label: 'Contract terms', isDirty: isTermsDirty },
+    { id: 'invoices', label: 'Invoice templates', isDirty: isInvoiceDirty },
     { id: 'notifications', label: 'Notifications' },
     { id: 'appearance', label: 'Appearance' },
     { id: 'about', label: 'About' },
@@ -478,6 +482,15 @@ export function SettingsPage() {
               </Alert>
             ) : null}
             <ContractTermsSection canEdit={canEditBranding} onDirtyChange={setIsTermsDirty} />
+          </Section>
+
+          <Section
+            id="invoices"
+            isActive={activeSection === 'invoices'}
+            title="Invoice templates"
+            description="Choose the standard PDF invoice layout and default payment details printed on every invoice and credit note."
+          >
+            <InvoiceTemplatesSection canEdit={canEdit} onDirtyChange={setIsInvoiceDirty} />
           </Section>
 
           {/*

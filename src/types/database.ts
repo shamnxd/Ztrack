@@ -138,6 +138,7 @@ export type TollFineStatus =
   'unbilled' | 'billed_to_rental' | 'paid_by_agency' | 'disputed' | 'waived'
 export type InvoiceDocumentType = 'tax_invoice' | 'credit_note'
 export type InvoiceStatus = 'draft' | 'issued' | 'paid' | 'voided'
+export type InvoicePresetId = 'classic' | 'modern' | 'minimal' | 'executive'
 export type FinancingDocumentKind =
   'agreement' | 'statement' | 'payoff_letter' | 'receipt' | 'other'
 export type FinancingChangeKind = 'correction' | 'status' | 'void'
@@ -291,6 +292,13 @@ type OrganizationSettingsRow = {
   /** Basis points. 20% is 2000. No jurisdiction is assumed. */
   tax_rate_bps: number
   tax_label: string | null
+  invoice_preset?: InvoicePresetId
+  invoice_payment_details?: string | null
+  invoice_footer?: string | null
+  invoice_number_prefix?: string
+  credit_note_prefix?: string
+  invoice_number_next?: number
+  invoice_number_include_year?: boolean
   created_at: string
   updated_at: string
 }

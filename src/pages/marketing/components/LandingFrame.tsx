@@ -11,6 +11,8 @@ export interface LandingRailProps {
   fillHeight?: boolean
   /** Removes outer horizontal gutter padding and side borders on `< md` viewports so headers span edge-to-edge on mobile. */
   flushOnMobile?: boolean
+  /** Overrides which breakpoint ends the flush edge-to-edge mobile treatment (`'sm'` leaves `>= 640px` tablets unchanged). */
+  flushBelow?: 'sm' | 'md'
 }
 
 /**
@@ -23,20 +25,27 @@ export function LandingRail({
   showBottomNodes = false,
   fillHeight = false,
   flushOnMobile = false,
+  flushBelow,
 }: LandingRailProps) {
+  const effectiveFlush = flushBelow ?? (flushOnMobile ? 'md' : undefined)
+
   return (
     <div className={cn('w-full overflow-x-clip', fillHeight && 'flex flex-1 flex-col')}>
       <div
         className={cn(
           'mx-auto w-full max-w-[1536px] md:px-10 lg:px-14 xl:px-16',
-          flushOnMobile ? 'px-0' : 'px-4',
+          effectiveFlush === 'sm' ? 'px-0 sm:px-4' : effectiveFlush === 'md' ? 'px-0' : 'px-4',
           fillHeight && 'flex flex-1 flex-col',
         )}
       >
         <div
           className={cn(
             'border-line-strong relative w-full border-dashed',
-            flushOnMobile ? 'border-x-0 md:border-x' : 'border-x',
+            effectiveFlush === 'sm'
+              ? 'border-x-0 sm:border-x'
+              : effectiveFlush === 'md'
+                ? 'border-x-0 md:border-x'
+                : 'border-x',
             fillHeight && 'flex-1',
             className,
           )}

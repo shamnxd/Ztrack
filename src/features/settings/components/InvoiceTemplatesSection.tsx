@@ -1,0 +1,578 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { Check, Download, ExternalLink, Eye, RotateCcw } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+
+import {
+  Button,
+  Card,
+  CardBody,
+  Dialog,
+  DialogContent,
+  Field,
+  Input,
+  SaveBar,
+  Switch,
+  Textarea,
+  useToast,
+} from '@/components/ui'
+import { InvoicePaperPreview } from '@/features/finance/components/InvoicePaperPreview'
+import { buildInvoicePdfData, type InvoicePdfData } from '@/features/finance/invoice-data'
+import { downloadInvoicePdf, openInvoicePdfForPrint } from '@/features/finance/invoice-pdf'
+import { saveInvoiceTemplatePrefs } from '@/features/finance/invoice-preset-api'
+import {
+  DEFAULT_CREDIT_NOTE_PREFIX,
+  DEFAULT_INVOICE_PREFIX,
+  DEFAULT_INVOICE_PRESET,
+  INVOICE_PRESETS,
+  type InvoiceTemplatePreferences,
+  getInvoicePresetMeta,
+  normalizeInvoicePrefix,
+  sanitizeInvoiceStartNumber,
+  useResolvedInvoiceTemplatePrefs,
+} from '@/features/finance/invoice-presets'
+import { formatInvoiceNumberSample } from '@/features/finance/invoices'
+import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
+import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
+import { useOrganization } from '@/features/workspace/workspace-context'
+import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { queryKeys } from '@/lib/query/keys'
+import { toErrorMessage } from '@/lib/supabase/errors'
+import { cn } from '@/lib/utils/cn'
+import { useNow } from '@/lib/utils/useNow'
+import type { InvoicePresetId } from '@/types/database'
+
+export interface InvoiceTemplatesSectionProps {
+  canEdit: boolean
+  onDirtyChange?: (dirty: boolean) => void
+}
+
+interface DraftEdits {
+  invoicePreset?: InvoicePresetId
+  invoicePaymentDetails?: string
+  invoiceFooter?: string
+  invoicePrefixRaw?: string
+  creditNotePrefixRaw?: string
+  invoiceStartNumberRaw?: string
+  invoiceIncludeYear?: boolean
+}
+
+function buildSampleDataForPreset(
+  baseData: Omit<InvoicePdfData, 'preset'>,
+  preset: InvoicePresetId,
+): InvoicePdfData {
+  return {
+    ...baseData,
+    preset,
+  }
+}
+
+export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTemplatesSectionProps) {
+  const organization = useOrganization()
+  const { data: settings } = useOrganizationSettings()
+  const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
+  const savedPrefs = useResolvedInvoiceTemplatePrefs(settings, organization.id)
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const nowMs = useNow()
+
+  const [edits, setEdits] = useState<DraftEdits>({})
+  const [viewingPreset, setViewingPreset] = useState<InvoicePresetId | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
+  const [pdfAction, setPdfAction] = useState<'download' | 'open' | null>(null)
+
+  const draft: InvoiceTemplatePreferences = useMemo(
+    () => ({
+      invoicePreset: edits.invoicePreset ?? savedPrefs.invoicePreset,
+      invoicePaymentDetails: edits.invoicePaymentDetails ?? savedPrefs.invoicePaymentDetails,
+      invoiceFooter: edits.invoiceFooter ?? savedPrefs.invoiceFooter,
+      invoicePrefix: normalizeInvoicePrefix(
+        edits.invoicePrefixRaw ?? savedPrefs.invoicePrefix,
+        DEFAULT_INVOICE_PREFIX,
+      ),
+      creditNotePrefix: normalizeInvoicePrefix(
+        edits.creditNotePrefixRaw ?? savedPrefs.creditNotePrefix,
+        DEFAULT_CREDIT_NOTE_PREFIX,
+      ),
+      invoiceStartNumber: sanitizeInvoiceStartNumber(
+        edits.invoiceStartNumberRaw ?? savedPrefs.invoiceStartNumber,
+      ),
+      invoiceIncludeYear: edits.invoiceIncludeYear ?? savedPrefs.invoiceIncludeYear,
+    }),
+    [edits, savedPrefs],
+  )
+
+  const invoicePrefixInput = edits.invoicePrefixRaw ?? savedPrefs.invoicePrefix
+  const creditNotePrefixInput = edits.creditNotePrefixRaw ?? savedPrefs.creditNotePrefix
+  const startNumberInput = edits.invoiceStartNumberRaw ?? String(savedPrefs.invoiceStartNumber)
+
+  const isDirty =
+    draft.invoicePreset !== savedPrefs.invoicePreset ||
+    draft.invoicePaymentDetails.trim() !== savedPrefs.invoicePaymentDetails.trim() ||
+    draft.invoiceFooter.trim() !== savedPrefs.invoiceFooter.trim() ||
+    draft.invoicePrefix !== savedPrefs.invoicePrefix ||
+    draft.creditNotePrefix !== savedPrefs.creditNotePrefix ||
+    draft.invoiceStartNumber !== savedPrefs.invoiceStartNumber ||
+    draft.invoiceIncludeYear !== savedPrefs.invoiceIncludeYear
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
+
+  const sampleInvoiceNumber = useMemo(
+    () =>
+      formatInvoiceNumberSample('tax_invoice', {
+        invoicePrefix: draft.invoicePrefix,
+        creditNotePrefix: draft.creditNotePrefix,
+        startingNumber: draft.invoiceStartNumber,
+        includeYear: draft.invoiceIncludeYear,
+      }),
+    [
+      draft.invoicePrefix,
+      draft.creditNotePrefix,
+      draft.invoiceStartNumber,
+      draft.invoiceIncludeYear,
+    ],
+  )
+
+  const sampleCreditNoteNumber = useMemo(
+    () =>
+      formatInvoiceNumberSample('credit_note', {
+        invoicePrefix: draft.invoicePrefix,
+        creditNotePrefix: draft.creditNotePrefix,
+        startingNumber: draft.invoiceStartNumber,
+        includeYear: draft.invoiceIncludeYear,
+      }),
+    [
+      draft.invoicePrefix,
+      draft.creditNotePrefix,
+      draft.invoiceStartNumber,
+      draft.invoiceIncludeYear,
+    ],
+  )
+
+  const sampleBaseData = useMemo(() => {
+    const taxRateBps = settings?.tax_rate_bps ?? 0
+    const taxLabel = settings?.tax_label ?? (taxRateBps > 0 ? 'Tax' : null)
+    const subtotalMinor = 150_000
+    const taxMinor = Math.round((subtotalMinor * taxRateBps) / 10_000)
+    const today = toIsoDateInTimeZone(new Date(nowMs), organization.time_zone)
+    const due = toIsoDateInTimeZone(new Date(nowMs + 7 * 86_400_000), organization.time_zone)
+    const stampIso = new Date(nowMs).toISOString()
+
+    return buildInvoicePdfData({
+      invoice: {
+        id: 'sample-preview',
+        organization_id: organization.id,
+        rental_id: null,
+        rental_line_item_id: null,
+        customer_id: 'sample-customer',
+        document_type: 'tax_invoice',
+        invoice_number: sampleInvoiceNumber,
+        status: 'issued',
+        currency: organization.default_currency,
+        issued_on: today,
+        due_on: due,
+        subtotal_minor: subtotalMinor,
+        tax_rate_bps: taxRateBps,
+        tax_minor: taxMinor,
+        total_minor: subtotalMinor + taxMinor,
+        tax_label: taxLabel,
+        line_summary: '4-day SUV rental + airport delivery',
+        notes: 'Thank you for your business.',
+        voided_at: null,
+        created_by: null,
+        created_at: stampIso,
+        updated_at: stampIso,
+      },
+      organization,
+      customerNameFallback: 'Sample Customer',
+      rentalRefFallback: `${settings?.rental_reference_prefix ?? 'RNT'}-0001`,
+      rentalLineItems: [
+        {
+          id: 'line-1',
+          organization_id: organization.id,
+          rental_id: 'sample-rental',
+          kind: 'base_rental',
+          description: 'Mid-size SUV · 4 rental days',
+          quantity: 4,
+          unit_amount_minor: 32_500,
+          amount_minor: 130_000,
+          currency: organization.default_currency,
+          is_taxable: true,
+          sort_order: 1,
+          created_by: null,
+          created_at: stampIso,
+          updated_at: stampIso,
+        },
+        {
+          id: 'line-2',
+          organization_id: organization.id,
+          rental_id: 'sample-rental',
+          kind: 'delivery',
+          description: 'Airport pickup & turnaround cleaning',
+          quantity: 1,
+          unit_amount_minor: 20_000,
+          amount_minor: 20_000,
+          currency: organization.default_currency,
+          is_taxable: true,
+          sort_order: 2,
+          created_by: null,
+          created_at: stampIso,
+          updated_at: stampIso,
+        },
+      ],
+      livePaidMinor: 50_000,
+      liveDueMinor: subtotalMinor + taxMinor - 50_000,
+      templatePrefs: draft,
+      logoUrl: logoUrl ?? null,
+    })
+  }, [organization, settings, draft, sampleInvoiceNumber, logoUrl, nowMs])
+
+  async function handleSave() {
+    setIsSaving(true)
+    try {
+      const result = await saveInvoiceTemplatePrefs(organization.id, draft)
+      setEdits({})
+      if (result.savedToDatabase) {
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.organizationSettings(organization.id),
+        })
+      }
+      toast.success(
+        'Invoice settings saved',
+        result.savedToDatabase
+          ? 'Your invoice layout, numbering prefix, and PDF details are updated.'
+          : 'Saved on this workstation; apply pending database migration to share across devices.',
+      )
+    } catch (err) {
+      toast.error('Could not save invoice settings', toErrorMessage(err))
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  function handleDiscard() {
+    setEdits({})
+  }
+
+  async function handlePdfAction(preset: InvoicePresetId, action: 'download' | 'open') {
+    setPdfAction(action)
+    const pdfData = buildSampleDataForPreset(sampleBaseData, preset)
+    try {
+      if (action === 'download') {
+        await downloadInvoicePdf(pdfData)
+      } else {
+        await openInvoicePdfForPrint(pdfData)
+      }
+    } catch (err) {
+      toast.error('Could not generate sample PDF', toErrorMessage(err))
+    } finally {
+      setPdfAction(null)
+    }
+  }
+
+  const modalData = viewingPreset ? buildSampleDataForPreset(sampleBaseData, viewingPreset) : null
+  const modalPresetMeta = viewingPreset ? getInvoicePresetMeta(viewingPreset) : null
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardBody className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-ink text-sm font-semibold">PDF layout preset</h3>
+              <p className="text-ink-subtle text-xs">
+                Clean A4 accounting templates designed for printing and email delivery.
+              </p>
+            </div>
+            {canEdit && draft.invoicePreset !== DEFAULT_INVOICE_PRESET ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  setEdits((prev) => ({
+                    ...prev,
+                    invoicePreset: DEFAULT_INVOICE_PRESET,
+                  }))
+                }
+              >
+                <RotateCcw className="size-3.5" aria-hidden="true" />
+                Default
+              </Button>
+            ) : null}
+          </div>
+
+          <div
+            role="radiogroup"
+            aria-label="Invoice PDF template"
+            className="grid gap-3 sm:grid-cols-2"
+          >
+            {INVOICE_PRESETS.map((preset) => {
+              const selected = draft.invoicePreset === preset.id
+              const cardData = buildSampleDataForPreset(sampleBaseData, preset.id)
+
+              return (
+                <div
+                  key={preset.id}
+                  className={cn(
+                    'flex flex-col gap-3 rounded-lg border p-3 transition',
+                    selected
+                      ? 'border-brand-600 bg-brand-50/40 shadow-2xs'
+                      : 'border-line bg-surface hover:border-ink-subtle/50',
+                  )}
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={preset.name}
+                    disabled={!canEdit}
+                    onClick={() =>
+                      setEdits((prev) => ({
+                        ...prev,
+                        invoicePreset: preset.id,
+                      }))
+                    }
+                    className={cn(
+                      'flex flex-col gap-3 text-start',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 rounded',
+                      !canEdit && 'cursor-not-allowed opacity-70',
+                    )}
+                  >
+                    {/* Scaled real miniature invoice preview */}
+                    <div
+                      aria-hidden="true"
+                      className="relative h-56 w-full overflow-hidden rounded border border-slate-200 bg-white shadow-2xs"
+                    >
+                      <div className="pointer-events-none w-[680px] origin-top-left scale-[0.47] select-none sm:scale-[0.48]">
+                        <InvoicePaperPreview data={cardData} className="border-0 shadow-none" />
+                      </div>
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white/95 to-transparent" />
+                    </div>
+
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-ink text-sm font-semibold">{preset.name}</p>
+                        <p className="text-ink-muted mt-0.5 text-xs">{preset.tagline}</p>
+                      </div>
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border',
+                          selected
+                            ? 'border-brand-600 bg-brand-600 text-white'
+                            : 'border-line bg-surface text-transparent',
+                        )}
+                      >
+                        <Check className="size-3" />
+                      </span>
+                    </div>
+                  </button>
+
+                  <div className="border-line flex items-center justify-end border-t pt-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`View ${preset.name}`}
+                      onClick={() => setViewingPreset(preset.id)}
+                    >
+                      <Eye className="size-3.5" aria-hidden="true" />
+                      View
+                    </Button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardBody className="space-y-4">
+          <div>
+            <h3 className="text-ink text-sm font-semibold">Invoice numbering</h3>
+            <p className="text-ink-subtle text-xs">
+              Configure prefixes and the starting sequence used when creating new invoices and
+              credit notes.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Invoice prefix" hint="Letters, digits or hyphens (e.g. INV, KC, BILL).">
+              <Input
+                disabled={!canEdit}
+                maxLength={12}
+                placeholder="INV"
+                value={invoicePrefixInput}
+                onChange={(e) =>
+                  setEdits((prev) => ({
+                    ...prev,
+                    invoicePrefixRaw: e.target.value.toUpperCase(),
+                  }))
+                }
+              />
+            </Field>
+
+            <Field label="Credit note prefix" hint="Used for credit notes (e.g. CN, CR).">
+              <Input
+                disabled={!canEdit}
+                maxLength={12}
+                placeholder="CN"
+                value={creditNotePrefixInput}
+                onChange={(e) =>
+                  setEdits((prev) => ({
+                    ...prev,
+                    creditNotePrefixRaw: e.target.value.toUpperCase(),
+                  }))
+                }
+              />
+            </Field>
+
+            <Field label="Starting number" hint="Minimum sequence used for new numbers.">
+              <Input
+                type="number"
+                min={1}
+                max={999999}
+                disabled={!canEdit}
+                value={startNumberInput}
+                onChange={(e) =>
+                  setEdits((prev) => ({
+                    ...prev,
+                    invoiceStartNumberRaw: e.target.value,
+                  }))
+                }
+              />
+            </Field>
+          </div>
+
+          <div className="border-line bg-surface-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5">
+            <div>
+              <p className="text-ink text-xs font-medium">Include year in document number</p>
+              <p className="text-ink-subtle text-[11px]">
+                Preview format:{' '}
+                <code className="text-ink font-semibold">{sampleInvoiceNumber}</code> and{' '}
+                <code className="text-ink font-semibold">{sampleCreditNoteNumber}</code>
+              </p>
+            </div>
+            <Switch
+              aria-label="Include year in invoice number"
+              disabled={!canEdit}
+              checked={draft.invoiceIncludeYear}
+              onChange={(e) =>
+                setEdits((prev) => ({
+                  ...prev,
+                  invoiceIncludeYear: e.target.checked,
+                }))
+              }
+            />
+          </div>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardBody className="space-y-4">
+          <div>
+            <h3 className="text-ink text-sm font-semibold">Default remittance &amp; footer</h3>
+            <p className="text-ink-subtle text-xs">
+              Included at the bottom of generated invoice PDFs when configured.
+            </p>
+          </div>
+
+          <Field
+            label="Payment instructions / bank details"
+            hint="Optional. Bank account, IBAN, SWIFT, UPI, or cheque remittance instructions."
+          >
+            <Textarea
+              rows={3}
+              disabled={!canEdit}
+              placeholder="e.g. Bank transfer: HDFC Bank · A/C 502000112233 · IFSC HDFC0000123"
+              value={draft.invoicePaymentDetails}
+              onChange={(e) =>
+                setEdits((prev) => ({ ...prev, invoicePaymentDetails: e.target.value }))
+              }
+            />
+          </Field>
+
+          <Field
+            label="Invoice footer note"
+            hint="Optional. Appears along the bottom edge of every invoice and credit note PDF."
+          >
+            <Textarea
+              rows={2}
+              disabled={!canEdit}
+              placeholder="e.g. Payment due within 7 days. Thank you for your business."
+              value={draft.invoiceFooter}
+              onChange={(e) => setEdits((prev) => ({ ...prev, invoiceFooter: e.target.value }))}
+            />
+          </Field>
+
+          {canEdit && isDirty ? (
+            <div className="flex justify-end gap-2 pt-1">
+              <Button variant="ghost" size="sm" disabled={isSaving} onClick={handleDiscard}>
+                Discard
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                isLoading={isSaving}
+                onClick={() => void handleSave()}
+              >
+                Save invoice settings
+              </Button>
+            </div>
+          ) : null}
+        </CardBody>
+      </Card>
+
+      {canEdit ? (
+        <SaveBar
+          isDirty={isDirty}
+          isSaving={isSaving}
+          message="You have unsaved invoice template or numbering changes."
+          saveLabel="Save invoice settings"
+          onDiscard={handleDiscard}
+          onSave={() => void handleSave()}
+        />
+      ) : null}
+
+      {modalData && modalPresetMeta && viewingPreset ? (
+        <Dialog open={true} onOpenChange={(open) => !open && setViewingPreset(null)}>
+          <DialogContent
+            title={modalPresetMeta.name}
+            description={modalPresetMeta.tagline}
+            size="xl"
+            footer={
+              <div className="flex w-full flex-wrap items-center justify-end gap-2">
+                <Button variant="ghost" onClick={() => setViewingPreset(null)}>
+                  Close
+                </Button>
+                <Button
+                  variant="secondary"
+                  isLoading={pdfAction === 'open'}
+                  disabled={pdfAction === 'download'}
+                  onClick={() => void handlePdfAction(viewingPreset, 'open')}
+                >
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                  Open PDF
+                </Button>
+                <Button
+                  variant="primary"
+                  isLoading={pdfAction === 'download'}
+                  disabled={pdfAction === 'open'}
+                  onClick={() => void handlePdfAction(viewingPreset, 'download')}
+                >
+                  <Download className="size-4" aria-hidden="true" />
+                  Download sample PDF
+                </Button>
+              </div>
+            }
+          >
+            <InvoicePaperPreview data={modalData} />
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </div>
+  )
+}

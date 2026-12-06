@@ -28,7 +28,7 @@
 
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2'
 
-import { corsHeaders } from '../_shared/cors.ts'
+import { corsHeaders, serveWithCors } from '../_shared/cors.ts'
 import {
   FlespiAdapter,
   GeotabAdapter,
@@ -169,66 +169,70 @@ function describe(error: unknown): { category: string; message: string; status: 
   }
 }
 
-Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders() })
-  if (request.method !== 'POST') return failure('malformed_config', 'Use POST.', 405)
+Deno.serve(
+  serveWithCors(
+    async (request) => {
+      if (request.method !== 'POST') return failure('malformed_config', 'Use POST.', 405)
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+      const supabaseUrl = Deno.env.get('SUPABASE_URL')
+      const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+      const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
-  if (!supabaseUrl || !anonKey || !serviceKey) {
-    return failure('malformed_config', 'The tracking integration is not configured.', 500)
-  }
+      if (!supabaseUrl || !anonKey || !serviceKey) {
+        return failure('malformed_config', 'The tracking integration is not configured.', 500)
+      }
 
-  const authorization = request.headers.get('Authorization')
-  if (!authorization) return failure('auth_error', 'Sign in to use tracking.', 401)
+      const authorization = request.headers.get('Authorization')
+      if (!authorization) return failure('auth_error', 'Sign in to use tracking.', 401)
 
-  // The caller's own client. Every read through it obeys row-level security,
-  // which is what makes the checks below meaningful rather than decorative.
-  const asUser = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authorization } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
+      // The caller's own client. Every read through it obeys row-level security,
+      // which is what makes the checks below meaningful rather than decorative.
+      const asUser = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authorization } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
 
-  const { data: auth, error: authError } = await asUser.auth.getUser()
-  if (authError || !auth?.user) return failure('auth_error', 'Sign in to use tracking.', 401)
-  const userId = auth.user.id
+      const { data: auth, error: authError } = await asUser.auth.getUser()
+      if (authError || !auth?.user) return failure('auth_error', 'Sign in to use tracking.', 401)
+      const userId = auth.user.id
 
-  let body: Record<string, unknown>
-  try {
-    body = (await request.json()) as Record<string, unknown>
-  } catch {
-    return failure('malformed_config', 'That request could not be read.')
-  }
+      let body: Record<string, unknown>
+      try {
+        body = (await request.json()) as Record<string, unknown>
+      } catch {
+        return failure('malformed_config', 'That request could not be read.')
+      }
 
-  const action = typeof body.action === 'string' ? body.action : ''
+      const action = typeof body.action === 'string' ? body.action : ''
 
-  try {
-    switch (action) {
-      case 'test':
-        return await handleTest(asUser, body, userId)
-      case 'save':
-        return await handleSave(asUser, supabaseUrl, serviceKey, body, userId)
-      case 'refresh':
-        return await handleSync(asUser, supabaseUrl, serviceKey, body, userId, 'refresh')
-      case 'sync':
-        return await handleSync(asUser, supabaseUrl, serviceKey, body, userId, 'sync')
-      case 'history':
-        return await handleHistory(asUser, supabaseUrl, serviceKey, body, userId)
-      case 'disconnect':
-        return await handleDisconnect(asUser, supabaseUrl, serviceKey, body, userId)
-      default:
-        return failure('malformed_config', 'That is not something tracking can do.')
-    }
-  } catch (error) {
-    const described = describe(error)
-    // Deliberately not logging the error object: a provider client can carry
-    // the request it was constructed with, and that request carried a token.
-    console.error(`gps-provider ${action} failed: ${described.category}`)
-    return failure(described.category, described.message, described.status)
-  }
-})
+      try {
+        switch (action) {
+          case 'test':
+            return await handleTest(asUser, body, userId)
+          case 'save':
+            return await handleSave(asUser, supabaseUrl, serviceKey, body, userId)
+          case 'refresh':
+            return await handleSync(asUser, supabaseUrl, serviceKey, body, userId, 'refresh')
+          case 'sync':
+            return await handleSync(asUser, supabaseUrl, serviceKey, body, userId, 'sync')
+          case 'history':
+            return await handleHistory(asUser, supabaseUrl, serviceKey, body, userId)
+          case 'disconnect':
+            return await handleDisconnect(asUser, supabaseUrl, serviceKey, body, userId)
+          default:
+            return failure('malformed_config', 'That is not something tracking can do.')
+        }
+      } catch (error) {
+        const described = describe(error)
+        // Deliberately not logging the error object: a provider client can carry
+        // the request it was constructed with, and that request carried a token.
+        console.error(`gps-provider ${action} failed: ${described.category}`)
+        return failure(described.category, described.message, described.status)
+      }
+    },
+    { 'Referrer-Policy': 'no-referrer' },
+  ),
+)
 
 // -----------------------------------------------------------------------------
 // Authorization helpers

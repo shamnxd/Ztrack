@@ -61,6 +61,7 @@ export function SignUpPage() {
     <AuthLayout
       title="Create your account"
       description="Step 1 of 3 · Start with your login details. You will set up your agency and choose a plan next."
+      fullScreenOnMobile
       footer={
         <>
           Already have an account?{' '}

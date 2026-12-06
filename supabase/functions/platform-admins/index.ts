@@ -9,7 +9,7 @@
 
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2'
 
-import { corsHeaders } from '../_shared/cors.ts'
+import { corsHeaders, serveWithCors } from '../_shared/cors.ts'
 import { sanitizeRpcMessage } from '../_shared/safe-error.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -53,7 +53,11 @@ function resolveResetRedirect(): string | undefined {
   if (!configured) return undefined
   try {
     const parsed = new URL(configured)
-    if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+    if (
+      parsed.protocol !== 'https:' &&
+      parsed.hostname !== 'localhost' &&
+      parsed.hostname !== '127.0.0.1'
+    ) {
       return undefined
     }
     return `${parsed.origin}/reset-password`
@@ -62,80 +66,82 @@ function resolveResetRedirect(): string | undefined {
   }
 }
 
-Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders({ 'Referrer-Policy': 'no-referrer' }) })
-  }
-  if (request.method !== 'POST') return failure('malformed_request', 'Use POST.', 405)
+Deno.serve(
+  serveWithCors(
+    async (request) => {
+      if (request.method !== 'POST') return failure('malformed_request', 'Use POST.', 405)
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+      const supabaseUrl = Deno.env.get('SUPABASE_URL')
+      const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+      const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
-  if (!supabaseUrl || !anonKey || !serviceKey) {
-    return failure('not_configured', 'Admin accounts are not configured.', 500)
-  }
+      if (!supabaseUrl || !anonKey || !serviceKey) {
+        return failure('not_configured', 'Admin accounts are not configured.', 500)
+      }
 
-  let body: Record<string, unknown>
-  try {
-    body = (await request.json()) as Record<string, unknown>
-  } catch {
-    return failure('malformed_request', 'That request could not be read.')
-  }
+      let body: Record<string, unknown>
+      try {
+        body = (await request.json()) as Record<string, unknown>
+      } catch {
+        return failure('malformed_request', 'That request could not be read.')
+      }
 
-  const action = typeof body.action === 'string' ? body.action : ''
-  const authorization = request.headers.get('Authorization') ?? ''
-  if (!authorization.toLowerCase().startsWith('bearer ')) {
-    return failure('auth_error', 'Sign in as an admin.', 401)
-  }
-  const callerJwt = authorization.replace(/^Bearer\s+/i, '').trim()
+      const action = typeof body.action === 'string' ? body.action : ''
+      const authorization = request.headers.get('Authorization') ?? ''
+      if (!authorization.toLowerCase().startsWith('bearer ')) {
+        return failure('auth_error', 'Sign in as an admin.', 401)
+      }
+      const callerJwt = authorization.replace(/^Bearer\s+/i, '').trim()
 
-  const asUser = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authorization } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
+      const asUser = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authorization } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
 
-  const { data: auth, error: authError } = await asUser.auth.getUser()
-  if (authError || !auth?.user) {
-    return failure('auth_error', 'Sign in as an admin.', 401)
-  }
+      const { data: auth, error: authError } = await asUser.auth.getUser()
+      if (authError || !auth?.user) {
+        return failure('auth_error', 'Sign in as an admin.', 401)
+      }
 
-  // Establish platform-admin status under the caller's own session BEFORE
-  // creating or calling any service-role client.
-  const listed = await asUser.rpc('platform_list_admins')
-  if (listed.error) {
-    return failure('permission_denied', 'Only an admin account can do this.', 403)
-  }
-  const admins = (Array.isArray(listed.data) ? listed.data : []) as AdminRow[]
+      // Establish platform-admin status under the caller's own session BEFORE
+      // creating or calling any service-role client.
+      const listed = await asUser.rpc('platform_list_admins')
+      if (listed.error) {
+        return failure('permission_denied', 'Only an admin account can do this.', 403)
+      }
+      const admins = (Array.isArray(listed.data) ? listed.data : []) as AdminRow[]
 
-  const asService = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
+      const asService = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
 
-  try {
-    if (action === 'create') return await createAdmin(asUser, asService, body)
-    if (action === 'set-password') {
-      return await setOwnPassword(
-        supabaseUrl,
-        anonKey,
-        asService,
-        auth.user.id,
-        auth.user.email ?? '',
-        callerJwt,
-        body,
-      )
-    }
-    if (action === 'send-reset-email') {
-      return await sendResetEmail(asUser, asService, admins, body)
-    }
-    if (action === 'remove') return await removeAdmin(asUser, asService, body)
-    return failure('malformed_request', 'That is not something admin accounts can do.')
-  } catch (error) {
-    const category = error instanceof Error ? error.name : 'unknown'
-    console.error(`platform-admins ${action} failed: ${category}`)
-    return failure('unexpected', 'The admin account could not be updated.', 500)
-  }
-})
+      try {
+        if (action === 'create') return await createAdmin(asUser, asService, body)
+        if (action === 'set-password') {
+          return await setOwnPassword(
+            supabaseUrl,
+            anonKey,
+            asService,
+            auth.user.id,
+            auth.user.email ?? '',
+            callerJwt,
+            body,
+          )
+        }
+        if (action === 'send-reset-email') {
+          return await sendResetEmail(asUser, asService, admins, body)
+        }
+        if (action === 'remove') return await removeAdmin(asUser, asService, body)
+        return failure('malformed_request', 'That is not something admin accounts can do.')
+      } catch (error) {
+        const category = error instanceof Error ? error.name : 'unknown'
+        console.error(`platform-admins ${action} failed: ${category}`)
+        return failure('unexpected', 'The admin account could not be updated.', 500)
+      }
+    },
+    { 'Referrer-Policy': 'no-referrer' },
+  ),
+)
 
 async function createAdmin(
   asUser: SupabaseClient,

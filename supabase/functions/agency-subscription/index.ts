@@ -13,7 +13,7 @@
 
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2'
 
-import { corsHeaders } from '../_shared/cors.ts'
+import { corsHeaders, serveWithCors } from '../_shared/cors.ts'
 import {
   RazorpayError,
   cancelQuietly,
@@ -50,13 +50,21 @@ function failure(category: string, message: string, status = 400): Response {
 
 function databaseFailure(error: { code?: string; message: string }): Response {
   if (error.code === '42501') {
-    return failure('permission_denied', sanitizeRpcMessage(error, 'You do not have permission to do that.'), 403)
+    return failure(
+      'permission_denied',
+      sanitizeRpcMessage(error, 'You do not have permission to do that.'),
+      403,
+    )
   }
   if (error.code === 'P0002') {
     return failure('not_found', sanitizeRpcMessage(error, 'That record was not found.'), 404)
   }
   if (error.code === '22023') {
-    return failure('malformed_request', sanitizeRpcMessage(error, 'One of the values entered is not valid.'), 400)
+    return failure(
+      'malformed_request',
+      sanitizeRpcMessage(error, 'One of the values entered is not valid.'),
+      400,
+    )
   }
   return failure('unexpected', 'The subscription could not be updated.', 500)
 }
@@ -178,80 +186,86 @@ function resolvePublicBaseUrl(supabaseUrl: string): string {
   return supabaseUrl.replace(/\/+$/, '')
 }
 
-Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders({ 'Referrer-Policy': 'no-referrer' }) })
-  }
-  if (request.method !== 'POST') return failure('malformed_request', 'Use POST.', 405)
+Deno.serve(
+  serveWithCors(
+    async (request) => {
+      if (request.method !== 'POST') return failure('malformed_request', 'Use POST.', 405)
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  if (!supabaseUrl || !anonKey || !serviceKey) {
-    return failure('not_configured', 'Subscriptions are not configured.', 500)
-  }
+      const supabaseUrl = Deno.env.get('SUPABASE_URL')
+      const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+      const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+      if (!supabaseUrl || !anonKey || !serviceKey) {
+        return failure('not_configured', 'Subscriptions are not configured.', 500)
+      }
 
-  let body: Record<string, unknown>
-  try {
-    body = (await request.json()) as Record<string, unknown>
-  } catch {
-    return failure('malformed_request', 'That request could not be read.')
-  }
+      let body: Record<string, unknown>
+      try {
+        body = (await request.json()) as Record<string, unknown>
+      } catch {
+        return failure('malformed_request', 'That request could not be read.')
+      }
 
-  const authorization = request.headers.get('Authorization') ?? ''
-  if (!authorization.toLowerCase().startsWith('bearer ')) {
-    return failure('auth_error', 'Sign in first.', 401)
-  }
+      const authorization = request.headers.get('Authorization') ?? ''
+      if (!authorization.toLowerCase().startsWith('bearer ')) {
+        return failure('auth_error', 'Sign in first.', 401)
+      }
 
-  const asUser = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authorization } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
-  const { data: auth, error: authError } = await asUser.auth.getUser()
-  if (authError || !auth?.user) return failure('auth_error', 'Sign in first.', 401)
+      const asUser = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: authorization } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
+      const { data: auth, error: authError } = await asUser.auth.getUser()
+      if (authError || !auth?.user) return failure('auth_error', 'Sign in first.', 401)
 
-  const asService = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
+      const asService = createClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
 
-  const runtime = await resolveRazorpayRuntime(asService)
-  const context: Context = {
-    asUser,
-    asService,
-    config: runtime.config,
-    webhookSecret: runtime.webhookSecret,
-    source: runtime.source,
-    keyIdMasked: runtime.keyIdMasked,
-    connectedAt: runtime.connectedAt,
-    razorpay: runtime.config ? createRazorpayClient(runtime.config) : null,
-    user: {
-      id: auth.user.id,
-      email: auth.user.email ?? null,
-      name:
-        typeof auth.user.user_metadata?.full_name === 'string'
-          ? (auth.user.user_metadata.full_name as string)
-          : null,
+      const runtime = await resolveRazorpayRuntime(asService)
+      const context: Context = {
+        asUser,
+        asService,
+        config: runtime.config,
+        webhookSecret: runtime.webhookSecret,
+        source: runtime.source,
+        keyIdMasked: runtime.keyIdMasked,
+        connectedAt: runtime.connectedAt,
+        razorpay: runtime.config ? createRazorpayClient(runtime.config) : null,
+        user: {
+          id: auth.user.id,
+          email: auth.user.email ?? null,
+          name:
+            typeof auth.user.user_metadata?.full_name === 'string'
+              ? (auth.user.user_metadata.full_name as string)
+              : null,
+        },
+        supabaseUrl,
+        publicBaseUrl: resolvePublicBaseUrl(supabaseUrl),
+      }
+
+      const action = typeof body.action === 'string' ? body.action : ''
+      try {
+        if (action === 'subscribe') return await subscribe(context, body)
+        if (action === 'verify') return await verify(context, body)
+        if (action === 'cancel') return await cancel(context, body)
+        if (action === 'admin-change') return await adminChange(context, body)
+        if (action === 'admin-status') return await adminStatus(context)
+        if (action === 'admin-connect-razorpay') return await adminConnectRazorpay(context, body)
+        if (action === 'admin-disconnect-razorpay') return await adminDisconnectRazorpay(context)
+        return failure('malformed_request', 'That is not something subscriptions can do.')
+      } catch (error) {
+        const category = error instanceof Error ? error.name : 'unknown'
+        console.error(`agency-subscription ${action} failed: ${category}`)
+        return failure(
+          'unexpected',
+          'The payment provider could not complete that. Try again.',
+          502,
+        )
+      }
     },
-    supabaseUrl,
-    publicBaseUrl: resolvePublicBaseUrl(supabaseUrl),
-  }
-
-  const action = typeof body.action === 'string' ? body.action : ''
-  try {
-    if (action === 'subscribe') return await subscribe(context, body)
-    if (action === 'verify') return await verify(context, body)
-    if (action === 'cancel') return await cancel(context, body)
-    if (action === 'admin-change') return await adminChange(context, body)
-    if (action === 'admin-status') return await adminStatus(context)
-    if (action === 'admin-connect-razorpay') return await adminConnectRazorpay(context, body)
-    if (action === 'admin-disconnect-razorpay') return await adminDisconnectRazorpay(context)
-    return failure('malformed_request', 'That is not something subscriptions can do.')
-  } catch (error) {
-    const category = error instanceof Error ? error.name : 'unknown'
-    console.error(`agency-subscription ${action} failed: ${category}`)
-    return failure('unexpected', 'The payment provider could not complete that. Try again.', 502)
-  }
-})
+    { 'Referrer-Policy': 'no-referrer' },
+  ),
+)
 
 function organizationIdOf(body: Record<string, unknown>): string | null {
   const value = typeof body.organizationId === 'string' ? body.organizationId : ''

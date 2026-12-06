@@ -55,6 +55,7 @@ export function SignInPage() {
     <AuthLayout
       title="Sign in"
       description="Access your agency's fleet, contracts and finances."
+      fullScreenOnMobile
       footer={
         <>
           New to the platform?{' '}

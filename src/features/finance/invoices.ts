@@ -15,6 +15,13 @@ import type {
   TablesUpdate,
 } from '@/types/database'
 
+import {
+  DEFAULT_CREDIT_NOTE_PREFIX,
+  DEFAULT_INVOICE_PREFIX,
+  normalizeInvoicePrefix,
+  sanitizeInvoiceStartNumber,
+} from './invoice-presets'
+
 export const INVOICE_TYPE_LABELS: Readonly<Record<InvoiceDocumentType, string>> = {
   tax_invoice: 'Tax invoice',
   credit_note: 'Credit note',
@@ -42,19 +49,62 @@ export function computeInvoiceTaxAndTotal(
   return { taxMinor, totalMinor: subtotalMinor + taxMinor }
 }
 
-/** Suggests the next sequential invoice or credit-note number (e.g. INV-0001 / CN-0001). */
+export interface InvoiceNumberOptions {
+  readonly invoicePrefix?: string | null
+  readonly creditNotePrefix?: string | null
+  readonly startingNumber?: number | null
+  readonly includeYear?: boolean
+  readonly year?: number
+}
+
+function buildInvoiceFullPrefix(
+  documentType: InvoiceDocumentType,
+  options?: InvoiceNumberOptions,
+): string {
+  const basePrefix =
+    documentType === 'credit_note'
+      ? normalizeInvoicePrefix(options?.creditNotePrefix, DEFAULT_CREDIT_NOTE_PREFIX)
+      : normalizeInvoicePrefix(options?.invoicePrefix, DEFAULT_INVOICE_PREFIX)
+
+  if (options?.includeYear) {
+    const year = options.year ?? new Date().getFullYear()
+    return `${basePrefix}-${year}-`
+  }
+  return `${basePrefix}-`
+}
+
+/** Formats a formatted sample number for Settings preview (e.g. `INV-0001` or `KC-2026-0100`). */
+export function formatInvoiceNumberSample(
+  documentType: InvoiceDocumentType,
+  options?: InvoiceNumberOptions,
+): string {
+  const fullPrefix = buildInvoiceFullPrefix(documentType, options)
+  const start = sanitizeInvoiceStartNumber(options?.startingNumber)
+  return `${fullPrefix}${String(start).padStart(4, '0')}`
+}
+
+/**
+ * Suggests the next sequential invoice or credit-note number (e.g. `INV-0001` /
+ * `CN-0001`), honoring the agency's configured prefix, optional year segment,
+ * and minimum starting sequence number.
+ */
 export function suggestNextInvoiceNumber(
   existing: readonly InvoiceRecord[],
   documentType: InvoiceDocumentType,
+  options?: InvoiceNumberOptions,
 ): string {
-  const prefix = documentType === 'credit_note' ? 'CN-' : 'INV-'
+  const prefix = buildInvoiceFullPrefix(documentType, options)
+  const startFloor = sanitizeInvoiceStartNumber(options?.startingNumber)
   let maxSeq = 0
   for (const row of existing) {
     if (!row.invoice_number.startsWith(prefix)) continue
-    const num = Number.parseInt(row.invoice_number.slice(prefix.length), 10)
+    const suffix = row.invoice_number.slice(prefix.length)
+    if (!/^\d+$/.test(suffix)) continue
+    const num = Number.parseInt(suffix, 10)
     if (Number.isFinite(num) && num > maxSeq) maxSeq = num
   }
-  return `${prefix}${String(maxSeq + 1).padStart(4, '0')}`
+  const nextSeq = Math.max(startFloor, maxSeq + 1)
+  return `${prefix}${String(nextSeq).padStart(4, '0')}`
 }
 
 export interface SaveInvoiceInput {
@@ -83,6 +133,7 @@ export async function fetchInvoices(organizationId: string): Promise<InvoiceReco
     .eq('organization_id', organizationId)
     .order('issued_on', { ascending: false })
     .order('created_at', { ascending: false })
+    .limit(2000)
 
   if (error) throw toAppError(error)
   return data ?? []

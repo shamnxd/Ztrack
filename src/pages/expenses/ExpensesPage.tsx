@@ -30,7 +30,6 @@ import {
   useExpenseVendors,
 } from '@/features/expenses/queries'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
-import { cn } from '@/lib/utils/cn'
 import {
   addMonthsInTimeZone,
   startOfMonthInTimeZone,
@@ -267,10 +266,9 @@ export function ExpensesPage() {
         isCurrentMonth={isCurrentMonth}
       />
 
-      {/* The table needs 900px before it starts scrolling inside its own card,
-          which a 20rem aside took away on a 1440px screen. Beside it only where
-          both genuinely fit; underneath, at full width, everywhere else. */}
-      <div className={cn('grid gap-6', showBreakdown && '2xl:grid-cols-[minmax(0,1fr)_20rem]')}>
+      {/* Keep the ledger at full content width and place the category breakdown
+          below it so wide amount columns never get squeezed into a side scroll. */}
+      <div className="space-y-6">
         <Card className="overflow-hidden">
           {listQuery.isError ? (
             <ErrorState error={listQuery.error} onRetry={() => void listQuery.refetch()} />

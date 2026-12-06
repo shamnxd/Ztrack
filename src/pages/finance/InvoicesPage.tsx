@@ -1,11 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import {
   CheckCircle2,
+  Download,
   Eye,
   FileText,
   Pencil,
   Plus,
-  Printer,
   RefreshCw,
   Send,
   Trash2,
@@ -23,8 +23,6 @@ import {
   Card,
   CardBody,
   ConfirmDialog,
-  Dialog,
-  DialogContent,
   EmptyState,
   Field,
   ListPagination,
@@ -35,12 +33,16 @@ import {
   useToast,
 } from '@/components/ui'
 import { useCustomerList } from '@/features/customers/queries'
+import { InvoicePreviewDialog } from '@/features/finance/components/InvoicePreviewDialog'
 import { KpiStrip } from '@/features/finance/components/KpiStrip'
 import {
   reconcileInvoiceWithRental,
   sumByCurrency,
   unappliedCreditsByRentalMap,
 } from '@/features/finance/domain'
+import { buildInvoicePdfData } from '@/features/finance/invoice-data'
+import { downloadInvoicePdf } from '@/features/finance/invoice-pdf'
+import { resolveInvoiceTemplatePrefs } from '@/features/finance/invoice-presets'
 import {
   INVOICE_STATUS_LABELS,
   INVOICE_STATUS_TONES,
@@ -52,9 +54,11 @@ import {
   useInvoicesPage,
   useUpdateInvoice,
 } from '@/features/finance/queries'
-import { fetchRental, removeCharge } from '@/features/rentals/api'
+import { fetchRental, fetchRentalLineItems, removeCharge } from '@/features/rentals/api'
 import { PaymentDialog } from '@/features/rentals/components/PaymentDialog'
 import { invalidateRentals, useRentalList } from '@/features/rentals/queries'
+import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
+import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate, parseIsoDate } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
@@ -66,121 +70,10 @@ import type {
   RentalBoardEntry,
 } from '@/types/database'
 
-function InvoicePreviewDialog({
-  invoice,
-  customerName,
-  rentalRef,
-  onClose,
-}: {
-  invoice: InvoiceRecord | null
-  customerName: string
-  rentalRef: string | null
-  onClose: () => void
-}) {
-  const organization = useOrganization()
-  if (!invoice) return null
-
-  return (
-    <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        title={`${INVOICE_TYPE_LABELS[invoice.document_type]} ${invoice.invoice_number}`}
-        description={organization.name}
-        size="md"
-        footer={
-          <>
-            <Button variant="ghost" onClick={onClose}>
-              Close
-            </Button>
-            <Button variant="primary" onClick={() => window.print()}>
-              <Printer className="size-4" aria-hidden="true" />
-              Print / Save PDF
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4 text-sm">
-          <div className="border-line flex items-start justify-between border-b pb-3">
-            <div>
-              <p className="text-ink-subtle text-xs">Billed to</p>
-              <p className="text-ink font-semibold">{customerName}</p>
-              {rentalRef ? <p className="text-ink-subtle text-xs">Contract {rentalRef}</p> : null}
-            </div>
-            <div className="text-end text-xs">
-              <Badge tone={INVOICE_STATUS_TONES[invoice.status]}>
-                {INVOICE_STATUS_LABELS[invoice.status]}
-              </Badge>
-              <p className="text-ink-subtle mt-1">
-                Issued{' '}
-                {formatDate(
-                  parseIsoDate(invoice.issued_on, organization.time_zone) ??
-                    new Date(invoice.issued_on),
-                  {
-                    locale: organization.locale,
-                    timeZone: organization.time_zone,
-                  },
-                )}
-              </p>
-              {invoice.due_on ? (
-                <p className="text-ink-subtle">
-                  Due{' '}
-                  {formatDate(
-                    parseIsoDate(invoice.due_on, organization.time_zone) ??
-                      new Date(invoice.due_on),
-                    {
-                      locale: organization.locale,
-                      timeZone: organization.time_zone,
-                    },
-                  )}
-                </p>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="border-line rounded-lg border p-3">
-            <p className="text-ink-subtle text-xs">Description</p>
-            <p className="text-ink mt-1">{invoice.line_summary}</p>
-          </div>
-
-          <div className="space-y-1.5 text-xs">
-            <div className="flex justify-between">
-              <span className="text-ink-subtle">Subtotal</span>
-              <span className="numeric font-medium">
-                {formatMoney(invoice.subtotal_minor, invoice.currency, {
-                  locale: organization.locale,
-                })}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-ink-subtle">
-                {invoice.tax_label || 'Tax'} ({(invoice.tax_rate_bps / 100).toFixed(2)}%)
-              </span>
-              <span className="numeric font-medium">
-                {formatMoney(invoice.tax_minor, invoice.currency, {
-                  locale: organization.locale,
-                })}
-              </span>
-            </div>
-            <div className="border-line flex justify-between border-t pt-2 text-sm font-semibold">
-              <span>Total</span>
-              <span className="numeric">
-                {formatMoney(invoice.total_minor, invoice.currency, {
-                  locale: organization.locale,
-                })}
-              </span>
-            </div>
-          </div>
-
-          {invoice.notes ? (
-            <p className="text-ink-subtle border-line border-t pt-3 text-xs">{invoice.notes}</p>
-          ) : null}
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 export function InvoicesPage() {
   const organization = useOrganization()
+  const { data: settings } = useOrganizationSettings()
+  const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -200,6 +93,7 @@ export function InvoicesPage() {
   const [deleting, setDeleting] = useState<InvoiceRecord | null>(null)
   const [collectRental, setCollectRental] = useState<RentalBoardEntry | null>(null)
   const [syncingId, setSyncingId] = useState<string | null>(null)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
 
   const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
   const setPage = (nextPage: number) => {
@@ -365,6 +259,55 @@ export function InvoicesPage() {
       setSyncingId(null)
     }
   }
+
+  const handleDownloadPdf = async (inv: InvoiceRecord) => {
+    setDownloadingId(inv.id)
+    try {
+      const customer = customerMap.get(inv.customer_id) ?? null
+      const rental = inv.rental_id ? (rentalMap.get(inv.rental_id) ?? null) : null
+      const unappliedCredits = inv.rental_id
+        ? (unappliedCreditsByRental.get(inv.rental_id) ?? 0)
+        : 0
+      const rec = reconcileInvoiceWithRental(inv, rental ?? undefined, unappliedCredits)
+      const rentalLineItems =
+        inv.document_type === 'tax_invoice' && inv.rental_id
+          ? await fetchRentalLineItems(inv.rental_id).catch(() => [])
+          : []
+      const templatePrefs = resolveInvoiceTemplatePrefs(settings, organization.id)
+      const data = buildInvoicePdfData({
+        invoice: inv,
+        organization,
+        customer,
+        customerNameFallback: customer?.display_name ?? 'Customer',
+        rental,
+        rentalLineItems,
+        livePaidMinor:
+          inv.document_type === 'tax_invoice' && inv.status !== 'draft' && inv.status !== 'voided'
+            ? rec.livePaidMinor
+            : null,
+        liveDueMinor:
+          inv.document_type === 'tax_invoice' && inv.status !== 'draft' && inv.status !== 'voided'
+            ? rec.liveDueMinor
+            : null,
+        templatePrefs,
+        logoUrl: logoUrl ?? null,
+      })
+      await downloadInvoicePdf(data)
+    } catch (cause) {
+      toast.error('Could not download invoice PDF', toErrorMessage(cause))
+    } finally {
+      setDownloadingId(null)
+    }
+  }
+
+  const previewRental = previewing?.rental_id ? (rentalMap.get(previewing.rental_id) ?? null) : null
+  const previewRec = previewing
+    ? reconcileInvoiceWithRental(
+        previewing,
+        previewRental ?? undefined,
+        previewing.rental_id ? (unappliedCreditsByRental.get(previewing.rental_id) ?? 0) : 0,
+      )
+    : null
 
   if (redirectToNew) {
     return <Navigate to={newInvoiceHref} replace />
@@ -668,6 +611,15 @@ export function InvoicesPage() {
                           >
                             <Eye className="size-3.5" aria-hidden="true" />
                           </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Download PDF ${inv.invoice_number}`}
+                            isLoading={downloadingId === inv.id}
+                            onClick={() => void handleDownloadPdf(inv)}
+                          >
+                            <Download className="size-3.5" aria-hidden="true" />
+                          </Button>
                           {canUpdate && inv.status === 'draft' ? (
                             <Button
                               size="sm"
@@ -726,12 +678,24 @@ export function InvoicesPage() {
 
       <InvoicePreviewDialog
         invoice={previewing}
-        customerName={
-          previewing ? (customerMap.get(previewing.customer_id)?.display_name ?? 'Customer') : ''
+        customer={previewing ? (customerMap.get(previewing.customer_id) ?? null) : null}
+        rental={previewRental}
+        livePaidMinor={
+          previewing &&
+          previewRec &&
+          previewing.document_type === 'tax_invoice' &&
+          previewing.status !== 'draft' &&
+          previewing.status !== 'voided'
+            ? previewRec.livePaidMinor
+            : null
         }
-        rentalRef={
-          previewing && previewing.rental_id
-            ? (rentalMap.get(previewing.rental_id)?.reference ?? null)
+        liveDueMinor={
+          previewing &&
+          previewRec &&
+          previewing.document_type === 'tax_invoice' &&
+          previewing.status !== 'draft' &&
+          previewing.status !== 'voided'
+            ? previewRec.liveDueMinor
             : null
         }
         onClose={() => setPreviewing(null)}

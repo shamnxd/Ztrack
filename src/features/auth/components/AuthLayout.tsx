@@ -8,6 +8,7 @@ import { paths } from '@/app/routes/paths'
 import { Wordmark } from '@/components/brand/Wordmark'
 import { PRODUCT_BRAND } from '@/lib/config/brand'
 import { useForceLightTheme } from '@/lib/theme/theme'
+import { cn } from '@/lib/utils/cn'
 import { LandingRail } from '@/pages/marketing/components/LandingFrame'
 
 export interface AuthLayoutProps {
@@ -16,6 +17,8 @@ export interface AuthLayoutProps {
   children: ReactNode
   /** Secondary line beneath the card: "Already have an account?" and similar. */
   footer?: ReactNode
+  /** Renders full-screen white without the outer card on `< sm` mobile viewports while preserving tablet and desktop. */
+  fullScreenOnMobile?: boolean
 }
 
 const HIGHLIGHTS = [
@@ -29,17 +32,41 @@ const HIGHLIGHTS = [
  * with the Ztrack marketing pages using the light architectural grid, Urbanist
  * display headings, Geist body copy, and brand-blue accents without an extra top navbar.
  */
-export function AuthLayout({ title, description, children, footer }: AuthLayoutProps) {
+export function AuthLayout({
+  title,
+  description,
+  children,
+  footer,
+  fullScreenOnMobile = false,
+}: AuthLayoutProps) {
   useForceLightTheme()
 
   return (
-    <div className="marketing-landing bg-canvas flex min-h-dvh flex-col">
+    <div
+      className={cn(
+        'marketing-landing flex min-h-dvh flex-col',
+        fullScreenOnMobile ? 'bg-white sm:bg-canvas' : 'bg-canvas',
+      )}
+    >
       <main className="flex flex-1 flex-col">
         <LandingRail
           fillHeight
-          className="flex items-center justify-center px-4 py-8 sm:px-8 sm:py-12"
+          flushBelow={fullScreenOnMobile ? 'sm' : undefined}
+          className={cn(
+            'flex',
+            fullScreenOnMobile
+              ? 'flex-col items-stretch p-0 sm:flex-row sm:items-center sm:justify-center sm:px-8 sm:py-12'
+              : 'items-center justify-center px-4 py-8 sm:px-8 sm:py-12',
+          )}
         >
-          <div className="border-line-strong bg-surface mx-auto grid w-full max-w-[920px] overflow-hidden rounded-2xl border shadow-[0_12px_36px_-18px_rgba(15,23,42,0.12)] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <div
+            className={cn(
+              'mx-auto grid w-full max-w-[920px] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]',
+              fullScreenOnMobile
+                ? 'flex-1 bg-white sm:flex-none sm:overflow-hidden sm:rounded-2xl sm:border sm:border-line-strong sm:bg-surface sm:shadow-[0_12px_36px_-18px_rgba(15,23,42,0.12)]'
+                : 'border-line-strong bg-surface overflow-hidden rounded-2xl border shadow-[0_12px_36px_-18px_rgba(15,23,42,0.12)]',
+            )}
+          >
             <aside className="border-line hidden flex-col justify-between border-r border-dashed bg-linear-to-t from-brand-100/75 via-brand-50/40 to-surface p-9 lg:flex">
               <div>
                 <Link
@@ -86,7 +113,12 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
               </div>
             </aside>
 
-            <div className="flex flex-col justify-center p-6 sm:p-8 lg:p-10">
+            <div
+              className={cn(
+                'flex flex-col justify-center',
+                fullScreenOnMobile ? 'px-5 py-6 sm:p-8 lg:p-10' : 'p-6 sm:p-8 lg:p-10',
+              )}
+            >
               <div className="mb-5 flex items-center justify-between gap-4">
                 <Link
                   to={paths.overview}
@@ -128,7 +160,12 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
         </LandingRail>
       </main>
 
-      <footer className="pb-6 text-center lg:hidden">
+      <footer
+        className={cn(
+          'pb-6 text-center lg:hidden',
+          fullScreenOnMobile && 'bg-white px-5 sm:bg-transparent sm:px-0',
+        )}
+      >
         <p className="text-ink-subtle text-[0.75rem]">
           {PRODUCT_BRAND.fullName} ·{' '}
           <a

@@ -31,6 +31,7 @@ export async function fetchReceivables(organizationId: string): Promise<RentalBo
     .in('status', ['reserved', 'active', 'completed'])
     .gt('balance_due_minor', 0)
     .order('ends_at', { ascending: true })
+    .limit(2000)
 
   if (error) throw toAppError(error)
   return data ?? []
@@ -103,6 +104,7 @@ export async function fetchOverpayments(organizationId: string): Promise<RentalB
     .neq('status', 'draft')
     .lt('balance_due_minor', 0)
     .order('ends_at', { ascending: true })
+    .limit(2000)
 
   if (error) throw toAppError(error)
   return data ?? []
@@ -115,6 +117,7 @@ export async function fetchDepositLedger(organizationId: string): Promise<Rental
     .eq('organization_id', organizationId)
     .or('deposit_minor.gt.0,deposit_held_minor.gt.0')
     .order('ends_at', { ascending: false })
+    .limit(2000)
 
   if (error) throw toAppError(error)
   return data ?? []
@@ -155,6 +158,7 @@ export async function fetchDepositsPage(
       .select('id, status, returned_at, deposit_minor, deposit_held_minor')
       .eq('organization_id', query.organizationId)
       .or('deposit_minor.gt.0,deposit_held_minor.gt.0')
+      .limit(2000)
 
     if (candErr) throw toAppError(candErr)
     const ids = (candidates ?? [])
@@ -222,6 +226,7 @@ export async function fetchApBills(organizationId: string): Promise<ApBill[]> {
     .eq('organization_id', organizationId)
     .order('due_on', { ascending: true })
     .order('created_at', { ascending: false })
+    .limit(2000)
 
   if (error) throw toAppError(error)
   return data ?? []

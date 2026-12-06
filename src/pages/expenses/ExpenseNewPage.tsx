@@ -1,6 +1,6 @@
-import { Check, X } from 'lucide-react'
+import { ArrowLeft, Check } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { expenseDetailPath, paths } from '@/app/routes/paths'
 import { Button, ButtonLink, PageHeader, useToast } from '@/components/ui'
@@ -89,18 +89,23 @@ export function ExpenseNewPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div>
+        <Link
+          to={paths.expenses}
+          className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          Expenses
+        </Link>
+      </div>
+
       <PageHeader
         title="Record a cost"
         description="What the agency spent, and what it belongs to."
-        actions={
-          <ButtonLink variant="ghost" leadingIcon={<X />} to={paths.expenses}>
-            Cancel
-          </ButtonLink>
-        }
       />
 
-      <div className="max-w-3xl space-y-4">
+      <div className="space-y-4">
         <ExpenseForm
           values={values}
           onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
@@ -111,7 +116,7 @@ export function ExpenseNewPage() {
           {...(prefill ? { lockedRelation: prefill.allocation as 'vehicle' | 'rental' } : {})}
         />
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="border-line flex flex-wrap items-center justify-end gap-2 border-t pt-4">
           <ButtonLink variant="ghost" to={paths.expenses}>
             Cancel
           </ButtonLink>

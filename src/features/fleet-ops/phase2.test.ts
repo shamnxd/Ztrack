@@ -253,5 +253,39 @@ describe('Phase 2 Invoices & Credit Notes', () => {
     expect(suggestNextInvoiceNumber(existing, 'tax_invoice')).toBe('INV-0005')
     expect(suggestNextInvoiceNumber(existing, 'credit_note')).toBe('CN-0003')
     expect(suggestNextInvoiceNumber([], 'tax_invoice')).toBe('INV-0001')
+
+    expect(
+      suggestNextInvoiceNumber([], 'tax_invoice', {
+        invoicePrefix: 'KC',
+        startingNumber: 50,
+        includeYear: true,
+        year: 2026,
+      }),
+    ).toBe('KC-2026-0050')
+
+    expect(
+      suggestNextInvoiceNumber(
+        [
+          {
+            ...existing[0]!,
+            invoice_number: 'KC-2026-0052',
+          },
+        ],
+        'tax_invoice',
+        {
+          invoicePrefix: 'KC',
+          startingNumber: 50,
+          includeYear: true,
+          year: 2026,
+        },
+      ),
+    ).toBe('KC-2026-0053')
+
+    expect(
+      suggestNextInvoiceNumber([], 'credit_note', {
+        creditNotePrefix: 'CR',
+        startingNumber: 100,
+      }),
+    ).toBe('CR-0100')
   })
 })

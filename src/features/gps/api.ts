@@ -22,6 +22,7 @@
 
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { AppError, toAppError } from '@/lib/supabase/errors'
+import { escapeForOrFilter } from '@/lib/supabase/pagination'
 import type {
   GpsAttentionSignalRow,
   GpsFleetRow,
@@ -77,19 +78,18 @@ export async function fetchFleet(query: FleetQuery): Promise<GpsFleetRow[]> {
     request = request.eq('vehicle_archived', false)
   }
 
-  const search = query.search?.trim() ?? ''
-  if (search !== '') {
-    const term = search.replace(/[,()%]/g, ' ').trim()
-    if (term !== '') {
-      request = request.or(
-        [
-          `vehicle_plate.ilike.*${term}*`,
-          `vehicle_make.ilike.*${term}*`,
-          `vehicle_model.ilike.*${term}*`,
-          `unit_name.ilike.*${term}*`,
-        ].join(','),
-      )
-    }
+  const term = escapeForOrFilter(query.search ?? '')
+    .replace(/%/g, ' ')
+    .trim()
+  if (term !== '') {
+    request = request.or(
+      [
+        `vehicle_plate.ilike.*${term}*`,
+        `vehicle_make.ilike.*${term}*`,
+        `vehicle_model.ilike.*${term}*`,
+        `unit_name.ilike.*${term}*`,
+      ].join(','),
+    )
   }
 
   const { data, error } = await request.limit(1000)
@@ -132,16 +132,15 @@ export async function fetchUnitInventory(query: InventoryQuery): Promise<GpsUnit
   if (query.assigned === 'assigned') request = request.not('vehicle_id', 'is', null)
   if (query.assigned === 'unassigned') request = request.is('vehicle_id', null)
 
-  const search = query.search?.trim() ?? ''
-  if (search !== '') {
-    const term = search.replace(/[,()%]/g, ' ').trim()
-    if (term !== '') {
-      request = request.or(
-        [`name.ilike.*${term}*`, `external_id.ilike.*${term}*`, `device_uid.ilike.*${term}*`].join(
-          ',',
-        ),
-      )
-    }
+  const term = escapeForOrFilter(query.search ?? '')
+    .replace(/%/g, ' ')
+    .trim()
+  if (term !== '') {
+    request = request.or(
+      [`name.ilike.*${term}*`, `external_id.ilike.*${term}*`, `device_uid.ilike.*${term}*`].join(
+        ',',
+      ),
+    )
   }
 
   const { data, error } = await request.limit(1000)
@@ -246,10 +245,7 @@ export async function fetchAssignableVehicles(
     .order('registration_plate', { ascending: true })
     .limit(50)
 
-  const term = search
-    .trim()
-    .replace(/[,()%]/g, ' ')
-    .trim()
+  const term = escapeForOrFilter(search).replace(/%/g, ' ').trim()
   if (term !== '') {
     request = request.or(
       [`registration_plate.ilike.*${term}*`, `make.ilike.*${term}*`, `model.ilike.*${term}*`].join(
