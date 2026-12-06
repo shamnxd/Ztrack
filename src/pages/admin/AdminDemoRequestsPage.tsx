@@ -112,6 +112,7 @@ export function AdminDemoRequestsPage() {
             <table className="w-full min-w-[60rem] text-left text-[0.8125rem]">
               <thead className="text-ink-subtle text-[0.75rem]">
                 <tr>
+                  <th className="w-10 py-3 ps-5 pe-2 font-medium">#</th>
                   <th className="px-5 py-3 font-medium">Submitted</th>
                   <th className="px-5 py-3 font-medium">Client</th>
                   <th className="px-5 py-3 font-medium">Agency &amp; fleet</th>
@@ -121,8 +122,11 @@ export function AdminDemoRequestsPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((item) => (
+                {rows.map((item, index) => (
                   <tr key={item.id} className="border-line border-t align-top">
+                    <td className="text-ink-subtle py-3 ps-5 pe-2 tabular-nums" data-numeric="">
+                      {index + 1}
+                    </td>
                     <td className="text-ink-muted px-5 py-3 whitespace-nowrap">
                       {formatDateTime(new Date(item.created_at), {
                         locale: 'en',

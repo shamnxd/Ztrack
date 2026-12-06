@@ -72,6 +72,7 @@ export function AdminPaymentsPage() {
             <table className="w-full min-w-[56rem] text-left text-[0.8125rem]">
               <thead className="text-ink-subtle text-[0.75rem]">
                 <tr>
+                  <th className="w-10 py-3 ps-5 pe-2 font-medium">#</th>
                   <th className="px-5 py-3 font-medium">Date</th>
                   <th className="px-5 py-3 font-medium">Agency</th>
                   <th className="px-5 py-3 font-medium">Plan</th>
@@ -81,8 +82,11 @@ export function AdminPaymentsPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((payment) => (
+                {rows.map((payment, index) => (
                   <tr key={payment.id} className="border-line border-t align-top">
+                    <td className="text-ink-subtle py-3 ps-5 pe-2 tabular-nums" data-numeric="">
+                      {index + 1}
+                    </td>
                     <td className="text-ink-muted px-5 py-3">
                       {formatDateTime(new Date(payment.paid_at ?? payment.created_at), {
                         locale: 'en',

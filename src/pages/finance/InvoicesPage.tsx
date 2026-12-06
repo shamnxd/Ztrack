@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import {
   CheckCircle2,
   Eye,
@@ -5,19 +6,20 @@ import {
   Pencil,
   Plus,
   Printer,
-  Search,
+  RefreshCw,
   Send,
   Trash2,
+  Wallet,
 } from 'lucide-react'
-import { type FormEvent, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { customerDetailPath, rentalDetailPath } from '@/app/routes/paths'
+import { customerDetailPath, invoiceEditPath, paths, rentalDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
-  Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardBody,
   ConfirmDialog,
@@ -25,411 +27,44 @@ import {
   DialogContent,
   EmptyState,
   Field,
-  Input,
+  ListPagination,
+  ListToolbar,
   PageHeader,
   Select,
   SkeletonTable,
-  Textarea,
   useToast,
 } from '@/components/ui'
 import { useCustomerList } from '@/features/customers/queries'
 import { KpiStrip } from '@/features/finance/components/KpiStrip'
-import { sumByCurrency } from '@/features/finance/domain'
+import {
+  reconcileInvoiceWithRental,
+  sumByCurrency,
+  unappliedCreditsByRentalMap,
+} from '@/features/finance/domain'
 import {
   INVOICE_STATUS_LABELS,
   INVOICE_STATUS_TONES,
   INVOICE_TYPE_LABELS,
-  computeInvoiceTaxAndTotal,
-  suggestNextInvoiceNumber,
 } from '@/features/finance/invoices'
 import {
-  useCreateInvoice,
   useDeleteInvoice,
   useInvoices,
+  useInvoicesPage,
   useUpdateInvoice,
 } from '@/features/finance/queries'
-import { useRentalList } from '@/features/rentals/queries'
+import { fetchRental, removeCharge } from '@/features/rentals/api'
+import { PaymentDialog } from '@/features/rentals/components/PaymentDialog'
+import { invalidateRentals, useRentalList } from '@/features/rentals/queries'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate, parseIsoDate } from '@/lib/datetime/format'
-import { addDaysInTimeZone, toIsoDateInTimeZone } from '@/lib/datetime/timezone'
-import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import { useNow } from '@/lib/utils/useNow'
 import type {
-  CustomerDirectoryEntry,
   InvoiceDocumentType,
   InvoiceRecord,
   InvoiceStatus,
   RentalBoardEntry,
 } from '@/types/database'
-
-interface InvoiceFormValues {
-  documentType: InvoiceDocumentType
-  invoiceNumber: string
-  status: InvoiceStatus
-  rentalId: string
-  customerId: string
-  issuedOn: string
-  dueOn: string
-  subtotal: string
-  taxRatePercent: string
-  taxLabel: string
-  lineSummary: string
-  notes: string
-}
-
-function emptyInvoiceForm(
-  today: string,
-  defaultDue: string,
-  suggestedNumber: string,
-): InvoiceFormValues {
-  return {
-    documentType: 'tax_invoice',
-    invoiceNumber: suggestedNumber,
-    status: 'issued',
-    rentalId: '',
-    customerId: '',
-    issuedOn: today,
-    dueOn: defaultDue,
-    subtotal: '',
-    taxRatePercent: '0',
-    taxLabel: 'Tax / VAT',
-    lineSummary: '',
-    notes: '',
-  }
-}
-
-function invoiceToForm(record: InvoiceRecord): InvoiceFormValues {
-  return {
-    documentType: record.document_type,
-    invoiceNumber: record.invoice_number,
-    status: record.status,
-    rentalId: record.rental_id ?? '',
-    customerId: record.customer_id,
-    issuedOn: record.issued_on,
-    dueOn: record.due_on ?? '',
-    subtotal: minorToDecimalString(record.subtotal_minor, record.currency),
-    taxRatePercent: String(record.tax_rate_bps / 100),
-    taxLabel: record.tax_label ?? 'Tax / VAT',
-    lineSummary: record.line_summary,
-    notes: record.notes ?? '',
-  }
-}
-
-function InvoiceEditorDialog({
-  target,
-  existingInvoices,
-  rentals,
-  customers,
-  onClose,
-}: {
-  target: InvoiceRecord | 'new' | null
-  existingInvoices: readonly InvoiceRecord[]
-  rentals: readonly RentalBoardEntry[]
-  customers: readonly CustomerDirectoryEntry[]
-  onClose: () => void
-}) {
-  const organization = useOrganization()
-  const toast = useToast()
-  const nowMs = useNow()
-  const today = useMemo(
-    () => toIsoDateInTimeZone(new Date(nowMs), organization.time_zone),
-    [nowMs, organization.time_zone],
-  )
-  const defaultDue = useMemo(
-    () =>
-      toIsoDateInTimeZone(
-        addDaysInTimeZone(new Date(nowMs), organization.time_zone, 14),
-        organization.time_zone,
-      ),
-    [nowMs, organization.time_zone],
-  )
-
-  const createInvoice = useCreateInvoice()
-  const updateInvoice = useUpdateInvoice()
-
-  const existing = target && target !== 'new' ? target : null
-  const currency = existing?.currency ?? organization.default_currency
-
-  const [form, setForm] = useState<InvoiceFormValues>(() =>
-    existing
-      ? invoiceToForm(existing)
-      : emptyInvoiceForm(
-          today,
-          defaultDue,
-          suggestNextInvoiceNumber(existingInvoices, 'tax_invoice'),
-        ),
-  )
-  const [error, setError] = useState<string | null>(null)
-  const isSaving = createInvoice.isPending || updateInvoice.isPending
-
-  const parsedSubtotalMinor = parseMoneyToMinor(form.subtotal, currency) ?? 0
-  const parsedRateBps = Math.max(
-    0,
-    Math.round((Number.parseFloat(form.taxRatePercent || '0') || 0) * 100),
-  )
-  const totals = computeInvoiceTaxAndTotal(parsedSubtotalMinor, parsedRateBps)
-
-  const onTypeChange = (documentType: InvoiceDocumentType) => {
-    setForm((prev) => ({
-      ...prev,
-      documentType,
-      invoiceNumber: existing
-        ? prev.invoiceNumber
-        : suggestNextInvoiceNumber(existingInvoices, documentType),
-    }))
-  }
-
-  const onRentalChange = (rentalId: string) => {
-    const rental = rentals.find((r) => r.id === rentalId)
-    if (!rental) {
-      setForm((prev) => ({ ...prev, rentalId: '' }))
-      return
-    }
-    setForm((prev) => ({
-      ...prev,
-      rentalId,
-      customerId: rental.customer_id,
-      subtotal:
-        rental.total_minor > 0
-          ? minorToDecimalString(rental.total_minor, rental.currency)
-          : prev.subtotal,
-      lineSummary:
-        prev.lineSummary.trim() ||
-        `Rental ${rental.reference} (${rental.vehicle_plate}) — ${rental.customer_name}`,
-    }))
-  }
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setError(null)
-
-    const invoiceNumber = form.invoiceNumber.trim()
-    if (!invoiceNumber) {
-      setError('Enter an invoice or credit note number.')
-      return
-    }
-    if (!form.customerId) {
-      setError('Select a customer.')
-      return
-    }
-    const lineSummary = form.lineSummary.trim()
-    if (!lineSummary) {
-      setError('Enter the line-item summary shown on the document.')
-      return
-    }
-    const subtotalMinor = parseMoneyToMinor(form.subtotal, currency)
-    if (subtotalMinor === null || subtotalMinor <= 0) {
-      setError('Enter a subtotal greater than zero.')
-      return
-    }
-    if (!form.issuedOn) {
-      setError('Select an issue date.')
-      return
-    }
-    if (form.dueOn && form.dueOn < form.issuedOn) {
-      setError('Due date must be on or after the issue date.')
-      return
-    }
-
-    const { taxMinor, totalMinor } = computeInvoiceTaxAndTotal(subtotalMinor, parsedRateBps)
-
-    const input = {
-      rentalId: form.rentalId || null,
-      customerId: form.customerId,
-      documentType: form.documentType,
-      invoiceNumber,
-      status: form.status,
-      currency,
-      issuedOn: form.issuedOn,
-      dueOn: form.dueOn || null,
-      subtotalMinor,
-      taxRateBps: parsedRateBps,
-      taxMinor,
-      totalMinor,
-      taxLabel: form.taxLabel.trim() || null,
-      lineSummary,
-      notes: form.notes.trim() || null,
-    }
-
-    try {
-      if (existing) {
-        await updateInvoice.mutateAsync({ invoiceId: existing.id, input })
-        toast.success('Document updated', invoiceNumber)
-      } else {
-        await createInvoice.mutateAsync(input)
-        toast.success('Document created', invoiceNumber)
-      }
-      onClose()
-    } catch (cause) {
-      setError(toErrorMessage(cause))
-    }
-  }
-
-  return (
-    <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        title={existing ? `Edit ${existing.invoice_number}` : 'New invoice or credit note'}
-        description="Issue a formal tax invoice or credit note, optionally prefilled from a rental contract."
-        size="lg"
-        footer={
-          <>
-            <Button variant="ghost" onClick={onClose} disabled={isSaving}>
-              Cancel
-            </Button>
-            <Button type="submit" form="invoice-form" variant="primary" isLoading={isSaving}>
-              {existing ? 'Save document' : 'Create document'}
-            </Button>
-          </>
-        }
-      >
-        <form id="invoice-form" onSubmit={(e) => void submit(e)} className="space-y-4">
-          {error ? <Alert tone="critical">{error}</Alert> : null}
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Document type" required>
-              <Select
-                value={form.documentType}
-                options={[
-                  { value: 'tax_invoice', label: 'Tax invoice' },
-                  { value: 'credit_note', label: 'Credit note' },
-                ]}
-                onChange={(e) => onTypeChange(e.target.value as InvoiceDocumentType)}
-              />
-            </Field>
-            <Field label="Document #" required>
-              <Input
-                maxLength={40}
-                value={form.invoiceNumber}
-                onChange={(e) => setForm((f) => ({ ...f, invoiceNumber: e.target.value }))}
-              />
-            </Field>
-            <Field label="Status" required>
-              <Select
-                value={form.status}
-                options={[
-                  { value: 'draft', label: 'Draft' },
-                  { value: 'issued', label: 'Issued' },
-                  { value: 'paid', label: 'Paid' },
-                  { value: 'voided', label: 'Voided' },
-                ]}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, status: e.target.value as InvoiceStatus }))
-                }
-              />
-            </Field>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Prefill from rental (optional)">
-              <Select
-                value={form.rentalId}
-                options={[
-                  { value: '', label: 'Standalone document (no contract)' },
-                  ...rentals.map((r) => ({
-                    value: r.id,
-                    label: `${r.reference} — ${r.customer_name} (${r.vehicle_plate})`,
-                  })),
-                ]}
-                onChange={(e) => onRentalChange(e.target.value)}
-              />
-            </Field>
-            <Field label="Customer" required>
-              <Select
-                value={form.customerId}
-                options={[
-                  { value: '', label: 'Select customer' },
-                  ...customers.map((c) => ({
-                    value: c.customer_id,
-                    label: c.display_name,
-                  })),
-                ]}
-                onChange={(e) => setForm((f) => ({ ...f, customerId: e.target.value }))}
-              />
-            </Field>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-4">
-            <Field label="Issued on" required>
-              <Input
-                type="date"
-                value={form.issuedOn}
-                onChange={(e) => setForm((f) => ({ ...f, issuedOn: e.target.value }))}
-              />
-            </Field>
-            <Field label="Due on">
-              <Input
-                type="date"
-                value={form.dueOn}
-                onChange={(e) => setForm((f) => ({ ...f, dueOn: e.target.value }))}
-              />
-            </Field>
-            <Field label={`Subtotal (${currency})`} required>
-              <Input
-                inputMode="decimal"
-                value={form.subtotal}
-                onChange={(e) => setForm((f) => ({ ...f, subtotal: e.target.value }))}
-                placeholder="0.00"
-              />
-            </Field>
-            <Field label="Tax rate (%)">
-              <Input
-                inputMode="decimal"
-                value={form.taxRatePercent}
-                onChange={(e) => setForm((f) => ({ ...f, taxRatePercent: e.target.value }))}
-                placeholder="0"
-              />
-            </Field>
-          </div>
-
-          <div className="border-line bg-surface-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs">
-            <span className="text-ink-muted">
-              {form.taxLabel || 'Tax'}:{' '}
-              <strong className="numeric text-ink">
-                {formatMoney(totals.taxMinor, currency, { locale: organization.locale })}
-              </strong>
-            </span>
-            <span className="text-ink-muted">
-              Document total:{' '}
-              <strong className="numeric text-ink text-sm">
-                {formatMoney(totals.totalMinor, currency, { locale: organization.locale })}
-              </strong>
-            </span>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Tax label">
-              <Input
-                maxLength={60}
-                value={form.taxLabel}
-                onChange={(e) => setForm((f) => ({ ...f, taxLabel: e.target.value }))}
-                placeholder="GST / VAT / Sales Tax"
-              />
-            </Field>
-            <Field label="Line summary" required className="sm:col-span-2">
-              <Input
-                maxLength={500}
-                value={form.lineSummary}
-                onChange={(e) => setForm((f) => ({ ...f, lineSummary: e.target.value }))}
-                placeholder="Vehicle hire charges & ancillary items"
-              />
-            </Field>
-          </div>
-
-          <Field label="Payment & tax notes">
-            <Textarea
-              rows={2}
-              maxLength={1000}
-              value={form.notes}
-              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-              placeholder="Bank transfer instructions, tax IDs, or credit reason"
-            />
-          </Field>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 function InvoicePreviewDialog({
   invoice,
@@ -546,27 +181,70 @@ function InvoicePreviewDialog({
 
 export function InvoicesPage() {
   const organization = useOrganization()
+  const navigate = useNavigate()
   const toast = useToast()
+  const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
   const canCreate = usePermission('invoices.create')
   const canUpdate = usePermission('invoices.update')
   const canDelete = usePermission('invoices.delete')
+  const canCollectPayment = usePermission('payments.create')
+  const canUpdateRental = usePermission('rentals.update')
 
+  const initialRentalId = searchParams.get('rentalId') ?? ''
+  const initialCustomerId = searchParams.get('customerId') ?? ''
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState<'' | InvoiceDocumentType>('')
   const [statusFilter, setStatusFilter] = useState<'' | InvoiceStatus>('')
-  const [editing, setEditing] = useState<InvoiceRecord | 'new' | null>(null)
   const [previewing, setPreviewing] = useState<InvoiceRecord | null>(null)
   const [deleting, setDeleting] = useState<InvoiceRecord | null>(null)
+  const [collectRental, setCollectRental] = useState<RentalBoardEntry | null>(null)
+  const [syncingId, setSyncingId] = useState<string | null>(null)
+
+  const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
+  const setPage = (nextPage: number) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextPage <= 1) next.delete('page')
+    else next.set('page', String(nextPage))
+    setSearchParams(next)
+  }
+
+  const newInvoiceQuery = new URLSearchParams()
+  if (initialRentalId) newInvoiceQuery.set('rentalId', initialRentalId)
+  if (initialCustomerId) newInvoiceQuery.set('customerId', initialCustomerId)
+  const newInvoiceHref = newInvoiceQuery.toString()
+    ? `${paths.invoiceNew}?${newInvoiceQuery.toString()}`
+    : paths.invoiceNew
+
+  const redirectToNew = searchParams.get('new') === '1' && canCreate
 
   const invoicesQuery = useInvoices()
+  const pagedQuery = useInvoicesPage({
+    search,
+    documentType: typeFilter,
+    status: statusFilter,
+    page,
+  })
   const rentalsQuery = useRentalList({ status: 'all', pageSize: 100, sort: 'starting_desc' })
   const customersQuery = useCustomerList({ pageSize: 100, sort: 'name' })
   const updateInvoice = useUpdateInvoice()
   const deleteInvoice = useDeleteInvoice()
 
   const invoices = useMemo(() => invoicesQuery.data ?? [], [invoicesQuery.data])
+  const rows = pagedQuery.data?.rows ?? []
+  const total = pagedQuery.data?.total ?? 0
+  const pageCount = pagedQuery.data?.pageCount ?? 1
+  const pageSize = pagedQuery.data?.pageSize ?? 25
+  const serialStart = (page - 1) * pageSize + 1
   const rentals = useMemo(() => rentalsQuery.data?.rows ?? [], [rentalsQuery.data])
   const customers = useMemo(() => customersQuery.data?.rows ?? [], [customersQuery.data])
+
+  const activeFilterCount = (typeFilter ? 1 : 0) + (statusFilter ? 1 : 0)
+  const clearAllFilters = () => {
+    setTypeFilter('')
+    setStatusFilter('')
+    if (page !== 1) setPage(1)
+  }
 
   const customerMap = useMemo(() => new Map(customers.map((c) => [c.customer_id, c])), [customers])
   const rentalMap = useMemo(() => new Map(rentals.map((r) => [r.id, r])), [rentals])
@@ -580,40 +258,33 @@ export function InvoicesPage() {
       .join(' · ')
   }
 
+  const unappliedCreditsByRental = useMemo(() => unappliedCreditsByRentalMap(invoices), [invoices])
+
   const kpis = useMemo(() => {
     const activeTax = invoices.filter(
       (i) => i.document_type === 'tax_invoice' && i.status !== 'voided',
     )
-    const issuedOpen = activeTax.filter((i) => i.status === 'issued')
-    const paidInvoices = activeTax.filter((i) => i.status === 'paid')
     const credits = invoices.filter(
       (i) => i.document_type === 'credit_note' && i.status !== 'voided',
     )
+    const reconciled = activeTax.map((inv) => {
+      const rental = inv.rental_id ? rentalMap.get(inv.rental_id) : undefined
+      const creditsMinor = inv.rental_id ? (unappliedCreditsByRental.get(inv.rental_id) ?? 0) : 0
+      return {
+        currency: inv.currency,
+        inv,
+        rec: reconcileInvoiceWithRental(inv, rental, creditsMinor),
+      }
+    })
+
     return {
       totalBilled: sumByCurrency(activeTax, (i) => i.total_minor),
-      openReceivable: sumByCurrency(issuedOpen, (i) => i.total_minor),
-      paidTotal: sumByCurrency(paidInvoices, (i) => i.total_minor),
+      openReceivable: sumByCurrency(reconciled, (row) => row.rec.liveDueMinor),
+      paidTotal: sumByCurrency(reconciled, (row) => row.rec.livePaidMinor),
       creditTotal: sumByCurrency(credits, (i) => i.total_minor),
-      openCount: issuedOpen.length,
+      openCount: reconciled.filter((row) => row.rec.liveDueMinor > 0).length,
     }
-  }, [invoices])
-
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase()
-    return invoices.filter((inv) => {
-      if (typeFilter && inv.document_type !== typeFilter) return false
-      if (statusFilter && inv.status !== statusFilter) return false
-      if (!needle) return true
-      const customer = customerMap.get(inv.customer_id)
-      const rental = inv.rental_id ? rentalMap.get(inv.rental_id) : undefined
-      return (
-        inv.invoice_number.toLowerCase().includes(needle) ||
-        inv.line_summary.toLowerCase().includes(needle) ||
-        (customer?.display_name ?? '').toLowerCase().includes(needle) ||
-        (rental?.reference ?? '').toLowerCase().includes(needle)
-      )
-    })
-  }, [invoices, search, typeFilter, statusFilter, customerMap, rentalMap])
+  }, [invoices, rentalMap, unappliedCreditsByRental])
 
   const quickStatus = async (inv: InvoiceRecord, status: InvoiceStatus) => {
     try {
@@ -649,12 +320,54 @@ export function InvoicesPage() {
   const handleDelete = async () => {
     if (!deleting) return
     try {
+      if (deleting.rental_line_item_id && canUpdateRental) {
+        await removeCharge(deleting.rental_line_item_id).catch(() => {})
+      }
       await deleteInvoice.mutateAsync(deleting.id)
+      if (deleting.rental_line_item_id) {
+        await invalidateRentals(queryClient, organization.id)
+      }
       toast.success('Document deleted', deleting.invoice_number)
       setDeleting(null)
     } catch (cause) {
       toast.error('Could not delete document', toErrorMessage(cause))
     }
+  }
+
+  const syncFromContract = async (inv: InvoiceRecord) => {
+    if (!inv.rental_id) return
+    setSyncingId(inv.id)
+    try {
+      const fullRental = await fetchRental(inv.rental_id)
+      const nextStatus: InvoiceStatus =
+        inv.status === 'issued' && fullRental.balance_due_minor <= 0 && fullRental.total_minor > 0
+          ? 'paid'
+          : inv.status
+      await updateInvoice.mutateAsync({
+        invoiceId: inv.id,
+        input: {
+          subtotalMinor:
+            fullRental.subtotal_minor + fullRental.extras_minor - fullRental.discount_minor,
+          taxRateBps: fullRental.tax_rate_bps,
+          taxMinor: fullRental.tax_minor,
+          totalMinor: fullRental.total_minor,
+          taxLabel: fullRental.tax_label,
+          status: nextStatus,
+        },
+      })
+      toast.success(
+        'Synced with contract',
+        `${inv.invoice_number} updated to ${formatMoney(fullRental.total_minor, fullRental.currency, { locale: organization.locale })}.`,
+      )
+    } catch (cause) {
+      toast.error('Could not sync invoice', toErrorMessage(cause))
+    } finally {
+      setSyncingId(null)
+    }
+  }
+
+  if (redirectToNew) {
+    return <Navigate to={newInvoiceHref} replace />
   }
 
   return (
@@ -664,10 +377,9 @@ export function InvoicesPage() {
         description="Issue numbered tax invoices and credit notes with tax breakdown and printable customer summaries."
         actions={
           canCreate ? (
-            <Button variant="primary" size="sm" onClick={() => setEditing('new')}>
-              <Plus className="size-4" aria-hidden="true" />
+            <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newInvoiceHref}>
               New invoice
-            </Button>
+            </ButtonLink>
           ) : undefined
         }
       />
@@ -705,32 +417,36 @@ export function InvoicesPage() {
         ]}
       />
 
-      <Card>
-        <CardBody className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[14rem] flex-1">
-            <Search
-              className="text-ink-subtle pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <Input
-              className="ps-9"
-              placeholder="Search invoice #, customer, contract #, or description..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+      <ListToolbar
+        search={search}
+        onSearchChange={(value) => {
+          setSearch(value)
+          if (page !== 1) setPage(1)
+        }}
+        searchPlaceholder="Search invoice #, customer, contract #, or description..."
+        searchAriaLabel="Search invoices and credit notes"
+        activeFilterCount={activeFilterCount}
+        onClearAll={clearAllFilters}
+        filterGridClassName="lg:grid-cols-2"
+      >
+        <Field label="Document type">
           <Select
-            className="w-40"
+            aria-label="Filter by document type"
             value={typeFilter}
             options={[
               { value: '', label: 'All types' },
               { value: 'tax_invoice', label: 'Tax invoices' },
               { value: 'credit_note', label: 'Credit notes' },
             ]}
-            onChange={(e) => setTypeFilter(e.target.value as '' | InvoiceDocumentType)}
+            onChange={(e) => {
+              setTypeFilter(e.target.value as '' | InvoiceDocumentType)
+              if (page !== 1) setPage(1)
+            }}
           />
+        </Field>
+        <Field label="Status">
           <Select
-            className="w-40"
+            aria-label="Filter by invoice status"
             value={statusFilter}
             options={[
               { value: '', label: 'All statuses' },
@@ -739,24 +455,27 @@ export function InvoicesPage() {
               { value: 'paid', label: 'Paid' },
               { value: 'voided', label: 'Voided' },
             ]}
-            onChange={(e) => setStatusFilter(e.target.value as '' | InvoiceStatus)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as '' | InvoiceStatus)
+              if (page !== 1) setPage(1)
+            }}
           />
-        </CardBody>
-      </Card>
+        </Field>
+      </ListToolbar>
 
-      {invoicesQuery.isLoading ? (
-        <SkeletonTable rows={5} columns={6} />
-      ) : invoicesQuery.isError ? (
+      {pagedQuery.isPending ? (
+        <SkeletonTable rows={5} columns={7} />
+      ) : pagedQuery.isError ? (
         <Card>
           <CardBody>
             <ErrorState
-              error={invoicesQuery.error}
+              error={pagedQuery.error}
               title="Invoices could not be loaded"
-              onRetry={() => void invoicesQuery.refetch()}
+              onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
         </Card>
-      ) : filtered.length === 0 ? (
+      ) : rows.length === 0 ? (
         <Card>
           <CardBody>
             <EmptyState
@@ -773,9 +492,9 @@ export function InvoicesPage() {
               }
               action={
                 invoices.length === 0 && canCreate ? (
-                  <Button variant="primary" size="sm" onClick={() => setEditing('new')}>
+                  <ButtonLink variant="primary" size="sm" to={newInvoiceHref}>
                     Create first invoice
-                  </Button>
+                  </ButtonLink>
                 ) : undefined
               }
             />
@@ -784,9 +503,12 @@ export function InvoicesPage() {
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[56rem] text-[0.8125rem]">
+            <table className="w-full min-w-[58rem] text-[0.8125rem]">
               <thead>
                 <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                    #
+                  </th>
                   <th scope="col" className="px-4 py-2.5 text-start font-medium">
                     Document #
                   </th>
@@ -808,11 +530,19 @@ export function InvoicesPage() {
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
-                {filtered.map((inv) => {
+                {rows.map((inv, index) => {
                   const customer = customerMap.get(inv.customer_id)
                   const rental = inv.rental_id ? rentalMap.get(inv.rental_id) : undefined
+                  const rec = reconcileInvoiceWithRental(
+                    inv,
+                    rental,
+                    inv.rental_id ? (unappliedCreditsByRental.get(inv.rental_id) ?? 0) : 0,
+                  )
                   return (
                     <tr key={inv.id} className="hover:bg-surface-muted/50">
+                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                        {serialStart + index}
+                      </td>
                       <td className="px-4 py-2.5">
                         <p className="text-ink font-medium">{inv.invoice_number}</p>
                         <p className="text-ink-subtle text-xs">
@@ -845,8 +575,29 @@ export function InvoicesPage() {
                           </p>
                         ) : null}
                       </td>
-                      <td className="text-ink-muted max-w-[18rem] truncate px-4 py-2.5">
-                        {inv.line_summary}
+                      <td className="text-ink-muted max-w-[18rem] px-4 py-2.5">
+                        <p className="truncate">{inv.line_summary}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          {rec.hasContractDrift ? (
+                            <Badge tone="caution">
+                              Contract {rec.contractDriftMinor > 0 ? '+' : ''}
+                              {formatMoney(rec.contractDriftMinor, inv.currency, {
+                                locale: organization.locale,
+                              })}
+                            </Badge>
+                          ) : null}
+                          {inv.document_type === 'credit_note' && inv.rental_line_item_id ? (
+                            <Badge tone="info">Applied to contract</Badge>
+                          ) : null}
+                          {rec.paidMismatchOnContract && rental ? (
+                            <Badge tone="caution">
+                              Contract owes{' '}
+                              {formatMoney(rental.balance_due_minor, rental.currency, {
+                                locale: organization.locale,
+                              })}
+                            </Badge>
+                          ) : null}
+                        </div>
                       </td>
                       <td className="numeric px-4 py-2.5 text-end">
                         <p className="text-ink font-medium">
@@ -862,6 +613,20 @@ export function InvoicesPage() {
                             })}
                           </p>
                         ) : null}
+                        {inv.document_type === 'tax_invoice' &&
+                        inv.status !== 'draft' &&
+                        inv.status !== 'voided' &&
+                        rental ? (
+                          <p className="text-ink-subtle text-2xs">
+                            Paid{' '}
+                            {formatMoney(rec.livePaidMinor, inv.currency, {
+                              locale: organization.locale,
+                            })}
+                            {rec.liveDueMinor > 0
+                              ? ` · Due ${formatMoney(rec.liveDueMinor, inv.currency, { locale: organization.locale })}`
+                              : ' · Settled'}
+                          </p>
+                        ) : null}
                       </td>
                       <td className="px-4 py-2.5">
                         <Badge tone={INVOICE_STATUS_TONES[inv.status]}>
@@ -870,6 +635,31 @@ export function InvoicesPage() {
                       </td>
                       <td className="px-4 py-2.5 text-end">
                         <div className="inline-flex items-center justify-end gap-1">
+                          {canUpdate && rec.hasContractDrift ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              isLoading={syncingId === inv.id}
+                              onClick={() => void syncFromContract(inv)}
+                            >
+                              <RefreshCw className="size-3.5" aria-hidden="true" />
+                              Sync
+                            </Button>
+                          ) : null}
+                          {canCollectPayment &&
+                          rental &&
+                          inv.document_type === 'tax_invoice' &&
+                          inv.status !== 'voided' &&
+                          rental.balance_due_minor > 0 ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setCollectRental(rental)}
+                            >
+                              <Wallet className="size-3.5" aria-hidden="true" />
+                              Collect
+                            </Button>
+                          ) : null}
                           <Button
                             size="sm"
                             variant="ghost"
@@ -901,7 +691,7 @@ export function InvoicesPage() {
                               size="sm"
                               variant="ghost"
                               aria-label={`Edit ${inv.invoice_number}`}
-                              onClick={() => setEditing(inv)}
+                              onClick={() => void navigate(invoiceEditPath(inv.id))}
                             >
                               <Pencil className="size-3.5" aria-hidden="true" />
                             </Button>
@@ -924,19 +714,15 @@ export function InvoicesPage() {
               </tbody>
             </table>
           </div>
+          <ListPagination
+            page={page}
+            pageCount={pageCount}
+            total={total}
+            noun="document"
+            onPageChange={setPage}
+          />
         </Card>
       )}
-
-      {editing !== null ? (
-        <InvoiceEditorDialog
-          key={editing === 'new' ? 'new' : editing.id}
-          target={editing}
-          existingInvoices={invoices}
-          rentals={rentals}
-          customers={customers}
-          onClose={() => setEditing(null)}
-        />
-      ) : null}
 
       <InvoicePreviewDialog
         invoice={previewing}
@@ -965,6 +751,22 @@ export function InvoicesPage() {
         isPending={deleteInvoice.isPending}
         onConfirm={() => void handleDelete()}
       />
+
+      {collectRental ? (
+        <PaymentDialog
+          key={`${collectRental.id}-invoice-charge`}
+          open
+          onOpenChange={(open) => !open && setCollectRental(null)}
+          rentalId={collectRental.id}
+          currency={collectRental.currency}
+          locale={organization.locale}
+          timeZone={organization.time_zone}
+          balanceDueMinor={collectRental.balance_due_minor}
+          depositHeldMinor={collectRental.deposit_held_minor}
+          depositAgreedMinor={collectRental.deposit_minor}
+          intent="charge"
+        />
+      ) : null}
     </div>
   )
 }

@@ -8,6 +8,7 @@ import type { ExpenseAttachment, ExpenseDocumentKind } from '@/types/database'
 import {
   type DuplicateProbe,
   type ExpenseQuery,
+  type ExpenseSourceLinks,
   createCategory,
   createExpense,
   createVendor,
@@ -16,6 +17,7 @@ import {
   fetchCategoryUsage,
   fetchChangeEvents,
   fetchExpense,
+  fetchExpenseLinks,
   fetchExpenseSummary,
   fetchExpenses,
   fetchRentalExpenseSummary,
@@ -69,6 +71,7 @@ export const expenseKeys = {
     ['organization', organizationId, 'expenses', 'vehicle-operating', vehicleId, from, to] as const,
   rentalCosts: (organizationId: string, rentalId: string) =>
     ['organization', organizationId, 'expenses', 'rental-costs', rentalId] as const,
+  links: (organizationId: string) => ['organization', organizationId, 'expenses', 'links'] as const,
 }
 
 /**
@@ -86,6 +89,9 @@ async function invalidateExpenses(client: QueryClient, organizationId: string): 
     // Reports read the same money from the same tables, so a recorded
     // payment or cost has to move them too.
     client.invalidateQueries({ queryKey: ['organization', organizationId, 'reports'] }),
+    client.invalidateQueries({ queryKey: ['organization', organizationId, 'finance'] }),
+    client.invalidateQueries({ queryKey: ['organization', organizationId, 'fleet-ops'] }),
+    client.invalidateQueries({ queryKey: ['organization', organizationId, 'tolls'] }),
   ])
 }
 
@@ -290,6 +296,17 @@ export function useVendorUsage(vendorId: string | undefined) {
   })
 }
 
+export function useExpenseLinks(enabled = true) {
+  const organization = useOrganization()
+
+  return useQuery({
+    queryKey: expenseKeys.links(organization.id),
+    queryFn: () => fetchExpenseLinks(organization.id),
+    enabled,
+    staleTime: 20_000,
+  })
+}
+
 // -----------------------------------------------------------------------------
 // Writing
 // -----------------------------------------------------------------------------
@@ -300,6 +317,17 @@ export function useCreateExpense() {
 
   return useMutation({
     mutationFn: (values: ExpenseFormValues) => createExpense(organization.id, values),
+    onSuccess: () => invalidateExpenses(client, organization.id),
+  })
+}
+
+export function useCreateLinkedExpense() {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ values, links }: { values: ExpenseFormValues; links: ExpenseSourceLinks }) =>
+      createExpense(organization.id, values, links),
     onSuccess: () => invalidateExpenses(client, organization.id),
   })
 }

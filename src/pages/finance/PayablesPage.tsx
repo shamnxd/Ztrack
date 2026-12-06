@@ -6,19 +6,19 @@ import {
   CheckCircle2,
   Pencil,
   Plus,
-  Search,
   Trash2,
   Wallet,
 } from 'lucide-react'
 import { type FormEvent, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { paths } from '@/app/routes/paths'
+import { paths, payableEditPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
   Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardBody,
   ConfirmDialog,
@@ -27,18 +27,18 @@ import {
   EmptyState,
   Field,
   Input,
+  ListPagination,
+  ListToolbar,
   PageHeader,
   Select,
   SkeletonTable,
-  Textarea,
   useToast,
 } from '@/components/ui'
-import { useDrivers } from '@/features/drivers/queries'
-import { VendorPicker } from '@/features/expenses/components/VendorPicker'
+import { resolveExpenseCategoryId } from '@/features/expenses/allocation'
 import {
+  useCreateLinkedExpense,
   useExpenseCategories,
-  useExpenseVendors,
-  useVehicleOptions,
+  useExpenseLinks,
 } from '@/features/expenses/queries'
 import { PAYMENT_METHOD_LABELS, PAYMENT_METHOD_VALUES } from '@/features/expenses/schemas'
 import { KpiStrip } from '@/features/finance/components/KpiStrip'
@@ -51,311 +51,23 @@ import {
 import {
   useApBillPayments,
   useApBills,
-  useCreateApBill,
+  useApBillsPage,
   useDeleteApBill,
   useRecordApBillPayment,
-  useUpdateApBill,
   useVoidApBill,
   useVoidApBillPayment,
 } from '@/features/finance/queries'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import { formatDate } from '@/lib/datetime/format'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useNow } from '@/lib/utils/useNow'
 import type { ApBill, ApBillStatus, PaymentMethod } from '@/types/database'
-
-interface BillFormValues {
-  vendorId: string
-  payeeName: string
-  billNumber: string
-  description: string
-  categoryId: string
-  vehicleId: string
-  driverId: string
-  issuedOn: string
-  dueOn: string
-  total: string
-  notes: string
-}
-
-function emptyBillForm(today: string): BillFormValues {
-  return {
-    vendorId: '',
-    payeeName: '',
-    billNumber: '',
-    description: '',
-    categoryId: '',
-    vehicleId: '',
-    driverId: '',
-    issuedOn: today,
-    dueOn: today,
-    total: '',
-    notes: '',
-  }
-}
-
-function billToForm(bill: ApBill, currency: string): BillFormValues {
-  return {
-    vendorId: bill.vendor_id ?? '',
-    payeeName: bill.payee_name,
-    billNumber: bill.bill_number ?? '',
-    description: bill.description,
-    categoryId: bill.category_id ?? '',
-    vehicleId: bill.vehicle_id ?? '',
-    driverId: bill.driver_id ?? '',
-    issuedOn: bill.issued_on,
-    dueOn: bill.due_on,
-    total: minorToDecimalString(bill.total_minor, currency),
-    notes: bill.notes ?? '',
-  }
-}
-
-function ApBillDialog({
-  bill,
-  today,
-  onClose,
-}: {
-  bill: ApBill | 'new' | null
-  today: string
-  onClose: () => void
-}) {
-  const organization = useOrganization()
-  const toast = useToast()
-  const canCreateVendor = usePermission('expenseVendors.manage')
-  const createBill = useCreateApBill()
-  const updateBill = useUpdateApBill()
-
-  const vendorsQuery = useExpenseVendors()
-  const categoriesQuery = useExpenseCategories()
-  const vehiclesQuery = useVehicleOptions(bill !== null)
-  const driversQuery = useDrivers()
-
-  const existing = bill !== 'new' && bill !== null ? bill : null
-  const currency = existing?.currency ?? organization.default_currency
-  const [form, setForm] = useState<BillFormValues>(() =>
-    existing ? billToForm(existing, currency) : emptyBillForm(today),
-  )
-  const [error, setError] = useState<string | null>(null)
-
-  const vendors = vendorsQuery.data ?? []
-  const categories = categoriesQuery.data ?? []
-  const vehicles = vehiclesQuery.data ?? []
-  const drivers = driversQuery.data ?? []
-  const currentVendor = existing?.vendor_id
-    ? (vendors.find((v) => v.id === existing.vendor_id) ?? null)
-    : null
-  const isSaving = createBill.isPending || updateBill.isPending
-
-  const onVendorChange = (vendorId: string) => {
-    const matched = vendors.find((v) => v.id === vendorId)
-    setForm((prev) => ({
-      ...prev,
-      vendorId,
-      payeeName: matched ? matched.name : prev.payeeName,
-    }))
-  }
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setError(null)
-
-    const payeeName = form.payeeName.trim()
-    const description = form.description.trim()
-    if (!payeeName) {
-      setError('Enter the payee or supplier name.')
-      return
-    }
-    if (!description) {
-      setError('Describe what this payable bill is for.')
-      return
-    }
-    if (!form.issuedOn || !form.dueOn || form.dueOn < form.issuedOn) {
-      setError('Due date must be on or after the bill issue date.')
-      return
-    }
-    const totalMinor = parseMoneyToMinor(form.total, currency)
-    if (totalMinor === null || totalMinor <= 0) {
-      setError('Enter a bill total greater than zero.')
-      return
-    }
-    if (existing && totalMinor < existing.amount_paid_minor) {
-      setError('Bill total cannot be lower than payments already recorded.')
-      return
-    }
-
-    const input = {
-      vendorId: form.vendorId || null,
-      driverId: form.driverId || null,
-      vehicleId: form.vehicleId || null,
-      categoryId: form.categoryId || null,
-      payeeName,
-      billNumber: form.billNumber.trim() || null,
-      description,
-      currency,
-      issuedOn: form.issuedOn,
-      dueOn: form.dueOn,
-      totalMinor,
-      notes: form.notes.trim() || null,
-    }
-
-    try {
-      if (existing) {
-        await updateBill.mutateAsync({ billId: existing.id, input })
-        toast.success('Bill updated', `${payeeName} bill saved.`)
-      } else {
-        await createBill.mutateAsync(input)
-        toast.success('Payable bill added', `${payeeName} added to Accounts Payable.`)
-      }
-      onClose()
-    } catch (cause) {
-      setError(toErrorMessage(cause))
-    }
-  }
-
-  return (
-    <Dialog open={bill !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        title={existing ? 'Edit payable bill' : 'New payable bill'}
-        description="Track unpaid workshop, supplier, insurance, or chauffeur bills and their due dates."
-        size="lg"
-        footer={
-          <>
-            <Button variant="ghost" onClick={onClose} disabled={isSaving}>
-              Cancel
-            </Button>
-            <Button type="submit" form="ap-bill-form" variant="primary" isLoading={isSaving}>
-              {existing ? 'Save bill' : 'Add bill'}
-            </Button>
-          </>
-        }
-      >
-        <form id="ap-bill-form" onSubmit={(e) => void submit(e)} className="space-y-4">
-          {error ? <Alert tone="critical">{error}</Alert> : null}
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Vendor (optional)">
-              <VendorPicker
-                value={form.vendorId}
-                onChange={onVendorChange}
-                canCreate={canCreateVendor}
-                currentVendor={currentVendor}
-              />
-            </Field>
-            <Field label="Payee name" required>
-              <Input
-                maxLength={160}
-                value={form.payeeName}
-                onChange={(e) => setForm((f) => ({ ...f, payeeName: e.target.value }))}
-                placeholder="Workshop, insurer, or driver name"
-              />
-            </Field>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Bill / Invoice #">
-              <Input
-                maxLength={80}
-                value={form.billNumber}
-                onChange={(e) => setForm((f) => ({ ...f, billNumber: e.target.value }))}
-                placeholder="INV-2026-041"
-              />
-            </Field>
-            <Field label="Bill date" required>
-              <Input
-                type="date"
-                value={form.issuedOn}
-                onChange={(e) => setForm((f) => ({ ...f, issuedOn: e.target.value }))}
-              />
-            </Field>
-            <Field label="Due date" required>
-              <Input
-                type="date"
-                value={form.dueOn}
-                onChange={(e) => setForm((f) => ({ ...f, dueOn: e.target.value }))}
-              />
-            </Field>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={`Bill total (${currency})`} required>
-              <Input
-                inputMode="decimal"
-                placeholder="0.00"
-                value={form.total}
-                onChange={(e) => setForm((f) => ({ ...f, total: e.target.value }))}
-              />
-            </Field>
-            <Field label="Category">
-              <Select
-                value={form.categoryId}
-                options={[
-                  { value: '', label: 'Uncategorized' },
-                  ...categories.map((c) => ({ value: c.id, label: c.name })),
-                ]}
-                onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))}
-              />
-            </Field>
-          </div>
-
-          <Field label="Description" required>
-            <Input
-              maxLength={500}
-              value={form.description}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="e.g. Brake replacement & periodic servicing"
-            />
-          </Field>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Linked vehicle (optional)">
-              <Select
-                value={form.vehicleId}
-                options={[
-                  { value: '', label: 'None' },
-                  ...vehicles.map((v) => ({
-                    value: v.id,
-                    label: `${v.registration_plate} · ${v.make} ${v.model}`,
-                  })),
-                ]}
-                onChange={(e) => setForm((f) => ({ ...f, vehicleId: e.target.value }))}
-              />
-            </Field>
-            <Field label="Linked driver (optional)">
-              <Select
-                value={form.driverId}
-                options={[
-                  { value: '', label: 'None' },
-                  ...drivers.map((d) => ({ value: d.id, label: d.full_name })),
-                ]}
-                onChange={(e) =>
-                  setForm((f) => {
-                    const matched = drivers.find((d) => d.id === e.target.value)
-                    return {
-                      ...f,
-                      driverId: e.target.value,
-                      payeeName: !f.payeeName && matched ? matched.full_name : f.payeeName,
-                    }
-                  })
-                }
-              />
-            </Field>
-          </div>
-
-          <Field label="Notes">
-            <Textarea
-              rows={2}
-              maxLength={2000}
-              value={form.notes}
-              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-            />
-          </Field>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 function ApBillPaymentsDialog({
   bill,
@@ -370,9 +82,21 @@ function ApBillPaymentsDialog({
 }) {
   const organization = useOrganization()
   const toast = useToast()
+  const hasExpenses = usePlanFeature('expenses')
+  const canCreateExpense = usePermission('expenses.create') && hasExpenses
   const paymentsQuery = useApBillPayments(bill.id)
+  const categoriesQuery = useExpenseCategories()
+  const linksQuery = useExpenseLinks(canCreateExpense)
   const recordPayment = useRecordApBillPayment()
+  const createLinkedExpense = useCreateLinkedExpense()
   const voidPayment = useVoidApBillPayment(bill.id)
+
+  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data])
+  const expenseLinks = linksQuery.data
+  const maintenanceAlreadyExpensed = Boolean(
+    bill.maintenance_record_id &&
+    expenseLinks?.maintenanceRecordIds.has(bill.maintenance_record_id),
+  )
 
   const [amount, setAmount] = useState(() =>
     bill.balance_due_minor > 0 ? minorToDecimalString(bill.balance_due_minor, bill.currency) : '',
@@ -381,7 +105,17 @@ function ApBillPaymentsDialog({
   const [method, setMethod] = useState<PaymentMethod>('bank_transfer')
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
+  const [alsoLogExpense, setAlsoLogExpense] = useState(true)
+  const [expenseCategoryId, setExpenseCategoryId] = useState('')
   const [error, setError] = useState<string | null>(null)
+
+  const resolvedCategoryId =
+    expenseCategoryId ||
+    bill.category_id ||
+    resolveExpenseCategoryId(categories, ['maintenance', 'other']) ||
+    ''
+  const canLogExpenseOnPayout =
+    canCreateExpense && !maintenanceAlreadyExpensed && Boolean(resolvedCategoryId)
 
   const payments = paymentsQuery.data ?? []
   const canPay = canUpdate && bill.status !== 'voided' && bill.balance_due_minor > 0
@@ -405,7 +139,7 @@ function ApBillPaymentsDialog({
     }
 
     try {
-      await recordPayment.mutateAsync({
+      const payment = await recordPayment.mutateAsync({
         billId: bill.id,
         amountMinor: minor,
         currency: bill.currency,
@@ -414,7 +148,43 @@ function ApBillPaymentsDialog({
         reference: reference.trim() || null,
         notes: notes.trim() || null,
       })
-      toast.success('Payment recorded', `Paid ${bill.payee_name}.`)
+
+      let loggedExpense = false
+      if (alsoLogExpense && canLogExpenseOnPayout) {
+        try {
+          await createLinkedExpense.mutateAsync({
+            values: {
+              incurredOn: paidOn,
+              description: `${bill.payee_name}: ${bill.description}`.slice(0, 200),
+              amount: minor,
+              taxAmount: 0,
+              taxRateBps: null,
+              taxLabel: null,
+              currency: bill.currency,
+              categoryId: resolvedCategoryId,
+              allocation: bill.vehicle_id ? 'vehicle' : 'overhead',
+              vehicleId: bill.vehicle_id,
+              rentalId: null,
+              vendorId: bill.vendor_id,
+              paymentMethod: method,
+              reference: reference.trim() || bill.bill_number || null,
+              notes: notes.trim() || null,
+              odometer: null,
+            },
+            links: { apBillPaymentId: payment.id },
+          })
+          loggedExpense = true
+        } catch (expenseCause) {
+          toast.error('Payout saved, expense not logged', toErrorMessage(expenseCause))
+        }
+      }
+
+      toast.success(
+        'Payment recorded',
+        loggedExpense
+          ? `Paid ${bill.payee_name} and logged to Fleet Expenses.`
+          : `Paid ${bill.payee_name}.`,
+      )
       onClose()
     } catch (cause) {
       setError(toErrorMessage(cause))
@@ -508,6 +278,40 @@ function ApBillPaymentsDialog({
                   <Input maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
                 </Field>
               </div>
+              {maintenanceAlreadyExpensed ? (
+                <Alert tone="info">
+                  The linked maintenance job was already logged directly in Expenses — auto-logging
+                  is turned off to avoid double-counting.
+                </Alert>
+              ) : canCreateExpense ? (
+                <div className="bg-surface-muted border-line space-y-2 rounded-md border p-3">
+                  <label className="flex items-start gap-2.5 text-[0.8125rem]">
+                    <input
+                      type="checkbox"
+                      checked={alsoLogExpense}
+                      onChange={(e) => setAlsoLogExpense(e.target.checked)}
+                      className="accent-brand-600 mt-0.5 size-4 rounded"
+                    />
+                    <span>
+                      <span className="text-ink block font-medium">
+                        Also record payout in Fleet Expenses
+                      </span>
+                      <span className="text-ink-subtle text-xs">
+                        Recognizes this settled cash payout in Expenses, Overview, and Reports.
+                      </span>
+                    </span>
+                  </label>
+                  {alsoLogExpense && !bill.category_id && categories.length > 0 ? (
+                    <Field label="Expense category">
+                      <Select
+                        value={resolvedCategoryId}
+                        options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                        onChange={(e) => setExpenseCategoryId(e.target.value)}
+                      />
+                    </Field>
+                  ) : null}
+                </div>
+              ) : null}
             </form>
           ) : null}
 
@@ -540,6 +344,11 @@ function ApBillPaymentsDialog({
                           timeZone: 'UTC',
                         })}
                       </p>
+                      {expenseLinks?.apBillPaymentIds.has(payment.id) ? (
+                        <div className="mt-1">
+                          <Badge tone="info">In Expenses</Badge>
+                        </div>
+                      ) : null}
                     </div>
                     {payment.voided_at ? (
                       <Badge tone="neutral">Voided</Badge>
@@ -569,6 +378,7 @@ function ApBillPaymentsDialog({
 
 export function PayablesPage() {
   const organization = useOrganization()
+  const navigate = useNavigate()
   const toast = useToast()
   const nowMs = useNow()
   const now = useMemo(() => new Date(nowMs), [nowMs])
@@ -576,6 +386,7 @@ export function PayablesPage() {
     () => toIsoDateInTimeZone(now, organization.time_zone),
     [now, organization.time_zone],
   )
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const canCreate = usePermission('payables.create')
   const canUpdate = usePermission('payables.update')
@@ -585,16 +396,40 @@ export function PayablesPage() {
   const [statusFilter, setStatusFilter] = useState<'open' | 'overdue' | 'all' | ApBillStatus>(
     'open',
   )
-  const [editing, setEditing] = useState<ApBill | 'new' | null>(null)
   const [payingBill, setPayingBill] = useState<ApBill | null>(null)
   const [voidTarget, setVoidTarget] = useState<ApBill | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ApBill | null>(null)
 
+  const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
+  const setPage = (nextPage: number) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextPage <= 1) next.delete('page')
+    else next.set('page', String(nextPage))
+    setSearchParams(next)
+  }
+
   const billsQuery = useApBills()
+  const pagedQuery = useApBillsPage({
+    search,
+    status: statusFilter,
+    ...(statusFilter === 'overdue' ? { today } : {}),
+    page,
+  })
   const voidBill = useVoidApBill()
   const deleteBill = useDeleteApBill()
 
   const bills = useMemo(() => billsQuery.data ?? [], [billsQuery.data])
+  const rows = pagedQuery.data?.rows ?? []
+  const total = pagedQuery.data?.total ?? 0
+  const pageCount = pagedQuery.data?.pageCount ?? 1
+  const pageSize = pagedQuery.data?.pageSize ?? 25
+  const serialStart = (page - 1) * pageSize + 1
+
+  const activeFilterCount = statusFilter !== 'open' ? 1 : 0
+  const clearAllFilters = () => {
+    setStatusFilter('open')
+    if (page !== 1) setPage(1)
+  }
 
   const formatMultiCurrency = (map: ReadonlyMap<string, number>) => {
     if (map.size === 0) {
@@ -621,26 +456,6 @@ export function PayablesPage() {
     }
   }, [bills, organization.time_zone, now])
 
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase()
-    return bills.filter((bill) => {
-      const timing = apBillDueTiming(bill, organization.time_zone, now)
-      if (statusFilter === 'open') {
-        if (bill.status !== 'unpaid' && bill.status !== 'partially_paid') return false
-      } else if (statusFilter === 'overdue') {
-        if (!timing.isOverdue) return false
-      } else if (statusFilter !== 'all' && bill.status !== statusFilter) {
-        return false
-      }
-      if (!needle) return true
-      return (
-        bill.payee_name.toLowerCase().includes(needle) ||
-        (bill.bill_number ?? '').toLowerCase().includes(needle) ||
-        bill.description.toLowerCase().includes(needle)
-      )
-    })
-  }, [bills, search, statusFilter, organization.time_zone, now])
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -655,9 +470,9 @@ export function PayablesPage() {
               Lender installments
             </Link>
             {canCreate ? (
-              <Button variant="primary" leadingIcon={<Plus />} onClick={() => setEditing('new')}>
+              <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.payableNew}>
                 New payable bill
-              </Button>
+              </ButtonLink>
             ) : null}
           </div>
         }
@@ -694,21 +509,19 @@ export function PayablesPage() {
         ]}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-64">
-          <Search
-            className="text-ink-subtle pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            aria-label="Search payables"
-            placeholder="Payee, bill #, or description…"
-            className="ps-8"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <div className="w-52">
+      <ListToolbar
+        search={search}
+        onSearchChange={(value) => {
+          setSearch(value)
+          if (page !== 1) setPage(1)
+        }}
+        searchPlaceholder="Payee, bill #, or description…"
+        searchAriaLabel="Search payables"
+        activeFilterCount={activeFilterCount}
+        onClearAll={clearAllFilters}
+        filterGridClassName="sm:grid-cols-1 lg:grid-cols-1"
+      >
+        <Field label="Bill status">
           <Select
             aria-label="Filter payable bills"
             value={statusFilter}
@@ -719,26 +532,27 @@ export function PayablesPage() {
               { value: 'voided', label: 'Voided' },
               { value: 'all', label: 'All bills' },
             ]}
-            onChange={(e) =>
+            onChange={(e) => {
               setStatusFilter(e.target.value as 'open' | 'overdue' | 'all' | ApBillStatus)
-            }
+              if (page !== 1) setPage(1)
+            }}
           />
-        </div>
-      </div>
+        </Field>
+      </ListToolbar>
 
-      {billsQuery.isLoading ? (
-        <SkeletonTable rows={5} columns={6} />
-      ) : billsQuery.isError ? (
+      {pagedQuery.isPending ? (
+        <SkeletonTable rows={5} columns={8} />
+      ) : pagedQuery.isError ? (
         <Card>
           <CardBody>
             <ErrorState
-              error={billsQuery.error}
+              error={pagedQuery.error}
               title="Accounts payable could not be loaded"
-              onRetry={() => void billsQuery.refetch()}
+              onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
         </Card>
-      ) : filtered.length === 0 ? (
+      ) : rows.length === 0 ? (
         <Card>
           <CardBody>
             <EmptyState
@@ -753,9 +567,9 @@ export function PayablesPage() {
               }
               action={
                 bills.length === 0 && canCreate ? (
-                  <Button variant="primary" size="sm" onClick={() => setEditing('new')}>
+                  <ButtonLink variant="primary" size="sm" to={paths.payableNew}>
                     Add first payable bill
-                  </Button>
+                  </ButtonLink>
                 ) : undefined
               }
             />
@@ -764,9 +578,12 @@ export function PayablesPage() {
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[54rem] text-[0.8125rem]">
+            <table className="w-full min-w-[56rem] text-[0.8125rem]">
               <thead>
                 <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                    #
+                  </th>
                   <th scope="col" className="px-4 py-2.5 text-start font-medium">
                     Payee & bill
                   </th>
@@ -791,11 +608,14 @@ export function PayablesPage() {
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
-                {filtered.map((bill) => {
+                {rows.map((bill, index) => {
                   const timing = apBillDueTiming(bill, organization.time_zone, now)
 
                   return (
                     <tr key={bill.id} className="hover:bg-surface-muted/50">
+                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                        {serialStart + index}
+                      </td>
                       <td className="px-4 py-2.5">
                         <p className="text-ink font-medium">{bill.payee_name}</p>
                         <p className="text-ink-subtle text-[0.75rem]">
@@ -874,7 +694,7 @@ export function PayablesPage() {
                               size="sm"
                               variant="ghost"
                               aria-label={`Edit ${bill.payee_name} bill`}
-                              onClick={() => setEditing(bill)}
+                              onClick={() => void navigate(payableEditPath(bill.id))}
                             >
                               <Pencil className="size-3.5" aria-hidden="true" />
                             </Button>
@@ -907,15 +727,15 @@ export function PayablesPage() {
               </tbody>
             </table>
           </div>
+          <ListPagination
+            page={page}
+            pageCount={pageCount}
+            total={total}
+            noun="bill"
+            onPageChange={setPage}
+          />
         </Card>
       )}
-
-      <ApBillDialog
-        key={editing === null ? 'closed' : editing === 'new' ? 'new' : editing.id}
-        bill={editing}
-        today={today}
-        onClose={() => setEditing(null)}
-      />
 
       {payingBill ? (
         <ApBillPaymentsDialog

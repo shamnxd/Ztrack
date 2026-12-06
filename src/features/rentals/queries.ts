@@ -93,12 +93,16 @@ export const rentalKeys = {
  * miss a key; a hand-written list of individual invalidations goes stale the
  * first time somebody adds a query.
  */
-async function invalidateRentals(client: QueryClient, organizationId: string): Promise<void> {
+export async function invalidateRentals(
+  client: QueryClient,
+  organizationId: string,
+): Promise<void> {
   await Promise.all([
     client.invalidateQueries({ queryKey: rentalKeys.all(organizationId) }),
     // A rental holds a vehicle, so occupancy and the overview move with it.
     client.invalidateQueries({ queryKey: ['organization', organizationId, 'vehicles'] }),
     client.invalidateQueries({ queryKey: ['organization', organizationId, 'overview'] }),
+    client.invalidateQueries({ queryKey: ['organization', organizationId, 'customers'] }),
     // And the scheduling board draws the same contracts. Without this, checking
     // a vehicle out from the rental page left the Calendar showing it as still
     // reserved until something else happened to refetch.

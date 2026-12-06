@@ -14,6 +14,7 @@ import { AllocationCell, AttachmentIndicator, ExpenseStatusBadge } from './Expen
 export interface ExpenseTableProps {
   expenses: readonly ExpenseLedgerEntry[]
   locale: string
+  serialStart?: number
   isLoading?: boolean
 }
 
@@ -30,13 +31,21 @@ export interface ExpenseTableProps {
  * Casablanca or Auckland, and putting it through a zone is exactly how it would
  * come out as the 30th.
  */
-export function ExpenseTable({ expenses, locale, isLoading = false }: ExpenseTableProps) {
+export function ExpenseTable({
+  expenses,
+  locale,
+  serialStart = 1,
+  isLoading = false,
+}: ExpenseTableProps) {
   return (
     <div className="hidden overflow-x-auto lg:block">
-      <table className="w-full min-w-[980px] border-collapse text-start">
+      <table className="w-full min-w-[1020px] border-collapse text-start">
         <thead>
           <tr className="border-line border-b">
-            <th scope="col" className="eyebrow px-5 py-2.5 text-start font-semibold">
+            <th scope="col" className="eyebrow w-12 py-2.5 ps-5 pe-2 text-start font-semibold">
+              #
+            </th>
+            <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
               Date
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
@@ -64,7 +73,10 @@ export function ExpenseTable({ expenses, locale, isLoading = false }: ExpenseTab
           {isLoading
             ? Array.from({ length: 6 }).map((_, index) => (
                 <tr key={index}>
-                  <td className="px-5 py-3">
+                  <td className="py-3 ps-5 pe-2">
+                    <Skeleton className="h-4 w-5" />
+                  </td>
+                  <td className="px-3 py-3">
                     <Skeleton className="h-4 w-20" />
                   </td>
                   <td className="px-3 py-3">
@@ -85,7 +97,7 @@ export function ExpenseTable({ expenses, locale, isLoading = false }: ExpenseTab
                   <td />
                 </tr>
               ))
-            : expenses.map((expense) => (
+            : expenses.map((expense, index) => (
                 <tr
                   key={expense.id}
                   className={cn(
@@ -95,7 +107,13 @@ export function ExpenseTable({ expenses, locale, isLoading = false }: ExpenseTab
                 >
                   <td
                     data-numeric=""
-                    className="text-ink px-5 py-3 text-[0.8125rem] whitespace-nowrap"
+                    className="text-ink-subtle py-3 ps-5 pe-2 text-[0.8125rem] tabular-nums"
+                  >
+                    {serialStart + index}
+                  </td>
+                  <td
+                    data-numeric=""
+                    className="text-ink px-3 py-3 text-[0.8125rem] whitespace-nowrap"
                   >
                     {formatDate(new Date(`${expense.incurred_on}T00:00:00Z`), {
                       locale,

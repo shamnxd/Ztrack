@@ -181,6 +181,7 @@ export function ExpensesPage() {
   const expenses = listQuery.data?.rows ?? []
   const total = listQuery.data?.total ?? 0
   const pageCount = listQuery.data?.pageCount ?? 1
+  const serialStart = (page - 1) * (listQuery.data?.pageSize ?? 25) + 1
   const summary = useMemo(() => summaryQuery.data ?? [], [summaryQuery.data])
 
   const currencies = useMemo(
@@ -318,7 +319,7 @@ export function ExpensesPage() {
             )
           ) : (
             <>
-              <ExpenseTable expenses={expenses} locale={locale} />
+              <ExpenseTable expenses={expenses} locale={locale} serialStart={serialStart} />
               <ExpenseCardList expenses={expenses} locale={locale} />
             </>
           )}

@@ -26,6 +26,8 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   options: readonly SelectOption[]
   /** Rendered as a disabled first option — use for "Choose a country", never as a real value. */
   placeholder?: string
+  /** Optional classes applied to the outer wrapper div (useful for inline fixed widths). */
+  containerClassName?: string
 }
 
 /**
@@ -39,6 +41,7 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
   {
     className,
+    containerClassName,
     options,
     placeholder,
     id,
@@ -154,7 +157,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   }
 
   return (
-    <div className="relative w-full">
+    <div className={cn('relative w-full', containerClassName)}>
       <select
         ref={mergedRef}
         tabIndex={-1}

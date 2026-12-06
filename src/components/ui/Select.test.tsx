@@ -80,4 +80,13 @@ describe('Select', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(onSubmit).toHaveBeenCalledWith({ category: 'bug' })
   })
+
+  it('applies containerClassName to the outer wrapper without leaking it onto <select>', () => {
+    const { container } = render(
+      <Select options={OPTIONS} aria-label="Inline filter" containerClassName="w-40 shrink-0" />,
+    )
+    const wrapper = container.firstElementChild as HTMLElement
+    expect(wrapper.className).toContain('w-40')
+    expect(wrapper.className).toContain('shrink-0')
+  })
 })

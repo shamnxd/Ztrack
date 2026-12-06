@@ -96,6 +96,11 @@ const VehiclesPage = lazyWithRetry(() =>
 const VehicleNewPage = lazyWithRetry(() =>
   import('@/pages/vehicles/VehicleNewPage').then((module) => ({ default: module.VehicleNewPage })),
 )
+const VehicleEditPage = lazyWithRetry(() =>
+  import('@/pages/vehicles/VehicleEditPage').then((module) => ({
+    default: module.VehicleEditPage,
+  })),
+)
 const VehicleDetailPage = lazyWithRetry(() =>
   import('@/pages/vehicles/VehicleDetailPage').then((module) => ({
     default: module.VehicleDetailPage,
@@ -137,14 +142,29 @@ const ReceivablesPage = lazyWithRetry(() =>
 const PayablesPage = lazyWithRetry(() =>
   import('@/pages/finance/PayablesPage').then((module) => ({ default: module.PayablesPage })),
 )
+const PayableFormPage = lazyWithRetry(() =>
+  import('@/pages/finance/PayableFormPage').then((module) => ({
+    default: module.PayableFormPage,
+  })),
+)
 const DepositsPage = lazyWithRetry(() =>
   import('@/pages/finance/DepositsPage').then((module) => ({ default: module.DepositsPage })),
 )
 const InvoicesPage = lazyWithRetry(() =>
   import('@/pages/finance/InvoicesPage').then((module) => ({ default: module.InvoicesPage })),
 )
+const InvoiceFormPage = lazyWithRetry(() =>
+  import('@/pages/finance/InvoiceFormPage').then((module) => ({
+    default: module.InvoiceFormPage,
+  })),
+)
 const MaintenancePage = lazyWithRetry(() =>
   import('@/pages/fleet/MaintenancePage').then((module) => ({ default: module.MaintenancePage })),
+)
+const MaintenanceFormPage = lazyWithRetry(() =>
+  import('@/pages/fleet/MaintenanceFormPage').then((module) => ({
+    default: module.MaintenanceFormPage,
+  })),
 )
 const CompliancePage = lazyWithRetry(() =>
   import('@/pages/fleet/CompliancePage').then((module) => ({ default: module.CompliancePage })),
@@ -152,6 +172,11 @@ const CompliancePage = lazyWithRetry(() =>
 const TollsFinesPage = lazyWithRetry(() =>
   import('@/pages/operations/TollsFinesPage').then((module) => ({
     default: module.TollsFinesPage,
+  })),
+)
+const TollFineFormPage = lazyWithRetry(() =>
+  import('@/pages/operations/TollFineFormPage').then((module) => ({
+    default: module.TollFineFormPage,
   })),
 )
 
@@ -199,9 +224,19 @@ const CustomersPage = lazyWithRetry(() =>
 const DriversPage = lazyWithRetry(() =>
   import('@/pages/drivers/DriversPage').then((module) => ({ default: module.DriversPage })),
 )
+const DriverFormPage = lazyWithRetry(() =>
+  import('@/pages/drivers/DriverFormPage').then((module) => ({
+    default: module.DriverFormPage,
+  })),
+)
 const CustomerNewPage = lazyWithRetry(() =>
   import('@/pages/customers/CustomerNewPage').then((module) => ({
     default: module.CustomerNewPage,
+  })),
+)
+const CustomerEditPage = lazyWithRetry(() =>
+  import('@/pages/customers/CustomerEditPage').then((module) => ({
+    default: module.CustomerEditPage,
   })),
 )
 const CustomerDetailPage = lazyWithRetry(() =>
@@ -336,6 +371,9 @@ export function AppRouter() {
                     <Route element={<RequirePermission permission="vehicles.create" />}>
                       <Route path={paths.vehicleNew} element={<VehicleNewPage />} />
                     </Route>
+                    <Route element={<RequirePermission permission="vehicles.update" />}>
+                      <Route path={paths.vehicleEdit} element={<VehicleEditPage />} />
+                    </Route>
                     <Route element={<RequirePlanFeature feature="compliance" />}>
                       <Route path={paths.compliance} element={<CompliancePage />} />
                     </Route>
@@ -344,6 +382,12 @@ export function AppRouter() {
                   <Route element={<RequirePlanFeature feature="maintenance" />}>
                     <Route element={<RequirePermission permission="maintenance.view" />}>
                       <Route path={paths.maintenance} element={<MaintenancePage />} />
+                      <Route element={<RequirePermission permission="maintenance.create" />}>
+                        <Route path={paths.maintenanceNew} element={<MaintenanceFormPage />} />
+                      </Route>
+                      <Route element={<RequirePermission permission="maintenance.update" />}>
+                        <Route path={paths.maintenanceEdit} element={<MaintenanceFormPage />} />
+                      </Route>
                     </Route>
                   </Route>
 
@@ -384,12 +428,21 @@ export function AppRouter() {
                     <Route element={<RequirePermission permission="customers.create" />}>
                       <Route path={paths.customerNew} element={<CustomerNewPage />} />
                     </Route>
+                    <Route element={<RequirePermission permission="customers.update" />}>
+                      <Route path={paths.customerEdit} element={<CustomerEditPage />} />
+                    </Route>
                   </Route>
 
                   {/* Drivers. Company chauffeurs, freelance and fleet drivers. */}
                   <Route element={<RequirePlanFeature feature="drivers" />}>
                     <Route element={<RequirePermission permission="drivers.view" />}>
                       <Route path={paths.drivers} element={<DriversPage />} />
+                      <Route element={<RequirePermission permission="drivers.create" />}>
+                        <Route path={paths.driverNew} element={<DriverFormPage />} />
+                      </Route>
+                      <Route element={<RequirePermission permission="drivers.update" />}>
+                        <Route path={paths.driverEdit} element={<DriverFormPage />} />
+                      </Route>
                     </Route>
                   </Route>
 
@@ -397,6 +450,12 @@ export function AppRouter() {
                   <Route element={<RequirePlanFeature feature="tolls_and_fines" />}>
                     <Route element={<RequirePermission permission="tolls.view" />}>
                       <Route path={paths.tollsFines} element={<TollsFinesPage />} />
+                      <Route element={<RequirePermission permission="tolls.create" />}>
+                        <Route path={paths.tollsFinesNew} element={<TollFineFormPage />} />
+                      </Route>
+                      <Route element={<RequirePermission permission="tolls.update" />}>
+                        <Route path={paths.tollsFinesEdit} element={<TollFineFormPage />} />
+                      </Route>
                     </Route>
                   </Route>
 
@@ -410,6 +469,12 @@ export function AppRouter() {
                   <Route element={<RequirePlanFeature feature="accounts_payable" />}>
                     <Route element={<RequirePermission permission="payables.view" />}>
                       <Route path={paths.payables} element={<PayablesPage />} />
+                      <Route element={<RequirePermission permission="payables.create" />}>
+                        <Route path={paths.payableNew} element={<PayableFormPage />} />
+                      </Route>
+                      <Route element={<RequirePermission permission="payables.update" />}>
+                        <Route path={paths.payableEdit} element={<PayableFormPage />} />
+                      </Route>
                     </Route>
                   </Route>
 
@@ -422,6 +487,12 @@ export function AppRouter() {
                   <Route element={<RequirePlanFeature feature="invoices" />}>
                     <Route element={<RequirePermission permission="invoices.view" />}>
                       <Route path={paths.invoices} element={<InvoicesPage />} />
+                      <Route element={<RequirePermission permission="invoices.create" />}>
+                        <Route path={paths.invoiceNew} element={<InvoiceFormPage />} />
+                      </Route>
+                      <Route element={<RequirePermission permission="invoices.update" />}>
+                        <Route path={paths.invoiceEdit} element={<InvoiceFormPage />} />
+                      </Route>
                     </Route>
                   </Route>
 

@@ -1,6 +1,6 @@
-import { Clock, RotateCcw, Search, ShieldCheck, Wallet } from 'lucide-react'
+import { Clock, RotateCcw, ShieldCheck, Wallet } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { rentalDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
@@ -10,7 +10,9 @@ import {
   Card,
   CardBody,
   EmptyState,
-  Input,
+  Field,
+  ListPagination,
+  ListToolbar,
   PageHeader,
   Select,
   SkeletonTable,
@@ -23,7 +25,7 @@ import {
   depositEscrowState,
   sumByCurrency,
 } from '@/features/finance/domain'
-import { useDepositLedger } from '@/features/finance/queries'
+import { useDepositLedger, useDepositsPage } from '@/features/finance/queries'
 import { PaymentDialog } from '@/features/rentals/components/PaymentDialog'
 import { RentalStatusBadge } from '@/features/rentals/components/RentalBadges'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
@@ -33,6 +35,7 @@ import type { RentalBoardEntry } from '@/types/database'
 
 export function DepositsPage() {
   const organization = useOrganization()
+  const [searchParams, setSearchParams] = useSearchParams()
   const canRecord = usePermission('payments.create')
 
   const [search, setSearch] = useState('')
@@ -44,8 +47,32 @@ export function DepositsPage() {
     intent: 'deposit' | 'refund-deposit'
   } | null>(null)
 
+  const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
+  const setPage = (nextPage: number) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextPage <= 1) next.delete('page')
+    else next.set('page', String(nextPage))
+    setSearchParams(next)
+  }
+
   const depositsQuery = useDepositLedger()
+  const pagedQuery = useDepositsPage({
+    search,
+    escrowState: stateFilter,
+    page,
+  })
   const rows = useMemo(() => depositsQuery.data ?? [], [depositsQuery.data])
+  const pagedRows = pagedQuery.data?.rows ?? []
+  const total = pagedQuery.data?.total ?? 0
+  const pageCount = pagedQuery.data?.pageCount ?? 1
+  const pageSize = pagedQuery.data?.pageSize ?? 25
+  const serialStart = (page - 1) * pageSize + 1
+
+  const activeFilterCount = stateFilter !== 'active_escrow' ? 1 : 0
+  const clearAllFilters = () => {
+    setStateFilter('active_escrow')
+    if (page !== 1) setPage(1)
+  }
 
   const formatMultiCurrency = (map: ReadonlyMap<string, number>) => {
     if (map.size === 0) {
@@ -72,24 +99,6 @@ export function DepositsPage() {
     }
   }, [rows])
 
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase()
-    return rows.filter((row) => {
-      const state = depositEscrowState(row)
-      if (stateFilter === 'active_escrow') {
-        if (state === 'settled') return false
-      } else if (stateFilter && state !== stateFilter) {
-        return false
-      }
-      if (!needle) return true
-      return (
-        row.reference.toLowerCase().includes(needle) ||
-        row.customer_name.toLowerCase().includes(needle) ||
-        row.vehicle_plate.toLowerCase().includes(needle)
-      )
-    })
-  }, [rows, search, stateFilter])
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -110,7 +119,7 @@ export function DepositsPage() {
           {
             label: 'Pending refund (returned)',
             value: formatMultiCurrency(kpis.pendingRefund),
-            hint: `${kpis.refundCount} closed contracts still holding deposit`,
+            hint: `${kpis.refundCount} returned or closed contracts still holding deposit`,
             tone: kpis.refundCount > 0 ? 'caution' : 'default',
             icon: RotateCcw,
           },
@@ -128,21 +137,19 @@ export function DepositsPage() {
         ]}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-64">
-          <Search
-            className="text-ink-subtle pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            aria-label="Search deposits"
-            placeholder="Contract #, customer, or plate…"
-            className="ps-8"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <div className="w-52">
+      <ListToolbar
+        search={search}
+        onSearchChange={(value) => {
+          setSearch(value)
+          if (page !== 1) setPage(1)
+        }}
+        searchPlaceholder="Contract #, customer, or plate…"
+        searchAriaLabel="Search deposits"
+        activeFilterCount={activeFilterCount}
+        onClearAll={clearAllFilters}
+        filterGridClassName="sm:grid-cols-1 lg:grid-cols-1"
+      >
+        <Field label="Escrow state">
           <Select
             aria-label="Filter by escrow state"
             value={stateFilter}
@@ -153,26 +160,27 @@ export function DepositsPage() {
               { value: 'awaiting_collection', label: 'Deposit due' },
               { value: '', label: 'All contracts with deposits' },
             ]}
-            onChange={(e) =>
+            onChange={(e) => {
               setStateFilter(e.target.value as '' | DepositEscrowState | 'active_escrow')
-            }
+              if (page !== 1) setPage(1)
+            }}
           />
-        </div>
-      </div>
+        </Field>
+      </ListToolbar>
 
-      {depositsQuery.isLoading ? (
-        <SkeletonTable rows={5} columns={6} />
-      ) : depositsQuery.isError ? (
+      {pagedQuery.isPending ? (
+        <SkeletonTable rows={5} columns={7} />
+      ) : pagedQuery.isError ? (
         <Card>
           <CardBody>
             <ErrorState
-              error={depositsQuery.error}
+              error={pagedQuery.error}
               title="Security deposits could not be loaded"
-              onRetry={() => void depositsQuery.refetch()}
+              onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
         </Card>
-      ) : filtered.length === 0 ? (
+      ) : pagedRows.length === 0 ? (
         <Card>
           <CardBody>
             <EmptyState
@@ -189,9 +197,12 @@ export function DepositsPage() {
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[52rem] text-[0.8125rem]">
+            <table className="w-full min-w-[54rem] text-[0.8125rem]">
               <thead>
                 <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                    #
+                  </th>
                   <th scope="col" className="px-4 py-2.5 text-start font-medium">
                     Contract
                   </th>
@@ -213,12 +224,15 @@ export function DepositsPage() {
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
-                {filtered.map((row) => {
+                {pagedRows.map((row, index) => {
                   const state = depositEscrowState(row)
                   const shortfall = Math.max(row.deposit_minor - row.deposit_held_minor, 0)
 
                   return (
                     <tr key={row.id} className="hover:bg-surface-muted/50">
+                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                        {serialStart + index}
+                      </td>
                       <td className="px-4 py-2.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
@@ -308,6 +322,13 @@ export function DepositsPage() {
               </tbody>
             </table>
           </div>
+          <ListPagination
+            page={page}
+            pageCount={pageCount}
+            total={total}
+            noun="deposit"
+            onPageChange={setPage}
+          />
         </Card>
       )}
 

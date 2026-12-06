@@ -167,3 +167,34 @@ export function disabledPlanFeatures(
   if (!limits) return []
   return PLAN_FEATURES.filter((feature) => limits[feature.key] === false)
 }
+
+/**
+ * Formats display bullets for pricing, onboarding, and billing plan cards,
+ * prepending structured fleet/seat/driver quotas when not already covered.
+ */
+export function buildPlanFeatureBullets(
+  features: readonly string[],
+  limits: PlanLimits | null | undefined,
+): string[] {
+  const items = [...features]
+  const limitParts: string[] = []
+  if (typeof limits?.max_vehicles === 'number') {
+    limitParts.push(`Up to ${limits.max_vehicles} vehicles`)
+  }
+  if (typeof limits?.max_team_members === 'number') {
+    limitParts.push(`${limits.max_team_members} team seats`)
+  }
+  if (typeof limits?.max_drivers === 'number') {
+    limitParts.push(`${limits.max_drivers} active drivers`)
+  }
+  if (
+    limitParts.length > 0 &&
+    !items.some((f) => /vehicle|team|member|seat|driver|unlimited/i.test(f))
+  ) {
+    items.unshift(limitParts.join(' · '))
+  }
+  if (items.length === 0) {
+    items.push('Full rental desk, contracts & financial ledger')
+  }
+  return items
+}

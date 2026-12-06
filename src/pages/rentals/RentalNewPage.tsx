@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, TriangleAlert, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -13,10 +14,12 @@ import {
   Field,
   Input,
   PageHeader,
+  Select,
   Textarea,
   useToast,
 } from '@/components/ui'
 import { DriverLicenceBadge } from '@/features/customers/components/CustomerBadges'
+import { recordPayment } from '@/features/rentals/api'
 import { AddChargeForm } from '@/features/rentals/components/AddChargeForm'
 import { CustomerPicker } from '@/features/rentals/components/CustomerPicker'
 import { QuoteSummary } from '@/features/rentals/components/QuoteSummary'
@@ -31,14 +34,16 @@ import {
   type QuoteLine,
 } from '@/features/rentals/pricing'
 import {
+  invalidateRentals,
   useAvailableVehicles,
   useCreateRental,
   usePeriodConflicts,
 } from '@/features/rentals/queries'
+import { PAYMENT_METHOD_OPTIONS } from '@/features/rentals/schemas'
 import { useVehicle } from '@/features/vehicles/queries'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useComplianceOptions } from '@/features/workspace/useOrganizationSettings'
-import { useOrganization } from '@/features/workspace/workspace-context'
+import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
 import {
   addDaysInTimeZone,
@@ -48,7 +53,7 @@ import {
 import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
-import type { CustomerDirectoryEntry, VehicleFleetEntry } from '@/types/database'
+import type { CustomerDirectoryEntry, PaymentMethod, VehicleFleetEntry } from '@/types/database'
 
 /**
  * Writing a new rental.
@@ -105,6 +110,8 @@ const STEPS: ReadonlyArray<{ key: Step; label: string; hint: string }> = [
 
 export function RentalNewPage() {
   const organization = useOrganization()
+  const canRecordPayment = usePermission('payments.create')
+  const queryClient = useQueryClient()
   const compliance = useComplianceOptions()
   const settingsQuery = useOrganizationSettings()
   const navigate = useNavigate()
@@ -152,6 +159,10 @@ export function RentalNewPage() {
   const [taxLabel, setTaxLabel] = useState('')
   const [extraLines, setExtraLines] = useState<QuoteLine[]>([])
   const [notes, setNotes] = useState('')
+  const [advanceAmount, setAdvanceAmount] = useState('')
+  const [advanceMethod, setAdvanceMethod] = useState<PaymentMethod>('cash')
+  const [advanceReference, setAdvanceReference] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [hasTouchedRate, setHasTouchedRate] = useState(false)
   const [hasTouchedDeposit, setHasTouchedDeposit] = useState(false)
   const [hasTouchedTax, setHasTouchedTax] = useState(false)
@@ -193,6 +204,20 @@ export function RentalNewPage() {
     () => quoteFromLines(lines, currency, taxRateBps),
     [lines, currency, taxRateBps],
   )
+
+  const trimmedAdvance = advanceAmount.trim()
+  const parsedAdvanceMinor = trimmedAdvance === '' ? 0 : parseMoneyToMinor(trimmedAdvance, currency)
+  const advanceError =
+    trimmedAdvance === ''
+      ? null
+      : parsedAdvanceMinor === null || parsedAdvanceMinor <= 0
+        ? 'Enter an advance above zero, or clear the field.'
+        : parsedAdvanceMinor > quote.totalMinor
+          ? 'Advance cannot exceed the rental total.'
+          : null
+  const advanceMinor = advanceError === null && parsedAdvanceMinor ? parsedAdvanceMinor : 0
+  const advanceMethodLabel =
+    PAYMENT_METHOD_OPTIONS.find((option) => option.value === advanceMethod)?.label ?? advanceMethod
 
   /**
    * Resolving a vehicle handed over by the Calendar.
@@ -236,7 +261,7 @@ export function RentalNewPage() {
   const canLeavePeriod = periodIsValid
   const canLeaveVehicle = vehicle !== null
   const canLeavePeople = renter !== null && primaryDriver !== null
-  const canLeavePricing = quote.totalMinor >= 0 && days > 0
+  const canLeavePricing = quote.totalMinor >= 0 && days > 0 && advanceError === null
 
   const stepIndex = STEPS.findIndex((entry) => entry.key === step)
 
@@ -250,8 +275,11 @@ export function RentalNewPage() {
   }
 
   const submit = async (confirm: boolean) => {
-    if (!startsAt || !endsAt || !vehicle || !renter || !primaryDriver) return
+    if (!startsAt || !endsAt || !vehicle || !renter || !primaryDriver || advanceError !== null) {
+      return
+    }
 
+    setIsSubmitting(true)
     try {
       const rental = await createRental.mutateAsync({
         vehicleId: vehicle.vehicle_id,
@@ -273,15 +301,43 @@ export function RentalNewPage() {
         confirm,
       })
 
-      toast.success(
-        confirm ? 'Reservation confirmed' : 'Draft saved',
-        confirm
-          ? `${vehicle.registration_plate} is held for ${renter.display_name}.`
-          : 'The vehicle is not held until you confirm this contract.',
-      )
+      if (canRecordPayment && advanceMinor > 0) {
+        try {
+          await recordPayment({
+            rentalId: rental.id,
+            amountMinor: advanceMinor,
+            direction: 'inbound',
+            purpose: 'rental_charge',
+            method: advanceMethod,
+            paidAt: new Date().toISOString(),
+            reference: advanceReference.trim() || null,
+            notes: 'Advance payment recorded at booking',
+          })
+          await invalidateRentals(queryClient, organization.id)
+          toast.success(
+            confirm ? 'Reservation confirmed' : 'Draft saved',
+            `${confirm ? `${vehicle.registration_plate} is held for ${renter.display_name}.` : 'Saved as draft.'} ${formatMoney(advanceMinor, currency, { locale })} advance recorded.`,
+          )
+        } catch (advanceFailure) {
+          toast.error(
+            'Booking saved, advance not recorded',
+            `${toErrorMessage(advanceFailure)} Record it from the Money card on this rental.`,
+          )
+        }
+      } else {
+        toast.success(
+          confirm ? 'Reservation confirmed' : 'Draft saved',
+          confirm
+            ? `${vehicle.registration_plate} is held for ${renter.display_name}.`
+            : 'The vehicle is not held until you confirm this contract.',
+        )
+      }
+
       void navigate(rentalDetailPath(rental.id))
     } catch (error) {
       toast.error('Could not book this', toErrorMessage(error))
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -392,8 +448,22 @@ export function RentalNewPage() {
               <CardHeader
                 title="Vehicle"
                 description="Only vehicles with nothing else booked over this period."
+                actions={
+                  <Button variant="ghost" size="sm" onClick={() => setStep('period')}>
+                    Change dates
+                  </Button>
+                }
               />
               <CardBody className="space-y-3">
+                {startsAt && endsAt ? (
+                  <p className="border-line bg-surface-muted text-ink-muted rounded-md border px-3 py-2 text-[0.8125rem]">
+                    <span className="text-ink font-medium">
+                      {formatDateTime(startsAt, { locale, timeZone: zone })} →{' '}
+                      {formatDateTime(endsAt, { locale, timeZone: zone })}
+                    </span>{' '}
+                    · {describeDayRounding(startsAt, endsAt)}
+                  </p>
+                ) : null}
                 {prefillVehicleLost ? (
                   <Alert tone="caution" title="That vehicle is no longer free">
                     Somebody has booked it for this period since the board was drawn. Choose another
@@ -562,6 +632,77 @@ export function RentalNewPage() {
                   onAdd={(line) => setExtraLines((current) => [...current, line])}
                 />
 
+                {canRecordPayment ? (
+                  <div className="border-line bg-surface-muted space-y-3 rounded-lg border p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-ink flex items-center gap-2 text-[0.875rem] font-semibold">
+                          <span>Advance</span>
+                          <span className="border-brand-200 bg-brand-50 text-brand-700 rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium">
+                            Optional
+                          </span>
+                        </p>
+                        <p className="text-ink-subtle text-[0.75rem]">
+                          Deducted immediately from the balance due. Leave blank if paid later.
+                        </p>
+                      </div>
+                      {quote.totalMinor > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAdvanceAmount(minorToDecimalString(quote.totalMinor, currency))
+                            }
+                            className="border-line bg-surface text-ink hover:border-brand-500 hover:text-brand-700 rounded-full border px-2.5 py-0.5 text-[0.75rem] font-medium transition-colors"
+                          >
+                            Pay full total
+                          </button>
+                          {advanceAmount ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAdvanceAmount('')
+                                setAdvanceReference('')
+                              }}
+                              className="text-ink-subtle hover:text-ink px-1.5 py-0.5 text-[0.75rem]"
+                            >
+                              Clear
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <Field label="Advance" {...(advanceError ? { error: advanceError } : {})}>
+                        <Input
+                          value={advanceAmount}
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          onChange={(event) => setAdvanceAmount(event.target.value)}
+                        />
+                      </Field>
+                      <Field label="Method">
+                        <Select
+                          value={advanceMethod}
+                          onChange={(event) =>
+                            setAdvanceMethod(event.target.value as PaymentMethod)
+                          }
+                          options={PAYMENT_METHOD_OPTIONS}
+                        />
+                      </Field>
+                      <Field label="Receipt / reference">
+                        <Input
+                          value={advanceReference}
+                          maxLength={80}
+                          placeholder="UPI, receipt, UTR…"
+                          onChange={(event) => setAdvanceReference(event.target.value)}
+                        />
+                      </Field>
+                    </div>
+                  </div>
+                ) : null}
+
                 <Field label="Notes" hint="Anything the desk should know. Printed on the contract.">
                   <Textarea
                     value={notes}
@@ -596,6 +737,12 @@ export function RentalNewPage() {
                   {additionalDrivers.length > 0 ? (
                     <Detail label="Also driving">
                       {additionalDrivers.map((driver) => driver.display_name).join(', ')}
+                    </Detail>
+                  ) : null}
+                  {advanceMinor > 0 ? (
+                    <Detail label="Advance paid now">
+                      {formatMoney(advanceMinor, currency, { locale })} via {advanceMethodLabel}
+                      {advanceReference.trim() ? ` · ${advanceReference.trim()}` : ''}
                     </Detail>
                   ) : null}
                 </dl>
@@ -635,7 +782,7 @@ export function RentalNewPage() {
                 <Button
                   variant="secondary"
                   onClick={() => void submit(false)}
-                  isLoading={createRental.isPending}
+                  isLoading={isSubmitting || createRental.isPending}
                 >
                   Save as draft
                 </Button>
@@ -643,7 +790,7 @@ export function RentalNewPage() {
                   variant="primary"
                   leadingIcon={<Check />}
                   onClick={() => void submit(true)}
-                  isLoading={createRental.isPending}
+                  isLoading={isSubmitting || createRental.isPending}
                 >
                   Confirm reservation
                 </Button>
@@ -675,6 +822,7 @@ export function RentalNewPage() {
                   quote={quote}
                   locale={locale}
                   depositMinor={depositMinor}
+                  advanceMinor={advanceMinor}
                   taxLabel={taxLabel || settings?.tax_label || null}
                   onRemoveLine={(index) =>
                     setExtraLines((current) =>

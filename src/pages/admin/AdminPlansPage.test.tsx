@@ -35,8 +35,9 @@ describe('AdminPlansPage feature toggles', () => {
 
     await user.type(screen.getByPlaceholderText('Growth'), 'Desk Basic')
     await user.type(screen.getByPlaceholderText('2499'), '999')
+    await user.type(screen.getByLabelText(/Max active drivers/i), '3')
 
-    // Disable GPS tracking and Vehicle financing on this plan
+    // Disable GPS tracking, Driver management, and Vehicle financing on this plan
     await user.click(screen.getByLabelText(/GPS tracking/i))
     await user.click(screen.getByLabelText(/Vehicle financing/i))
 
@@ -47,6 +48,7 @@ describe('AdminPlansPage feature toggles', () => {
     expect(payload?.name).toBe('Desk Basic')
     expect(payload?.amountMinor).toBe(99900)
     expect(payload?.limits).toEqual({
+      max_drivers: 3,
       calendar: true,
       drivers: true,
       maintenance: true,

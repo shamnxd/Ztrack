@@ -1,6 +1,6 @@
-import { AlertTriangle, ArrowDownLeft, Banknote, Clock, Search } from 'lucide-react'
+import { AlertTriangle, ArrowDownLeft, Banknote, Clock, RotateCcw } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { rentalDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
@@ -9,8 +9,11 @@ import {
   Button,
   Card,
   CardBody,
+  CardHeader,
   EmptyState,
-  Input,
+  Field,
+  ListPagination,
+  ListToolbar,
   PageHeader,
   Select,
   SkeletonTable,
@@ -24,7 +27,7 @@ import {
   arDaysPastDue,
   sumByCurrency,
 } from '@/features/finance/domain'
-import { useReceivables } from '@/features/finance/queries'
+import { useOverpayments, useReceivables, useReceivablesPage } from '@/features/finance/queries'
 import { PaymentDialog } from '@/features/rentals/components/PaymentDialog'
 import { RentalStatusBadge } from '@/features/rentals/components/RentalBadges'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
@@ -37,15 +40,50 @@ export function ReceivablesPage() {
   const organization = useOrganization()
   const nowMs = useNow()
   const now = useMemo(() => new Date(nowMs), [nowMs])
+  const nowMinuteIso = useMemo(
+    () => new Date(Math.floor(nowMs / 60_000) * 60_000).toISOString(),
+    [nowMs],
+  )
+  const [searchParams, setSearchParams] = useSearchParams()
   const canCollect = usePermission('payments.create')
 
   const [search, setSearch] = useState('')
   const [bucketFilter, setBucketFilter] = useState<'' | ArAgingBucket>('')
   const [statusFilter, setStatusFilter] = useState<'' | RentalStatus>('')
   const [collectTarget, setCollectTarget] = useState<RentalBoardEntry | null>(null)
+  const [refundTarget, setRefundTarget] = useState<RentalBoardEntry | null>(null)
+
+  const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
+  const setPage = (nextPage: number) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextPage <= 1) next.delete('page')
+    else next.set('page', String(nextPage))
+    setSearchParams(next)
+  }
 
   const receivablesQuery = useReceivables()
+  const pagedQuery = useReceivablesPage({
+    search,
+    bucket: bucketFilter,
+    status: statusFilter,
+    ...(bucketFilter ? { nowIso: nowMinuteIso } : {}),
+    page,
+  })
+  const overpaymentsQuery = useOverpayments()
   const rows = useMemo(() => receivablesQuery.data ?? [], [receivablesQuery.data])
+  const pagedRows = pagedQuery.data?.rows ?? []
+  const total = pagedQuery.data?.total ?? 0
+  const pageCount = pagedQuery.data?.pageCount ?? 1
+  const pageSize = pagedQuery.data?.pageSize ?? 25
+  const serialStart = (page - 1) * pageSize + 1
+  const overpaymentRows = useMemo(() => overpaymentsQuery.data ?? [], [overpaymentsQuery.data])
+
+  const activeFilterCount = (bucketFilter ? 1 : 0) + (statusFilter ? 1 : 0)
+  const clearAllFilters = () => {
+    setBucketFilter('')
+    setStatusFilter('')
+    if (page !== 1) setPage(1)
+  }
 
   const formatMultiCurrency = (map: ReadonlyMap<string, number>) => {
     if (map.size === 0) {
@@ -72,20 +110,6 @@ export function ReceivablesPage() {
     )
     return { total, bucket1to30, bucket31to60, bucket61Plus }
   }, [rows, now])
-
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase()
-    return rows.filter((row) => {
-      if (bucketFilter && arAgingBucket(row, now) !== bucketFilter) return false
-      if (statusFilter && row.status !== statusFilter) return false
-      if (!needle) return true
-      return (
-        row.reference.toLowerCase().includes(needle) ||
-        row.customer_name.toLowerCase().includes(needle) ||
-        row.vehicle_plate.toLowerCase().includes(needle)
-      )
-    })
-  }, [rows, search, bucketFilter, statusFilter, now])
 
   return (
     <div className="space-y-6">
@@ -124,21 +148,19 @@ export function ReceivablesPage() {
         ]}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-64">
-          <Search
-            className="text-ink-subtle pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            aria-label="Search receivables"
-            placeholder="Contract #, customer, or plate…"
-            className="ps-8"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <div className="w-44">
+      <ListToolbar
+        search={search}
+        onSearchChange={(value) => {
+          setSearch(value)
+          if (page !== 1) setPage(1)
+        }}
+        searchPlaceholder="Contract #, customer, or plate…"
+        searchAriaLabel="Search receivables"
+        activeFilterCount={activeFilterCount}
+        onClearAll={clearAllFilters}
+        filterGridClassName="lg:grid-cols-2"
+      >
+        <Field label="Aging bucket">
           <Select
             aria-label="Filter by aging bucket"
             value={bucketFilter}
@@ -149,10 +171,13 @@ export function ReceivablesPage() {
               { value: '31_60', label: '31–60d overdue' },
               { value: '61_plus', label: '60+d overdue' },
             ]}
-            onChange={(e) => setBucketFilter(e.target.value as '' | ArAgingBucket)}
+            onChange={(e) => {
+              setBucketFilter(e.target.value as '' | ArAgingBucket)
+              if (page !== 1) setPage(1)
+            }}
           />
-        </div>
-        <div className="w-44">
+        </Field>
+        <Field label="Contract status">
           <Select
             aria-label="Filter by contract status"
             value={statusFilter}
@@ -162,24 +187,27 @@ export function ReceivablesPage() {
               { value: 'active', label: 'Active' },
               { value: 'reserved', label: 'Reserved' },
             ]}
-            onChange={(e) => setStatusFilter(e.target.value as '' | RentalStatus)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as '' | RentalStatus)
+              if (page !== 1) setPage(1)
+            }}
           />
-        </div>
-      </div>
+        </Field>
+      </ListToolbar>
 
-      {receivablesQuery.isLoading ? (
-        <SkeletonTable rows={5} columns={6} />
-      ) : receivablesQuery.isError ? (
+      {pagedQuery.isPending ? (
+        <SkeletonTable rows={5} columns={7} />
+      ) : pagedQuery.isError ? (
         <Card>
           <CardBody>
             <ErrorState
-              error={receivablesQuery.error}
+              error={pagedQuery.error}
               title="Receivables could not be loaded"
-              onRetry={() => void receivablesQuery.refetch()}
+              onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
         </Card>
-      ) : filtered.length === 0 ? (
+      ) : pagedRows.length === 0 ? (
         <Card>
           <CardBody>
             <EmptyState
@@ -198,9 +226,12 @@ export function ReceivablesPage() {
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[52rem] text-[0.8125rem]">
+            <table className="w-full min-w-[54rem] text-[0.8125rem]">
               <thead>
                 <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                    #
+                  </th>
                   <th scope="col" className="px-4 py-2.5 text-start font-medium">
                     Contract
                   </th>
@@ -222,12 +253,15 @@ export function ReceivablesPage() {
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
-                {filtered.map((row) => {
+                {pagedRows.map((row, index) => {
                   const bucket = arAgingBucket(row, now)
                   const daysPast = arDaysPastDue(row, now)
 
                   return (
                     <tr key={row.id} className="hover:bg-surface-muted/50">
+                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                        {serialStart + index}
+                      </td>
                       <td className="px-4 py-2.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
@@ -313,8 +347,124 @@ export function ReceivablesPage() {
               </tbody>
             </table>
           </div>
+          <ListPagination
+            page={page}
+            pageCount={pageCount}
+            total={total}
+            noun="receivable"
+            onPageChange={setPage}
+          />
         </Card>
       )}
+
+      {overpaymentRows.length > 0 ? (
+        <Card>
+          <CardHeader
+            title="Customer overpayments due"
+            description="Contracts where payments exceed total charges. Issue an outbound rental-charge refund to bring the balance back to zero."
+            actions={<Badge tone="caution">{overpaymentRows.length} overpaid</Badge>}
+          />
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[50rem] text-[0.8125rem]">
+              <thead>
+                <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                    #
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                    Contract
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                    Customer & vehicle
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                    Contract / Paid
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                    Credit due
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                    <span className="sr-only">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-line divide-y">
+                {overpaymentRows.map((row, index) => (
+                  <tr key={row.id} className="hover:bg-surface-muted/50">
+                    <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                      {index + 1}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <Link
+                        to={rentalDetailPath(row.id)}
+                        className="text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
+                      >
+                        {row.reference}
+                      </Link>
+                      <div className="mt-0.5">
+                        <RentalStatusBadge status={row.status} />
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <p className="text-ink font-medium">{row.customer_name}</p>
+                      <p className="text-ink-subtle text-[0.75rem]">
+                        <span className="identifier">{row.vehicle_plate}</span> · {row.vehicle_make}{' '}
+                        {row.vehicle_model}
+                      </p>
+                    </td>
+                    <td className="numeric px-4 py-2.5 text-end">
+                      <p className="text-ink">
+                        {formatMoney(row.total_minor, row.currency, {
+                          locale: organization.locale,
+                        })}
+                      </p>
+                      <p className="text-ink-subtle text-[0.75rem]">
+                        Paid{' '}
+                        {formatMoney(row.amount_paid_minor, row.currency, {
+                          locale: organization.locale,
+                        })}
+                      </p>
+                    </td>
+                    <td className="numeric px-4 py-2.5 text-end">
+                      <p className="text-caution-700 font-semibold">
+                        {formatMoney(Math.abs(row.balance_due_minor), row.currency, {
+                          locale: organization.locale,
+                        })}
+                      </p>
+                    </td>
+                    <td className="px-4 py-2.5 text-end whitespace-nowrap">
+                      {canCollect ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          leadingIcon={<RotateCcw />}
+                          onClick={() => setRefundTarget(row)}
+                        >
+                          Refund overpayment
+                        </Button>
+                      ) : (
+                        <Link
+                          to={rentalDetailPath(row.id)}
+                          className="text-brand-600 text-[0.75rem] font-medium hover:underline"
+                        >
+                          View
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ListPagination
+            page={page}
+            pageCount={pageCount}
+            total={total}
+            noun="receivable"
+            onPageChange={setPage}
+          />
+        </Card>
+      ) : null}
 
       {collectTarget ? (
         <PaymentDialog
@@ -329,6 +479,22 @@ export function ReceivablesPage() {
           depositHeldMinor={collectTarget.deposit_held_minor}
           depositAgreedMinor={collectTarget.deposit_minor}
           intent="charge"
+        />
+      ) : null}
+
+      {refundTarget ? (
+        <PaymentDialog
+          key={`${refundTarget.id}-refund-charge`}
+          open
+          onOpenChange={(open) => !open && setRefundTarget(null)}
+          rentalId={refundTarget.id}
+          currency={refundTarget.currency}
+          locale={organization.locale}
+          timeZone={organization.time_zone}
+          balanceDueMinor={refundTarget.balance_due_minor}
+          depositHeldMinor={refundTarget.deposit_held_minor}
+          depositAgreedMinor={refundTarget.deposit_minor}
+          intent="refund-charge"
         />
       ) : null}
     </div>

@@ -163,10 +163,13 @@ export function CustomerActivityPanel({
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] border-collapse text-[0.8125rem]">
+            <table className="w-full min-w-[540px] border-collapse text-[0.8125rem]">
               <thead>
                 <tr className="border-line border-b">
-                  <th scope="col" className="eyebrow px-5 py-2 text-start font-semibold">
+                  <th scope="col" className="eyebrow w-10 py-2 ps-5 pe-2 text-start font-semibold">
+                    #
+                  </th>
+                  <th scope="col" className="eyebrow px-3 py-2 text-start font-semibold">
                     Currency
                   </th>
                   <th scope="col" className="eyebrow px-3 py-2 text-end font-semibold">
@@ -184,9 +187,15 @@ export function CustomerActivityPanel({
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
-                {finance.map((row) => (
+                {finance.map((row, index) => (
                   <tr key={row.currency}>
-                    <td className="identifier px-5 py-2.5">{row.currency}</td>
+                    <td
+                      data-numeric=""
+                      className="text-ink-subtle py-2.5 ps-5 pe-2 text-[0.8125rem] tabular-nums"
+                    >
+                      {index + 1}
+                    </td>
+                    <td className="identifier px-3 py-2.5">{row.currency}</td>
                     <td data-numeric="" className="px-3 py-2.5 text-end">
                       {formatMoney(row.charged_minor, row.currency, { locale })}
                     </td>

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 import { Badge } from '@/components/ui'
 import { normalizeFeaturesList, normalizePlanLimits } from '@/features/platform/api'
+import { buildPlanFeatureBullets } from '@/features/subscription/features'
 import { rememberPreferredPlan } from '@/features/subscription/preferred-plan'
 import { formatMoney } from '@/lib/money/money'
 import { getSupabaseClient } from '@/lib/supabase/client'
@@ -139,21 +140,7 @@ function formatCardMoney(amountMinor: number, currency: string): string {
 }
 
 function buildCardFeatures(plan: PublicPricingPlanRow): string[] {
-  const items = [...plan.features]
-  const limitParts: string[] = []
-  if (typeof plan.limits.max_vehicles === 'number') {
-    limitParts.push(`Up to ${plan.limits.max_vehicles} vehicles`)
-  }
-  if (typeof plan.limits.max_team_members === 'number') {
-    limitParts.push(`${plan.limits.max_team_members} team seats`)
-  }
-  if (limitParts.length > 0 && !items.some((f) => /vehicle|team|member|seat|unlimited/i.test(f))) {
-    items.unshift(limitParts.join(' & '))
-  }
-  if (items.length === 0) {
-    items.push('Full rental desk, contracts & financial ledger')
-  }
-  return items
+  return buildPlanFeatureBullets(plan.features, plan.limits)
 }
 
 export function DynamicPricingSection({

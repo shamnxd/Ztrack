@@ -202,6 +202,9 @@ export function DeviceInventory({ locale, timeZone, canAssign }: DeviceInventory
               <table className="w-full min-w-[46rem] text-[0.8125rem]">
                 <thead>
                   <tr className="border-line text-ink-subtle text-2xs border-b text-start tracking-wide uppercase">
+                    <th scope="col" className="w-10 py-2 ps-4 pe-2 text-start font-medium">
+                      #
+                    </th>
                     <th scope="col" className="px-4 py-2 text-start font-medium">
                       Device
                     </th>
@@ -223,8 +226,14 @@ export function DeviceInventory({ locale, timeZone, canAssign }: DeviceInventory
                   </tr>
                 </thead>
                 <tbody className="divide-line divide-y">
-                  {rows.map((row) => (
+                  {rows.map((row, index) => (
                     <tr key={row.id} className="hover:bg-surface-muted">
+                      <td
+                        data-numeric=""
+                        className="text-ink-subtle py-2.5 ps-4 pe-2 text-[0.8125rem] tabular-nums"
+                      >
+                        {index + 1}
+                      </td>
                       <td className="px-4 py-2.5">
                         <p className="font-medium">{row.name}</p>
                         <p className="text-ink-subtle text-[0.75rem]">{row.connection_label}</p>

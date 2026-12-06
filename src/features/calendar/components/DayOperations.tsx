@@ -1,7 +1,7 @@
 import { ArrowDownLeft, ArrowUpRight, CarFront, Clock, TriangleAlert } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-import { Skeleton } from '@/components/ui'
+import { type KpiTone, SegmentedKpiStrip } from '@/components/ui'
 import { formatTime } from '@/lib/datetime/format'
 import { cn } from '@/lib/utils/cn'
 import type { RentalScheduleEntry } from '@/types/database'
@@ -24,13 +24,13 @@ const GROUPS: ReadonlyArray<{
   readonly key: DayGroup
   readonly label: string
   readonly icon: LucideIcon
-  readonly tone: string
+  readonly tone: KpiTone
 }> = [
-  { key: 'pickups', label: 'Going out', icon: ArrowUpRight, tone: 'text-info-600' },
-  { key: 'returns', label: 'Due back', icon: ArrowDownLeft, tone: 'text-brand-600' },
-  { key: 'out', label: 'Out now', icon: Clock, tone: 'text-ink-muted' },
-  { key: 'overdue', label: 'Overdue', icon: TriangleAlert, tone: 'text-critical-600' },
-  { key: 'free', label: 'Free', icon: CarFront, tone: 'text-positive-600' },
+  { key: 'pickups', label: 'Going out', icon: ArrowUpRight, tone: 'info' },
+  { key: 'returns', label: 'Due back', icon: ArrowDownLeft, tone: 'brand' },
+  { key: 'out', label: 'Out now', icon: Clock, tone: 'default' },
+  { key: 'overdue', label: 'Overdue', icon: TriangleAlert, tone: 'critical' },
+  { key: 'free', label: 'Free', icon: CarFront, tone: 'positive' },
 ]
 
 /**
@@ -57,45 +57,24 @@ export function DayOperationsStrip({
   }
 
   return (
-    <div className="border-line bg-surface flex flex-wrap divide-x divide-[var(--color-line)] rounded-lg border">
-      {GROUPS.map((group) => {
+    <SegmentedKpiStrip
+      isLoading={isLoading}
+      items={GROUPS.map((group) => {
         const isActive = active === group.key
         const value = counts[group.key]
-        const Icon = group.icon
+        const tone: KpiTone = group.key === 'overdue' && (value ?? 0) === 0 ? 'default' : group.tone
 
-        return (
-          <button
-            key={group.key}
-            type="button"
-            onClick={() => (isActive ? onClear() : onSelect(group.key))}
-            aria-pressed={isActive}
-            className={cn(
-              'hover:bg-surface-muted flex min-w-[7.5rem] flex-1 items-center gap-2.5 px-4 py-2.5 text-start transition-colors',
-              'focus-visible:outline-brand-500 first:rounded-s-lg last:rounded-e-lg focus-visible:outline-2 focus-visible:-outline-offset-2',
-              isActive && 'bg-brand-50/50',
-            )}
-          >
-            <Icon className={cn('size-4 shrink-0', group.tone)} aria-hidden="true" />
-            <span className="min-w-0">
-              {isLoading ? (
-                <Skeleton className="h-5 w-6" />
-              ) : (
-                <span
-                  data-numeric=""
-                  className={cn(
-                    'block text-[1.125rem] leading-6 font-semibold',
-                    group.key === 'overdue' && (value ?? 0) > 0 ? 'text-critical-700' : 'text-ink',
-                  )}
-                >
-                  {value ?? '—'}
-                </span>
-              )}
-              <span className="text-ink-subtle block truncate text-[0.6875rem]">{group.label}</span>
-            </span>
-          </button>
-        )
+        return {
+          key: group.key,
+          label: group.label,
+          value,
+          icon: group.icon,
+          tone,
+          active: isActive,
+          onClick: () => (isActive ? onClear() : onSelect(group.key)),
+        }
       })}
-    </div>
+    />
   )
 }
 

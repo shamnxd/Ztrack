@@ -75,7 +75,7 @@ export function AdminSidebar({
   return (
     <div
       className={cn(
-        'bg-surface-muted/80 border-line flex h-full flex-col border-e backdrop-blur-xl backdrop-saturate-150',
+        'bg-sidebar border-line flex h-full flex-col border-e',
         isCollapsed ? 'w-[68px]' : 'w-[264px]',
         className,
       )}
@@ -123,7 +123,7 @@ export function AdminSidebar({
                       'group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[0.8125rem] transition-colors duration-150',
                       isCollapsed && 'justify-center px-0',
                       isActive
-                        ? 'bg-brand-700 text-ink-inverse shadow-raised border border-transparent font-medium'
+                        ? 'bg-brand-700 text-ink-on-brand shadow-raised border border-transparent font-medium'
                         : 'text-ink-muted hover:bg-surface-inset hover:text-ink border border-transparent',
                     )
                   }

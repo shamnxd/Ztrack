@@ -246,6 +246,7 @@ export function AdminAgencyDetailPage() {
             <table className="w-full min-w-[40rem] text-left text-[0.8125rem]">
               <thead className="text-ink-subtle text-[0.75rem]">
                 <tr>
+                  <th className="w-10 py-3 ps-5 pe-2 font-medium">#</th>
                   <th className="px-5 py-3 font-medium">Date</th>
                   <th className="px-5 py-3 font-medium">Plan</th>
                   <th className="px-5 py-3 font-medium">Amount</th>
@@ -254,8 +255,11 @@ export function AdminAgencyDetailPage() {
                 </tr>
               </thead>
               <tbody>
-                {(payments.data ?? []).map((payment) => (
+                {(payments.data ?? []).map((payment, index) => (
                   <tr key={payment.id} className="border-line border-t">
+                    <td className="text-ink-subtle py-3 ps-5 pe-2 tabular-nums" data-numeric="">
+                      {index + 1}
+                    </td>
                     <td className="px-5 py-3">
                       {shortDate(payment.paid_at ?? payment.created_at)}
                     </td>

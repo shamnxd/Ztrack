@@ -181,6 +181,9 @@ export function TeamMembersTable({
           </caption>
           <thead>
             <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+              <th scope="col" className="w-10 py-2 ps-4 pe-2 text-start font-medium">
+                #
+              </th>
               <th scope="col" className="px-4 py-2 text-start font-medium">
                 Member
               </th>
@@ -199,10 +202,16 @@ export function TeamMembersTable({
             </tr>
           </thead>
           <tbody className="divide-line divide-y">
-            {members.map((member) => {
+            {members.map((member, index) => {
               const actions = actionsFor(member, actorRole)
               return (
                 <tr key={member.user_id} className="hover:bg-surface-inset/60 transition-colors">
+                  <td
+                    data-numeric=""
+                    className="text-ink-subtle py-2.5 ps-4 pe-2 text-[0.8125rem] tabular-nums"
+                  >
+                    {index + 1}
+                  </td>
                   <td className="px-4 py-2.5">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="truncate font-medium">{member.display_name}</span>

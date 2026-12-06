@@ -197,6 +197,18 @@ export const PAYMENT_METHOD_VALUES = [
   'other',
 ] as const
 
+export const PAYMENT_METHOD_OPTIONS: ReadonlyArray<{
+  value: (typeof PAYMENT_METHOD_VALUES)[number]
+  label: string
+}> = [
+  { value: 'cash', label: 'Cash' },
+  { value: 'card', label: 'Card' },
+  { value: 'bank_transfer', label: 'Bank transfer' },
+  { value: 'cheque', label: 'Cheque' },
+  { value: 'online', label: 'Online' },
+  { value: 'other', label: 'Other' },
+]
+
 export function buildPaymentSchema(currency: string) {
   return z.object({
     direction: z.enum(['inbound', 'outbound']),

@@ -9,11 +9,14 @@ import { formatDateTime } from '@/lib/datetime/format'
 import { cn } from '@/lib/utils/cn'
 import type { RentalScheduleEntry, VehicleFleetEntry } from '@/types/database'
 
+import { findOverlappingRentals } from '../schedule'
 import {
   fractionForInstant,
   instantForFraction,
   placeInterval,
+  resolveSlotSelection,
   shiftInterval,
+  slotInstantForFraction,
   snapInstant,
   snapStepForGrid,
   type TimeGrid,
@@ -66,8 +69,25 @@ export interface FleetTimelineProps {
   canCreate: boolean
   canReschedule: boolean
   onOpenRental: (rental: RentalScheduleEntry) => void
-  onCreateAt: (vehicle: VehicleFleetEntry, startsAt: Date) => void
+  onSelectRange: (vehicle: VehicleFleetEntry, startsAt: Date, endsAt: Date) => void
   onProposeMove: (proposal: DragProposal) => void
+}
+
+interface RangeSelectState {
+  readonly vehicle: VehicleFleetEntry
+  readonly pointerId: number
+  readonly originX: number
+  readonly laneRectLeft: number
+  readonly laneRectWidth: number
+  readonly anchor: Date
+  current: Date
+  moved: boolean
+}
+
+interface HoverSlotState {
+  readonly vehicleId: string
+  readonly instant: Date
+  readonly leftPct: number
 }
 
 interface DragState {
@@ -96,7 +116,7 @@ export function FleetTimeline({
   canCreate,
   canReschedule,
   onOpenRental,
-  onCreateAt,
+  onSelectRange,
   onProposeMove,
 }: FleetTimelineProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -104,6 +124,8 @@ export function FleetTimeline({
   const [laneWidthPx, setLaneWidthPx] = useState(900)
   const [visibleRange, setVisibleRange] = useState({ from: 0, to: 40 })
   const [drag, setDrag] = useState<DragState | null>(null)
+  const [rangeSelect, setRangeSelect] = useState<RangeSelectState | null>(null)
+  const [hoverSlot, setHoverSlot] = useState<HoverSlotState | null>(null)
   /**
    * A drag that ends over the block it started on still produces a click, which
    * would open the quick view on top of the move dialog. The flag swallows that
@@ -249,7 +271,12 @@ export function FleetTimeline({
 
       const target = vehicles[drag.targetIndex]
       // A click that never moved is a click: it opens the booking instead.
-      if (drag.moved) suppressClickRef.current = true
+      if (drag.moved) {
+        suppressClickRef.current = true
+        requestAnimationFrame(() => {
+          suppressClickRef.current = false
+        })
+      }
       if (drag.moved && target) {
         onProposeMove({
           rental: drag.rental,
@@ -304,26 +331,105 @@ export function FleetTimeline({
     [],
   )
 
-  const handleLaneClick = useCallback(
-    (vehicle: VehicleFleetEntry, event: React.MouseEvent<HTMLDivElement>) => {
-      if (!canCreate) return
-      // Only the lane's own background starts a booking; a click that landed on
-      // a block has already been handled by it.
-      if (event.target !== event.currentTarget) return
-      // A drag released over empty lane space also produces a click here. Left
-      // alone it would navigate to the booking flow and throw away the move the
-      // desk had just proposed.
-      if (suppressClickRef.current) {
-        suppressClickRef.current = false
-        return
+  // --------------------------------------------------- click & drag slot range
+
+  useEffect(() => {
+    if (!rangeSelect) return
+
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerId !== rangeSelect.pointerId) return
+      const deltaX = event.clientX - rangeSelect.originX
+      if (!rangeSelect.moved && Math.abs(deltaX) < 6) return
+
+      const fraction =
+        (event.clientX - rangeSelect.laneRectLeft) / Math.max(rangeSelect.laneRectWidth, 1)
+      const current = slotInstantForFraction(grid, fraction)
+      setRangeSelect((prev) => (prev === null ? null : { ...prev, current, moved: true }))
+    }
+
+    const onUp = (event: PointerEvent) => {
+      if (event.pointerId !== rangeSelect.pointerId) return
+      if (event.target instanceof Element && event.target.hasPointerCapture?.(event.pointerId)) {
+        event.target.releasePointerCapture(event.pointerId)
       }
+      const { startsAt, endsAt } = resolveSlotSelection(
+        grid,
+        rangeSelect.anchor,
+        rangeSelect.current,
+        rangeSelect.moved,
+      )
+      const targetVehicle = rangeSelect.vehicle
+      setRangeSelect(null)
+      onSelectRange(targetVehicle, startsAt, endsAt)
+    }
+
+    const onCancel = (event: PointerEvent) => {
+      if (event.pointerId === rangeSelect.pointerId) setRangeSelect(null)
+    }
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setRangeSelect(null)
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [rangeSelect, grid, onSelectRange])
+
+  const handleLanePointerMove = useCallback(
+    (vehicle: VehicleFleetEntry, event: React.PointerEvent<HTMLDivElement>) => {
+      if (!canCreate || drag || rangeSelect || event.target !== event.currentTarget) return
+      const rect = event.currentTarget.getBoundingClientRect()
+      if (rect.width <= 0) return
+      const fraction = (event.clientX - rect.left) / rect.width
+      const instant = slotInstantForFraction(grid, fraction)
+      const leftPct = Math.min(1, Math.max(0, fractionForInstant(grid, instant))) * 100
+      setHoverSlot((current) =>
+        current &&
+        current.vehicleId === vehicle.vehicle_id &&
+        current.instant.getTime() === instant.getTime()
+          ? current
+          : { vehicleId: vehicle.vehicle_id, instant, leftPct },
+      )
+    },
+    [canCreate, drag, rangeSelect, grid],
+  )
+
+  const handleLanePointerDown = useCallback(
+    (vehicle: VehicleFleetEntry, event: React.PointerEvent<HTMLDivElement>) => {
+      if (!canCreate || event.button !== 0 || drag) return
+      if (event.target !== event.currentTarget) return
 
       const rect = event.currentTarget.getBoundingClientRect()
-      const fraction = (event.clientX - rect.left) / rect.width
-      const instant = instantForFraction(grid, Math.min(1, Math.max(0, fraction)))
-      onCreateAt(vehicle, snapInstant(instant, grid.timeZone, snapStep > 0 ? snapStep : 60))
+      if (rect.width <= 0) return
+
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId)
+      } catch {
+        // Window pointer listeners remain the authoritative path.
+      }
+
+      const anchor = slotInstantForFraction(grid, (event.clientX - rect.left) / rect.width)
+      setHoverSlot(null)
+      setRangeSelect({
+        vehicle,
+        pointerId: event.pointerId,
+        originX: event.clientX,
+        laneRectLeft: rect.left,
+        laneRectWidth: rect.width,
+        anchor,
+        current: anchor,
+        moved: false,
+      })
     },
-    [canCreate, grid, onCreateAt, snapStep],
+    [canCreate, drag, grid],
   )
 
   const dragPlacement = drag?.moved ? placeInterval(grid, drag.startsAt, drag.endsAt) : null
@@ -346,7 +452,7 @@ export function FleetTimeline({
           >
             <span className="eyebrow">Fleet</span>
           </div>
-          <div ref={measureRef} className="border-line relative flex-1 border-b">
+          <div ref={measureRef} className="border-line relative min-w-0 flex-1 border-b">
             <TimelineHeader grid={grid} locale={locale} />
             <NowIndicator grid={grid} now={now} withMarker />
           </div>
@@ -420,8 +526,21 @@ export function FleetTimeline({
               </div>
 
               <div
-                className={cn('relative flex-1', canCreate && !isOffRoad && 'cursor-copy')}
-                onClick={(event) => (isOffRoad ? undefined : handleLaneClick(vehicle, event))}
+                className={cn(
+                  'relative min-w-0 flex-1 select-none',
+                  canCreate && !isOffRoad && 'cursor-crosshair',
+                )}
+                onPointerMove={
+                  isOffRoad ? undefined : (event) => handleLanePointerMove(vehicle, event)
+                }
+                onPointerLeave={() =>
+                  setHoverSlot((current) =>
+                    current?.vehicleId === vehicle.vehicle_id ? null : current,
+                  )
+                }
+                onPointerDown={
+                  isOffRoad ? undefined : (event) => handleLanePointerDown(vehicle, event)
+                }
               >
                 <LaneGrid grid={grid} />
 
@@ -496,6 +615,63 @@ export function FleetTimeline({
                     </span>
                   </div>
                 ) : null}
+
+                {!drag && !rangeSelect && hoverSlot?.vehicleId === vehicle.vehicle_id ? (
+                  <div
+                    className="pointer-events-none absolute inset-y-0 z-10"
+                    style={{ insetInlineStart: `${hoverSlot.leftPct}%` }}
+                  >
+                    <div className="bg-brand-500/70 h-full w-px" />
+                    <span
+                      className="bg-ink text-surface absolute top-1 rounded px-1.5 py-0.5 text-[0.625rem] font-medium whitespace-nowrap shadow-xs"
+                      style={{
+                        transform: hoverSlot.leftPct > 78 ? 'translateX(-100%)' : 'translateX(4px)',
+                      }}
+                    >
+                      {formatDateTime(hoverSlot.instant, { locale, timeZone: grid.timeZone })}
+                    </span>
+                  </div>
+                ) : null}
+
+                {rangeSelect?.vehicle.vehicle_id === vehicle.vehicle_id
+                  ? (() => {
+                      const selection = resolveSlotSelection(
+                        grid,
+                        rangeSelect.anchor,
+                        rangeSelect.current,
+                        rangeSelect.moved,
+                      )
+                      const selPlacement = placeInterval(grid, selection.startsAt, selection.endsAt)
+                      if (!selPlacement) return null
+                      const hasConflict =
+                        findOverlappingRentals(rentals, selection.startsAt, selection.endsAt)
+                          .length > 0
+                      return (
+                        <div
+                          className={cn(
+                            'pointer-events-none absolute top-1 bottom-1 z-30 flex items-center overflow-hidden rounded-md border-2 px-2 text-[0.6875rem] font-medium shadow-xs',
+                            hasConflict
+                              ? 'border-critical-600 bg-critical-50/95 text-critical-700'
+                              : 'border-brand-500 bg-brand-100/95 text-brand-800',
+                          )}
+                          style={{
+                            insetInlineStart: `${selPlacement.leftPct}%`,
+                            width: `max(${selPlacement.widthPct}%, 12px)`,
+                          }}
+                        >
+                          <span className="truncate">
+                            {formatDateTime(selection.startsAt, {
+                              locale,
+                              timeZone: grid.timeZone,
+                            })}{' '}
+                            →{' '}
+                            {formatDateTime(selection.endsAt, { locale, timeZone: grid.timeZone })}
+                            {hasConflict ? ' · Conflict' : ''}
+                          </span>
+                        </div>
+                      )
+                    })()
+                  : null}
 
                 <NowIndicator grid={grid} now={now} />
               </div>

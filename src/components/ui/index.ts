@@ -21,8 +21,15 @@ export { useFieldContext, useFieldControlProps } from './field-context'
 export { controlBaseClasses, controlStateClasses } from './control-styles'
 export { Input, type InputProps } from './Input'
 export { ListPagination, type ListPaginationProps } from './ListPagination'
+export { ListToolbar, type ListToolbarProps } from './ListToolbar'
 export { PageHeader, type PageHeaderProps } from './PageHeader'
 export { SaveBar, type SaveBarProps } from './SaveBar'
+export {
+  SegmentedKpiStrip,
+  type KpiTone,
+  type SegmentedKpiItem,
+  type SegmentedKpiStripProps,
+} from './SegmentedKpiStrip'
 export { Select, type SelectOption, type SelectProps } from './Select'
 export { Skeleton, SkeletonTable } from './Skeleton'
 export { Spinner } from './Spinner'

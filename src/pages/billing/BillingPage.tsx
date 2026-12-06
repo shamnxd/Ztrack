@@ -17,6 +17,11 @@ import {
 } from '@/components/ui'
 import { subscribeToPlan, verifyPayment } from '@/features/subscription/api'
 import {
+  buildPlanFeatureBullets,
+  disabledPlanFeatures,
+  isPlanFeatureEnabled,
+} from '@/features/subscription/features'
+import {
   PAYMENT_STATUS_LABEL,
   STATUS_LABEL,
   paymentTone,
@@ -48,6 +53,9 @@ function CurrentPlan({ overview }: { overview: AgencyPlanOverviewRow }) {
   const attention = overview.status === 'past_due' || overview.status === 'unpaid'
   const maxVehicles = overview.limits?.max_vehicles
   const maxMembers = overview.limits?.max_team_members
+  const maxDrivers = overview.limits?.max_drivers
+  const driversEnabled = isPlanFeatureEnabled(overview.limits, 'drivers')
+  const disabledFeatures = disabledPlanFeatures(overview.limits)
 
   return (
     <Card>
@@ -70,7 +78,7 @@ function CurrentPlan({ overview }: { overview: AgencyPlanOverviewRow }) {
           ) : null}
         </div>
 
-        <div className="border-line grid gap-3 border-t pt-3 sm:grid-cols-2">
+        <div className="border-line grid gap-3 border-t pt-3 sm:grid-cols-3">
           <div className="text-[0.8125rem]">
             <span className="text-ink-subtle">Active vehicles: </span>
             <span className="font-medium tabular-nums">
@@ -85,7 +93,25 @@ function CurrentPlan({ overview }: { overview: AgencyPlanOverviewRow }) {
               {typeof maxMembers === 'number' ? ` / ${maxMembers}` : ' · Unlimited'}
             </span>
           </div>
+          <div className="text-[0.8125rem]">
+            <span className="text-ink-subtle">Active drivers: </span>
+            <span className="font-medium tabular-nums">
+              {!driversEnabled
+                ? 'Not in plan'
+                : `${overview.driver_count ?? 0}${
+                    typeof maxDrivers === 'number' ? ` / ${maxDrivers}` : ' · Unlimited'
+                  }`}
+            </span>
+          </div>
         </div>
+        {disabledFeatures.length > 0 ? (
+          <div className="border-line border-t pt-3 text-[0.75rem]">
+            <span className="text-ink-subtle">Not included in this plan: </span>
+            <span className="text-ink-muted">
+              {disabledFeatures.map((feature) => feature.label).join(' · ')}
+            </span>
+          </div>
+        ) : null}
       </CardBody>
       {attention ? (
         <CardBody className="pt-0">
@@ -120,6 +146,8 @@ function PlanCard({
 }) {
   const isFree = plan.amount_minor === 0
   const hasTrial = !isFree && plan.trial_days > 0
+  const displayFeatures = buildPlanFeatureBullets(plan.features, plan.limits)
+  const excludedFeatures = disabledPlanFeatures(plan.limits)
 
   return (
     <Card
@@ -151,15 +179,20 @@ function PlanCard({
           {plan.description ? (
             <p className="text-ink-muted text-[0.8125rem]">{plan.description}</p>
           ) : null}
-          {plan.features.length > 0 ? (
+          {displayFeatures.length > 0 ? (
             <ul className="border-line space-y-1.5 border-t pt-3">
-              {plan.features.map((feature) => (
+              {displayFeatures.map((feature) => (
                 <li key={feature} className="text-ink-muted flex items-start gap-2 text-[0.75rem]">
                   <Check className="text-brand-600 mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                   <span>{feature}</span>
                 </li>
               ))}
             </ul>
+          ) : null}
+          {excludedFeatures.length > 0 ? (
+            <p className="text-ink-subtle text-[0.75rem]">
+              Excludes: {excludedFeatures.map((feature) => feature.label).join(', ')}
+            </p>
           ) : null}
         </div>
         <div className="mt-auto">

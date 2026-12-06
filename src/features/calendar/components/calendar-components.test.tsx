@@ -1,13 +1,14 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { RentalScheduleEntry } from '@/types/database'
+import type { RentalScheduleEntry, VehicleFleetEntry } from '@/types/database'
 
 import { dayOperations } from '../schedule'
 import { buildTimeGrid, placeInterval } from '../time-grid'
 import { DayOperationsList, DayOperationsStrip } from './DayOperations'
 import { RentalBlock } from './RentalBlock'
+import { SlotSelectionDialog } from './SlotSelectionDialog'
 import { NowIndicator, TimelineHeader } from './TimelineFrame'
 
 const PARIS = 'Europe/Paris'
@@ -288,5 +289,85 @@ describe('the day panel', () => {
 
     await userEvent.click(screen.getByText('Late Customer'))
     expect(onOpen).toHaveBeenCalledOnce()
+  })
+})
+
+describe('slot selection dialog', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  const vehicle: VehicleFleetEntry = {
+    vehicle_id: 'veh-1',
+    organization_id: 'org-1',
+    registration_plate: 'KL-07-AB-1234',
+    make: 'Toyota',
+    model: 'Innova Hycross',
+    model_year: 2025,
+    vin: null,
+    color: null,
+    category: null,
+    fuel_type: null,
+    transmission: null,
+    seats: 7,
+    odometer: 12000,
+    operational_status: 'available',
+    effective_status: 'available',
+    is_available_now: true,
+    daily_rate_minor: 500000,
+    currency: 'INR',
+    notes: null,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    archived_at: null,
+    current_rental_id: null,
+    current_rental_reference: null,
+    current_customer_id: null,
+    current_rental_ends_at: null,
+    next_rental_id: null,
+    next_rental_reference: null,
+    next_customer_id: null,
+    next_rental_starts_at: null,
+    insurance_expires_on: null,
+    registration_expires_on: null,
+    inspection_expires_on: null,
+    next_service_on: null,
+    acquisition_method: null,
+    acquired_on: null,
+    acquisition_price_minor: null,
+    acquisition_currency: null,
+    acquisition_supplier: null,
+    acquisition_notes: null,
+  }
+
+  it('allows adjusting the selected range, warns on overlap, and confirms', () => {
+    const onConfirm = vi.fn()
+    const onOpenChange = vi.fn()
+    render(
+      <SlotSelectionDialog
+        open
+        onOpenChange={onOpenChange}
+        vehicle={vehicle}
+        initialStartsAt={at('2030-06-04T07:00:00Z')}
+        initialEndsAt={at('2030-06-06T07:00:00Z')}
+        existingRentals={[makeRental()]}
+        locale="en"
+        timeZone={PARIS}
+        onConfirm={onConfirm}
+      />,
+    )
+
+    expect(screen.getByText('Overlaps existing booking')).toBeInTheDocument()
+    expect(screen.getByText(/RNT-2030-00012/)).toBeInTheDocument()
+
+    const returnInput = screen.getByLabelText(/Return/i)
+    fireEvent.change(returnInput, { target: { value: '2030-06-05T09:00' } })
+    expect(screen.queryByText('Overlaps existing booking')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to booking' }))
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onConfirm.mock.calls[0]?.[0]).toBe('veh-1')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })

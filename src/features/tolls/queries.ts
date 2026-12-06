@@ -1,4 +1,10 @@
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type QueryClient,
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 
 import { rentalKeys } from '@/features/rentals/queries'
 import { useOrganization } from '@/features/workspace/workspace-context'
@@ -6,15 +12,22 @@ import type { TollAndFine } from '@/types/database'
 
 import {
   type SaveTollFineInput,
+  type TollsPageQuery,
   billTollFineToRental,
   createTollOrFine,
   deleteTollOrFine,
+  fetchTollOrFine,
   fetchTollsAndFines,
+  fetchTollsPage,
   updateTollOrFine,
 } from './api'
 
 export const tollKeys = {
   all: (organizationId: string) => ['organization', organizationId, 'tolls'] as const,
+  detail: (organizationId: string, recordId: string) =>
+    ['organization', organizationId, 'tolls', 'detail', recordId] as const,
+  paged: (organizationId: string, query: Omit<TollsPageQuery, 'organizationId'>) =>
+    ['organization', organizationId, 'tolls', 'paged', query] as const,
 }
 
 function invalidateTolls(client: QueryClient, organizationId: string): Promise<void> {
@@ -26,6 +39,26 @@ export function useTollsAndFines() {
   return useQuery({
     queryKey: tollKeys.all(organization.id),
     queryFn: () => fetchTollsAndFines(organization.id),
+    staleTime: 20_000,
+  })
+}
+
+export function useTollOrFine(recordId: string | undefined) {
+  const organization = useOrganization()
+  return useQuery({
+    queryKey: tollKeys.detail(organization.id, recordId ?? 'none'),
+    queryFn: () => fetchTollOrFine(recordId!),
+    enabled: Boolean(recordId),
+    retry: false,
+  })
+}
+
+export function useTollsPage(query: Omit<TollsPageQuery, 'organizationId'>) {
+  const organization = useOrganization()
+  return useQuery({
+    queryKey: tollKeys.paged(organization.id, query),
+    queryFn: () => fetchTollsPage({ ...query, organizationId: organization.id }),
+    placeholderData: keepPreviousData,
     staleTime: 20_000,
   })
 }

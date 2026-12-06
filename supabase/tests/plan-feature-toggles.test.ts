@@ -17,7 +17,7 @@ afterAll(async () => {
 })
 
 describe('plan feature toggles', () => {
-  it('stores all 8 feature toggles and enforces disabled modules in Postgres', async () => {
+  it('stores all 17 feature toggles + max_drivers and enforces disabled modules & quotas in Postgres', async () => {
     const admin = await signUp(db, { email: 'admin@features.test', fullName: 'Admin' })
     const owner = await signUp(db, {
       email: 'owner@features.test',
@@ -50,7 +50,16 @@ describe('plan feature toggles', () => {
           JSON.stringify({
             max_vehicles: 5,
             max_team_members: 2,
+            max_drivers: 1,
             calendar: false,
+            drivers: false,
+            maintenance: false,
+            compliance: false,
+            tolls_and_fines: false,
+            accounts_receivable: false,
+            accounts_payable: false,
+            invoices: false,
+            security_deposits: false,
             expenses: false,
             financing: false,
             gps_tracking: false,
@@ -58,6 +67,7 @@ describe('plan feature toggles', () => {
             pdf_contracts: false,
             csv_exports: false,
             custom_branding: false,
+            support: false,
           }),
         ],
       ),
@@ -79,7 +89,16 @@ describe('plan feature toggles', () => {
     expect(limitsRows[0]?.limits).toEqual({
       max_vehicles: 5,
       max_team_members: 2,
+      max_drivers: 1,
       calendar: false,
+      drivers: false,
+      maintenance: false,
+      compliance: false,
+      tolls_and_fines: false,
+      accounts_receivable: false,
+      accounts_payable: false,
+      invoices: false,
+      security_deposits: false,
       expenses: false,
       financing: false,
       gps_tracking: false,
@@ -87,6 +106,7 @@ describe('plan feature toggles', () => {
       pdf_contracts: false,
       csv_exports: false,
       custom_branding: false,
+      support: false,
     })
 
     const [category] = await db.sql<{ id: string }>(
@@ -101,6 +121,11 @@ describe('plan feature toggles', () => {
     const [lender] = await db.sql<{ id: string }>(
       `insert into public.lenders (organization_id, name, kind)
        values ($1, 'HDFC Bank', 'bank') returning id`,
+      [orgId],
+    )
+    const [customer] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name)
+       values ($1, 'individual', 'Asha', 'Nair') returning id`,
       [orgId],
     )
 
@@ -147,22 +172,112 @@ describe('plan feature toggles', () => {
       ),
     )
 
-    // Re-enabling a feature on the plan immediately lifts the restriction.
+    await db.asUser(owner.userId, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(
+            `insert into public.drivers (organization_id, full_name, currency)
+             values ($1, 'Ravi Kumar', 'INR')`,
+            [orgId],
+          ),
+        /Driver management is not included in your current plan/i,
+      ),
+    )
+
+    await db.asUser(owner.userId, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(
+            `insert into public.ap_bills (organization_id, payee_name, description, currency, issued_on, due_on, total_minor)
+             values ($1, 'City Garage', 'Brake pads', 'INR', current_date, current_date + 7, 15000)`,
+            [orgId],
+          ),
+        /Accounts payable is not included in your current plan/i,
+      ),
+    )
+
+    await db.asUser(owner.userId, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(
+            `insert into public.maintenance_records (organization_id, vehicle_id, service_type, title, currency)
+             values ($1, $2, 'preventive', '40k service', 'INR')`,
+            [orgId, vehicle!.id],
+          ),
+        /Maintenance & service is not included in your current plan/i,
+      ),
+    )
+
+    await db.asUser(owner.userId, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(
+            `insert into public.tolls_and_fines (organization_id, vehicle_id, kind, occurred_at, description, currency, amount_minor)
+             values ($1, $2, 'toll', now(), 'Airport toll', 'INR', 1500)`,
+            [orgId, vehicle!.id],
+          ),
+        /Tolls & traffic fines is not included in your current plan/i,
+      ),
+    )
+
+    await db.asUser(owner.userId, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(
+            `insert into public.invoices (organization_id, customer_id, invoice_number, currency, issued_on, subtotal_minor, tax_rate_bps, tax_minor, total_minor, line_summary)
+             values ($1, $2, 'INV-0001', 'INR', current_date, 10000, 0, 0, 10000, 'Hire')`,
+            [orgId, customer!.id],
+          ),
+        /Invoices & credit notes is not included in your current plan/i,
+      ),
+    )
+
+    // Re-enabling a feature on the plan immediately lifts the restriction, while max_drivers still enforces the active driver cap.
     await db.asUser(admin.userId, (session) =>
       session.sql(
-        `select public.platform_update_plan($1, 'Restricted Starter', 'Now with expenses', 1, 0, null, false, null, $2::jsonb)`,
+        `select public.platform_update_plan($1, 'Restricted Starter', 'Now with expenses & 1 driver', 1, 0, null, false, null, $2::jsonb)`,
         [
           restrictedPlan!.platform_create_plan,
           JSON.stringify({
             max_vehicles: 5,
             max_team_members: 2,
+            max_drivers: 1,
             expenses: true,
+            drivers: true,
             financing: false,
             gps_tracking: false,
           }),
         ],
       ),
     )
+
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `insert into public.drivers (organization_id, full_name, currency)
+         values ($1, 'Ravi Kumar', 'INR')`,
+        [orgId],
+      ),
+    )
+
+    await db.asUser(owner.userId, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(
+            `insert into public.drivers (organization_id, full_name, currency)
+             values ($1, 'Second Driver', 'INR')`,
+            [orgId],
+          ),
+        /Your current plan allows up to 1 active drivers/i,
+      ),
+    )
+
+    const [overview] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ driver_count: number }>(
+        `select driver_count from public.agency_plan_overview($1)`,
+        [orgId],
+      ),
+    )
+    expect(Number(overview?.driver_count)).toBe(1)
 
     await db.asUser(owner.userId, (session) =>
       session.sql(

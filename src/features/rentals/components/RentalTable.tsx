@@ -14,6 +14,7 @@ export interface RentalTableProps {
   rentals: readonly RentalBoardEntry[]
   locale: string
   timeZone: string
+  serialStart?: number
   isLoading?: boolean
 }
 
@@ -24,15 +25,24 @@ export interface RentalTableProps {
  * is owed. Cards would show four contracts per screen and hide the dates, which
  * are the whole job.
  */
-export function RentalTable({ rentals, locale, timeZone, isLoading = false }: RentalTableProps) {
+export function RentalTable({
+  rentals,
+  locale,
+  timeZone,
+  serialStart = 1,
+  isLoading = false,
+}: RentalTableProps) {
   const when = (iso: string) => formatDateTime(new Date(iso), { locale, timeZone })
 
   return (
     <div className="hidden overflow-x-auto lg:block">
-      <table className="w-full min-w-[960px] border-collapse text-start">
+      <table className="w-full min-w-[1000px] border-collapse text-start">
         <thead>
           <tr className="border-line border-b">
-            <th scope="col" className="eyebrow px-5 py-2.5 text-start font-semibold">
+            <th scope="col" className="eyebrow w-12 py-2.5 ps-5 pe-2 text-start font-semibold">
+              #
+            </th>
+            <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
               Contract
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
@@ -63,7 +73,10 @@ export function RentalTable({ rentals, locale, timeZone, isLoading = false }: Re
           {isLoading
             ? Array.from({ length: 6 }).map((_, index) => (
                 <tr key={index}>
-                  <td className="px-5 py-3">
+                  <td className="py-3 ps-5 pe-2">
+                    <Skeleton className="h-4 w-5" />
+                  </td>
+                  <td className="px-3 py-3">
                     <div className="space-y-1.5">
                       <Skeleton className="h-3.5 w-28" />
                       <Skeleton className="h-5 w-20 rounded-full" />
@@ -90,7 +103,7 @@ export function RentalTable({ rentals, locale, timeZone, isLoading = false }: Re
                   <td />
                 </tr>
               ))
-            : rentals.map((rental) => (
+            : rentals.map((rental, index) => (
                 <tr
                   key={rental.id}
                   className={cn(
@@ -98,10 +111,16 @@ export function RentalTable({ rentals, locale, timeZone, isLoading = false }: Re
                     rental.status === 'cancelled' && 'opacity-60',
                   )}
                 >
+                  <td
+                    data-numeric=""
+                    className="text-ink-subtle py-3 ps-5 pe-2 text-[0.8125rem] tabular-nums"
+                  >
+                    {serialStart + index}
+                  </td>
                   {/* `relative` scopes the stretched link to this cell, so the
                       reference is clickable across it without nesting
                       interactive elements. */}
-                  <td className="relative px-5 py-3">
+                  <td className="relative px-3 py-3">
                     <Link
                       to={rentalDetailPath(rental.id)}
                       className="identifier text-ink block hover:underline"

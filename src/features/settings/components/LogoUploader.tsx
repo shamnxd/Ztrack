@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ImageUp, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 
+import { BrandMark } from '@/components/brand/Wordmark'
 import { Button, useToast } from '@/components/ui'
 import {
   LOGO_ACCEPTED_TYPES,
@@ -12,7 +13,7 @@ import {
 import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
 import { useWorkspace } from '@/features/workspace/workspace-context'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import { getMonogram } from '@/lib/utils/monogram'
+import { useThemePreference } from '@/lib/theme/theme'
 import type { Organization } from '@/types/database'
 
 export interface LogoUploaderProps {
@@ -37,6 +38,7 @@ export function LogoUploader({ organization, canEdit }: LogoUploaderProps) {
   const [error, setError] = useState<string | null>(null)
 
   const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
+  const mode = useThemePreference()
 
   const uploadMutation = useMutation({
     mutationFn: async (file: File) => {
@@ -101,21 +103,21 @@ export function LogoUploader({ organization, canEdit }: LogoUploaderProps) {
         ) : (
           <span
             aria-hidden="true"
-            className="bg-brand-700 text-ink-inverse flex size-20 items-center justify-center rounded-lg text-2xl font-semibold tracking-wide"
+            className="border-line bg-surface flex size-20 items-center justify-center rounded-lg border"
           >
-            {getMonogram(organization.name)}
+            <BrandMark tone={mode === 'dark' ? 'inverse' : 'default'} className="size-12" />
           </span>
         )}
 
-        <p className="eyebrow">{organization.logo_path ? 'Current logo' : 'No logo yet'}</p>
+        <p className="eyebrow">{organization.logo_path ? 'Current logo' : 'Default logo'}</p>
       </div>
 
       <div className="min-w-0 space-y-4">
         <div className="space-y-1.5">
           <p className="text-ink-muted text-[0.8125rem] leading-5">
             {organization.logo_path
-              ? 'Used in the sidebar, and at the head of every contract and receipt you issue.'
-              : 'Until one is uploaded, the agency’s initials stand in for it across the workspace and on the documents you issue.'}
+              ? 'Used in the sidebar, and on your agency’s uploaded branding slots.'
+              : 'Until a custom logo is uploaded, the default product logo is shown across your workspace.'}
           </p>
           <ul className="text-ink-subtle space-y-0.5 text-[0.75rem] leading-4">
             <li>PNG, JPEG or WebP, up to 2 MB.</li>

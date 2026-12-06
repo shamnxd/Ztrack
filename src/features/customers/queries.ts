@@ -19,6 +19,7 @@ import {
   fetchCustomer,
   fetchCustomerCountries,
   fetchCustomerDocuments,
+  fetchCustomerKpis,
   fetchCustomerUsage,
   fetchCustomers,
   fetchFinancialSummary,
@@ -48,6 +49,7 @@ export const customerKeys = {
     ['organization', organizationId, 'customers', 'list', query] as const,
   countries: (organizationId: string) =>
     ['organization', organizationId, 'customers', 'countries'] as const,
+  kpis: (organizationId: string) => ['organization', organizationId, 'customers', 'kpis'] as const,
   detail: (organizationId: string, customerId: string) =>
     ['organization', organizationId, 'customers', 'detail', customerId] as const,
   documents: (organizationId: string, customerId: string) =>
@@ -90,6 +92,16 @@ export function useCustomerCountries() {
     queryKey: customerKeys.countries(organization.id),
     queryFn: () => fetchCustomerCountries(organization.id),
     staleTime: 5 * 60_000,
+  })
+}
+
+export function useCustomerKpis() {
+  const organization = useOrganization()
+
+  return useQuery({
+    queryKey: customerKeys.kpis(organization.id),
+    queryFn: () => fetchCustomerKpis(organization.id),
+    staleTime: 20_000,
   })
 }
 

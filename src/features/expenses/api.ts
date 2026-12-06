@@ -496,13 +496,55 @@ function expenseColumns(values: ExpenseFormValues) {
   }
 }
 
+export interface ExpenseSourceLinks {
+  readonly apBillPaymentId?: string | null
+  readonly maintenanceRecordId?: string | null
+  readonly tollFineId?: string | null
+}
+
+export interface ExpenseLinkIndex {
+  readonly apBillPaymentIds: ReadonlySet<string>
+  readonly maintenanceRecordIds: ReadonlySet<string>
+  readonly tollFineIds: ReadonlySet<string>
+}
+
+export async function fetchExpenseLinks(organizationId: string): Promise<ExpenseLinkIndex> {
+  const { data, error } = await getSupabaseClient()
+    .from('expenses')
+    .select('ap_bill_payment_id, maintenance_record_id, toll_fine_id')
+    .eq('organization_id', organizationId)
+    .eq('status', 'recorded')
+    .or('ap_bill_payment_id.not.is.null,maintenance_record_id.not.is.null,toll_fine_id.not.is.null')
+
+  if (error) throw toAppError(error)
+
+  const apBillPaymentIds = new Set<string>()
+  const maintenanceRecordIds = new Set<string>()
+  const tollFineIds = new Set<string>()
+
+  for (const row of data ?? []) {
+    if (row.ap_bill_payment_id) apBillPaymentIds.add(row.ap_bill_payment_id)
+    if (row.maintenance_record_id) maintenanceRecordIds.add(row.maintenance_record_id)
+    if (row.toll_fine_id) tollFineIds.add(row.toll_fine_id)
+  }
+
+  return { apBillPaymentIds, maintenanceRecordIds, tollFineIds }
+}
+
 export async function createExpense(
   organizationId: string,
   values: ExpenseFormValues,
+  links?: ExpenseSourceLinks,
 ): Promise<Expense> {
   const { data, error } = await getSupabaseClient()
     .from('expenses')
-    .insert({ organization_id: organizationId, ...expenseColumns(values) })
+    .insert({
+      organization_id: organizationId,
+      ...expenseColumns(values),
+      ...(links?.apBillPaymentId ? { ap_bill_payment_id: links.apBillPaymentId } : {}),
+      ...(links?.maintenanceRecordId ? { maintenance_record_id: links.maintenanceRecordId } : {}),
+      ...(links?.tollFineId ? { toll_fine_id: links.tollFineId } : {}),
+    })
     .select()
     .single()
 

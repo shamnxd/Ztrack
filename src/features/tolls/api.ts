@@ -1,6 +1,12 @@
 import { addCharge } from '@/features/rentals/api'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
+import {
+  type PagedResult,
+  buildPagedResult,
+  escapeForOrFilter,
+  resolvePaginationRange,
+} from '@/lib/supabase/pagination'
 import type {
   TablesInsert,
   TablesUpdate,
@@ -36,6 +42,87 @@ export async function fetchTollsAndFines(organizationId: string): Promise<TollAn
 
   if (error) throw toAppError(error)
   return data ?? []
+}
+
+export interface TollsPageQuery {
+  readonly organizationId: string
+  readonly search?: string
+  readonly kind?: '' | TollFineKind
+  readonly status?: '' | TollFineStatus
+  readonly page?: number
+  readonly pageSize?: number
+}
+
+export async function fetchTollsPage(query: TollsPageQuery): Promise<PagedResult<TollAndFine>> {
+  const { page, pageSize, from, to } = resolvePaginationRange(query.page, query.pageSize)
+  const supabase = getSupabaseClient()
+  let request = supabase
+    .from('tolls_and_fines')
+    .select('*', { count: 'exact' })
+    .eq('organization_id', query.organizationId)
+
+  if (query.kind) {
+    request = request.eq('kind', query.kind)
+  }
+  if (query.status) {
+    request = request.eq('status', query.status)
+  }
+
+  const search = escapeForOrFilter(query.search ?? '')
+  if (search.length > 0) {
+    const pattern = `%${search}%`
+    const [vehiclesRes, rentalsRes] = await Promise.all([
+      supabase
+        .from('vehicles')
+        .select('id')
+        .eq('organization_id', query.organizationId)
+        .ilike('registration_plate', pattern)
+        .limit(200),
+      supabase
+        .from('rental_board')
+        .select('id')
+        .eq('organization_id', query.organizationId)
+        .or(`reference.ilike.${pattern},customer_name.ilike.${pattern}`)
+        .limit(200),
+    ])
+
+    if (vehiclesRes.error) throw toAppError(vehiclesRes.error)
+    if (rentalsRes.error) throw toAppError(rentalsRes.error)
+
+    const clauses = [
+      `description.ilike.${pattern}`,
+      `reference_number.ilike.${pattern}`,
+      `authority_or_plaza.ilike.${pattern}`,
+    ]
+    const vehicleIds = (vehiclesRes.data ?? []).map((v) => v.id)
+    if (vehicleIds.length > 0) {
+      clauses.push(`vehicle_id.in.(${vehicleIds.join(',')})`)
+    }
+    const rentalIds = (rentalsRes.data ?? []).map((r) => r.id)
+    if (rentalIds.length > 0) {
+      clauses.push(`rental_id.in.(${rentalIds.join(',')})`)
+    }
+    request = request.or(clauses.join(','))
+  }
+
+  const { data, error, count } = await request
+    .order('occurred_at', { ascending: false })
+    .order('id', { ascending: true })
+    .range(from, to)
+
+  if (error) throw toAppError(error)
+  return buildPagedResult(data ?? [], count, page, pageSize)
+}
+
+export async function fetchTollOrFine(recordId: string): Promise<TollAndFine> {
+  const { data, error } = await getSupabaseClient()
+    .from('tolls_and_fines')
+    .select('*')
+    .eq('id', recordId)
+    .single()
+
+  if (error) throw toAppError(error)
+  return data
 }
 
 export async function createTollOrFine(

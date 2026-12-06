@@ -1,5 +1,11 @@
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
+import {
+  type PagedResult,
+  buildPagedResult,
+  escapeForOrFilter,
+  resolvePaginationRange,
+} from '@/lib/supabase/pagination'
 import type {
   MaintenanceRecord,
   MaintenanceServiceType,
@@ -39,6 +45,79 @@ export async function fetchMaintenanceRecords(
 
   if (error) throw toAppError(error)
   return data ?? []
+}
+
+export interface MaintenancePageQuery {
+  readonly organizationId: string
+  readonly search?: string
+  readonly status?: '' | MaintenanceStatus
+  readonly serviceType?: '' | MaintenanceServiceType
+  readonly vehicleId?: string
+  readonly page?: number
+  readonly pageSize?: number
+}
+
+async function findMatchingVehicleIds(organizationId: string, term: string): Promise<string[]> {
+  const pattern = `%${term}%`
+  const { data, error } = await getSupabaseClient()
+    .from('vehicles')
+    .select('id')
+    .eq('organization_id', organizationId)
+    .or(`registration_plate.ilike.${pattern},make.ilike.${pattern},model.ilike.${pattern}`)
+    .limit(200)
+
+  if (error) throw toAppError(error)
+  return (data ?? []).map((v) => v.id)
+}
+
+export async function fetchMaintenancePage(
+  query: MaintenancePageQuery,
+): Promise<PagedResult<MaintenanceRecord>> {
+  const { page, pageSize, from, to } = resolvePaginationRange(query.page, query.pageSize)
+  let request = getSupabaseClient()
+    .from('maintenance_records')
+    .select('*', { count: 'exact' })
+    .eq('organization_id', query.organizationId)
+
+  if (query.status) {
+    request = request.eq('status', query.status)
+  }
+  if (query.serviceType) {
+    request = request.eq('service_type', query.serviceType)
+  }
+  if (query.vehicleId) {
+    request = request.eq('vehicle_id', query.vehicleId)
+  }
+
+  const search = escapeForOrFilter(query.search ?? '')
+  if (search.length > 0) {
+    const pattern = `%${search}%`
+    const clauses = [`title.ilike.${pattern}`, `workshop_name.ilike.${pattern}`]
+    const matchedVehicles = await findMatchingVehicleIds(query.organizationId, search)
+    if (matchedVehicles.length > 0) {
+      clauses.push(`vehicle_id.in.(${matchedVehicles.join(',')})`)
+    }
+    request = request.or(clauses.join(','))
+  }
+
+  const { data, error, count } = await request
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: true })
+    .range(from, to)
+
+  if (error) throw toAppError(error)
+  return buildPagedResult(data ?? [], count, page, pageSize)
+}
+
+export async function fetchMaintenanceRecord(recordId: string): Promise<MaintenanceRecord> {
+  const { data, error } = await getSupabaseClient()
+    .from('maintenance_records')
+    .select('*')
+    .eq('id', recordId)
+    .single()
+
+  if (error) throw toAppError(error)
+  return data
 }
 
 export async function createMaintenanceRecord(

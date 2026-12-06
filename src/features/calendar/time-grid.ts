@@ -267,3 +267,62 @@ export function shiftInterval(
     endsAt: addDaysInTimeZone(endsAt, timeZone, days),
   }
 }
+
+/**
+ * Resolves a pointer fraction along the grid into a clean slot timestamp.
+ *
+ * Finer views snap to the grid's step (15m / 30m / 60m). Month-scale views
+ * (where one day column is too narrow for hour clicks) open cleanly at 09:00
+ * agency-local time on the targeted day rather than an arbitrary pixel hour.
+ */
+export function slotInstantForFraction(grid: TimeGrid, fraction: number): Date {
+  const dayCount = grid.days.length
+  if (dayCount === 0) return grid.start
+
+  const clamped = Math.min(1, Math.max(0, fraction))
+  const snapStep = snapStepForGrid(grid)
+
+  if (snapStep === 0) {
+    const dayIndex = Math.min(dayCount - 1, Math.max(0, Math.floor(clamped * dayCount)))
+    const day = grid.days[dayIndex]!
+    const parts = getZonedParts(day.start, grid.timeZone)
+    return zonedPartsToInstant({ ...parts, hour: 9, minute: 0, second: 0 }, grid.timeZone)
+  }
+
+  return snapInstant(instantForFraction(grid, clamped), grid.timeZone, snapStep)
+}
+
+/**
+ * Turns a pointer press + release (either a single click or a horizontal drag)
+ * into an ordered booking period `[startsAt, endsAt]`.
+ */
+export function resolveSlotSelection(
+  grid: TimeGrid,
+  anchor: Date,
+  current: Date,
+  moved: boolean,
+): { startsAt: Date; endsAt: Date } {
+  const snapStep = snapStepForGrid(grid)
+
+  if (!moved) {
+    const endsAt =
+      grid.days.length <= 1
+        ? new Date(anchor.getTime() + 4 * MS_PER_HOUR)
+        : addDaysInTimeZone(anchor, grid.timeZone, 1)
+    return { startsAt: anchor, endsAt }
+  }
+
+  const startsAt = anchor.getTime() <= current.getTime() ? anchor : current
+  const rawEnd = anchor.getTime() <= current.getTime() ? current : anchor
+
+  if (rawEnd.getTime() > startsAt.getTime()) {
+    return { startsAt, endsAt: rawEnd }
+  }
+
+  const endsAt =
+    snapStep === 0
+      ? addDaysInTimeZone(startsAt, grid.timeZone, 1)
+      : new Date(startsAt.getTime() + Math.max(snapStep, 60) * 60_000)
+
+  return { startsAt, endsAt }
+}

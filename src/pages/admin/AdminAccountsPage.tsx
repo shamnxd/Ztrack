@@ -138,6 +138,7 @@ export function AdminAccountsPage() {
             <table className="w-full min-w-[40rem] text-left text-[0.8125rem]">
               <thead className="text-ink-subtle text-[0.75rem]">
                 <tr>
+                  <th className="w-10 py-3 ps-5 pe-2 font-medium">#</th>
                   <th className="px-5 py-3 font-medium">Name</th>
                   <th className="px-5 py-3 font-medium">Email</th>
                   <th className="px-5 py-3 font-medium">Added</th>
@@ -145,10 +146,13 @@ export function AdminAccountsPage() {
                 </tr>
               </thead>
               <tbody>
-                {(admins.data ?? []).map((account) => {
+                {(admins.data ?? []).map((account, index) => {
                   const isYou = account.user_id === user?.id
                   return (
                     <tr key={account.user_id} className="border-line border-t">
+                      <td className="text-ink-subtle py-3 ps-5 pe-2 tabular-nums" data-numeric="">
+                        {index + 1}
+                      </td>
                       <td className="px-5 py-3 font-medium">
                         {account.full_name || 'Admin'}{' '}
                         {isYou ? <Badge tone="neutral">You</Badge> : null}

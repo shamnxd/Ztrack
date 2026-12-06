@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 
 import { Skeleton } from '@/components/ui'
+import { useThemeStyle } from '@/lib/theme/theme'
 import { cn } from '@/lib/utils/cn'
 
 export interface MetricTileProps {
@@ -9,6 +10,11 @@ export interface MetricTileProps {
   value: ReactNode
   /** One short line of context: what the figure covers, or what it excludes. */
   caption?: ReactNode
+  /** Optional icon + hue rendered by visual themes such as Chroma iOS, Volt Carbon, and Warm Terracotta. */
+  icon?: ComponentType<{ className?: string; strokeWidth?: number }>
+  iconColor?: string
+  /** Highlights the hero KPI card on themes that elevate the primary figure (such as Volt Carbon). */
+  isHero?: boolean
   isLoading?: boolean
   emphasis?: 'default' | 'strong'
   className?: string
@@ -25,29 +31,89 @@ export function MetricTile({
   label,
   value,
   caption,
+  icon: Icon,
+  iconColor,
+  isHero = false,
   isLoading = false,
   emphasis = 'default',
   className,
 }: MetricTileProps) {
+  const themeStyle = useThemeStyle()
+  const isVoltHero = themeStyle === 'volt' && isHero
+
   return (
-    <div className={cn('bg-surface border-line rounded-lg border p-4 shadow-raised', className)}>
-      <p className="eyebrow">{label}</p>
+    <div
+      className={cn(
+        'rounded-lg border px-4 py-2.5 shadow-raised transition-colors',
+        isVoltHero
+          ? 'bg-brand-600 border-brand-600 text-ink-on-brand'
+          : 'bg-surface border-line text-ink',
+        className,
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          {Icon && themeStyle === 'vivid' ? (
+            <span
+              aria-hidden="true"
+              className="flex size-6 shrink-0 items-center justify-center rounded-lg text-white shadow-xs"
+              style={{ backgroundColor: iconColor ?? 'var(--color-brand-600)' }}
+            >
+              <Icon className="size-3.5" aria-hidden="true" />
+            </span>
+          ) : null}
+
+          <p className={cn('eyebrow truncate', isVoltHero && '!text-ink-on-brand/75')}>{label}</p>
+        </div>
+
+        {Icon && themeStyle === 'mono' ? (
+          <Icon
+            className="text-ink-subtle size-3.5 shrink-0"
+            strokeWidth={1.6}
+            aria-hidden="true"
+          />
+        ) : null}
+
+        {Icon && themeStyle === 'volt' ? (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'flex size-6 shrink-0 items-center justify-center rounded-full border',
+              isVoltHero
+                ? 'border-black/15 bg-black/10 text-ink-on-brand'
+                : 'border-line bg-surface-inset text-ink-muted',
+            )}
+          >
+            <Icon className="size-3.5" aria-hidden="true" />
+          </span>
+        ) : null}
+      </div>
 
       {isLoading ? (
-        <Skeleton className="mt-2.5 h-7 w-24" />
+        <Skeleton className="mt-2 h-7 w-24" />
       ) : (
         <p
           data-numeric=""
           className={cn(
-            'mt-1.5 leading-8 font-semibold tracking-tight',
+            'mt-1.5 leading-7 font-semibold tracking-tight',
             emphasis === 'strong' ? 'text-[1.5rem]' : 'text-[1.25rem]',
+            isVoltHero ? 'text-ink-on-brand' : 'text-ink',
           )}
         >
           {value}
         </p>
       )}
 
-      {caption ? <p className="text-ink-subtle mt-1 text-[0.75rem] leading-4">{caption}</p> : null}
+      {caption ? (
+        <p
+          className={cn(
+            'mt-1 text-[0.75rem] leading-4',
+            isVoltHero ? 'text-ink-on-brand/80' : 'text-ink-subtle',
+          )}
+        >
+          {caption}
+        </p>
+      ) : null}
     </div>
   )
 }

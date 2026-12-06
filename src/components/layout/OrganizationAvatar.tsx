@@ -1,6 +1,7 @@
+import { BrandMark } from '@/components/brand/Wordmark'
 import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
+import { useThemePreference } from '@/lib/theme/theme'
 import { cn } from '@/lib/utils/cn'
-import { getMonogram } from '@/lib/utils/monogram'
 import type { Organization } from '@/types/database'
 
 export interface OrganizationAvatarProps {
@@ -10,8 +11,8 @@ export interface OrganizationAvatarProps {
 }
 
 /**
- * The agency's mark. Falls back to a monogram rather than a generic building
- * icon, so an agency that has not uploaded a logo still looks like itself.
+ * The agency's mark. Shows the uploaded agency logo when configured, and falls
+ * back to our default product emblem until the agency uploads its own.
  */
 export function OrganizationAvatar({
   organization,
@@ -19,8 +20,9 @@ export function OrganizationAvatar({
   className,
 }: OrganizationAvatarProps) {
   const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
+  const mode = useThemePreference()
 
-  const dimensions = size === 'md' ? 'size-8 text-[0.6875rem]' : 'size-6 text-[0.625rem]'
+  const dimensions = size === 'md' ? 'size-8' : 'size-6'
 
   if (logoUrl) {
     return (
@@ -36,12 +38,13 @@ export function OrganizationAvatar({
     <span
       aria-hidden="true"
       className={cn(
-        'bg-brand-700 text-ink-inverse flex shrink-0 items-center justify-center rounded-md font-semibold tracking-wide',
+        'border-line bg-surface flex shrink-0 items-center justify-center rounded-md border',
+        size === 'md' ? 'p-1' : 'p-0.5',
         dimensions,
         className,
       )}
     >
-      {getMonogram(organization.name)}
+      <BrandMark tone={mode === 'dark' ? 'inverse' : 'default'} className="size-full" />
     </span>
   )
 }

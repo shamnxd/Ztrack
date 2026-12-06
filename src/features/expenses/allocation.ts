@@ -1,4 +1,9 @@
-import type { ExpenseAllocation, ExpenseLedgerEntry, ExpenseStatus } from '@/types/database'
+import type {
+  ExpenseAllocation,
+  ExpenseCategoryRecord,
+  ExpenseLedgerEntry,
+  ExpenseStatus,
+} from '@/types/database'
 
 /**
  * Who owns a cost, and what follows from that.
@@ -110,4 +115,21 @@ export function editBlockedReason(
     return 'This cost comes from a financing agreement and is managed there.'
   }
   return null
+}
+
+/**
+ * Resolves the best matching expense category id by `system_key` priority
+ * (falling back to `'other'`, then the first non-archived category).
+ */
+export function resolveExpenseCategoryId(
+  categories: readonly Pick<ExpenseCategoryRecord, 'id' | 'system_key' | 'archived_at'>[],
+  preferredKeys: readonly string[],
+): string | null {
+  const active = categories.filter((c) => !c.archived_at)
+  const pool = active.length > 0 ? active : categories
+  for (const key of preferredKeys) {
+    const match = pool.find((c) => c.system_key === key)
+    if (match) return match.id
+  }
+  return pool.find((c) => c.system_key === 'other')?.id ?? pool[0]?.id ?? null
 }

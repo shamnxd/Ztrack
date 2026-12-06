@@ -10,12 +10,13 @@ import {
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
-import { paths, rentalDetailPath } from '@/app/routes/paths'
+import { paths, rentalDetailPath, vehicleEditPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
   Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardBody,
   CardHeader,
@@ -36,11 +37,13 @@ import {
 } from '@/components/ui'
 import { VehicleCostPanel } from '@/features/expenses/components/VehicleCostPanel'
 import { VehicleFinancingPanel } from '@/features/financing/components/VehicleFinancingPanel'
+import { MAINTENANCE_STATUS_LABELS, MAINTENANCE_STATUS_TONES } from '@/features/fleet-ops/domain'
+import { useMaintenanceRecords } from '@/features/fleet-ops/queries'
 import { VehicleGpsPanel } from '@/features/gps/components/VehicleGpsPanel'
+import { TOLL_STATUS_LABELS, TOLL_STATUS_TONES } from '@/features/tolls/domain'
+import { useTollsAndFines } from '@/features/tolls/queries'
 import { VehicleCompliancePanel } from '@/features/vehicles/components/VehicleCompliancePanel'
 import { VehicleDocuments } from '@/features/vehicles/components/VehicleDocuments'
-import { VehicleForm } from '@/features/vehicles/components/VehicleForm'
-import { vehicleToFormInput } from '@/features/vehicles/components/vehicle-form-values'
 import { VehiclePhotos } from '@/features/vehicles/components/VehiclePhotos'
 import { VehicleStatusBadge } from '@/features/vehicles/components/VehicleStatusBadge'
 import { vehicleStatusHint } from '@/features/vehicles/components/vehicle-status'
@@ -51,15 +54,18 @@ import {
   useRestoreVehicle,
   useSetVehicleStatus,
   useUpdateOdometer,
-  useUpdateVehicle,
   useVehicle,
   useVehicleImages,
   useVehiclePhotoUrls,
   useVehicleUsage,
 } from '@/features/vehicles/queries'
-import { VEHICLE_STATUS_OPTIONS, type VehicleFormValues } from '@/features/vehicles/schemas'
+import { VEHICLE_STATUS_OPTIONS } from '@/features/vehicles/schemas'
 import { useComplianceOptions, useDistanceUnit } from '@/features/workspace/useOrganizationSettings'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import { formatDate, formatDateTime } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
@@ -87,8 +93,21 @@ export function VehicleDetailPage() {
   const canRecordExpense = usePermission('expenses.create')
   const canViewFinancing = usePermission('financing.view')
   const canCreateFinancing = usePermission('financing.create')
+  const canViewMaintenance = usePermission('maintenance.view')
+  const canCreateMaintenance = usePermission('maintenance.create')
+  const canViewTolls = usePermission('tolls.view')
+  const canCreateTolls = usePermission('tolls.create')
 
-  const [isEditing, setIsEditing] = useState(false)
+  const hasGps = usePlanFeature('gps_tracking')
+  const hasExpenses = usePlanFeature('expenses')
+  const hasFinancing = usePlanFeature('financing')
+  const hasMaintenance = usePlanFeature('maintenance')
+  const hasCompliance = usePlanFeature('compliance')
+  const hasTolls = usePlanFeature('tolls_and_fines')
+
+  const maintenanceQuery = useMaintenanceRecords()
+  const tollsQuery = useTollsAndFines()
+
   const [isArchiving, setIsArchiving] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isOdometerOpen, setIsOdometerOpen] = useState(false)
@@ -99,7 +118,6 @@ export function VehicleDetailPage() {
   const imagesQuery = useVehicleImages(vehicleId)
   const photoUrls = useVehiclePhotoUrls(imagesQuery.data ?? [])
 
-  const update = useUpdateVehicle(vehicleId ?? '')
   const setStatus = useSetVehicleStatus(vehicleId ?? '')
   const setOdometer = useUpdateOdometer(vehicleId ?? '')
   const archive = useArchiveVehicle(vehicleId ?? '')
@@ -146,17 +164,6 @@ export function VehicleDetailPage() {
   const isArchived = vehicle.archived_at !== null
   const primaryPhoto = (imagesQuery.data ?? []).find((image) => image.is_primary)
   const primaryUrl = primaryPhoto ? photoUrls.get(primaryPhoto.id) : undefined
-
-  const handleUpdate = (values: VehicleFormValues) => {
-    setError(null)
-    update.mutate(values, {
-      onSuccess: () => {
-        setIsEditing(false)
-        toast.success('Vehicle updated')
-      },
-      onError: (cause) => setError(toErrorMessage(cause)),
-    })
-  }
 
   return (
     <div className="space-y-6">
@@ -208,13 +215,13 @@ export function VehicleDetailPage() {
         actions={
           canEdit ? (
             <div className="flex items-center gap-2">
-              <Button
+              <ButtonLink
                 variant="secondary"
                 leadingIcon={<Pencil />}
-                onClick={() => setIsEditing(true)}
+                to={vehicleEditPath(vehicle.vehicle_id)}
               >
                 Edit
-              </Button>
+              </ButtonLink>
 
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -350,15 +357,17 @@ export function VehicleDetailPage() {
               recorded facts because the two odometers sit next to each other on
               purpose: one is what the device reports, the other is what a person
               wrote down, and tracking never overwrites the second. */}
-          <VehicleGpsPanel
-            vehicleId={vehicle.vehicle_id}
-            locale={organization.locale}
-            timeZone={compliance.timeZone}
-          />
+          {hasGps ? (
+            <VehicleGpsPanel
+              vehicleId={vehicle.vehicle_id}
+              locale={organization.locale}
+              timeZone={compliance.timeZone}
+            />
+          ) : null}
 
           {/* Economics. Placed under the facts rather than beside the photo:
               it is the question an owner asks second, not first. */}
-          {canViewExpenses ? (
+          {canViewExpenses && hasExpenses ? (
             <VehicleCostPanel
               vehicleId={vehicle.vehicle_id}
               locale={organization.locale}
@@ -371,7 +380,7 @@ export function VehicleDetailPage() {
               earns and costs to run is the operating question, and what is owed
               on it is a separate one. Merging them would produce a number that
               is neither. */}
-          {canViewFinancing ? (
+          {canViewFinancing && hasFinancing ? (
             <VehicleFinancingPanel
               vehicleId={vehicle.vehicle_id}
               defaultCurrency={vehicle.currency}
@@ -385,8 +394,143 @@ export function VehicleDetailPage() {
               timeZone={compliance.timeZone}
               canCreate={canCreateFinancing && !isArchived}
               canEditAcquisition={canEdit}
-              canViewOperating={canViewExpenses}
+              canViewOperating={canViewExpenses && hasExpenses}
             />
+          ) : null}
+
+          {(hasMaintenance && canViewMaintenance) || (hasTolls && canViewTolls) ? (
+            <Card>
+              <CardHeader
+                title="Service & road recovery"
+                description="Maintenance jobs and tolls/fines recorded against this vehicle."
+                actions={
+                  <div className="flex flex-wrap items-center gap-2">
+                    {hasCompliance ? (
+                      <Link
+                        to={paths.compliance}
+                        className="text-brand-700 text-xs font-medium hover:underline"
+                      >
+                        Compliance
+                      </Link>
+                    ) : null}
+                    {hasMaintenance && canCreateMaintenance && !isArchived ? (
+                      <Link
+                        to={`${paths.maintenanceNew}?vehicleId=${vehicle.vehicle_id}`}
+                        className="text-brand-700 text-xs font-medium hover:underline"
+                      >
+                        Log service
+                      </Link>
+                    ) : null}
+                    {hasTolls && canCreateTolls && !isArchived ? (
+                      <Link
+                        to={`${paths.tollsFinesNew}?vehicleId=${vehicle.vehicle_id}`}
+                        className="text-brand-700 text-xs font-medium hover:underline"
+                      >
+                        Log toll / fine
+                      </Link>
+                    ) : null}
+                  </div>
+                }
+              />
+              <CardBody className="space-y-4">
+                {hasMaintenance && canViewMaintenance ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-ink-subtle font-medium uppercase">Maintenance</span>
+                      <Link
+                        to={`${paths.maintenance}?vehicleId=${vehicle.vehicle_id}`}
+                        className="text-brand-700 hover:underline"
+                      >
+                        View all
+                      </Link>
+                    </div>
+                    {(() => {
+                      const jobs = (maintenanceQuery.data ?? []).filter(
+                        (r) => r.vehicle_id === vehicle.vehicle_id,
+                      )
+                      if (jobs.length === 0) {
+                        return <p className="text-ink-subtle text-xs">No maintenance logged yet.</p>
+                      }
+                      return (
+                        <ul className="divide-line divide-y rounded-md border">
+                          {jobs.slice(0, 3).map((job) => (
+                            <li
+                              key={job.id}
+                              className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                            >
+                              <span className="text-ink truncate font-medium">{job.title}</span>
+                              <div className="flex shrink-0 items-center gap-2">
+                                <span className="numeric text-ink-muted">
+                                  {formatMoney(
+                                    job.actual_cost_minor > 0
+                                      ? job.actual_cost_minor
+                                      : job.estimated_cost_minor,
+                                    job.currency,
+                                    { locale: organization.locale },
+                                  )}
+                                </span>
+                                <Badge tone={MAINTENANCE_STATUS_TONES[job.status]}>
+                                  {MAINTENANCE_STATUS_LABELS[job.status]}
+                                </Badge>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )
+                    })()}
+                  </div>
+                ) : null}
+
+                {hasTolls && canViewTolls ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-ink-subtle font-medium uppercase">
+                        Tolls &amp; fines
+                      </span>
+                      <Link to={paths.tollsFines} className="text-brand-700 hover:underline">
+                        Open ledger
+                      </Link>
+                    </div>
+                    {(() => {
+                      const vehicleTolls = (tollsQuery.data ?? []).filter(
+                        (t) => t.vehicle_id === vehicle.vehicle_id,
+                      )
+                      if (vehicleTolls.length === 0) {
+                        return (
+                          <p className="text-ink-subtle text-xs">
+                            No tolls or traffic fines logged for this vehicle.
+                          </p>
+                        )
+                      }
+                      return (
+                        <ul className="divide-line divide-y rounded-md border">
+                          {vehicleTolls.slice(0, 3).map((item) => (
+                            <li
+                              key={item.id}
+                              className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                            >
+                              <span className="text-ink truncate font-medium">
+                                {item.description}
+                              </span>
+                              <div className="flex shrink-0 items-center gap-2">
+                                <span className="numeric text-ink-muted">
+                                  {formatMoney(item.amount_minor, item.currency, {
+                                    locale: organization.locale,
+                                  })}
+                                </span>
+                                <Badge tone={TOLL_STATUS_TONES[item.status]}>
+                                  {TOLL_STATUS_LABELS[item.status]}
+                                </Badge>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )
+                    })()}
+                  </div>
+                ) : null}
+              </CardBody>
+            </Card>
           ) : null}
 
           <Card>
@@ -427,24 +571,6 @@ export function VehicleDetailPage() {
           ) : null}
         </div>
       </div>
-
-      {/* Edit */}
-      <Dialog open={isEditing} onOpenChange={setIsEditing}>
-        <DialogContent
-          title="Edit vehicle"
-          description="Changes apply to the fleet immediately. Past contracts keep the figures they were signed with."
-          size="xl"
-        >
-          <VehicleForm
-            currency={vehicle.currency}
-            defaultValues={vehicleToFormInput(vehicle)}
-            submitLabel="Save changes"
-            isSubmitting={update.isPending}
-            onSubmit={handleUpdate}
-            onCancel={() => setIsEditing(false)}
-          />
-        </DialogContent>
-      </Dialog>
 
       {/* Odometer */}
       <OdometerDialog

@@ -99,7 +99,7 @@ export function SetupChecklist({ organization, overview, canEditSettings }: Setu
               className={cn(
                 'mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border',
                 step.isComplete
-                  ? 'bg-brand-700 border-brand-700 text-ink-inverse'
+                  ? 'bg-brand-700 border-brand-700 text-ink-on-brand'
                   : 'border-line-strong bg-surface',
               )}
             >

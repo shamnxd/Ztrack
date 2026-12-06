@@ -19,6 +19,7 @@ import {
 import { ContractTermsSection } from '@/features/rentals/components/ContractTermsSection'
 import { NotificationPreferences } from '@/features/notifications/components/NotificationPreferences'
 import { AboutSection } from '@/features/settings/components/AboutSection'
+import { AppearanceSection } from '@/features/settings/components/AppearanceSection'
 import { LogoUploader } from '@/features/settings/components/LogoUploader'
 import { SettingsNav } from '@/features/settings/components/SettingsNav'
 import { type AgencySettingsInput, agencySettingsSchema } from '@/features/settings/schemas'
@@ -41,6 +42,7 @@ const SECTION_IDS = [
   'branding',
   'contract',
   'notifications',
+  'appearance',
   'about',
 ] as const
 
@@ -213,6 +215,7 @@ export function SettingsPage() {
     { id: 'branding', label: 'Branding' },
     { id: 'contract', label: 'Contract terms', isDirty: isTermsDirty },
     { id: 'notifications', label: 'Notifications' },
+    { id: 'appearance', label: 'Appearance' },
     { id: 'about', label: 'About' },
   ]
 
@@ -489,6 +492,15 @@ export function SettingsPage() {
             description={`What ${getAppName()} tells you about in this agency. These preferences are yours alone.`}
           >
             <NotificationPreferences />
+          </Section>
+
+          <Section
+            id="appearance"
+            isActive={activeSection === 'appearance'}
+            title="Appearance"
+            description="Choose Light or Dark colour mode and switch between four workspace themes. These preferences stay on this device."
+          >
+            <AppearanceSection />
           </Section>
 
           {/*

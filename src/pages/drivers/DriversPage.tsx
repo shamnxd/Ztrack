@@ -3,32 +3,31 @@ import {
   Pencil,
   Plus,
   RotateCcw,
-  Search,
   ShieldAlert,
   ShieldCheck,
   Trash2,
   UserCheck,
   Users,
 } from 'lucide-react'
-import { type FormEvent, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
+import { driverEditPath, paths } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
-  Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardBody,
   ConfirmDialog,
-  Dialog,
-  DialogContent,
   EmptyState,
   Field,
-  Input,
+  ListPagination,
+  ListToolbar,
   PageHeader,
   Select,
   SkeletonTable,
-  Textarea,
   useToast,
 } from '@/components/ui'
 import {
@@ -40,332 +39,28 @@ import {
   driverLicenseBadge,
 } from '@/features/drivers/domain'
 import {
-  useCreateDriver,
   useDeleteDriver,
+  useDriverPage,
   useDrivers,
   useSetDriverArchived,
-  useUpdateDriver,
 } from '@/features/drivers/queries'
 import { useVehicleOptions } from '@/features/expenses/queries'
 import { KpiStrip } from '@/features/finance/components/KpiStrip'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import { DEFAULT_COMPLIANCE_LEAD_DAYS } from '@/lib/compliance/expiry'
 import { formatDate } from '@/lib/datetime/format'
-import { listCountries } from '@/lib/i18n/regions'
-import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import { addDaysInTimeZone, toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
+import { useNow } from '@/lib/utils/useNow'
 import type { Driver, DriverStatus, DriverType } from '@/types/database'
-
-interface DriverFormValues {
-  fullName: string
-  phone: string
-  email: string
-  driverType: DriverType
-  status: DriverStatus
-  defaultVehicleId: string
-  licenseNumber: string
-  licenseClass: string
-  licenseCountry: string
-  licenseIssuedOn: string
-  licenseExpiresOn: string
-  commercialPermitNumber: string
-  commercialPermitExpiresOn: string
-  dailyAllowance: string
-  notes: string
-}
-
-function emptyDriverForm(defaultCountry: string): DriverFormValues {
-  return {
-    fullName: '',
-    phone: '',
-    email: '',
-    driverType: 'chauffeur',
-    status: 'active',
-    defaultVehicleId: '',
-    licenseNumber: '',
-    licenseClass: '',
-    licenseCountry: defaultCountry,
-    licenseIssuedOn: '',
-    licenseExpiresOn: '',
-    commercialPermitNumber: '',
-    commercialPermitExpiresOn: '',
-    dailyAllowance: '',
-    notes: '',
-  }
-}
-
-function driverToForm(driver: Driver, currency: string): DriverFormValues {
-  return {
-    fullName: driver.full_name,
-    phone: driver.phone ?? '',
-    email: driver.email ?? '',
-    driverType: driver.driver_type,
-    status: driver.status,
-    defaultVehicleId: driver.default_vehicle_id ?? '',
-    licenseNumber: driver.license_number ?? '',
-    licenseClass: driver.license_class ?? '',
-    licenseCountry: driver.license_country ?? '',
-    licenseIssuedOn: driver.license_issued_on ?? '',
-    licenseExpiresOn: driver.license_expires_on ?? '',
-    commercialPermitNumber: driver.commercial_permit_number ?? '',
-    commercialPermitExpiresOn: driver.commercial_permit_expires_on ?? '',
-    dailyAllowance:
-      driver.daily_allowance_minor > 0
-        ? minorToDecimalString(driver.daily_allowance_minor, currency)
-        : '',
-    notes: driver.notes ?? '',
-  }
-}
-
-function DriverFormDialog({
-  driver,
-  onClose,
-}: {
-  driver: Driver | 'new' | null
-  onClose: () => void
-}) {
-  const organization = useOrganization()
-  const toast = useToast()
-  const createDriver = useCreateDriver()
-  const updateDriver = useUpdateDriver()
-  const vehiclesQuery = useVehicleOptions(driver !== null)
-  const countries = useMemo(() => listCountries(organization.locale), [organization.locale])
-
-  const existing = driver !== 'new' && driver !== null ? driver : null
-  const [form, setForm] = useState<DriverFormValues>(() =>
-    existing
-      ? driverToForm(existing, existing.currency)
-      : emptyDriverForm(organization.country_code ?? ''),
-  )
-  const [error, setError] = useState<string | null>(null)
-
-  const vehicles = vehiclesQuery.data ?? []
-  const isSaving = createDriver.isPending || updateDriver.isPending
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setError(null)
-
-    const fullName = form.fullName.trim()
-    if (!fullName) {
-      setError('Enter the driver full name.')
-      return
-    }
-
-    const allowanceMinor =
-      form.dailyAllowance.trim() === ''
-        ? 0
-        : parseMoneyToMinor(form.dailyAllowance, organization.default_currency)
-    if (allowanceMinor === null || allowanceMinor < 0) {
-      setError('Enter a valid non-negative daily allowance.')
-      return
-    }
-
-    if (
-      form.licenseIssuedOn &&
-      form.licenseExpiresOn &&
-      form.licenseExpiresOn < form.licenseIssuedOn
-    ) {
-      setError('Licence expiry date cannot be before issue date.')
-      return
-    }
-
-    const payload = {
-      fullName,
-      phone: form.phone.trim() || null,
-      email: form.email.trim() || null,
-      driverType: form.driverType,
-      status: form.status,
-      defaultVehicleId: form.defaultVehicleId || null,
-      licenseNumber: form.licenseNumber.trim() || null,
-      licenseClass: form.licenseClass.trim() || null,
-      licenseCountry: form.licenseCountry || null,
-      licenseIssuedOn: form.licenseIssuedOn || null,
-      licenseExpiresOn: form.licenseExpiresOn || null,
-      commercialPermitNumber: form.commercialPermitNumber.trim() || null,
-      commercialPermitExpiresOn: form.commercialPermitExpiresOn || null,
-      currency: existing?.currency ?? organization.default_currency,
-      dailyAllowanceMinor: allowanceMinor,
-      notes: form.notes.trim() || null,
-    }
-
-    try {
-      if (existing) {
-        await updateDriver.mutateAsync({ driverId: existing.id, input: payload })
-        toast.success('Driver updated', `${fullName} has been updated.`)
-      } else {
-        await createDriver.mutateAsync(payload)
-        toast.success('Driver added', `${fullName} added to the directory.`)
-      }
-      onClose()
-    } catch (cause) {
-      setError(toErrorMessage(cause))
-    }
-  }
-
-  return (
-    <Dialog open={driver !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        title={existing ? `Edit ${existing.full_name}` : 'Add driver'}
-        description="Maintain chauffeur, freelance, or commercial driver profiles and licence compliance."
-        size="lg"
-        footer={
-          <>
-            <Button variant="ghost" onClick={onClose} disabled={isSaving}>
-              Cancel
-            </Button>
-            <Button type="submit" form="driver-form" variant="primary" isLoading={isSaving}>
-              {existing ? 'Save driver' : 'Add driver'}
-            </Button>
-          </>
-        }
-      >
-        <form id="driver-form" onSubmit={(e) => void submit(e)} className="space-y-4">
-          {error ? <Alert tone="critical">{error}</Alert> : null}
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Full name" required>
-              <Input
-                autoFocus
-                maxLength={160}
-                value={form.fullName}
-                onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
-                placeholder="e.g. Rajesh Kumar"
-              />
-            </Field>
-            <Field label="Driver type">
-              <Select
-                value={form.driverType}
-                options={[...DRIVER_TYPE_OPTIONS]}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, driverType: e.target.value as DriverType }))
-                }
-              />
-            </Field>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Phone">
-              <Input
-                maxLength={40}
-                value={form.phone}
-                onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                placeholder="+91 98765 43210"
-              />
-            </Field>
-            <Field label="Email">
-              <Input
-                type="email"
-                maxLength={320}
-                value={form.email}
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                placeholder="driver@agency.com"
-              />
-            </Field>
-            <Field label="Status">
-              <Select
-                value={form.status}
-                options={[...DRIVER_STATUS_OPTIONS]}
-                onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as DriverStatus }))}
-              />
-            </Field>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Default assigned vehicle">
-              <Select
-                value={form.defaultVehicleId}
-                options={[
-                  { value: '', label: 'Unassigned' },
-                  ...vehicles.map((v) => ({
-                    value: v.id,
-                    label: `${v.registration_plate} · ${v.make} ${v.model}`,
-                  })),
-                ]}
-                onChange={(e) => setForm((f) => ({ ...f, defaultVehicleId: e.target.value }))}
-              />
-            </Field>
-            <Field
-              label={`Daily trip allowance (${existing?.currency ?? organization.default_currency})`}
-            >
-              <Input
-                inputMode="decimal"
-                placeholder="0.00"
-                value={form.dailyAllowance}
-                onChange={(e) => setForm((f) => ({ ...f, dailyAllowance: e.target.value }))}
-              />
-            </Field>
-          </div>
-
-          <div className="border-line space-y-3 rounded-md border p-3">
-            <p className="text-ink text-[0.75rem] font-semibold">Licence & permit details</p>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Licence number">
-                <Input
-                  maxLength={64}
-                  value={form.licenseNumber}
-                  onChange={(e) => setForm((f) => ({ ...f, licenseNumber: e.target.value }))}
-                />
-              </Field>
-              <Field label="Licence class">
-                <Input
-                  maxLength={40}
-                  placeholder="LMV / HMV"
-                  value={form.licenseClass}
-                  onChange={(e) => setForm((f) => ({ ...f, licenseClass: e.target.value }))}
-                />
-              </Field>
-              <Field label="Issuing country">
-                <Select
-                  value={form.licenseCountry}
-                  options={[{ value: '', label: 'Select country' }, ...countries]}
-                  onChange={(e) => setForm((f) => ({ ...f, licenseCountry: e.target.value }))}
-                />
-              </Field>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Issued on">
-                <Input
-                  type="date"
-                  value={form.licenseIssuedOn}
-                  onChange={(e) => setForm((f) => ({ ...f, licenseIssuedOn: e.target.value }))}
-                />
-              </Field>
-              <Field label="Licence expires on">
-                <Input
-                  type="date"
-                  value={form.licenseExpiresOn}
-                  onChange={(e) => setForm((f) => ({ ...f, licenseExpiresOn: e.target.value }))}
-                />
-              </Field>
-              <Field label="Commercial badge / permit">
-                <Input
-                  maxLength={64}
-                  value={form.commercialPermitNumber}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, commercialPermitNumber: e.target.value }))
-                  }
-                />
-              </Field>
-            </div>
-          </div>
-
-          <Field label="Notes">
-            <Textarea
-              rows={2}
-              maxLength={2000}
-              value={form.notes}
-              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-            />
-          </Field>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 export function DriversPage() {
   const organization = useOrganization()
+  const navigate = useNavigate()
   const toast = useToast()
+  const nowMs = useNow()
+  const [searchParams, setSearchParams] = useSearchParams()
   const canCreate = usePermission('drivers.create')
   const canUpdate = usePermission('drivers.update')
   const canDelete = usePermission('drivers.delete')
@@ -374,52 +69,71 @@ export function DriversPage() {
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState<'' | DriverType>('')
   const [statusFilter, setStatusFilter] = useState<'' | DriverStatus | 'expiring'>('')
-  const [editing, setEditing] = useState<Driver | 'new' | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Driver | null>(null)
 
-  const driversQuery = useDrivers(includeArchived)
+  const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
+  const setPage = (nextPage: number) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextPage <= 1) next.delete('page')
+    else next.set('page', String(nextPage))
+    setSearchParams(next)
+  }
+
+  const expiringOnOrBefore = useMemo(
+    () =>
+      toIsoDateInTimeZone(
+        addDaysInTimeZone(new Date(nowMs), organization.time_zone, DEFAULT_COMPLIANCE_LEAD_DAYS),
+        organization.time_zone,
+      ),
+    [nowMs, organization.time_zone],
+  )
+
+  const driversQuery = useDrivers(false)
+  const pagedQuery = useDriverPage({
+    includeArchived,
+    search,
+    driverType: typeFilter,
+    status: statusFilter,
+    ...(statusFilter === 'expiring' ? { expiringOnOrBefore } : {}),
+    page,
+  })
   const vehiclesQuery = useVehicleOptions()
   const setArchived = useSetDriverArchived()
   const deleteDriver = useDeleteDriver()
 
-  const drivers = useMemo(() => driversQuery.data ?? [], [driversQuery.data])
+  const allActiveDrivers = useMemo(() => driversQuery.data ?? [], [driversQuery.data])
+  const rows = pagedQuery.data?.rows ?? []
+  const total = pagedQuery.data?.total ?? 0
+  const pageCount = pagedQuery.data?.pageCount ?? 1
+  const pageSize = pagedQuery.data?.pageSize ?? 25
+  const serialStart = (page - 1) * pageSize + 1
+
   const vehicleById = useMemo(
     () => new Map((vehiclesQuery.data ?? []).map((v) => [v.id, v])),
     [vehiclesQuery.data],
   )
 
   const summary = useMemo(() => {
-    const active = drivers.filter((d) => !d.archived_at)
     let available = 0
     let dueSoon = 0
     let expired = 0
-    for (const d of active) {
+    for (const d of allActiveDrivers) {
       if (d.status === 'active') available += 1
       const badge = driverLicenseBadge(d, organization.time_zone)
       if (badge.state === 'due-soon') dueSoon += 1
       if (badge.state === 'expired') expired += 1
     }
-    return { total: active.length, available, dueSoon, expired }
-  }, [drivers, organization.time_zone])
+    return { total: allActiveDrivers.length, available, dueSoon, expired }
+  }, [allActiveDrivers, organization.time_zone])
 
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase()
-    return drivers.filter((driver) => {
-      if (typeFilter && driver.driver_type !== typeFilter) return false
-      const licence = driverLicenseBadge(driver, organization.time_zone)
-      if (statusFilter === 'expiring') {
-        if (licence.state !== 'due-soon' && licence.state !== 'expired') return false
-      } else if (statusFilter && driver.status !== statusFilter) {
-        return false
-      }
-      if (!needle) return true
-      return (
-        driver.full_name.toLowerCase().includes(needle) ||
-        (driver.phone ?? '').toLowerCase().includes(needle) ||
-        (driver.license_number ?? '').toLowerCase().includes(needle)
-      )
-    })
-  }, [drivers, search, typeFilter, statusFilter, organization.time_zone])
+  const activeFilterCount =
+    (typeFilter ? 1 : 0) + (statusFilter ? 1 : 0) + (includeArchived ? 1 : 0)
+  const clearAllFilters = () => {
+    setTypeFilter('')
+    setStatusFilter('')
+    setIncludeArchived(false)
+    if (page !== 1) setPage(1)
+  }
 
   return (
     <div className="space-y-6">
@@ -428,9 +142,9 @@ export function DriversPage() {
         description={`Chauffeurs, freelance, and fleet drivers for ${organization.name} with licence expiry tracking.`}
         actions={
           canCreate ? (
-            <Button variant="primary" leadingIcon={<Plus />} onClick={() => setEditing('new')}>
+            <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.driverNew}>
               Add driver
-            </Button>
+            </ButtonLink>
           ) : undefined
         }
       />
@@ -460,29 +174,29 @@ export function DriversPage() {
         ]}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-64">
-          <Search
-            className="text-ink-subtle pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            aria-label="Search drivers"
-            placeholder="Search name, phone, or licence…"
-            className="ps-8"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <div className="w-44">
+      <ListToolbar
+        search={search}
+        onSearchChange={(value) => {
+          setSearch(value)
+          if (page !== 1) setPage(1)
+        }}
+        searchPlaceholder="Search name, phone, or licence…"
+        searchAriaLabel="Search drivers"
+        activeFilterCount={activeFilterCount}
+        onClearAll={clearAllFilters}
+      >
+        <Field label="Driver type">
           <Select
             aria-label="Filter by driver type"
             value={typeFilter}
             options={[{ value: '', label: 'All driver types' }, ...DRIVER_TYPE_OPTIONS]}
-            onChange={(e) => setTypeFilter(e.target.value as '' | DriverType)}
+            onChange={(e) => {
+              setTypeFilter(e.target.value as '' | DriverType)
+              if (page !== 1) setPage(1)
+            }}
           />
-        </div>
-        <div className="w-44">
+        </Field>
+        <Field label="Status">
           <Select
             aria-label="Filter by status"
             value={statusFilter}
@@ -491,46 +205,60 @@ export function DriversPage() {
               ...DRIVER_STATUS_OPTIONS,
               { value: 'expiring', label: 'Expiring / expired licence' },
             ]}
-            onChange={(e) => setStatusFilter(e.target.value as '' | DriverStatus | 'expiring')}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as '' | DriverStatus | 'expiring')
+              if (page !== 1) setPage(1)
+            }}
           />
-        </div>
-        <Button
-          variant={includeArchived ? 'secondary' : 'ghost'}
-          size="sm"
-          onClick={() => setIncludeArchived((v) => !v)}
-        >
-          {includeArchived ? 'Hiding archived: Off' : 'Show archived'}
-        </Button>
-      </div>
+        </Field>
+        <Field label="Visibility">
+          <Select
+            aria-label="Archived drivers"
+            value={includeArchived ? 'all' : 'active'}
+            options={[
+              { value: 'active', label: 'Active drivers only' },
+              { value: 'all', label: 'Include archived' },
+            ]}
+            onChange={(e) => {
+              setIncludeArchived(e.target.value === 'all')
+              if (page !== 1) setPage(1)
+            }}
+          />
+        </Field>
+      </ListToolbar>
 
-      {driversQuery.isLoading ? (
-        <SkeletonTable rows={5} columns={5} />
-      ) : driversQuery.isError ? (
+      {pagedQuery.isPending ? (
+        <SkeletonTable rows={5} columns={7} />
+      ) : pagedQuery.isError ? (
         <Card>
           <CardBody>
             <ErrorState
-              error={driversQuery.error}
+              error={pagedQuery.error}
               title="Drivers could not be loaded"
-              onRetry={() => void driversQuery.refetch()}
+              onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
         </Card>
-      ) : filtered.length === 0 ? (
+      ) : rows.length === 0 ? (
         <Card>
           <CardBody>
             <EmptyState
               icon={UserCheck}
-              title={drivers.length === 0 ? 'No drivers added yet' : 'No drivers match this filter'}
+              title={
+                allActiveDrivers.length === 0 && !includeArchived
+                  ? 'No drivers added yet'
+                  : 'No drivers match this filter'
+              }
               description={
-                drivers.length === 0
+                allActiveDrivers.length === 0 && !includeArchived
                   ? 'Add company chauffeurs or verified drivers to track licences, expiries, and trip allowances.'
                   : 'Clear the search or status filters to see more drivers.'
               }
               action={
-                drivers.length === 0 && canCreate ? (
-                  <Button variant="primary" size="sm" onClick={() => setEditing('new')}>
+                allActiveDrivers.length === 0 && !includeArchived && canCreate ? (
+                  <ButtonLink variant="primary" size="sm" to={paths.driverNew}>
                     Add your first driver
-                  </Button>
+                  </ButtonLink>
                 ) : undefined
               }
             />
@@ -539,9 +267,12 @@ export function DriversPage() {
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[46rem] text-[0.8125rem]">
+            <table className="w-full min-w-[48rem] text-[0.8125rem]">
               <thead>
                 <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                    #
+                  </th>
                   <th scope="col" className="px-4 py-2.5 text-start font-medium">
                     Driver
                   </th>
@@ -563,7 +294,7 @@ export function DriversPage() {
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
-                {filtered.map((driver) => {
+                {rows.map((driver, index) => {
                   const vehicle = driver.default_vehicle_id
                     ? vehicleById.get(driver.default_vehicle_id)
                     : undefined
@@ -571,6 +302,9 @@ export function DriversPage() {
 
                   return (
                     <tr key={driver.id} className="hover:bg-surface-muted/50">
+                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                        {serialStart + index}
+                      </td>
                       <td className="px-4 py-2.5">
                         <p className="text-ink font-medium">
                           {driver.full_name}
@@ -629,7 +363,7 @@ export function DriversPage() {
                               variant="ghost"
                               size="sm"
                               aria-label={`Edit ${driver.full_name}`}
-                              onClick={() => setEditing(driver)}
+                              onClick={() => void navigate(driverEditPath(driver.id))}
                             >
                               <Pencil className="size-3.5" aria-hidden="true" />
                             </Button>
@@ -681,14 +415,15 @@ export function DriversPage() {
               </tbody>
             </table>
           </div>
+          <ListPagination
+            page={page}
+            pageCount={pageCount}
+            total={total}
+            noun="driver"
+            onPageChange={setPage}
+          />
         </Card>
       )}
-
-      <DriverFormDialog
-        key={editing === null ? 'closed' : editing === 'new' ? 'new' : editing.id}
-        driver={editing}
-        onClose={() => setEditing(null)}
-      />
 
       <ConfirmDialog
         open={deleteTarget !== null}

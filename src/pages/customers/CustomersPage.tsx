@@ -1,10 +1,18 @@
-import { Plus, SearchX, Upload, Users } from 'lucide-react'
+import { CarFront, Plus, SearchX, ShieldAlert, Upload, Users, Wallet } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
-import { Button, ButtonLink, Card, EmptyState, ListPagination, PageHeader } from '@/components/ui'
+import {
+  Button,
+  ButtonLink,
+  Card,
+  EmptyState,
+  ListPagination,
+  PageHeader,
+  SegmentedKpiStrip,
+} from '@/components/ui'
 import {
   CUSTOMER_SORTS,
   type CustomerSort,
@@ -18,7 +26,11 @@ import {
   CustomerToolbar,
   type CustomerFilters,
 } from '@/features/customers/components/CustomerToolbar'
-import { useCustomerCountries, useCustomerList } from '@/features/customers/queries'
+import {
+  useCustomerCountries,
+  useCustomerKpis,
+  useCustomerList,
+} from '@/features/customers/queries'
 import { useComplianceOptions } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 
@@ -114,6 +126,7 @@ export function CustomersPage() {
   }, [setSearchParams])
 
   const countriesQuery = useCustomerCountries()
+  const kpisQuery = useCustomerKpis()
   const listQuery = useCustomerList({
     search: filters.search,
     countries: filters.countries,
@@ -127,6 +140,8 @@ export function CustomersPage() {
   const customers = listQuery.data?.rows ?? []
   const total = listQuery.data?.total ?? 0
   const pageCount = listQuery.data?.pageCount ?? 1
+  const serialStart = (page - 1) * (listQuery.data?.pageSize ?? 25) + 1
+  const kpis = kpisQuery.data
 
   const activeFilterCount =
     (filters.countries.length > 0 ? 1 : 0) +
@@ -135,7 +150,7 @@ export function CustomersPage() {
     (filters.includeArchived ? 1 : 0)
 
   const isFiltered = activeFilterCount > 0 || filters.search.length > 0
-  const hasAnyCustomers = total > 0 || isFiltered
+  const hasAnyCustomers = total > 0 || (kpis?.total ?? 0) > 0 || isFiltered
 
   return (
     <div className="space-y-6">
@@ -163,6 +178,53 @@ export function CustomersPage() {
           ) : null
         }
       />
+
+      {hasAnyCustomers || kpisQuery.isPending ? (
+        <SegmentedKpiStrip
+          isLoading={kpisQuery.isPending}
+          items={[
+            {
+              key: 'total',
+              label: 'Customers',
+              value: kpis?.total ?? total,
+              icon: Users,
+              tone: 'brand',
+            },
+            {
+              key: 'active-rental',
+              label: 'On active rental',
+              value: kpis?.withActiveRental ?? 0,
+              icon: CarFront,
+              tone: 'info',
+              active: filters.rental === 'active',
+              onClick: () =>
+                handleFilterChange({ rental: filters.rental === 'active' ? 'any' : 'active' }),
+            },
+            {
+              key: 'balance-due',
+              label: 'With balance due',
+              value: kpis?.withBalanceDue ?? 0,
+              icon: Wallet,
+              tone: (kpis?.withBalanceDue ?? 0) > 0 ? 'caution' : 'default',
+              active: filters.rental === 'outstanding',
+              onClick: () =>
+                handleFilterChange({
+                  rental: filters.rental === 'outstanding' ? 'any' : 'outstanding',
+                }),
+            },
+            {
+              key: 'expired-licence',
+              label: 'Expired licence',
+              value: kpis?.expiredLicence ?? 0,
+              icon: ShieldAlert,
+              tone: (kpis?.expiredLicence ?? 0) > 0 ? 'critical' : 'default',
+              active: filters.licence === 'expired',
+              onClick: () =>
+                handleFilterChange({ licence: filters.licence === 'expired' ? 'any' : 'expired' }),
+            },
+          ]}
+        />
+      ) : null}
 
       {hasAnyCustomers ? (
         <CustomerToolbar
@@ -234,6 +296,7 @@ export function CustomersPage() {
               customers={customers}
               compliance={compliance}
               locale={organization.locale}
+              serialStart={serialStart}
             />
             <CustomerCardList
               customers={customers}

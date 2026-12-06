@@ -10,6 +10,8 @@ export interface QuoteSummaryProps {
   locale: string
   depositMinor: number
   taxLabel: string | null
+  /** Optional advance paid towards rent at booking time. */
+  advanceMinor?: number
   /** Omitted where the lines are not editable — a signed contract, for one. */
   onRemoveLine?: (index: number) => void
   /** Marks lines the desk cannot remove, such as the hire itself. */
@@ -28,6 +30,7 @@ export function QuoteSummary({
   locale,
   depositMinor,
   taxLabel,
+  advanceMinor = 0,
   onRemoveLine,
   isRemovable,
 }: QuoteSummaryProps) {
@@ -108,6 +111,23 @@ export function QuoteSummary({
             {cash(quote.totalMinor)}
           </dd>
         </div>
+
+        {advanceMinor > 0 ? (
+          <>
+            <div className="flex justify-between gap-3">
+              <dt className="text-positive-700 text-[0.8125rem]">Advance paid</dt>
+              <dd data-numeric="" className="text-positive-700 text-[0.8125rem]">
+                −{cash(advanceMinor)}
+              </dd>
+            </div>
+            <div className="border-line flex justify-between gap-3 border-t pt-2">
+              <dt className="text-ink text-[0.875rem] font-semibold">Balance due</dt>
+              <dd data-numeric="" className="text-ink text-[0.875rem] font-semibold">
+                {cash(Math.max(quote.totalMinor - advanceMinor, 0))}
+              </dd>
+            </div>
+          </>
+        ) : null}
 
         {depositMinor > 0 ? (
           <div className="flex justify-between gap-3 pt-1">

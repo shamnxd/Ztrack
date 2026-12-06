@@ -175,6 +175,7 @@ export function VehiclesPage() {
   const isFiltered = activeFilterCount > 0 || filters.search.length > 0
   const total = listQuery.data?.total ?? 0
   const pageCount = listQuery.data?.pageCount ?? 1
+  const serialStart = (page - 1) * (listQuery.data?.pageSize ?? 25) + 1
 
   const addAction = canCreate ? (
     <div className="flex items-center gap-2">
@@ -289,6 +290,7 @@ export function VehiclesPage() {
               compliance={compliance}
               locale={organization.locale}
               distanceUnit={distanceUnit}
+              serialStart={serialStart}
             />
             <VehicleCardList
               vehicles={vehicles}

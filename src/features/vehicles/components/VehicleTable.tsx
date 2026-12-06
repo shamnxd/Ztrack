@@ -18,6 +18,7 @@ export interface VehicleTableProps {
   compliance: ComplianceOptions
   locale: string
   distanceUnit: 'km' | 'mi'
+  serialStart?: number
   isLoading?: boolean
 }
 
@@ -52,14 +53,18 @@ export function VehicleTable({
   compliance,
   locale,
   distanceUnit,
+  serialStart = 1,
   isLoading = false,
 }: VehicleTableProps) {
   return (
     <div className="hidden overflow-x-auto lg:block">
-      <table className="w-full min-w-[880px] border-collapse text-start">
+      <table className="w-full min-w-[920px] border-collapse text-start">
         <thead>
           <tr className="border-line border-b">
-            <th scope="col" className="eyebrow px-5 py-2.5 text-start font-semibold">
+            <th scope="col" className="eyebrow w-12 py-2.5 ps-5 pe-2 text-start font-semibold">
+              #
+            </th>
+            <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
               Vehicle
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
@@ -87,7 +92,10 @@ export function VehicleTable({
           {isLoading
             ? Array.from({ length: 6 }).map((_, index) => (
                 <tr key={index}>
-                  <td className="px-5 py-3">
+                  <td className="py-3 ps-5 pe-2">
+                    <Skeleton className="h-4 w-5" />
+                  </td>
+                  <td className="px-3 py-3">
                     <div className="flex items-center gap-3">
                       <Skeleton className="h-12 w-[72px]" />
                       <div className="space-y-1.5">
@@ -114,7 +122,7 @@ export function VehicleTable({
                   <td />
                 </tr>
               ))
-            : vehicles.map((vehicle) => {
+            : vehicles.map((vehicle, index) => {
                 const state = evaluateVehicleCompliance(vehicle, compliance)
                 const context = rentalContext(vehicle, compliance, locale)
 
@@ -126,10 +134,16 @@ export function VehicleTable({
                       vehicle.archived_at && 'opacity-60',
                     )}
                   >
+                    <td
+                      data-numeric=""
+                      className="text-ink-subtle py-3 ps-5 pe-2 text-[0.8125rem] tabular-nums"
+                    >
+                      {serialStart + index}
+                    </td>
                     {/* `relative` scopes the stretched link below to this cell,
                         so the vehicle name is clickable across the whole cell
                         without nesting interactive elements. */}
-                    <td className="relative px-5 py-3">
+                    <td className="relative px-3 py-3">
                       <div className="flex items-center gap-3">
                         <VehicleThumbnail
                           url={thumbnails.get(vehicle.vehicle_id)}

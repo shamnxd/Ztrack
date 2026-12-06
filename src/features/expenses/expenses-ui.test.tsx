@@ -80,6 +80,9 @@ function ledgerEntry(overrides: Partial<ExpenseLedgerEntry> = {}): ExpenseLedger
     created_at: '2026-07-14T09:00:00.000Z',
     updated_by: null,
     updated_at: '2026-07-14T09:00:00.000Z',
+    ap_bill_payment_id: null,
+    maintenance_record_id: null,
+    toll_fine_id: null,
     ...overrides,
   }
 }

@@ -58,10 +58,12 @@ function matchesFilter(agency: PlatformAgencyRow, filter: Filter): boolean {
 function AgencyRow({
   agency,
   plans,
+  serialNumber,
   onSaved,
 }: {
   agency: PlatformAgencyRow
   plans: readonly PlatformPlanRow[]
+  serialNumber: number
   onSaved: () => Promise<void>
 }) {
   const [planId, setPlanId] = useState(agency.plan_id ?? '')
@@ -89,6 +91,9 @@ function AgencyRow({
 
   return (
     <tr className="border-line border-t align-top">
+      <td className="text-ink-subtle py-3 ps-5 pe-2 tabular-nums" data-numeric="">
+        {serialNumber}
+      </td>
       <td className="px-5 py-3">
         <Link
           to={adminAgencyDetailPath(agency.organization_id)}
@@ -226,6 +231,7 @@ export function AdminAgenciesPage() {
             <table className="w-full min-w-[60rem] text-left text-[0.8125rem]">
               <thead className="text-ink-subtle text-[0.75rem]">
                 <tr>
+                  <th className="w-10 py-3 ps-5 pe-2 font-medium">#</th>
                   <th className="px-5 py-3 font-medium">Agency</th>
                   <th className="px-5 py-3 font-medium">Signed up</th>
                   <th className="px-5 py-3 font-medium">Status</th>
@@ -237,11 +243,12 @@ export function AdminAgenciesPage() {
                 </tr>
               </thead>
               <tbody>
-                {agencies.map((agency) => (
+                {agencies.map((agency, index) => (
                   <AgencyRow
                     key={`${agency.organization_id}:${agency.plan_id ?? ''}:${agency.status ?? ''}`}
                     agency={agency}
                     plans={plans.data ?? []}
+                    serialNumber={index + 1}
                     onSaved={refresh}
                   />
                 ))}

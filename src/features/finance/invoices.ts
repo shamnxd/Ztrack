@@ -1,6 +1,12 @@
 import type { BadgeTone } from '@/components/ui'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
+import {
+  type PagedResult,
+  buildPagedResult,
+  escapeForOrFilter,
+  resolvePaginationRange,
+} from '@/lib/supabase/pagination'
 import type {
   InvoiceDocumentType,
   InvoiceRecord,
@@ -67,6 +73,7 @@ export interface SaveInvoiceInput {
   readonly taxLabel: string | null
   readonly lineSummary: string
   readonly notes: string | null
+  readonly rentalLineItemId?: string | null
 }
 
 export async function fetchInvoices(organizationId: string): Promise<InvoiceRecord[]> {
@@ -79,6 +86,86 @@ export async function fetchInvoices(organizationId: string): Promise<InvoiceReco
 
   if (error) throw toAppError(error)
   return data ?? []
+}
+
+export interface InvoicesPageQuery {
+  readonly organizationId: string
+  readonly search?: string
+  readonly documentType?: '' | InvoiceDocumentType
+  readonly status?: '' | InvoiceStatus
+  readonly page?: number
+  readonly pageSize?: number
+}
+
+export async function fetchInvoicesPage(
+  query: InvoicesPageQuery,
+): Promise<PagedResult<InvoiceRecord>> {
+  const { page, pageSize, from, to } = resolvePaginationRange(query.page, query.pageSize)
+  const supabase = getSupabaseClient()
+  let request = supabase
+    .from('invoices')
+    .select('*', { count: 'exact' })
+    .eq('organization_id', query.organizationId)
+
+  if (query.documentType) {
+    request = request.eq('document_type', query.documentType)
+  }
+  if (query.status) {
+    request = request.eq('status', query.status)
+  }
+
+  const search = escapeForOrFilter(query.search ?? '')
+  if (search.length > 0) {
+    const pattern = `%${search}%`
+    const [customersRes, rentalsRes] = await Promise.all([
+      supabase
+        .from('customers')
+        .select('id')
+        .eq('organization_id', query.organizationId)
+        .ilike('display_name', pattern)
+        .limit(200),
+      supabase
+        .from('rentals')
+        .select('id')
+        .eq('organization_id', query.organizationId)
+        .ilike('reference', pattern)
+        .limit(200),
+    ])
+
+    if (customersRes.error) throw toAppError(customersRes.error)
+    if (rentalsRes.error) throw toAppError(rentalsRes.error)
+
+    const clauses = [`invoice_number.ilike.${pattern}`, `line_summary.ilike.${pattern}`]
+    const customerIds = (customersRes.data ?? []).map((c) => c.id)
+    if (customerIds.length > 0) {
+      clauses.push(`customer_id.in.(${customerIds.join(',')})`)
+    }
+    const rentalIds = (rentalsRes.data ?? []).map((r) => r.id)
+    if (rentalIds.length > 0) {
+      clauses.push(`rental_id.in.(${rentalIds.join(',')})`)
+    }
+    request = request.or(clauses.join(','))
+  }
+
+  const { data, error, count } = await request
+    .order('issued_on', { ascending: false })
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: true })
+    .range(from, to)
+
+  if (error) throw toAppError(error)
+  return buildPagedResult(data ?? [], count, page, pageSize)
+}
+
+export async function fetchInvoice(invoiceId: string): Promise<InvoiceRecord> {
+  const { data, error } = await getSupabaseClient()
+    .from('invoices')
+    .select('*')
+    .eq('id', invoiceId)
+    .single()
+
+  if (error) throw toAppError(error)
+  return data
 }
 
 export async function createInvoice(
@@ -102,6 +189,12 @@ export async function createInvoice(
     tax_label: input.taxLabel,
     line_summary: input.lineSummary,
     notes: input.notes,
+    ...(input.rentalLineItemId !== undefined
+      ? { rental_line_item_id: input.rentalLineItemId }
+      : {}),
+    ...(input.rentalLineItemId !== undefined
+      ? { rental_line_item_id: input.rentalLineItemId }
+      : {}),
   }
 
   const { data, error } = await getSupabaseClient()
@@ -135,6 +228,12 @@ export async function updateInvoice(
     ...(input.lineSummary !== undefined ? { line_summary: input.lineSummary } : {}),
     ...(input.notes !== undefined ? { notes: input.notes } : {}),
     ...(input.voidedAt !== undefined ? { voided_at: input.voidedAt } : {}),
+    ...(input.rentalLineItemId !== undefined
+      ? { rental_line_item_id: input.rentalLineItemId }
+      : {}),
+    ...(input.rentalLineItemId !== undefined
+      ? { rental_line_item_id: input.rentalLineItemId }
+      : {}),
   }
 
   const { data, error } = await getSupabaseClient()

@@ -1,5 +1,13 @@
-import { Check, ChevronDown, ChevronsUpDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { useState } from 'react'
+import {
+  Check,
+  ChevronDown,
+  ChevronsUpDown,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
+  X,
+} from 'lucide-react'
+import { useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
@@ -8,6 +16,7 @@ import { isPlanFeatureEnabled } from '@/features/subscription/features'
 import { useAgencySupportAlert } from '@/features/support/useSupportAlertWatcher'
 import { useWorkspace } from '@/features/workspace/workspace-context'
 import { ROLE_LABELS, can } from '@/lib/authz/permissions'
+import { type ThemeStyle, useThemeStyle } from '@/lib/theme/theme'
 import { cn } from '@/lib/utils/cn'
 
 import {
@@ -37,7 +46,10 @@ function isRouteActive(pathname: string, to: string): boolean {
 
 export function Sidebar({ isCollapsed, onToggleCollapsed, onNavigate, className }: SidebarProps) {
   const { pathname } = useLocation()
+  const themeStyle = useThemeStyle()
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
+  const [searchQuery, setSearchQuery] = useState('')
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const { organization, memberships, membership, role, planLimits, switchOrganization } =
     useWorkspace()
   const supportUnreadCount = useAgencySupportAlert(
@@ -49,10 +61,40 @@ export function Sidebar({ isCollapsed, onToggleCollapsed, onNavigate, className 
     setCollapsedGroups((prev) => ({ ...prev, [label]: !prev[label] }))
   }
 
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+  const isSearching = normalizedQuery.length > 0
+
+  const filteredGroups = navigationGroups
+    .map((group) => {
+      const permittedItems = group.items.filter(
+        (item) =>
+          can(role, item.permission, membership?.permission_overrides) &&
+          isPlanFeatureEnabled(planLimits, item.planFeature),
+      )
+
+      const matchedItems = isSearching
+        ? permittedItems.filter((item) => {
+            if (item.label.toLowerCase().includes(normalizedQuery)) return true
+            if (group.label?.toLowerCase().includes(normalizedQuery)) return true
+            return item.keywords?.some((kw) => kw.toLowerCase().includes(normalizedQuery)) ?? false
+          })
+        : permittedItems
+
+      return { group, visibleItems: matchedItems }
+    })
+    .filter(({ visibleItems }) => visibleItems.length > 0)
+
+  const handleCollapsedSearch = () => {
+    onToggleCollapsed?.()
+    window.requestAnimationFrame(() => {
+      searchInputRef.current?.focus()
+    })
+  }
+
   return (
     <div
       className={cn(
-        'bg-surface-muted/80 border-line flex h-full flex-col border-e backdrop-blur-xl backdrop-saturate-150',
+        'bg-sidebar border-line flex h-full flex-col border-e',
         isCollapsed ? 'w-[68px]' : 'w-[264px]',
         className,
       )}
@@ -152,131 +194,208 @@ export function Sidebar({ isCollapsed, onToggleCollapsed, onNavigate, className 
         ) : null}
       </div>
 
+      {/* Search bar */}
+      {!isCollapsed ? (
+        <div className="mt-1 mb-3 px-3">
+          <div
+            className={cn(
+              'border-line bg-surface-inset/75 focus-within:border-brand-500 focus-within:bg-surface flex h-8 items-center gap-2 border px-2.5 transition-colors',
+              themeStyle === 'volt'
+                ? 'rounded-xl'
+                : themeStyle === 'vivid'
+                  ? 'rounded-lg'
+                  : 'rounded-md',
+            )}
+          >
+            <Search className="text-ink-subtle size-3.5 shrink-0" aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && searchQuery) {
+                  event.preventDefault()
+                  setSearchQuery('')
+                }
+              }}
+              placeholder="Search"
+              aria-label="Search sidebar"
+              className="text-ink placeholder:text-ink-subtle min-w-0 flex-1 bg-transparent text-[0.75rem] outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+            {searchQuery ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('')
+                  searchInputRef.current?.focus()
+                }}
+                aria-label="Clear sidebar search"
+                className="text-ink-subtle hover:text-ink rounded p-0.5 transition-colors"
+              >
+                <X className="size-3" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : onToggleCollapsed ? (
+        <div className="mt-1 mb-3 px-3">
+          <button
+            type="button"
+            onClick={handleCollapsedSearch}
+            className={cn(
+              'border-line bg-surface-inset/75 text-ink-subtle hover:bg-surface-inset hover:text-ink mx-auto flex size-9 items-center justify-center border transition-colors',
+              themeStyle === 'volt'
+                ? 'rounded-xl'
+                : themeStyle === 'vivid'
+                  ? 'rounded-lg'
+                  : 'rounded-md',
+            )}
+            aria-label="Search sidebar"
+            title="Search sidebar"
+          >
+            <Search className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto px-3 pb-3" aria-label="Main">
-        {navigationGroups.map((group, groupIndex) => {
-          const visibleItems = group.items.filter(
-            (item) =>
-              can(role, item.permission, membership?.permission_overrides) &&
-              isPlanFeatureEnabled(planLimits, item.planFeature),
-          )
-          if (visibleItems.length === 0) return null
-
-          const groupLabel = group.label
-          const hasActiveItem = Boolean(
-            groupLabel && visibleItems.some((item) => isRouteActive(pathname, item.to)),
-          )
-          const isGroupCollapsed =
-            !isCollapsed &&
-            Boolean(groupLabel) &&
-            !hasActiveItem &&
-            Boolean(collapsedGroups[groupLabel!])
-
-          return (
-            <div
-              key={groupLabel ?? `group-${groupIndex}`}
-              className={groupIndex === 0 ? '' : 'mt-3'}
+        {filteredGroups.length === 0 ? (
+          <div className="px-2.5 py-6 text-center">
+            <p className="text-ink-muted text-[0.75rem]">
+              No pages match &ldquo;{searchQuery.trim()}&rdquo;.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('')
+                searchInputRef.current?.focus()
+              }}
+              className="text-brand-700 mt-1.5 text-[0.75rem] font-medium hover:underline"
             >
-              {groupLabel && !isCollapsed ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!hasActiveItem) toggleGroup(groupLabel)
-                  }}
-                  aria-expanded={!isGroupCollapsed}
-                  title={hasActiveItem ? 'Active section stays open' : undefined}
-                  className={cn(
-                    'eyebrow flex w-full items-center justify-between rounded-md px-2.5 py-1 transition-colors',
-                    hasActiveItem ? 'cursor-default' : 'hover:text-ink',
-                  )}
-                >
-                  <span>{groupLabel}</span>
-                  <ChevronDown
-                    className={cn(
-                      'size-3 shrink-0 transition-transform duration-150',
-                      isGroupCollapsed && '-rotate-90',
-                    )}
-                    aria-hidden="true"
-                  />
-                </button>
-              ) : null}
-              {groupLabel && isCollapsed ? (
-                <div className="bg-line mx-2 my-2 h-px" aria-hidden="true" />
-              ) : null}
+              Clear search
+            </button>
+          </div>
+        ) : (
+          filteredGroups.map(({ group, visibleItems }, groupIndex) => {
+            const groupLabel = group.label
+            const hasActiveItem = Boolean(
+              groupLabel && visibleItems.some((item) => isRouteActive(pathname, item.to)),
+            )
+            const isGroupCollapsed =
+              !isCollapsed &&
+              !isSearching &&
+              Boolean(groupLabel) &&
+              !hasActiveItem &&
+              Boolean(collapsedGroups[groupLabel!])
 
-              {!isGroupCollapsed ? (
-                <ul className="space-y-0.5">
-                  {visibleItems.map((item) => {
-                    const unreadCount = item.to === paths.support ? supportUnreadCount : 0
-                    return (
-                      <li key={item.to}>
-                        <NavLink
-                          to={item.to}
-                          end={item.to === '/'}
-                          onClick={onNavigate}
-                          title={isCollapsed ? item.label : undefined}
-                          className={({ isActive }) =>
-                            cn(
-                              'group relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[0.8125rem] transition-colors duration-150',
-                              isCollapsed && 'justify-center px-0',
-                              isActive
-                                ? 'bg-brand-700 text-ink-inverse border border-transparent font-medium shadow-raised'
-                                : 'text-ink-muted hover:bg-surface-inset hover:text-ink border border-transparent',
-                            )
-                          }
-                        >
-                          {({ isActive }) => (
-                            <>
-                              <item.icon className="size-4 shrink-0" aria-hidden="true" />
-                              {!isCollapsed && (
-                                <span className="flex-1 truncate">{item.label}</span>
-                              )}
-                              {!isCollapsed && unreadCount > 0 ? (
-                                <span
-                                  aria-label={`${unreadCount} unread support message${unreadCount === 1 ? '' : 's'}`}
-                                  className="inline-flex items-center gap-1.5"
-                                >
+            return (
+              <div
+                key={groupLabel ?? `group-${groupIndex}`}
+                className={groupIndex === 0 ? '' : 'mt-3'}
+              >
+                {groupLabel && !isCollapsed ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!hasActiveItem && !isSearching) toggleGroup(groupLabel)
+                    }}
+                    aria-expanded={!isGroupCollapsed}
+                    title={hasActiveItem ? 'Active section stays open' : undefined}
+                    className={cn(
+                      'eyebrow flex w-full items-center justify-between rounded-md px-2.5 py-1 transition-colors',
+                      hasActiveItem || isSearching ? 'cursor-default' : 'hover:text-ink',
+                    )}
+                  >
+                    <span>{groupLabel}</span>
+                    <ChevronDown
+                      className={cn(
+                        'size-3 shrink-0 transition-transform duration-150',
+                        isGroupCollapsed && '-rotate-90',
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : null}
+                {groupLabel && isCollapsed ? (
+                  <div className="bg-line mx-2 my-2 h-px" aria-hidden="true" />
+                ) : null}
+
+                {!isGroupCollapsed ? (
+                  <ul className="space-y-0.5">
+                    {visibleItems.map((item) => {
+                      const unreadCount = item.to === paths.support ? supportUnreadCount : 0
+                      return (
+                        <li key={item.to}>
+                          <NavLink
+                            to={item.to}
+                            end={item.to === '/'}
+                            onClick={onNavigate}
+                            title={isCollapsed ? item.label : undefined}
+                            className={({ isActive }) =>
+                              navItemClassName(themeStyle, isActive, isCollapsed)
+                            }
+                          >
+                            {({ isActive }) => (
+                              <>
+                                <NavIcon
+                                  icon={item.icon}
+                                  iconColor={item.iconColor}
+                                  themeStyle={themeStyle}
+                                  isActive={isActive}
+                                />
+                                {!isCollapsed && (
+                                  <span className="flex-1 truncate">{item.label}</span>
+                                )}
+                                {!isCollapsed && unreadCount > 0 ? (
+                                  <span
+                                    aria-label={`${unreadCount} unread support message${unreadCount === 1 ? '' : 's'}`}
+                                    className="inline-flex items-center gap-1.5"
+                                  >
+                                    <span
+                                      aria-hidden="true"
+                                      className="bg-critical-600 size-2 rounded-full"
+                                    />
+                                    <span
+                                      className={cn(
+                                        'inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold tabular-nums',
+                                        isActive &&
+                                          (themeStyle === 'default' || themeStyle === 'vivid')
+                                          ? 'bg-white/20 text-white'
+                                          : 'bg-critical-600 text-white',
+                                      )}
+                                    >
+                                      {unreadCount > 99 ? '99+' : unreadCount}
+                                    </span>
+                                  </span>
+                                ) : null}
+                                {isCollapsed && unreadCount > 0 ? (
                                   <span
                                     aria-hidden="true"
-                                    className="bg-critical-600 size-2 rounded-full"
+                                    className="bg-critical-600 border-sidebar absolute end-2 top-2 size-2 rounded-full border"
                                   />
+                                ) : null}
+                                {!isCollapsed && !item.isAvailable ? (
+                                  // A quiet marker, not a badge: the section is reachable
+                                  // and explains itself on arrival.
                                   <span
-                                    className={cn(
-                                      'inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold tabular-nums',
-                                      isActive
-                                        ? 'bg-white/20 text-white'
-                                        : 'bg-critical-600 text-white',
-                                    )}
-                                  >
-                                    {unreadCount > 99 ? '99+' : unreadCount}
-                                  </span>
-                                </span>
-                              ) : null}
-                              {isCollapsed && unreadCount > 0 ? (
-                                <span
-                                  aria-hidden="true"
-                                  className="bg-critical-600 border-surface-muted absolute end-2 top-2 size-2 rounded-full border"
-                                />
-                              ) : null}
-                              {!isCollapsed && !item.isAvailable ? (
-                                // A quiet marker, not a badge: the section is reachable
-                                // and explains itself on arrival.
-                                <span
-                                  className="bg-ink-subtle/40 size-1.5 shrink-0 rounded-full"
-                                  aria-hidden="true"
-                                />
-                              ) : null}
-                            </>
-                          )}
-                        </NavLink>
-                      </li>
-                    )
-                  })}
-                </ul>
-              ) : null}
-            </div>
-          )
-        })}
+                                    className="bg-ink-subtle/40 size-1.5 shrink-0 rounded-full"
+                                    aria-hidden="true"
+                                  />
+                                ) : null}
+                              </>
+                            )}
+                          </NavLink>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : null}
+              </div>
+            )
+          })
+        )}
       </nav>
 
       {/* Collapse control when collapsed, then the account menu */}
@@ -301,4 +420,86 @@ export function Sidebar({ isCollapsed, onToggleCollapsed, onNavigate, className 
       </div>
     </div>
   )
+}
+
+function navItemClassName(themeStyle: ThemeStyle, isActive: boolean, isCollapsed: boolean) {
+  const base = cn(
+    'group relative flex items-center text-[0.8125rem] border transition-colors duration-150',
+    themeStyle === 'volt' ? 'rounded-xl' : themeStyle === 'vivid' ? 'rounded-lg' : 'rounded-md',
+    isCollapsed ? 'mx-auto size-9 justify-center p-0' : 'gap-2.5 px-2.5 py-1.5',
+  )
+
+  if (!isActive) {
+    return cn(base, 'text-ink-muted hover:bg-surface-inset hover:text-ink border-transparent')
+  }
+
+  switch (themeStyle) {
+    case 'vivid':
+      return cn(base, 'bg-brand-600 text-ink-on-brand border-transparent font-medium shadow-raised')
+    case 'volt':
+      return cn(base, 'bg-surface-inset border-brand-500/45 text-ink font-semibold shadow-raised')
+    case 'mono':
+      return cn(base, 'bg-surface-inset border-line text-ink font-medium')
+    case 'default':
+    default:
+      return cn(base, 'bg-brand-700 text-ink-on-brand border-transparent font-medium shadow-raised')
+  }
+}
+
+function NavIcon({
+  icon: Icon,
+  iconColor,
+  themeStyle,
+  isActive,
+}: {
+  icon: (typeof navigationGroups)[number]['items'][number]['icon']
+  iconColor: string
+  themeStyle: ThemeStyle
+  isActive: boolean
+}) {
+  if (themeStyle === 'vivid') {
+    return (
+      <span
+        aria-hidden="true"
+        className={cn(
+          'flex size-6 shrink-0 items-center justify-center rounded-[7px] transition-colors',
+          isActive ? 'bg-white/20 text-white' : 'text-white shadow-xs',
+        )}
+        style={isActive ? undefined : { backgroundColor: iconColor }}
+      >
+        <Icon className="size-3.5" aria-hidden="true" />
+      </span>
+    )
+  }
+
+  if (themeStyle === 'volt') {
+    return (
+      <span
+        aria-hidden="true"
+        className={cn(
+          'flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors',
+          isActive
+            ? 'bg-brand-600 text-ink-on-brand border-transparent'
+            : 'border-line bg-surface-inset text-ink-muted group-hover:text-ink',
+        )}
+      >
+        <Icon className="size-3.5" aria-hidden="true" />
+      </span>
+    )
+  }
+
+  if (themeStyle === 'mono') {
+    return (
+      <Icon
+        className={cn(
+          'size-4 shrink-0 transition-colors',
+          isActive ? 'text-ink' : 'text-ink-muted group-hover:text-ink',
+        )}
+        strokeWidth={1.6}
+        aria-hidden="true"
+      />
+    )
+  }
+
+  return <Icon className="size-4 shrink-0" aria-hidden="true" />
 }

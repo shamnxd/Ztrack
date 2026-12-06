@@ -237,3 +237,25 @@ export function matchesSearch(rental: RentalScheduleEntry, term: string): boolea
     rental.vehicle_model,
   ].some((value) => value !== null && value.toLowerCase().includes(needle))
 }
+
+/**
+ * Non-cancelled bookings in `rentals` that overlap the half-open interval
+ * `[startsAt, endsAt)`. Back-to-back handovers (`r.ends_at === startsAt`) do
+ * not overlap.
+ */
+export function findOverlappingRentals(
+  rentals: readonly RentalScheduleEntry[],
+  startsAt: Date,
+  endsAt: Date,
+): RentalScheduleEntry[] {
+  const from = startsAt.getTime()
+  const to = endsAt.getTime()
+  if (to <= from) return []
+
+  return rentals.filter((rental) => {
+    if (rental.status === 'cancelled') return false
+    const rStart = Date.parse(rental.starts_at)
+    const rEnd = Date.parse(rental.ends_at)
+    return rStart < to && rEnd > from
+  })
+}

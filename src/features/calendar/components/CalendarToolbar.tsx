@@ -119,17 +119,17 @@ export function CalendarToolbar({
 
         <p className="text-ink min-w-0 text-[0.9375rem] font-semibold">{rangeLabel}</p>
 
-        <label className="relative">
+        <label className="relative inline-flex items-center">
           <span className="sr-only">Jump to date</span>
-          <CalendarDays
-            className="text-ink-subtle pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2"
-            aria-hidden="true"
-          />
           <Input
             type="date"
             value={anchorIso}
             onChange={(event) => onAnchorChange(event.target.value)}
-            className="h-9 w-[10.5rem] ps-8"
+            className="shadow-raised relative h-8 w-[9.25rem] ps-3 pe-8 text-[0.8125rem] tabular-nums [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:end-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-8 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0"
+          />
+          <CalendarDays
+            className="text-ink-subtle pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2"
+            aria-hidden="true"
           />
         </label>
 
@@ -169,7 +169,7 @@ export function CalendarToolbar({
                   'rounded px-2.5 py-1 text-[0.75rem] font-medium transition-colors',
                   'focus-visible:outline-brand-500 focus-visible:outline-2 focus-visible:outline-offset-1',
                   view === entry
-                    ? 'bg-brand-700 text-ink-inverse'
+                    ? 'bg-brand-700 text-ink-on-brand'
                     : 'text-ink-muted hover:bg-surface-inset hover:text-ink',
                 )}
               >

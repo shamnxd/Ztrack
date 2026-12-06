@@ -56,6 +56,7 @@ function initialFeatureFlags(limits?: PlanLimits): FeatureFlagsState {
 function buildLimits(
   maxVehicles: string,
   maxTeamMembers: string,
+  maxDrivers: string,
   featureFlags: FeatureFlagsState,
 ): PlanLimits {
   const limits: PlanLimits = {}
@@ -68,6 +69,11 @@ function buildLimits(
   if (members !== '') {
     const num = Number(members)
     if (Number.isInteger(num) && num >= 1) limits.max_team_members = num
+  }
+  const drivers = maxDrivers.trim()
+  if (drivers !== '') {
+    const num = Number(drivers)
+    if (Number.isInteger(num) && num >= 1) limits.max_drivers = num
   }
   for (const feature of PLAN_FEATURES) {
     limits[feature.key] = featureFlags[feature.key]
@@ -85,10 +91,12 @@ function PlanFeatureToggles({
   onToggleAll: (enabled: boolean) => void
 }) {
   const enabledCount = PLAN_FEATURES.filter((feature) => flags[feature.key]).length
+  const modules = PLAN_FEATURES.filter((f) => f.category === 'module')
+  const capabilities = PLAN_FEATURES.filter((f) => f.category === 'capability')
 
   return (
-    <div className="border-line bg-surface rounded-md border p-3.5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="border-line bg-surface space-y-4 rounded-md border p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-ink text-[0.8125rem] font-medium">
             Modules &amp; capabilities ({enabledCount}/{PLAN_FEATURES.length} enabled)
@@ -107,25 +115,37 @@ function PlanFeatureToggles({
         </div>
       </div>
 
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        {PLAN_FEATURES.map((feature) => (
-          <label
-            key={feature.key}
-            className="border-line hover:border-line-strong flex cursor-pointer items-start justify-between gap-3 rounded-md border px-3 py-2.5 transition-colors"
-          >
-            <span className="min-w-0 space-y-0.5">
-              <span className="text-ink block text-[0.8125rem] font-medium">{feature.label}</span>
-              <span className="text-ink-subtle block text-[0.75rem] leading-4">
-                {feature.description}
-              </span>
-            </span>
-            <Switch
-              checked={flags[feature.key]}
-              onChange={(event) => onChange(feature.key, event.target.checked)}
-            />
-          </label>
-        ))}
-      </div>
+      {[
+        { title: 'Sidebar & Core Modules', items: modules },
+        { title: 'Workspace Capabilities', items: capabilities },
+      ].map((group) => (
+        <div key={group.title} className="space-y-2">
+          <p className="text-ink-subtle text-[0.6875rem] font-semibold tracking-wide uppercase">
+            {group.title}
+          </p>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {group.items.map((feature) => (
+              <label
+                key={feature.key}
+                className="border-line hover:border-line-strong flex cursor-pointer items-start justify-between gap-3 rounded-md border px-3 py-2.5 transition-colors"
+              >
+                <span className="min-w-0 space-y-0.5">
+                  <span className="text-ink block text-[0.8125rem] font-medium">
+                    {feature.label}
+                  </span>
+                  <span className="text-ink-subtle block text-[0.75rem] leading-4">
+                    {feature.description}
+                  </span>
+                </span>
+                <Switch
+                  checked={flags[feature.key]}
+                  onChange={(event) => onChange(feature.key, event.target.checked)}
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
@@ -142,6 +162,9 @@ function limitsSummary(limits: PlanLimits): string {
       ? `Up to ${limits.max_team_members} team seats`
       : 'Unlimited team seats',
   )
+  if (typeof limits.max_drivers === 'number') {
+    parts.push(`Up to ${limits.max_drivers} drivers`)
+  }
   const disabled = disabledPlanFeatures(limits)
   parts.push(
     disabled.length === 0
@@ -165,6 +188,9 @@ function PlanRow({ plan, onChanged }: { plan: PlatformPlanRow; onChanged: () => 
   )
   const [maxTeamMembers, setMaxTeamMembers] = useState(
     plan.limits.max_team_members != null ? String(plan.limits.max_team_members) : '',
+  )
+  const [maxDrivers, setMaxDrivers] = useState(
+    plan.limits.max_drivers != null ? String(plan.limits.max_drivers) : '',
   )
   const [featureFlags, setFeatureFlags] = useState<FeatureFlagsState>(() =>
     initialFeatureFlags(plan.limits),
@@ -336,6 +362,14 @@ function PlanRow({ plan, onChanged }: { plan: PlatformPlanRow; onChanged: () => 
                 onChange={(event) => setMaxTeamMembers(event.target.value.replace(/[^0-9]/g, ''))}
               />
             </Field>
+            <Field label="Driver limit" hint="Blank = unlimited">
+              <Input
+                inputMode="numeric"
+                placeholder="Unlimited"
+                value={maxDrivers}
+                onChange={(event) => setMaxDrivers(event.target.value.replace(/[^0-9]/g, ''))}
+              />
+            </Field>
             <Field
               label="Feature bullets"
               hint="One line per feature shown on the Pricing & Billing cards."
@@ -382,7 +416,7 @@ function PlanRow({ plan, onChanged }: { plan: PlatformPlanRow; onChanged: () => 
                       badgeText: badgeText.trim(),
                       isHighlighted,
                       features: parseFeaturesText(featuresText),
-                      limits: buildLimits(maxVehicles, maxTeamMembers, featureFlags),
+                      limits: buildLimits(maxVehicles, maxTeamMembers, maxDrivers, featureFlags),
                     }),
                   'Plan saved',
                 )
@@ -418,6 +452,7 @@ function CreatePlan({
   const [isHighlighted, setIsHighlighted] = useState(false)
   const [maxVehicles, setMaxVehicles] = useState('')
   const [maxTeamMembers, setMaxTeamMembers] = useState('')
+  const [maxDrivers, setMaxDrivers] = useState('')
   const [featureFlags, setFeatureFlags] = useState<FeatureFlagsState>(() => initialFeatureFlags())
   const [featuresText, setFeaturesText] = useState(
     'Up to 30 vehicles and 10 team members\nAvailability calendar & conflict lock\nVehicle financing & expiry alerts',
@@ -458,7 +493,7 @@ function CreatePlan({
         badgeText: badgeText.trim() === '' ? null : badgeText.trim(),
         isHighlighted,
         features: parseFeaturesText(featuresText),
-        limits: buildLimits(maxVehicles, maxTeamMembers, featureFlags),
+        limits: buildLimits(maxVehicles, maxTeamMembers, maxDrivers, featureFlags),
       }
 
       if (createPair && major > 0) {
@@ -493,6 +528,7 @@ function CreatePlan({
       setIsHighlighted(false)
       setMaxVehicles('')
       setMaxTeamMembers('')
+      setMaxDrivers('')
       setFeatureFlags(initialFeatureFlags())
       await onCreated()
     } catch (createError) {
@@ -600,6 +636,14 @@ function CreatePlan({
               placeholder="Unlimited"
               value={maxTeamMembers}
               onChange={(event) => setMaxTeamMembers(event.target.value.replace(/[^0-9]/g, ''))}
+            />
+          </Field>
+          <Field label="Max active drivers" hint="Leave blank for unlimited">
+            <Input
+              inputMode="numeric"
+              placeholder="Unlimited"
+              value={maxDrivers}
+              onChange={(event) => setMaxDrivers(event.target.value.replace(/[^0-9]/g, ''))}
             />
           </Field>
 

@@ -4,11 +4,10 @@ import {
   Clock,
   FileWarning,
   RefreshCw,
-  Search,
   ShieldAlert,
 } from 'lucide-react'
 import { type FormEvent, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { paths, vehicleDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
@@ -23,6 +22,8 @@ import {
   EmptyState,
   Field,
   Input,
+  ListPagination,
+  ListToolbar,
   PageHeader,
   Select,
   SkeletonTable,
@@ -138,16 +139,27 @@ function RenewVehicleDocumentDialog({
   )
 }
 
+const COMPLIANCE_PAGE_SIZE = 25
+
 export function CompliancePage() {
   const organization = useOrganization()
   const nowMs = useNow()
   const now = useMemo(() => new Date(nowMs), [nowMs])
+  const [searchParams, setSearchParams] = useSearchParams()
   const canUpdateVehicleDocs = usePermission('vehicles.update')
 
   const [search, setSearch] = useState('')
   const [scopeFilter, setScopeFilter] = useState<'all' | 'vehicle' | 'driver'>('all')
   const [stateFilter, setStateFilter] = useState<'all' | ComplianceState>('all')
   const [renewTarget, setRenewTarget] = useState<ComplianceItem | null>(null)
+
+  const requestedPage = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
+  const setPage = (nextPage: number) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextPage <= 1) next.delete('page')
+    else next.set('page', String(nextPage))
+    setSearchParams(next)
+  }
 
   const docsQuery = useAllVehicleDocuments()
   const vehiclesQuery = useVehicleOptions()
@@ -190,6 +202,21 @@ export function CompliancePage() {
     })
   }, [items, search, scopeFilter, stateFilter])
 
+  const pageCount = Math.max(1, Math.ceil(filtered.length / COMPLIANCE_PAGE_SIZE))
+  const page = Math.min(requestedPage, pageCount)
+  const serialStart = (page - 1) * COMPLIANCE_PAGE_SIZE + 1
+  const pagedRows = useMemo(
+    () => filtered.slice((page - 1) * COMPLIANCE_PAGE_SIZE, page * COMPLIANCE_PAGE_SIZE),
+    [filtered, page],
+  )
+
+  const activeFilterCount = (scopeFilter !== 'all' ? 1 : 0) + (stateFilter !== 'all' ? 1 : 0)
+  const clearAllFilters = () => {
+    setScopeFilter('all')
+    setStateFilter('all')
+    if (requestedPage !== 1) setPage(1)
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -230,32 +257,36 @@ export function CompliancePage() {
         ]}
       />
 
-      <Card>
-        <CardBody className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[14rem] flex-1">
-            <Search
-              className="text-ink-subtle pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <Input
-              className="ps-9"
-              placeholder="Search vehicle, plate, driver, policy or licence #..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+      <ListToolbar
+        search={search}
+        onSearchChange={(value) => {
+          setSearch(value)
+          if (requestedPage !== 1) setPage(1)
+        }}
+        searchPlaceholder="Search vehicle, plate, driver, policy or licence #..."
+        searchAriaLabel="Search compliance records"
+        activeFilterCount={activeFilterCount}
+        onClearAll={clearAllFilters}
+        filterGridClassName="lg:grid-cols-2"
+      >
+        <Field label="Scope">
           <Select
-            className="w-40"
+            aria-label="Filter by compliance scope"
             value={scopeFilter}
             options={[
               { value: 'all', label: 'All scopes' },
               { value: 'vehicle', label: 'Vehicles only' },
               { value: 'driver', label: 'Drivers only' },
             ]}
-            onChange={(e) => setScopeFilter(e.target.value as 'all' | 'vehicle' | 'driver')}
+            onChange={(e) => {
+              setScopeFilter(e.target.value as 'all' | 'vehicle' | 'driver')
+              if (requestedPage !== 1) setPage(1)
+            }}
           />
+        </Field>
+        <Field label="Status">
           <Select
-            className="w-44"
+            aria-label="Filter by compliance status"
             value={stateFilter}
             options={[
               { value: 'all', label: 'All statuses' },
@@ -264,13 +295,16 @@ export function CompliancePage() {
               { value: 'unrecorded', label: 'Missing expiry' },
               { value: 'valid', label: 'Valid' },
             ]}
-            onChange={(e) => setStateFilter(e.target.value as 'all' | ComplianceState)}
+            onChange={(e) => {
+              setStateFilter(e.target.value as 'all' | ComplianceState)
+              if (requestedPage !== 1) setPage(1)
+            }}
           />
-        </CardBody>
-      </Card>
+        </Field>
+      </ListToolbar>
 
       {isLoading ? (
-        <SkeletonTable rows={6} columns={5} />
+        <SkeletonTable rows={6} columns={6} />
       ) : loadError ? (
         <Card>
           <CardBody>
@@ -306,9 +340,12 @@ export function CompliancePage() {
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[54rem] text-[0.8125rem]">
+            <table className="w-full min-w-[56rem] text-[0.8125rem]">
               <thead>
                 <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                    #
+                  </th>
                   <th scope="col" className="px-4 py-2.5 text-start font-medium">
                     Vehicle or driver
                   </th>
@@ -327,8 +364,11 @@ export function CompliancePage() {
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
-                {filtered.map((item) => (
+                {pagedRows.map((item, index) => (
                   <tr key={item.id} className="hover:bg-surface-muted/50">
+                    <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                      {serialStart + index}
+                    </td>
                     <td className="px-4 py-2.5">
                       {item.scope === 'vehicle' ? (
                         <>
@@ -410,6 +450,13 @@ export function CompliancePage() {
               </tbody>
             </table>
           </div>
+          <ListPagination
+            page={page}
+            pageCount={pageCount}
+            total={filtered.length}
+            noun="record"
+            onPageChange={setPage}
+          />
         </Card>
       )}
 

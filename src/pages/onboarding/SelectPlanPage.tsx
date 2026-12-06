@@ -11,6 +11,7 @@ import { ErrorState } from '@/components/feedback/ErrorState'
 import { Alert, Badge, Button, Skeleton, useToast } from '@/components/ui'
 import { useAuth } from '@/features/auth/auth-context'
 import { selectFreePlan, subscribeToPlan, verifyPayment } from '@/features/subscription/api'
+import { buildPlanFeatureBullets, disabledPlanFeatures } from '@/features/subscription/features'
 import { clearPreferredPlan, readPreferredPlan } from '@/features/subscription/preferred-plan'
 import { subscriptionKeys, useAvailablePlans } from '@/features/subscription/queries'
 import { openRazorpayCheckout } from '@/features/subscription/razorpay-checkout'
@@ -29,21 +30,7 @@ function formatPlanPrice(amountMinor: number, currency: string): string {
 }
 
 function buildPlanFeatures(plan: AgencyPlanRow): string[] {
-  const items = [...plan.features]
-  const limitParts: string[] = []
-  if (typeof plan.limits.max_vehicles === 'number') {
-    limitParts.push(`Up to ${plan.limits.max_vehicles} vehicles`)
-  }
-  if (typeof plan.limits.max_team_members === 'number') {
-    limitParts.push(`${plan.limits.max_team_members} team seats`)
-  }
-  if (limitParts.length > 0 && !items.some((f) => /vehicle|team|member|seat|unlimited/i.test(f))) {
-    items.unshift(limitParts.join(' & '))
-  }
-  if (items.length === 0) {
-    items.push('Full rental desk, contracts & financial ledger')
-  }
-  return items
+  return buildPlanFeatureBullets(plan.features, plan.limits)
 }
 
 /**
@@ -362,6 +349,14 @@ export function SelectPlanPage() {
                               </li>
                             ))}
                           </ul>
+                          {disabledPlanFeatures(plan.limits).length > 0 ? (
+                            <p className="text-ink-subtle mt-3 text-[0.75rem]">
+                              Not included:{' '}
+                              {disabledPlanFeatures(plan.limits)
+                                .map((item) => item.label)
+                                .join(', ')}
+                            </p>
+                          ) : null}
                         </div>
 
                         <div className="mt-5 w-full pt-1">

@@ -1,9 +1,8 @@
 import { Building2, CarFront, Coins, FileSignature } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-import { Alert, Skeleton } from '@/components/ui'
+import { Alert, type KpiTone, SegmentedKpiStrip } from '@/components/ui'
 import { formatMoney } from '@/lib/money/money'
-import { cn } from '@/lib/utils/cn'
 import type { ExpenseAllocation, ExpenseSummaryRow } from '@/types/database'
 
 import { presentCurrencies, shareOfTotal } from '../money'
@@ -21,11 +20,30 @@ const TILES: ReadonlyArray<{
   readonly key: ExpenseAllocation
   readonly label: string
   readonly icon: LucideIcon
+  readonly tone: KpiTone
   readonly field: keyof Pick<ExpenseSummaryRow, 'overhead_minor' | 'vehicle_minor' | 'rental_minor'>
 }> = [
-  { key: 'overhead', label: 'Agency overhead', icon: Building2, field: 'overhead_minor' },
-  { key: 'vehicle', label: 'Vehicle costs', icon: CarFront, field: 'vehicle_minor' },
-  { key: 'rental', label: 'Rental costs', icon: FileSignature, field: 'rental_minor' },
+  {
+    key: 'overhead',
+    label: 'Agency overhead',
+    icon: Building2,
+    tone: 'default',
+    field: 'overhead_minor',
+  },
+  {
+    key: 'vehicle',
+    label: 'Vehicle costs',
+    icon: CarFront,
+    tone: 'info',
+    field: 'vehicle_minor',
+  },
+  {
+    key: 'rental',
+    label: 'Rental costs',
+    icon: FileSignature,
+    tone: 'caution',
+    field: 'rental_minor',
+  },
 ]
 
 /**
@@ -49,14 +67,13 @@ export function ExpenseSummaryStrip({
 
   if (isLoading) {
     return (
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} className="border-line bg-surface rounded-lg border px-4 py-3">
-            <Skeleton className="h-6 w-24" />
-            <Skeleton className="mt-2 h-3 w-20" />
-          </div>
-        ))}
-      </div>
+      <SegmentedKpiStrip
+        isLoading
+        items={[
+          { label: 'Total spent', value: null, icon: Coins, tone: 'brand' },
+          ...TILES.map((t) => ({ label: t.label, value: null, icon: t.icon, tone: t.tone })),
+        ]}
+      />
     )
   }
 
@@ -102,53 +119,31 @@ export function ExpenseSummaryStrip({
   const only = presentation.headline!
 
   return (
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-      <div className="border-line bg-surface flex items-center gap-3 rounded-lg border px-4 py-3">
-        <Coins className="text-brand-600 size-4 shrink-0" aria-hidden="true" />
-        <span className="min-w-0">
-          <span data-numeric="" className="text-ink block text-[1.25rem] leading-7 font-semibold">
-            {money(only.total_minor, only.currency)}
-          </span>
-          <span className="text-ink-subtle block truncate text-[0.6875rem]">
-            Total spent · {only.expense_count} {only.expense_count === 1 ? 'cost' : 'costs'}
-          </span>
-        </span>
-      </div>
+    <SegmentedKpiStrip
+      items={[
+        {
+          key: 'total',
+          label: `Total spent · ${only.expense_count} ${only.expense_count === 1 ? 'cost' : 'costs'}`,
+          value: money(only.total_minor, only.currency),
+          icon: Coins,
+          tone: 'brand',
+        },
+        ...TILES.map((tile) => {
+          const value = only[tile.field]
+          const share = shareOfTotal(value, only.total_minor)
+          const isActive = active === tile.key
 
-      {TILES.map((tile) => {
-        const value = only[tile.field]
-        const share = shareOfTotal(value, only.total_minor)
-        const isActive = active === tile.key
-        const Icon = tile.icon
-
-        return (
-          <button
-            key={tile.key}
-            type="button"
-            onClick={() => (isActive ? onClear() : onSelect(tile.key))}
-            aria-pressed={isActive}
-            className={cn(
-              'border-line bg-surface hover:border-line-strong flex items-center gap-3 rounded-lg border px-4 py-3 text-start transition-colors',
-              'focus-visible:outline-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2',
-              isActive && 'border-brand-400 bg-brand-50/40',
-            )}
-          >
-            <Icon className="text-ink-subtle size-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0">
-              <span
-                data-numeric=""
-                className="text-ink block text-[1.25rem] leading-7 font-semibold"
-              >
-                {money(value, only.currency)}
-              </span>
-              <span className="text-ink-subtle block truncate text-[0.6875rem]">
-                {tile.label}
-                {share !== null ? ` · ${share.toFixed(0)}%` : ''}
-              </span>
-            </span>
-          </button>
-        )
-      })}
-    </div>
+          return {
+            key: tile.key,
+            label: `${tile.label}${share !== null ? ` · ${share.toFixed(0)}%` : ''}`,
+            value: money(value, only.currency),
+            icon: tile.icon,
+            tone: tile.tone,
+            active: isActive,
+            onClick: () => (isActive ? onClear() : onSelect(tile.key)),
+          }
+        }),
+      ]}
+    />
   )
 }

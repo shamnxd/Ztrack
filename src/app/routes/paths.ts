@@ -17,14 +17,27 @@ export const paths = {
   customerNew: '/customers/new',
   /** Detail route; build with `customerDetailPath(id)`. */
   customerDetail: '/customers/:customerId',
+  /** Edit route; build with `customerEditPath(id)`. */
+  customerEdit: '/customers/:customerId/edit',
   drivers: '/drivers',
+  driverNew: '/drivers/new',
+  /** Edit route; build with `driverEditPath(id)`. */
+  driverEdit: '/drivers/:driverId/edit',
   tollsFines: '/tolls-fines',
+  tollsFinesNew: '/tolls-fines/new',
+  /** Edit route; build with `tollFineEditPath(id)`. */
+  tollsFinesEdit: '/tolls-fines/:recordId/edit',
 
   vehicles: '/vehicles',
   vehicleNew: '/vehicles/new',
-  /** Detail route; build with `vehicleDetail(id)`. */
+  /** Detail route; build with `vehicleDetailPath(id)`. */
   vehicleDetail: '/vehicles/:vehicleId',
+  /** Edit route; build with `vehicleEditPath(id)`. */
+  vehicleEdit: '/vehicles/:vehicleId/edit',
   maintenance: '/maintenance',
+  maintenanceNew: '/maintenance/new',
+  /** Edit route; build with `maintenanceEditPath(id)`. */
+  maintenanceEdit: '/maintenance/:recordId/edit',
   compliance: '/compliance',
   gpsTracking: '/gps-tracking',
 
@@ -34,7 +47,13 @@ export const paths = {
   expenseDetail: '/expenses/:expenseId',
   receivables: '/receivables',
   payables: '/payables',
+  payableNew: '/payables/new',
+  /** Edit route; build with `payableEditPath(id)`. */
+  payableEdit: '/payables/:billId/edit',
   invoices: '/invoices',
+  invoiceNew: '/invoices/new',
+  /** Edit route; build with `invoiceEditPath(id)`. */
+  invoiceEdit: '/invoices/:invoiceId/edit',
   deposits: '/deposits',
   financing: '/financing',
   financingNew: '/financing/new',
@@ -79,8 +98,36 @@ export function vehicleDetailPath(vehicleId: string): string {
   return `/vehicles/${vehicleId}`
 }
 
+export function vehicleEditPath(vehicleId: string): string {
+  return `/vehicles/${vehicleId}/edit`
+}
+
 export function customerDetailPath(customerId: string): string {
   return `/customers/${customerId}`
+}
+
+export function customerEditPath(customerId: string): string {
+  return `/customers/${customerId}/edit`
+}
+
+export function driverEditPath(driverId: string): string {
+  return `/drivers/${driverId}/edit`
+}
+
+export function maintenanceEditPath(recordId: string): string {
+  return `/maintenance/${recordId}/edit`
+}
+
+export function tollFineEditPath(recordId: string): string {
+  return `/tolls-fines/${recordId}/edit`
+}
+
+export function invoiceEditPath(invoiceId: string): string {
+  return `/invoices/${invoiceId}/edit`
+}
+
+export function payableEditPath(billId: string): string {
+  return `/payables/${billId}/edit`
 }
 
 export function rentalDetailPath(rentalId: string): string {

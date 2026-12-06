@@ -28,6 +28,7 @@ import {
 import { FleetTimeline, type DragProposal } from '@/features/calendar/components/FleetTimeline'
 import { RentalQuickView } from '@/features/calendar/components/RentalQuickView'
 import { RescheduleDialog } from '@/features/calendar/components/RescheduleDialog'
+import { SlotSelectionDialog } from '@/features/calendar/components/SlotSelectionDialog'
 import {
   anchorFromIso,
   buildRange,
@@ -152,6 +153,11 @@ export function CalendarPage() {
   const [search, setSearch] = useState('')
   const [quickView, setQuickView] = useState<RentalScheduleEntry | null>(null)
   const [proposal, setProposal] = useState<DragProposal | null>(null)
+  const [slotProposal, setSlotProposal] = useState<{
+    vehicle: VehicleFleetEntry
+    startsAt: Date
+    endsAt: Date
+  } | null>(null)
   const [showAvailability, setShowAvailability] = useState(false)
   const announceRef = useRef<HTMLParagraphElement | null>(null)
 
@@ -333,13 +339,14 @@ export function CalendarPage() {
     [navigate],
   )
 
-  const createAt = useCallback(
-    (vehicle: VehicleFleetEntry, startsAt: Date) => {
-      // A day's hire is the sensible opening guess from a single click; the
-      // flow lets it be changed before anything is booked.
-      startRental(vehicle.vehicle_id, startsAt, addDaysInTimeZone(startsAt, timeZone, 1))
+  const selectSlotRange = useCallback(
+    (vehicle: VehicleFleetEntry, startsAt: Date, endsAt: Date) => {
+      setSlotProposal({ vehicle, startsAt, endsAt })
+      if (announceRef.current) {
+        announceRef.current.textContent = `Selected ${vehicle.registration_plate}. Adjust or continue in the dialog.`
+      }
     },
-    [startRental, timeZone],
+    [],
   )
 
   const proposeMove = useCallback((next: DragProposal) => {
@@ -534,7 +541,7 @@ export function CalendarPage() {
             canCreate={canCreate}
             canReschedule={canReschedule}
             onOpenRental={setQuickView}
-            onCreateAt={createAt}
+            onSelectRange={selectSlotRange}
             onProposeMove={proposeMove}
           />
         )}
@@ -591,6 +598,20 @@ export function CalendarPage() {
           targetVehicle={proposal.vehicleChanged ? proposal.vehicle : null}
           locale={locale}
           timeZone={timeZone}
+        />
+      ) : null}
+
+      {slotProposal ? (
+        <SlotSelectionDialog
+          open
+          onOpenChange={(open) => (open ? undefined : setSlotProposal(null))}
+          vehicle={slotProposal.vehicle}
+          initialStartsAt={slotProposal.startsAt}
+          initialEndsAt={slotProposal.endsAt}
+          existingRentals={rentalsByVehicle.get(slotProposal.vehicle.vehicle_id) ?? []}
+          locale={locale}
+          timeZone={timeZone}
+          onConfirm={startRental}
         />
       ) : null}
     </div>

@@ -11,17 +11,17 @@ import {
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
-import { paths } from '@/app/routes/paths'
+import { customerEditPath, paths } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
   Alert,
+  Badge,
   Button,
+  ButtonLink,
   Card,
   CardBody,
   CardHeader,
   ConfirmDialog,
-  Dialog,
-  DialogContent,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -32,25 +32,28 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
+import { INVOICE_STATUS_LABELS, INVOICE_STATUS_TONES } from '@/features/finance/invoices'
+import { useInvoices } from '@/features/finance/queries'
 import { CustomerActivityPanel } from '@/features/customers/components/CustomerActivityPanel'
 import { ArchivedBadge, DriverLicenceBadge } from '@/features/customers/components/CustomerBadges'
 import { CustomerDocumentsPanel } from '@/features/customers/components/CustomerDocumentsPanel'
-import { CustomerForm } from '@/features/customers/components/CustomerForm'
-import { customerToFormInput } from '@/features/customers/components/customer-form-values'
 import {
   useArchiveCustomer,
   useCustomer,
   useCustomerUsage,
   useDeleteCustomer,
   useRestoreCustomer,
-  useUpdateCustomer,
   useUpdateCustomerNotes,
 } from '@/features/customers/queries'
-import type { CustomerFormValues } from '@/features/customers/schemas'
 import { useComplianceOptions } from '@/features/workspace/useOrganizationSettings'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import { formatDate } from '@/lib/datetime/format'
 import { getCountryName } from '@/lib/i18n/regions'
+import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 /**
@@ -73,8 +76,15 @@ export function CustomerDetailPage() {
   const canDelete = usePermission('customers.delete')
   const canManageDocuments = usePermission('customerDocuments.create')
   const canDeleteDocuments = usePermission('customerDocuments.delete')
+  const canViewInvoices = usePermission('invoices.view')
+  const canCreateInvoices = usePermission('invoices.create')
+  const canViewPayments = usePermission('payments.view')
 
-  const [isEditing, setIsEditing] = useState(false)
+  const hasInvoices = usePlanFeature('invoices')
+  const hasAr = usePlanFeature('accounts_receivable')
+
+  const invoicesQuery = useInvoices()
+
   const [isArchiving, setIsArchiving] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isEditingNotes, setIsEditingNotes] = useState(false)
@@ -84,7 +94,6 @@ export function CustomerDetailPage() {
   const customerQuery = useCustomer(customerId)
   const usageQuery = useCustomerUsage(customerId)
 
-  const update = useUpdateCustomer(customerId ?? '')
   const updateNotes = useUpdateCustomerNotes(customerId ?? '')
   const archive = useArchiveCustomer(customerId ?? '')
   const restore = useRestoreCustomer(customerId ?? '')
@@ -130,17 +139,6 @@ export function CustomerDetailPage() {
   const isArchived = customer.archived_at !== null
   const isCompany = customer.customer_type === 'company'
   const Icon = isCompany ? Building2 : UserRound
-
-  const handleUpdate = (values: CustomerFormValues) => {
-    setError(null)
-    update.mutate(values, {
-      onSuccess: () => {
-        setIsEditing(false)
-        toast.success('Customer updated')
-      },
-      onError: (cause) => setError(toErrorMessage(cause)),
-    })
-  }
 
   return (
     <div className="space-y-6">
@@ -190,13 +188,13 @@ export function CustomerDetailPage() {
         actions={
           canEdit ? (
             <div className="flex items-center gap-2">
-              <Button
+              <ButtonLink
                 variant="secondary"
                 leadingIcon={<Pencil />}
-                onClick={() => setIsEditing(true)}
+                to={customerEditPath(customer.customer_id)}
               >
                 Edit
-              </Button>
+              </ButtonLink>
 
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -288,6 +286,72 @@ export function CustomerDetailPage() {
             />
           </Card>
 
+          {hasInvoices && canViewInvoices ? (
+            <Card>
+              <CardHeader
+                title="Invoices & billing"
+                description="Tax invoices and credit notes issued to this customer."
+                actions={
+                  <div className="flex flex-wrap items-center gap-2">
+                    {hasAr && canViewPayments ? (
+                      <Link
+                        to={paths.receivables}
+                        className="text-brand-700 text-xs font-medium hover:underline"
+                      >
+                        AR ledger
+                      </Link>
+                    ) : null}
+                    {canCreateInvoices ? (
+                      <Link
+                        to={`${paths.invoiceNew}?customerId=${customer.customer_id}`}
+                        className="text-brand-700 text-xs font-medium hover:underline"
+                      >
+                        New invoice
+                      </Link>
+                    ) : null}
+                  </div>
+                }
+              />
+              <CardBody>
+                {(() => {
+                  const list = (invoicesQuery.data ?? []).filter(
+                    (i) => i.customer_id === customer.customer_id,
+                  )
+                  if (list.length === 0) {
+                    return <p className="text-ink-subtle text-xs">No invoices issued yet.</p>
+                  }
+                  return (
+                    <ul className="divide-line divide-y">
+                      {list.slice(0, 5).map((inv) => (
+                        <li
+                          key={inv.id}
+                          className="flex items-center justify-between gap-2 py-2 text-xs"
+                        >
+                          <Link
+                            to={paths.invoices}
+                            className="text-ink font-medium hover:underline"
+                          >
+                            {inv.invoice_number}
+                          </Link>
+                          <div className="flex items-center gap-2">
+                            <span className="numeric text-ink-muted">
+                              {formatMoney(inv.total_minor, inv.currency, {
+                                locale: organization.locale,
+                              })}
+                            </span>
+                            <Badge tone={INVOICE_STATUS_TONES[inv.status]}>
+                              {INVOICE_STATUS_LABELS[inv.status]}
+                            </Badge>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                })()}
+              </CardBody>
+            </Card>
+          ) : null}
+
           <Card>
             <CardHeader
               title="Internal notes"
@@ -370,23 +434,6 @@ export function CustomerDetailPage() {
           ) : null}
         </div>
       </div>
-
-      <Dialog open={isEditing} onOpenChange={setIsEditing}>
-        <DialogContent
-          title="Edit customer"
-          description="Contracts already signed keep the details they were signed with."
-          size="xl"
-        >
-          <CustomerForm
-            defaultValues={customerToFormInput({ ...customer, notes: customerNotes(customer) })}
-            submitLabel="Save changes"
-            isSubmitting={update.isPending}
-            currentCustomerId={customer.customer_id}
-            onSubmit={handleUpdate}
-            onCancel={() => setIsEditing(false)}
-          />
-        </DialogContent>
-      </Dialog>
 
       <ConfirmDialog
         open={isArchiving}

@@ -40,6 +40,56 @@ export interface CustomerQuery {
   readonly pageSize?: number
 }
 
+export interface CustomerKpiSummary {
+  readonly total: number
+  readonly withActiveRental: number
+  readonly withBalanceDue: number
+  readonly expiredLicence: number
+}
+
+export async function fetchCustomerKpis(organizationId: string): Promise<CustomerKpiSummary> {
+  const supabase = getSupabaseClient()
+  const today = new Date().toISOString().slice(0, 10)
+
+  const [totalRes, activeRes, balanceRes, expiredRes] = await Promise.all([
+    supabase
+      .from('customer_directory')
+      .select('customer_id', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+      .is('archived_at', null),
+    supabase
+      .from('customer_directory')
+      .select('customer_id', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+      .is('archived_at', null)
+      .not('active_rental_id', 'is', null),
+    supabase
+      .from('customer_directory')
+      .select('customer_id', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+      .is('archived_at', null)
+      .gt('outstanding_currency_count', 0),
+    supabase
+      .from('customer_directory')
+      .select('customer_id', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+      .is('archived_at', null)
+      .lt('driver_license_expires_on', today),
+  ])
+
+  if (totalRes.error) throw toAppError(totalRes.error)
+  if (activeRes.error) throw toAppError(activeRes.error)
+  if (balanceRes.error) throw toAppError(balanceRes.error)
+  if (expiredRes.error) throw toAppError(expiredRes.error)
+
+  return {
+    total: totalRes.count ?? 0,
+    withActiveRental: activeRes.count ?? 0,
+    withBalanceDue: balanceRes.count ?? 0,
+    expiredLicence: expiredRes.count ?? 0,
+  }
+}
+
 export interface CustomerPage {
   readonly rows: CustomerDirectoryEntry[]
   readonly total: number

@@ -15,6 +15,7 @@ export interface AgreementTableProps {
   agreements: readonly FinancingAgreementOverview[]
   locale: string
   today: string
+  serialStart?: number
   isLoading?: boolean
 }
 
@@ -29,7 +30,13 @@ export interface AgreementTableProps {
  * Principal outstanding shows "Not known" rather than a zero wherever the
  * agreement cannot support a figure — the same rule everywhere in this module.
  */
-export function AgreementTable({ agreements, locale, today, isLoading }: AgreementTableProps) {
+export function AgreementTable({
+  agreements,
+  locale,
+  today,
+  serialStart = 1,
+  isLoading,
+}: AgreementTableProps) {
   if (isLoading) {
     return (
       <div className="hidden lg:block">
@@ -47,7 +54,10 @@ export function AgreementTable({ agreements, locale, today, isLoading }: Agreeme
       <table className="w-full border-collapse text-[0.8125rem]">
         <thead>
           <tr className="border-line bg-surface-muted border-b">
-            <th scope="col" className="eyebrow px-5 py-2.5 text-start">
+            <th scope="col" className="eyebrow w-12 py-2.5 ps-5 pe-2 text-start">
+              #
+            </th>
+            <th scope="col" className="eyebrow px-3 py-2.5 text-start">
               Vehicle
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start">
@@ -72,7 +82,7 @@ export function AgreementTable({ agreements, locale, today, isLoading }: Agreeme
         </thead>
 
         <tbody className="divide-line divide-y">
-          {agreements.map((agreement) => {
+          {agreements.map((agreement, index) => {
             const urgency = urgencyOf(agreement, today)
 
             return (
@@ -83,7 +93,13 @@ export function AgreementTable({ agreements, locale, today, isLoading }: Agreeme
                   urgency === 'overdue' && 'bg-critical-50/30',
                 )}
               >
-                <td className="px-5 py-2.5">
+                <td
+                  data-numeric=""
+                  className="text-ink-subtle py-2.5 ps-5 pe-2 text-[0.8125rem] tabular-nums"
+                >
+                  {serialStart + index}
+                </td>
+                <td className="px-3 py-2.5">
                   <span className="flex min-w-0 items-center gap-2">
                     <CarFront className="text-ink-subtle size-3.5 shrink-0" aria-hidden="true" />
                     <span className="min-w-0">

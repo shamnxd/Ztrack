@@ -151,6 +151,7 @@ export function FinancingPage() {
   const agreements = listQuery.data?.rows ?? []
   const total = listQuery.data?.total ?? 0
   const pageCount = listQuery.data?.pageCount ?? 1
+  const serialStart = (page - 1) * (listQuery.data?.pageSize ?? 25) + 1
   const summary = useMemo(() => summaryQuery.data ?? [], [summaryQuery.data])
 
   const currencies = useMemo(
@@ -258,7 +259,12 @@ export function FinancingPage() {
           )
         ) : (
           <>
-            <AgreementTable agreements={agreements} locale={locale} today={today} />
+            <AgreementTable
+              agreements={agreements}
+              locale={locale}
+              today={today}
+              serialStart={serialStart}
+            />
             <AgreementCardList agreements={agreements} locale={locale} today={today} />
           </>
         )}

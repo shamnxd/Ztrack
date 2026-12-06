@@ -139,6 +139,9 @@ export function normalizePlanLimits(raw: unknown): PlanLimits {
   if (typeof record.max_team_members === 'number' && Number.isFinite(record.max_team_members)) {
     limits.max_team_members = record.max_team_members
   }
+  if (typeof record.max_drivers === 'number' && Number.isFinite(record.max_drivers)) {
+    limits.max_drivers = record.max_drivers
+  }
   for (const feature of PLAN_FEATURES) {
     if (typeof record[feature.key] === 'boolean') {
       limits[feature.key] = record[feature.key] as boolean

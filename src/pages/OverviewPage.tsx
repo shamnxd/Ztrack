@@ -1,5 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
-import { Banknote, CarFront, Plus, UserRound } from 'lucide-react'
+import {
+  AlertCircle,
+  Banknote,
+  CalendarClock,
+  CarFront,
+  CheckCircle2,
+  FileSignature,
+  IndianRupee,
+  Plus,
+  ReceiptText,
+  ShieldCheck,
+  TrendingUp,
+  UserRound,
+  Users,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { paths } from '@/app/routes/paths'
@@ -28,7 +42,11 @@ import {
   periodToDateRange,
   resolvePeriod,
 } from '@/features/overview/period'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import { formatMoney } from '@/lib/money/money'
 import { queryKeys } from '@/lib/query/keys'
 
@@ -52,6 +70,8 @@ export function OverviewPage() {
   const canCreateVehicles = usePermission('vehicles.create')
   const canCreateCustomers = usePermission('customers.create')
   const canCreateExpenses = usePermission('expenses.create')
+  const hasFinancing = usePlanFeature('financing')
+  const hasExpenses = usePlanFeature('expenses')
   const [periodKey, setPeriodKey] = useState<PeriodKey>('this-month')
 
   const locale = organization.locale
@@ -177,6 +197,9 @@ export function OverviewPage() {
             label="Revenue"
             value={money(overview?.revenue_minor ?? 0)}
             caption={`Payments received, ${period.label.toLowerCase()}`}
+            icon={IndianRupee}
+            iconColor="#16a34a"
+            isHero
             isLoading={overviewQuery.isPending}
             emphasis="strong"
           />
@@ -184,6 +207,8 @@ export function OverviewPage() {
             label="Expenses"
             value={money(overview?.expenses_minor ?? 0)}
             caption={`Costs recorded, ${period.label.toLowerCase()}`}
+            icon={ReceiptText}
+            iconColor="#f97316"
             isLoading={overviewQuery.isPending}
             emphasis="strong"
           />
@@ -191,6 +216,8 @@ export function OverviewPage() {
             label="Operating result"
             value={money(overview?.profit_minor ?? 0)}
             caption="Revenue less recorded costs"
+            icon={TrendingUp}
+            iconColor="#0ea5e9"
             isLoading={overviewQuery.isPending}
             emphasis="strong"
           />
@@ -198,6 +225,8 @@ export function OverviewPage() {
             label="Outstanding"
             value={money(overview?.outstanding_minor ?? 0)}
             caption="Owed on open contracts"
+            icon={AlertCircle}
+            iconColor="#ef4444"
             isLoading={overviewQuery.isPending}
             emphasis="strong"
           />
@@ -261,12 +290,16 @@ export function OverviewPage() {
             label="Active contracts"
             value={overview?.rentals_active ?? 0}
             caption="Vehicles currently with a customer"
+            icon={FileSignature}
+            iconColor="#6d4aff"
             isLoading={overviewQuery.isPending}
           />
           <MetricTile
             label="Upcoming pick-ups"
             value={overview?.rentals_upcoming ?? 0}
             caption="Reserved and not yet collected"
+            icon={CalendarClock}
+            iconColor="#f59e0b"
             isLoading={overviewQuery.isPending}
           />
         </div>
@@ -296,7 +329,7 @@ export function OverviewPage() {
                     New rental
                   </ButtonLink>
                 ) : null}
-                {canCreateExpenses ? (
+                {canCreateExpenses && hasExpenses ? (
                   <ButtonLink variant="secondary" size="sm" to={paths.expenseNew}>
                     Record a cost
                   </ButtonLink>
@@ -309,31 +342,39 @@ export function OverviewPage() {
 
       {/* Financing obligations. Context, not a redefinition: the operating
           result above is unchanged by anything a lender is owed. */}
-      <FinancingObligationsCard locale={locale} enabled={canViewFinancing} />
+      <FinancingObligationsCard locale={locale} enabled={canViewFinancing && hasFinancing} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricTile
           label="Customers"
           value={overview?.customers_total ?? 0}
           caption="On file"
+          icon={Users}
+          iconColor="#f43f5e"
           isLoading={overviewQuery.isPending}
         />
         <MetricTile
           label="Contracts"
           value={overview?.rentals_total ?? 0}
           caption="All time"
+          icon={FileSignature}
+          iconColor="#4f46e5"
           isLoading={overviewQuery.isPending}
         />
         <MetricTile
           label="Completed"
           value={overview?.rentals_completed_in_period ?? 0}
           caption={period.label}
+          icon={CheckCircle2}
+          iconColor="#10b981"
           isLoading={overviewQuery.isPending}
         />
         <MetricTile
           label="Deposits held"
           value={money(overview?.deposits_held_minor ?? 0)}
           caption="On reserved and active contracts"
+          icon={ShieldCheck}
+          iconColor="#0d9488"
           isLoading={overviewQuery.isPending}
         />
       </div>
@@ -341,7 +382,10 @@ export function OverviewPage() {
       {/* Shortcuts, last: a dashboard's job is to say what is happening, and
           only then to be a place to start something. Nothing here is a new
           capability — each is the same route the sidebar leads to. */}
-      {(canCreateRentals || canCreateVehicles || canCreateCustomers || canCreateExpenses) &&
+      {(canCreateRentals ||
+        canCreateVehicles ||
+        canCreateCustomers ||
+        (canCreateExpenses && hasExpenses)) &&
       isSetupComplete ? (
         <section aria-label="Quick actions" className="flex flex-wrap items-center gap-2">
           <span className="eyebrow me-1">Start something</span>
@@ -360,7 +404,7 @@ export function OverviewPage() {
               Add a vehicle
             </ButtonLink>
           ) : null}
-          {canCreateExpenses ? (
+          {canCreateExpenses && hasExpenses ? (
             <ButtonLink size="sm" leadingIcon={<Banknote />} to={paths.expenseNew}>
               Record a cost
             </ButtonLink>

@@ -1,8 +1,7 @@
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Wallet } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-import { Skeleton } from '@/components/ui'
-import { cn } from '@/lib/utils/cn'
+import { type KpiTone, SegmentedKpiStrip } from '@/components/ui'
 
 import type { RentalSummary as RentalSummaryData } from '../api'
 
@@ -18,14 +17,14 @@ interface Tile {
   readonly key: 'collecting' | 'returning' | 'overdue' | 'outstanding'
   readonly label: string
   readonly icon: LucideIcon
-  readonly tone: string
+  readonly tone: KpiTone
 }
 
 const TILES: readonly Tile[] = [
-  { key: 'collecting', label: 'Collecting today', icon: ArrowUpRight, tone: 'text-info-600' },
-  { key: 'returning', label: 'Due back today', icon: ArrowDownLeft, tone: 'text-brand-600' },
-  { key: 'overdue', label: 'Past return time', icon: AlertTriangle, tone: 'text-critical-600' },
-  { key: 'outstanding', label: 'Money owed', icon: Wallet, tone: 'text-caution-600' },
+  { key: 'collecting', label: 'Collecting today', icon: ArrowUpRight, tone: 'info' },
+  { key: 'returning', label: 'Due back today', icon: ArrowDownLeft, tone: 'brand' },
+  { key: 'overdue', label: 'Past return time', icon: AlertTriangle, tone: 'critical' },
+  { key: 'outstanding', label: 'Money owed', icon: Wallet, tone: 'caution' },
 ]
 
 /**
@@ -43,8 +42,9 @@ export function RentalSummary({
   onClear,
 }: RentalSummaryProps) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-      {TILES.map((tile) => {
+    <SegmentedKpiStrip
+      isLoading={isLoading}
+      items={TILES.map((tile) => {
         const value =
           summary?.[
             tile.key === 'collecting'
@@ -54,36 +54,23 @@ export function RentalSummary({
                 : tile.key === 'overdue'
                   ? 'overdue'
                   : 'outstanding'
-          ]
+          ] ?? 0
         const isActive = active === tile.key
-        const Icon = tile.icon
+        const tone: KpiTone =
+          (tile.key === 'overdue' || tile.key === 'outstanding') && value === 0
+            ? 'default'
+            : tile.tone
 
-        return (
-          <button
-            key={tile.key}
-            type="button"
-            onClick={() => (isActive ? onClear() : onSelect(tile.key))}
-            aria-pressed={isActive}
-            className={cn(
-              'border-line bg-surface hover:border-line-strong flex items-center gap-3 rounded-lg border px-4 py-3 text-start transition-colors',
-              'focus-visible:outline-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2',
-              isActive && 'border-brand-400 bg-brand-50/40',
-            )}
-          >
-            <Icon className={cn('size-4 shrink-0', tile.tone)} aria-hidden="true" />
-            <div className="min-w-0">
-              {isLoading ? (
-                <Skeleton className="h-6 w-8" />
-              ) : (
-                <p data-numeric="" className="text-ink text-[1.375rem] leading-7 font-semibold">
-                  {value ?? 0}
-                </p>
-              )}
-              <p className="text-ink-subtle truncate text-[0.75rem]">{tile.label}</p>
-            </div>
-          </button>
-        )
+        return {
+          key: tile.key,
+          label: tile.label,
+          value,
+          icon: tile.icon,
+          tone,
+          active: isActive,
+          onClick: () => (isActive ? onClear() : onSelect(tile.key)),
+        }
       })}
-    </div>
+    />
   )
 }

@@ -100,7 +100,7 @@ export function ExpenseSettingsDialog({
                   'focus-visible:outline-brand-500 focus-visible:outline-2 focus-visible:outline-offset-1',
                   'disabled:cursor-not-allowed disabled:opacity-50',
                   tab === value
-                    ? 'bg-brand-700 text-ink-inverse'
+                    ? 'bg-brand-700 text-ink-on-brand'
                     : 'text-ink-muted hover:bg-surface-inset hover:text-ink',
                 )}
               >

@@ -6,6 +6,7 @@ import { anchorFromIso, buildRange, queryWindow, startOfWeekInTimeZone, stepRang
 import {
   dayOperations,
   densityFor,
+  findOverlappingRentals,
   formatGap,
   isOverdue,
   matchesSearch,
@@ -18,7 +19,9 @@ import {
   fractionForInstant,
   instantForFraction,
   placeInterval,
+  resolveSlotSelection,
   shiftInterval,
+  slotInstantForFraction,
   snapInstant,
   snapStepForGrid,
 } from './time-grid'
@@ -579,5 +582,63 @@ describe('block density', () => {
     expect(densityFor(100)).toBe('compact')
     // Rather than clipping a label into ellipsis soup, a sliver says nothing.
     expect(densityFor(12)).toBe('minimal')
+  })
+})
+
+describe('slot selection geometry', () => {
+  it('opens month-scale clicks cleanly at 09:00 local time', () => {
+    const monthGrid = buildTimeGrid(
+      at('2028-06-01T00:00:00Z'),
+      30,
+      PARIS,
+      at('2028-06-05T12:00:00Z'),
+    )
+    // Click 80% through day index 2 (June 3): still resolves to June 3 09:00 CEST (07:00 UTC).
+    const instant = slotInstantForFraction(monthGrid, 2.8 / 30)
+    expect(instant.toISOString()).toBe('2028-06-03T07:00:00.000Z')
+  })
+
+  it('orders dragged ranges forward and applies sensible click defaults', () => {
+    const dayGrid = buildTimeGrid(at('2028-06-05T00:00:00Z'), 1, PARIS, at('2028-06-05T08:00:00Z'))
+    const anchor = at('2028-06-05T08:00:00Z')
+    const singleClick1d = resolveSlotSelection(dayGrid, anchor, anchor, false)
+    expect(singleClick1d.endsAt.getTime() - singleClick1d.startsAt.getTime()).toBe(4 * 3_600_000)
+
+    const weekGrid = buildTimeGrid(at('2028-06-05T00:00:00Z'), 7, PARIS, at('2028-06-05T08:00:00Z'))
+    const backwardDrag = resolveSlotSelection(
+      weekGrid,
+      at('2028-06-08T08:00:00Z'),
+      at('2028-06-06T08:00:00Z'),
+      true,
+    )
+    expect(backwardDrag.startsAt.toISOString()).toBe('2028-06-06T08:00:00.000Z')
+    expect(backwardDrag.endsAt.toISOString()).toBe('2028-06-08T08:00:00.000Z')
+  })
+
+  it('finds overlapping non-cancelled rentals while permitting back-to-back handovers', () => {
+    const existing = [
+      makeRental({
+        id: 'r1',
+        status: 'reserved',
+        starts_at: '2028-06-05T10:00:00Z',
+        ends_at: '2028-06-07T10:00:00Z',
+      }),
+      makeRental({
+        id: 'r2',
+        status: 'cancelled',
+        starts_at: '2028-06-07T12:00:00Z',
+        ends_at: '2028-06-09T12:00:00Z',
+      }),
+    ]
+    // Back-to-back ending right when r1 starts: no overlap.
+    expect(
+      findOverlappingRentals(existing, at('2028-06-04T10:00:00Z'), at('2028-06-05T10:00:00Z')),
+    ).toHaveLength(0)
+    // Overlapping r1, ignoring cancelled r2.
+    expect(
+      findOverlappingRentals(existing, at('2028-06-06T09:00:00Z'), at('2028-06-08T09:00:00Z')).map(
+        (r) => r.id,
+      ),
+    ).toEqual(['r1'])
   })
 })

@@ -1,13 +1,22 @@
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type QueryClient,
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 
 import { useOrganization } from '@/features/workspace/workspace-context'
 
 import {
   type CreateDriverInput,
+  type DriversPageQuery,
   type UpdateDriverInput,
   createDriver,
   deleteDriver,
+  fetchDriver,
   fetchDrivers,
+  fetchDriversPage,
   setDriverArchived,
   updateDriver,
 } from './api'
@@ -16,6 +25,10 @@ export const driverKeys = {
   all: (organizationId: string) => ['organization', organizationId, 'drivers'] as const,
   list: (organizationId: string, includeArchived: boolean) =>
     ['organization', organizationId, 'drivers', 'list', includeArchived] as const,
+  detail: (organizationId: string, driverId: string) =>
+    ['organization', organizationId, 'drivers', 'detail', driverId] as const,
+  paged: (organizationId: string, query: Omit<DriversPageQuery, 'organizationId'>) =>
+    ['organization', organizationId, 'drivers', 'paged', query] as const,
 }
 
 function invalidateDrivers(client: QueryClient, organizationId: string): Promise<void> {
@@ -28,6 +41,26 @@ export function useDrivers(includeArchived = false) {
     queryKey: driverKeys.list(organization.id, includeArchived),
     queryFn: () => fetchDrivers(organization.id, includeArchived),
     staleTime: 30_000,
+  })
+}
+
+export function useDriver(driverId: string | undefined) {
+  const organization = useOrganization()
+  return useQuery({
+    queryKey: driverKeys.detail(organization.id, driverId ?? 'none'),
+    queryFn: () => fetchDriver(driverId!),
+    enabled: Boolean(driverId),
+    retry: false,
+  })
+}
+
+export function useDriverPage(query: Omit<DriversPageQuery, 'organizationId'>) {
+  const organization = useOrganization()
+  return useQuery({
+    queryKey: driverKeys.paged(organization.id, query),
+    queryFn: () => fetchDriversPage({ ...query, organizationId: organization.id }),
+    placeholderData: keepPreviousData,
+    staleTime: 20_000,
   })
 }
 

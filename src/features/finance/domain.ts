@@ -1,6 +1,6 @@
 import type { BadgeTone } from '@/components/ui'
 import { DEFAULT_COMPLIANCE_LEAD_DAYS, evaluateCompliance } from '@/lib/compliance/expiry'
-import type { ApBill, ApBillStatus, RentalBoardEntry } from '@/types/database'
+import type { ApBill, ApBillStatus, InvoiceRecord, RentalBoardEntry } from '@/types/database'
 
 // =============================================================================
 // Accounts Receivable (AR) aging helpers
@@ -65,9 +65,12 @@ export const DEPOSIT_ESCROW_TONES: Readonly<Record<DepositEscrowState, BadgeTone
 }
 
 export function depositEscrowState(
-  rental: Pick<RentalBoardEntry, 'status' | 'deposit_minor' | 'deposit_held_minor'>,
+  rental: Pick<RentalBoardEntry, 'status' | 'deposit_minor' | 'deposit_held_minor'> & {
+    readonly returned_at?: string | null
+  },
 ): DepositEscrowState {
-  const isClosed = rental.status === 'completed' || rental.status === 'cancelled'
+  const isClosed =
+    rental.status === 'completed' || rental.status === 'cancelled' || Boolean(rental.returned_at)
   if (isClosed) {
     return rental.deposit_held_minor > 0 ? 'needs_refund' : 'settled'
   }
@@ -170,4 +173,114 @@ export function sumByCurrency<T extends { currency: string }>(
     totals.set(row.currency, (totals.get(row.currency) ?? 0) + amount)
   }
   return totals
+}
+
+// =============================================================================
+// Invoice <-> Rental AR & Credit Note reconciliation
+// =============================================================================
+
+export interface InvoiceReconciliation {
+  readonly isLinked: boolean
+  readonly livePaidMinor: number
+  readonly liveDueMinor: number
+  readonly unappliedCreditsMinor: number
+  readonly contractTotalMinor: number | null
+  readonly contractDriftMinor: number
+  readonly hasContractDrift: boolean
+  readonly settledOnContract: boolean
+  readonly paidMismatchOnContract: boolean
+}
+
+/**
+ * Maps `rental_id` -> total minor of active issued/paid credit notes that were
+ * NOT applied directly as a discount line item on the rental (`rental_line_item_id === null`).
+ */
+export function unappliedCreditsByRentalMap(
+  invoices: readonly Pick<
+    InvoiceRecord,
+    'rental_id' | 'document_type' | 'status' | 'total_minor' | 'rental_line_item_id'
+  >[],
+): ReadonlyMap<string, number> {
+  const credits = new Map<string, number>()
+  for (const inv of invoices) {
+    if (
+      inv.document_type !== 'credit_note' ||
+      !inv.rental_id ||
+      inv.status === 'voided' ||
+      inv.status === 'draft' ||
+      inv.rental_line_item_id
+    ) {
+      continue
+    }
+    credits.set(inv.rental_id, (credits.get(inv.rental_id) ?? 0) + inv.total_minor)
+  }
+  return credits
+}
+
+/**
+ * Reconciles an invoice's static document figures against live rental payments
+ * (`rental_board`) and unapplied credit notes, surfacing contract-to-invoice drift.
+ */
+export function reconcileInvoiceWithRental(
+  invoice: Pick<InvoiceRecord, 'document_type' | 'status' | 'total_minor' | 'rental_id'>,
+  rental:
+    Pick<RentalBoardEntry, 'total_minor' | 'amount_paid_minor' | 'balance_due_minor'> | undefined,
+  unappliedCreditsMinor = 0,
+): InvoiceReconciliation {
+  const contractTotalMinor = rental ? rental.total_minor : null
+  const contractDriftMinor =
+    rental && invoice.document_type === 'tax_invoice' && invoice.status !== 'voided'
+      ? rental.total_minor - invoice.total_minor
+      : 0
+
+  if (
+    invoice.document_type !== 'tax_invoice' ||
+    invoice.status === 'voided' ||
+    invoice.status === 'draft'
+  ) {
+    return {
+      isLinked: Boolean(rental),
+      livePaidMinor: 0,
+      liveDueMinor: 0,
+      unappliedCreditsMinor,
+      contractTotalMinor,
+      contractDriftMinor,
+      hasContractDrift: contractDriftMinor !== 0,
+      settledOnContract: false,
+      paidMismatchOnContract: false,
+    }
+  }
+
+  if (rental) {
+    const livePaidMinor = Math.min(Math.max(rental.amount_paid_minor, 0), invoice.total_minor)
+    const liveDueMinor =
+      invoice.status === 'paid'
+        ? 0
+        : Math.max(invoice.total_minor - rental.amount_paid_minor - unappliedCreditsMinor, 0)
+
+    return {
+      isLinked: true,
+      livePaidMinor,
+      liveDueMinor,
+      unappliedCreditsMinor,
+      contractTotalMinor,
+      contractDriftMinor,
+      hasContractDrift: contractDriftMinor !== 0,
+      settledOnContract: rental.balance_due_minor <= 0 && rental.total_minor > 0,
+      paidMismatchOnContract: invoice.status === 'paid' && rental.balance_due_minor > 0,
+    }
+  }
+
+  return {
+    isLinked: false,
+    livePaidMinor: invoice.status === 'paid' ? invoice.total_minor : 0,
+    liveDueMinor:
+      invoice.status === 'issued' ? Math.max(invoice.total_minor - unappliedCreditsMinor, 0) : 0,
+    unappliedCreditsMinor,
+    contractTotalMinor: null,
+    contractDriftMinor: 0,
+    hasContractDrift: false,
+    settledOnContract: false,
+    paidMismatchOnContract: false,
+  }
 }

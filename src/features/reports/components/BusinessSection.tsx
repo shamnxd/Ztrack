@@ -270,6 +270,39 @@ export function BusinessSection({
                     : undefined
                 }
               />
+              <Line
+                label="Open payables (AP)"
+                value={
+                  positions && currency
+                    ? formatMoney(positions.open_payables_minor, currency, { locale })
+                    : '—'
+                }
+                hint={
+                  positions
+                    ? `${formatCount(positions.open_payables_count, locale)} unpaid or partial vendor bill(s).`
+                    : undefined
+                }
+              />
+              <Line
+                label="Unbilled tolls & fines"
+                value={
+                  positions && currency
+                    ? formatMoney(positions.unbilled_tolls_minor, currency, { locale })
+                    : '—'
+                }
+                hint={
+                  positions
+                    ? `${formatCount(positions.unbilled_tolls_count, locale)} charge(s) pending pass-through to rentals.`
+                    : undefined
+                }
+              />
+              {positions && currency && positions.overpaid_minor > 0 ? (
+                <Line
+                  label="Customer overpayments due"
+                  value={formatMoney(positions.overpaid_minor, currency, { locale })}
+                  hint={`${formatCount(positions.overpaid_rental_count, locale)} contract(s) with credit balance to refund.`}
+                />
+              ) : null}
             </dl>
           </CardBody>
         </Card>

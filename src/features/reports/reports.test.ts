@@ -518,6 +518,12 @@ describe('what an export contains', () => {
           principal_unknown_count: 1,
           financing_overdue_minor: 0,
           financing_overdue_count: 0,
+          open_payables_minor: 0,
+          open_payables_count: 0,
+          unbilled_tolls_minor: 0,
+          unbilled_tolls_count: 0,
+          overpaid_minor: 0,
+          overpaid_rental_count: 0,
         },
       ],
     )

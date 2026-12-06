@@ -74,11 +74,10 @@ async function business(
   asUser = ownerA,
 ): Promise<BusinessRow[]> {
   return db.asUser(asUser, (session) =>
-    session.sql<BusinessRow>(`select * from public.report_business_summary($1, $2::date, $3::date)`, [
-      organizationId,
-      from,
-      to,
-    ]),
+    session.sql<BusinessRow>(
+      `select * from public.report_business_summary($1, $2::date, $3::date)`,
+      [organizationId, from, to],
+    ),
   )
 }
 
@@ -742,9 +741,7 @@ describe('fleet performance', () => {
 
     expect(Number(existing!.rental_revenue_minor)).toBe(one.rental_revenue_minor)
     expect(Number(existing!.direct_expense_minor)).toBe(one.direct_expense_minor)
-    expect(Number(existing!.operating_contribution_minor)).toBe(
-      one.operating_contribution_minor,
-    )
+    expect(Number(existing!.operating_contribution_minor)).toBe(one.operating_contribution_minor)
   })
 
   it('keeps financing cash out of contribution and beside it', async () => {
@@ -966,11 +963,11 @@ describe('cost analysis', () => {
   it('refuses a breakdown nobody defined', async () => {
     await db.asUser(ownerA, async (session) => {
       await session.expectRejection(
-        () => session.sql(`select * from public.report_expense_breakdown($1, $2::date, $3::date, 'moon')`, [
-          orgA,
-          FROM,
-          TO,
-        ]),
+        () =>
+          session.sql(
+            `select * from public.report_expense_breakdown($1, $2::date, $3::date, 'moon')`,
+            [orgA, FROM, TO],
+          ),
         /unsupported breakdown/i,
       )
     })
@@ -991,11 +988,19 @@ describe('current positions', () => {
     principal_known_count: number
     principal_unknown_count: number
     financing_overdue_minor: number
+    open_payables_minor: number
+    open_payables_count: number
+    unbilled_tolls_minor: number
+    unbilled_tolls_count: number
+    overpaid_minor: number
+    overpaid_rental_count: number
   }
 
   async function positions(asUser = ownerA, organizationId = orgA): Promise<PositionRow[]> {
     return db.asUser(asUser, (session) =>
-      session.sql<PositionRow>(`select * from public.report_position_summary($1)`, [organizationId]),
+      session.sql<PositionRow>(`select * from public.report_position_summary($1)`, [
+        organizationId,
+      ]),
     )
   }
 
@@ -1054,6 +1059,32 @@ describe('current positions', () => {
     expect(usd!.remaining_principal_minor).toBe(0)
     expect(usd!.principal_known_count).toBe(0)
     expect(usd!.principal_unknown_count).toBe(0)
+  })
+
+  it('includes open payables, unbilled tolls, and overpayments per currency', async () => {
+    const [bill] = await db.sql<{ id: string }>(
+      `insert into public.ap_bills
+         (organization_id, payee_name, description, currency, issued_on, due_on, total_minor)
+       values ($1, 'Tire Depot', 'Four tyres', 'USD', '2032-07-05', '2032-07-20', 45000)
+       returning id`,
+      [orgA],
+    )
+    await db.sql(
+      `insert into public.tolls_and_fines
+         (organization_id, vehicle_id, occurred_at, description, currency, amount_minor, status)
+       values ($1, $2, '2032-07-06T12:00:00Z', 'Fastag Plaza', 'USD', 2500, 'unbilled')`,
+      [orgA, vehicleIdle],
+    )
+
+    const usd = (await positions()).find((row) => row.currency === 'USD')
+    expect(usd).toBeDefined()
+    expect(Number(usd!.open_payables_minor)).toBe(45_000)
+    expect(Number(usd!.open_payables_count)).toBe(1)
+    expect(Number(usd!.unbilled_tolls_minor)).toBe(2_500)
+    expect(Number(usd!.unbilled_tolls_count)).toBe(1)
+
+    await db.sql(`delete from public.ap_bills where id = $1`, [bill!.id])
+    await db.sql(`delete from public.tolls_and_fines where organization_id = $1`, [orgA])
   })
 
   it('refuses another agency entirely', async () => {
@@ -1181,11 +1212,10 @@ describe('customers', () => {
 
   async function cohorts(from = FROM, to = TO): Promise<CohortRow> {
     const [row] = await db.asUser(ownerA, (session) =>
-      session.sql<CohortRow>(`select * from public.report_customer_cohorts($1, $2::date, $3::date)`, [
-        orgA,
-        from,
-        to,
-      ]),
+      session.sql<CohortRow>(
+        `select * from public.report_customer_cohorts($1, $2::date, $3::date)`,
+        [orgA, from, to],
+      ),
     )
     return row!
   }

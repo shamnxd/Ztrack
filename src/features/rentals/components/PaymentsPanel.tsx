@@ -31,6 +31,7 @@ export interface PaymentsPanelProps {
   onRecordCharge: () => void
   onTakeDeposit: () => void
   onRefundDeposit: () => void
+  onRefundCharge?: () => void
   depositHeldMinor: number
   depositAgreedMinor: number
   balanceDueMinor: number
@@ -63,6 +64,7 @@ export function PaymentsPanel({
   onRecordCharge,
   onTakeDeposit,
   onRefundDeposit,
+  onRefundCharge,
   depositHeldMinor,
   depositAgreedMinor,
   balanceDueMinor,
@@ -114,6 +116,16 @@ export function PaymentsPanel({
                   Take deposit
                 </Button>
               ) : null}
+              {balanceDueMinor < 0 && onRefundCharge ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leadingIcon={<Undo2 />}
+                  onClick={onRefundCharge}
+                >
+                  Refund overpayment
+                </Button>
+              ) : null}
               <Button variant="primary" size="sm" leadingIcon={<Plus />} onClick={onRecordCharge}>
                 Record payment
               </Button>
@@ -125,9 +137,15 @@ export function PaymentsPanel({
       <CardBody className="space-y-4">
         <dl className="grid gap-3 sm:grid-cols-3">
           <Figure
-            label="Still owed"
-            value={formatMoney(Math.max(balanceDueMinor, 0), currency, { locale })}
-            tone={balanceDueMinor > 0 ? 'text-ink' : 'text-positive-700'}
+            label={balanceDueMinor < 0 ? 'Customer credit' : 'Still owed'}
+            value={formatMoney(Math.abs(balanceDueMinor), currency, { locale })}
+            tone={
+              balanceDueMinor > 0
+                ? 'text-ink'
+                : balanceDueMinor < 0
+                  ? 'text-caution-700'
+                  : 'text-positive-700'
+            }
           />
           <Figure
             label="Deposit held"
@@ -152,6 +170,11 @@ export function PaymentsPanel({
             {payments.map((payment) => {
               const isVoided = payment.voided_at !== null
               const isOut = payment.direction === 'outbound'
+              const isAdvance =
+                payment.purpose === 'rental_charge' &&
+                !isOut &&
+                (/\badvance\b/i.test(payment.notes ?? '') ||
+                  /\badvance\b/i.test(payment.reference ?? ''))
 
               return (
                 <li
@@ -169,6 +192,8 @@ export function PaymentsPanel({
                       </span>
                       {payment.purpose === 'deposit' ? (
                         <Badge tone="info">Deposit</Badge>
+                      ) : isAdvance ? (
+                        <Badge tone="brand">Advance</Badge>
                       ) : (
                         <Badge tone="neutral">Rental</Badge>
                       )}

@@ -1,5 +1,11 @@
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
+import {
+  type PagedResult,
+  buildPagedResult,
+  escapeForOrFilter,
+  resolvePaginationRange,
+} from '@/lib/supabase/pagination'
 import type { Driver, DriverStatus, DriverType, TablesInsert, TablesUpdate } from '@/types/database'
 
 export interface CreateDriverInput {
@@ -41,6 +47,71 @@ export async function fetchDrivers(
   const { data, error } = await request
   if (error) throw toAppError(error)
   return data ?? []
+}
+
+export interface DriversPageQuery {
+  readonly organizationId: string
+  readonly includeArchived?: boolean
+  readonly search?: string
+  readonly driverType?: '' | DriverType
+  readonly status?: '' | DriverStatus | 'expiring'
+  /** Inclusive upper ISO date (today + 30d in agency tz) when `status === 'expiring'`. */
+  readonly expiringOnOrBefore?: string
+  readonly page?: number
+  readonly pageSize?: number
+}
+
+export async function fetchDriversPage(query: DriversPageQuery): Promise<PagedResult<Driver>> {
+  const { page, pageSize, from, to } = resolvePaginationRange(query.page, query.pageSize)
+  let request = getSupabaseClient()
+    .from('drivers')
+    .select('*', { count: 'exact' })
+    .eq('organization_id', query.organizationId)
+
+  if (!query.includeArchived) {
+    request = request.is('archived_at', null)
+  }
+
+  if (query.driverType) {
+    request = request.eq('driver_type', query.driverType)
+  }
+
+  if (query.status === 'expiring') {
+    if (query.expiringOnOrBefore) {
+      request = request
+        .not('license_expires_on', 'is', null)
+        .lte('license_expires_on', query.expiringOnOrBefore)
+    }
+  } else if (query.status) {
+    request = request.eq('status', query.status)
+  }
+
+  const search = escapeForOrFilter(query.search ?? '')
+  if (search.length > 0) {
+    const pattern = `%${search}%`
+    request = request.or(
+      `full_name.ilike.${pattern},phone.ilike.${pattern},license_number.ilike.${pattern}`,
+    )
+  }
+
+  const { data, error, count } = await request
+    .order('full_name', { ascending: true })
+    .order('id', { ascending: true })
+    .range(from, to)
+
+  if (error) throw toAppError(error)
+  return buildPagedResult(data ?? [], count, page, pageSize)
+}
+
+export async function fetchDriver(driverId: string): Promise<Driver> {
+  const { data, error } = await getSupabaseClient()
+    .from('drivers')
+    .select('*')
+    .eq('id', driverId)
+    .single()
+
+  if (error) throw toAppError(error)
+  return data
 }
 
 export async function createDriver(input: CreateDriverInput): Promise<Driver> {

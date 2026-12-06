@@ -16,6 +16,7 @@ import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/mone
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { PaymentMethod, PaymentPurpose } from '@/types/database'
 
+import { PAYMENT_METHOD_OPTIONS } from '../schemas'
 import { useRecordPayment } from '../queries'
 
 export interface PaymentDialogProps {
@@ -29,17 +30,10 @@ export interface PaymentDialogProps {
   depositHeldMinor: number
   depositAgreedMinor: number
   /** Opens straight into the case the desk asked for. */
-  intent: 'charge' | 'deposit' | 'refund-deposit'
+  intent: 'charge' | 'deposit' | 'refund-deposit' | 'refund-charge'
 }
 
-const METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: 'cash', label: 'Cash' },
-  { value: 'card', label: 'Card' },
-  { value: 'bank_transfer', label: 'Bank transfer' },
-  { value: 'cheque', label: 'Cheque' },
-  { value: 'online', label: 'Online' },
-  { value: 'other', label: 'Other' },
-]
+const METHODS = PAYMENT_METHOD_OPTIONS
 
 /**
  * Taking or returning money on a contract.
@@ -64,15 +58,19 @@ export function PaymentDialog({
   const toast = useToast()
   const recordPayment = useRecordPayment(rentalId)
 
-  const isRefund = intent === 'refund-deposit'
-  const purpose: PaymentPurpose = intent === 'charge' ? 'rental_charge' : 'deposit'
+  const isRefund = intent === 'refund-deposit' || intent === 'refund-charge'
+  const purpose: PaymentPurpose =
+    intent === 'charge' || intent === 'refund-charge' ? 'rental_charge' : 'deposit'
+  const overpaidMinor = Math.max(-balanceDueMinor, 0)
 
   const suggested =
     intent === 'charge'
       ? Math.max(balanceDueMinor, 0)
-      : intent === 'deposit'
-        ? Math.max(depositAgreedMinor - depositHeldMinor, 0)
-        : depositHeldMinor
+      : intent === 'refund-charge'
+        ? overpaidMinor
+        : intent === 'deposit'
+          ? Math.max(depositAgreedMinor - depositHeldMinor, 0)
+          : depositHeldMinor
 
   const [amount, setAmount] = useState(() =>
     suggested > 0 ? minorToDecimalString(suggested, currency) : '',
@@ -81,7 +79,20 @@ export function PaymentDialog({
   const [paidAt, setPaidAt] = useState(() => toDateTimeLocalValue(new Date(), timeZone))
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
+  const [chargeKind, setChargeKind] = useState<'full' | 'advance'>('full')
   const [error, setError] = useState<string | null>(null)
+
+  const selectChargeKind = (kind: 'full' | 'advance') => {
+    setChargeKind(kind)
+    if (kind === 'advance') {
+      const fullStr = suggested > 0 ? minorToDecimalString(suggested, currency) : ''
+      if (amount === fullStr) setAmount('')
+      if (notes.trim() === '') setNotes('Advance payment')
+    } else {
+      if (suggested > 0) setAmount(minorToDecimalString(suggested, currency))
+      if (notes.trim() === 'Advance payment') setNotes('')
+    }
+  }
 
   const submit = async () => {
     const minor = parseMoneyToMinor(amount, currency)
@@ -89,7 +100,7 @@ export function PaymentDialog({
       setError('Enter an amount above zero.')
       return
     }
-    if (isRefund && minor > depositHeldMinor) {
+    if (intent === 'refund-deposit' && minor > depositHeldMinor) {
       setError(`Only ${formatMoney(depositHeldMinor, currency, { locale })} is being held.`)
       return
     }
@@ -102,6 +113,14 @@ export function PaymentDialog({
 
     setError(null)
 
+    const effectiveNotes =
+      notes.trim() ||
+      (intent === 'charge' && (chargeKind === 'advance' || minor < balanceDueMinor)
+        ? 'Advance payment'
+        : intent === 'refund-charge' && overpaidMinor > 0
+          ? 'Overpayment refund'
+          : null)
+
     try {
       await recordPayment.mutateAsync({
         amountMinor: minor,
@@ -110,14 +129,16 @@ export function PaymentDialog({
         method,
         paidAt: instant.toISOString(),
         reference: reference.trim() || null,
-        notes: notes.trim() || null,
+        notes: effectiveNotes,
       })
       toast.success(
-        isRefund
+        intent === 'refund-deposit'
           ? 'Deposit returned'
-          : purpose === 'deposit'
-            ? 'Deposit taken'
-            : 'Payment recorded',
+          : intent === 'refund-charge'
+            ? 'Refund recorded'
+            : purpose === 'deposit'
+              ? 'Deposit taken'
+              : 'Payment recorded',
         formatMoney(minor, currency, { locale }),
       )
       onOpenChange(false)
@@ -126,11 +147,14 @@ export function PaymentDialog({
     }
   }
 
-  const title = isRefund
-    ? 'Return the deposit'
-    : purpose === 'deposit'
-      ? 'Take a deposit'
-      : 'Record a payment'
+  const title =
+    intent === 'refund-deposit'
+      ? 'Return the deposit'
+      : intent === 'refund-charge'
+        ? 'Refund overpayment'
+        : purpose === 'deposit'
+          ? 'Take a deposit'
+          : 'Record a payment'
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -165,8 +189,49 @@ export function PaymentDialog({
             </Alert>
           ) : null}
 
+          {intent === 'refund-charge' && overpaidMinor > 0 ? (
+            <Alert tone="info" title="Customer overpayment credit">
+              This contract has been overpaid by {formatMoney(overpaidMinor, currency, { locale })}.
+              Refunding returns that credit and brings the balance back toward zero.
+            </Alert>
+          ) : null}
+
+          {intent === 'charge' && balanceDueMinor > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-ink-subtle text-[0.75rem]">Payment type:</span>
+              <button
+                type="button"
+                aria-pressed={chargeKind === 'advance'}
+                onClick={() => selectChargeKind('advance')}
+                className={
+                  chargeKind === 'advance'
+                    ? 'border-brand-600 bg-brand-600 text-ink-on-brand rounded-full border px-3 py-1 text-[0.75rem] font-medium transition-colors'
+                    : 'border-line bg-surface-inset text-ink hover:border-brand-500 rounded-full border px-3 py-1 text-[0.75rem] font-medium transition-colors'
+                }
+              >
+                Advance
+              </button>
+              <button
+                type="button"
+                aria-pressed={chargeKind === 'full'}
+                onClick={() => selectChargeKind('full')}
+                className={
+                  chargeKind === 'full'
+                    ? 'border-brand-600 bg-brand-600 text-ink-on-brand rounded-full border px-3 py-1 text-[0.75rem] font-medium transition-colors'
+                    : 'border-line bg-surface-inset text-ink hover:border-brand-500 rounded-full border px-3 py-1 text-[0.75rem] font-medium transition-colors'
+                }
+              >
+                Full balance
+              </button>
+            </div>
+          ) : null}
+
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Amount" required {...(error ? { error } : {})}>
+            <Field
+              label={intent === 'charge' && chargeKind === 'advance' ? 'Advance' : 'Amount'}
+              required
+              {...(error ? { error } : {})}
+            >
               <Input
                 value={amount}
                 inputMode="decimal"

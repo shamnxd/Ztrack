@@ -15,6 +15,7 @@ import { customerDetailPath, paths, vehicleDetailPath } from '@/app/routes/paths
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
   Alert,
+  Badge,
   Button,
   Card,
   CardBody,
@@ -31,6 +32,8 @@ import {
   useToast,
 } from '@/components/ui'
 import { RentalCostPanel } from '@/features/expenses/components/RentalCostPanel'
+import { INVOICE_STATUS_LABELS, INVOICE_STATUS_TONES } from '@/features/finance/invoices'
+import { useInvoices } from '@/features/finance/queries'
 import { AddChargeForm } from '@/features/rentals/components/AddChargeForm'
 import { ConditionPhotos } from '@/features/rentals/components/ConditionPhotos'
 import { ContractPanel } from '@/features/rentals/components/ContractPanel'
@@ -66,9 +69,16 @@ import {
   useRentalLineItems,
   useRentalUsage,
 } from '@/features/rentals/queries'
+import { TOLL_STATUS_LABELS, TOLL_STATUS_TONES } from '@/features/tolls/domain'
+import { useTollsAndFines } from '@/features/tolls/queries'
 import { useDistanceUnit } from '@/features/workspace/useOrganizationSettings'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
+import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 /**
@@ -94,6 +104,19 @@ export function RentalDetailPage() {
   const canRemovePhotos = usePermission('rentals.delete')
   const canViewExpenses = usePermission('expenses.view')
   const canRecordExpense = usePermission('expenses.create')
+  const canViewInvoices = usePermission('invoices.view')
+  const canCreateInvoices = usePermission('invoices.create')
+  const canViewTolls = usePermission('tolls.view')
+  const canCreateTolls = usePermission('tolls.create')
+  const canViewPayments = usePermission('payments.view')
+
+  const hasExpenses = usePlanFeature('expenses')
+  const hasInvoices = usePlanFeature('invoices')
+  const hasTolls = usePlanFeature('tolls_and_fines')
+  const hasAr = usePlanFeature('accounts_receivable')
+
+  const invoicesQuery = useInvoices()
+  const tollsQuery = useTollsAndFines()
 
   const rentalQuery = useRental(rentalId)
   const boardQuery = useRentalBoardEntry(rentalId)
@@ -109,7 +132,9 @@ export function RentalDetailPage() {
   const deleteRental = useDeleteRental()
 
   const [handover, setHandover] = useState<'pickup' | 'return' | null>(null)
-  const [payment, setPayment] = useState<'charge' | 'deposit' | 'refund-deposit' | null>(null)
+  const [payment, setPayment] = useState<
+    'charge' | 'deposit' | 'refund-deposit' | 'refund-charge' | null
+  >(null)
   const [isExtending, setIsExtending] = useState(false)
   const [isSubstituting, setIsSubstituting] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
@@ -432,6 +457,7 @@ export function RentalDetailPage() {
             onRecordCharge={() => setPayment('charge')}
             onTakeDeposit={() => setPayment('deposit')}
             onRefundDeposit={() => setPayment('refund-deposit')}
+            onRefundCharge={() => setPayment('refund-charge')}
             depositHeldMinor={rental.deposit_held_minor}
             depositAgreedMinor={rental.deposit_minor}
             balanceDueMinor={rental.balance_due_minor}
@@ -439,12 +465,138 @@ export function RentalDetailPage() {
 
           {/* Below payments, because what the customer owes is settled before
               what the hire cost the agency is even relevant. */}
-          {canViewExpenses ? (
+          {canViewExpenses && hasExpenses ? (
             <RentalCostPanel
               rentalId={rentalId}
               locale={locale}
               canRecord={canRecordExpense && rental.status !== 'cancelled'}
             />
+          ) : null}
+
+          {(hasInvoices && canViewInvoices) || (hasTolls && canViewTolls) ? (
+            <Card>
+              <CardHeader
+                title="Invoices & pass-through tolls"
+                description="Tax invoices, credit notes, and road tolls/fines tied to this contract."
+                actions={
+                  <div className="flex flex-wrap items-center gap-2">
+                    {hasAr && canViewPayments && (board?.balance_due_minor ?? 0) > 0 ? (
+                      <Link
+                        to={paths.receivables}
+                        className="text-brand-700 text-xs font-medium hover:underline"
+                      >
+                        AR ledger
+                      </Link>
+                    ) : null}
+                    {hasInvoices && canCreateInvoices ? (
+                      <Link
+                        to={`${paths.invoiceNew}?rentalId=${rentalId}`}
+                        className="text-brand-700 text-xs font-medium hover:underline"
+                      >
+                        Create invoice
+                      </Link>
+                    ) : null}
+                    {hasTolls && canCreateTolls && rental.status !== 'cancelled' ? (
+                      <Link
+                        to={`${paths.tollsFinesNew}?rentalId=${rentalId}&vehicleId=${rental.vehicle_id}`}
+                        className="text-brand-700 text-xs font-medium hover:underline"
+                      >
+                        Log toll / fine
+                      </Link>
+                    ) : null}
+                  </div>
+                }
+              />
+              <CardBody className="space-y-4">
+                {hasInvoices && canViewInvoices ? (
+                  <div className="space-y-2">
+                    <p className="text-ink-subtle text-xs font-medium uppercase">Invoices</p>
+                    {(() => {
+                      const rentalInvoices = (invoicesQuery.data ?? []).filter(
+                        (i) => i.rental_id === rentalId,
+                      )
+                      if (rentalInvoices.length === 0) {
+                        return (
+                          <p className="text-ink-subtle text-xs">
+                            No tax invoices or credit notes issued for this rental yet.
+                          </p>
+                        )
+                      }
+                      return (
+                        <ul className="divide-line divide-y rounded-md border">
+                          {rentalInvoices.map((inv) => (
+                            <li
+                              key={inv.id}
+                              className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                            >
+                              <Link
+                                to={paths.invoices}
+                                className="text-ink font-medium hover:underline"
+                              >
+                                {inv.invoice_number}
+                              </Link>
+                              <div className="flex items-center gap-2">
+                                <span className="numeric text-ink-muted">
+                                  {formatMoney(inv.total_minor, inv.currency, { locale })}
+                                </span>
+                                <Badge tone={INVOICE_STATUS_TONES[inv.status]}>
+                                  {INVOICE_STATUS_LABELS[inv.status]}
+                                </Badge>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )
+                    })()}
+                  </div>
+                ) : null}
+
+                {hasTolls && canViewTolls ? (
+                  <div className="space-y-2">
+                    <p className="text-ink-subtle text-xs font-medium uppercase">
+                      Tolls &amp; fines
+                    </p>
+                    {(() => {
+                      const rentalTolls = (tollsQuery.data ?? []).filter(
+                        (t) => t.rental_id === rentalId,
+                      )
+                      if (rentalTolls.length === 0) {
+                        return (
+                          <p className="text-ink-subtle text-xs">
+                            No tolls or traffic fines linked to this rental.
+                          </p>
+                        )
+                      }
+                      return (
+                        <ul className="divide-line divide-y rounded-md border">
+                          {rentalTolls.map((item) => (
+                            <li
+                              key={item.id}
+                              className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                            >
+                              <Link
+                                to={paths.tollsFines}
+                                className="text-ink truncate font-medium hover:underline"
+                              >
+                                {item.description}
+                              </Link>
+                              <div className="flex shrink-0 items-center gap-2">
+                                <span className="numeric text-ink-muted">
+                                  {formatMoney(item.amount_minor, item.currency, { locale })}
+                                </span>
+                                <Badge tone={TOLL_STATUS_TONES[item.status]}>
+                                  {TOLL_STATUS_LABELS[item.status]}
+                                </Badge>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )
+                    })()}
+                  </div>
+                ) : null}
+              </CardBody>
+            </Card>
           ) : null}
 
           <ConditionPhotos

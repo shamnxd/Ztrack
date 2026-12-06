@@ -16,6 +16,7 @@ export interface CustomerTableProps {
   customers: readonly CustomerDirectoryEntry[]
   compliance: ComplianceOptions
   locale: string
+  serialStart?: number
   isLoading?: boolean
 }
 
@@ -29,13 +30,22 @@ export interface CustomerTableProps {
  * they drive" — reading an identifier is something you do on the profile, having
  * opened it on purpose.
  */
-export function CustomerTable({ customers, compliance, locale, isLoading }: CustomerTableProps) {
+export function CustomerTable({
+  customers,
+  compliance,
+  locale,
+  serialStart = 1,
+  isLoading,
+}: CustomerTableProps) {
   return (
     <div className="hidden overflow-x-auto lg:block">
-      <table className="w-full min-w-[900px] border-collapse text-start">
+      <table className="w-full min-w-[940px] border-collapse text-start">
         <thead>
           <tr className="border-line border-b">
-            <th scope="col" className="eyebrow px-5 py-2.5 text-start font-semibold">
+            <th scope="col" className="eyebrow w-12 py-2.5 ps-5 pe-2 text-start font-semibold">
+              #
+            </th>
+            <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
               Customer
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
@@ -63,7 +73,10 @@ export function CustomerTable({ customers, compliance, locale, isLoading }: Cust
           {isLoading
             ? Array.from({ length: 6 }).map((_, index) => (
                 <tr key={index}>
-                  <td className="px-5 py-3">
+                  <td className="py-3 ps-5 pe-2">
+                    <Skeleton className="h-4 w-5" />
+                  </td>
+                  <td className="px-3 py-3">
                     <div className="flex items-center gap-3">
                       <Skeleton className="size-8 rounded-full" />
                       <Skeleton className="h-4 w-40" />
@@ -87,7 +100,7 @@ export function CustomerTable({ customers, compliance, locale, isLoading }: Cust
                   <td />
                 </tr>
               ))
-            : customers.map((customer) => {
+            : customers.map((customer, index) => {
                 const isCompany = customer.customer_type === 'company'
                 const Icon = isCompany ? Building2 : UserRound
 
@@ -99,7 +112,13 @@ export function CustomerTable({ customers, compliance, locale, isLoading }: Cust
                       customer.archived_at && 'opacity-60',
                     )}
                   >
-                    <td className="relative px-5 py-3">
+                    <td
+                      data-numeric=""
+                      className="text-ink-subtle py-3 ps-5 pe-2 text-[0.8125rem] tabular-nums"
+                    >
+                      {serialStart + index}
+                    </td>
+                    <td className="relative px-3 py-3">
                       <div className="flex items-center gap-3">
                         <span
                           aria-hidden="true"

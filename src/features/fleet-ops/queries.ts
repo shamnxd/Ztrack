@@ -1,19 +1,32 @@
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type QueryClient,
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 
 import { updateVehicleDocument } from '@/features/vehicles/api'
 import { useOrganization } from '@/features/workspace/workspace-context'
 
 import {
+  type MaintenancePageQuery,
   type SaveMaintenanceInput,
   createMaintenanceRecord,
   deleteMaintenanceRecord,
   fetchAllVehicleDocuments,
+  fetchMaintenancePage,
+  fetchMaintenanceRecord,
   fetchMaintenanceRecords,
   updateMaintenanceRecord,
 } from './api'
 
 export const fleetOpsKeys = {
   maintenance: (organizationId: string) => ['organization', organizationId, 'maintenance'] as const,
+  maintenanceDetail: (organizationId: string, recordId: string) =>
+    ['organization', organizationId, 'maintenance', 'detail', recordId] as const,
+  maintenancePaged: (organizationId: string, query: Omit<MaintenancePageQuery, 'organizationId'>) =>
+    ['organization', organizationId, 'maintenance', 'paged', query] as const,
   complianceDocs: (organizationId: string) =>
     ['organization', organizationId, 'compliance-documents'] as const,
 }
@@ -27,6 +40,26 @@ export function useMaintenanceRecords() {
   return useQuery({
     queryKey: fleetOpsKeys.maintenance(organization.id),
     queryFn: () => fetchMaintenanceRecords(organization.id),
+    staleTime: 20_000,
+  })
+}
+
+export function useMaintenanceRecord(recordId: string | undefined) {
+  const organization = useOrganization()
+  return useQuery({
+    queryKey: fleetOpsKeys.maintenanceDetail(organization.id, recordId ?? 'none'),
+    queryFn: () => fetchMaintenanceRecord(recordId!),
+    enabled: Boolean(recordId),
+    retry: false,
+  })
+}
+
+export function useMaintenancePage(query: Omit<MaintenancePageQuery, 'organizationId'>) {
+  const organization = useOrganization()
+  return useQuery({
+    queryKey: fleetOpsKeys.maintenancePaged(organization.id, query),
+    queryFn: () => fetchMaintenancePage({ ...query, organizationId: organization.id }),
+    placeholderData: keepPreviousData,
     staleTime: 20_000,
   })
 }

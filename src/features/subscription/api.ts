@@ -23,6 +23,7 @@ export async function fetchPlanOverview(organizationId: string): Promise<AgencyP
     limits: normalizePlanLimits(row.limits),
     vehicle_count: asNumber(row.vehicle_count),
     member_count: asNumber(row.member_count),
+    driver_count: asNumber(row.driver_count),
   }
 }
 

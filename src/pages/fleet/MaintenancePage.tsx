@@ -1,31 +1,45 @@
-import { CalendarClock, CheckCircle2, Pencil, Plus, Search, Trash2, Wrench } from 'lucide-react'
-import { type FormEvent, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import {
+  Banknote,
+  CalendarClock,
+  CheckCircle2,
+  FileSpreadsheet,
+  Pencil,
+  Plus,
+  Trash2,
+  Wrench,
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { vehicleDetailPath } from '@/app/routes/paths'
+import { maintenanceEditPath, paths, vehicleDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
-  Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardBody,
   ConfirmDialog,
-  Dialog,
-  DialogContent,
   EmptyState,
   Field,
-  Input,
+  ListPagination,
+  ListToolbar,
   PageHeader,
   Select,
   SkeletonTable,
-  Textarea,
   useToast,
 } from '@/components/ui'
-import { VendorPicker } from '@/features/expenses/components/VendorPicker'
-import { useExpenseVendors, useVehicleOptions } from '@/features/expenses/queries'
+import { resolveExpenseCategoryId } from '@/features/expenses/allocation'
+import {
+  useCreateLinkedExpense,
+  useExpenseCategories,
+  useExpenseLinks,
+  useExpenseVendors,
+  useVehicleOptions,
+} from '@/features/expenses/queries'
 import { KpiStrip } from '@/features/finance/components/KpiStrip'
 import { sumByCurrency } from '@/features/finance/domain'
+import { useApBills, useCreateApBill } from '@/features/finance/queries'
 import {
   MAINTENANCE_SERVICE_TYPE_LABELS,
   MAINTENANCE_SERVICE_TYPE_OPTIONS,
@@ -34,390 +48,28 @@ import {
   MAINTENANCE_STATUS_TONES,
 } from '@/features/fleet-ops/domain'
 import {
-  useCreateMaintenanceRecord,
   useDeleteMaintenanceRecord,
+  useMaintenancePage,
   useMaintenanceRecords,
   useUpdateMaintenanceRecord,
 } from '@/features/fleet-ops/queries'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import { formatDate, parseIsoDate } from '@/lib/datetime/format'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
-import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useNow } from '@/lib/utils/useNow'
 import type { MaintenanceRecord, MaintenanceServiceType, MaintenanceStatus } from '@/types/database'
 
-interface MaintenanceFormValues {
-  vehicleId: string
-  vendorId: string
-  serviceType: MaintenanceServiceType
-  status: MaintenanceStatus
-  title: string
-  description: string
-  workshopName: string
-  scheduledOn: string
-  completedOn: string
-  odometerKm: string
-  nextServiceOn: string
-  nextServiceOdometerKm: string
-  estimatedCost: string
-  actualCost: string
-  notes: string
-}
-
-function emptyMaintenanceForm(today: string): MaintenanceFormValues {
-  return {
-    vehicleId: '',
-    vendorId: '',
-    serviceType: 'preventive',
-    status: 'scheduled',
-    title: '',
-    description: '',
-    workshopName: '',
-    scheduledOn: today,
-    completedOn: '',
-    odometerKm: '',
-    nextServiceOn: '',
-    nextServiceOdometerKm: '',
-    estimatedCost: '',
-    actualCost: '',
-    notes: '',
-  }
-}
-
-function recordToForm(record: MaintenanceRecord): MaintenanceFormValues {
-  return {
-    vehicleId: record.vehicle_id,
-    vendorId: record.vendor_id ?? '',
-    serviceType: record.service_type,
-    status: record.status,
-    title: record.title,
-    description: record.description ?? '',
-    workshopName: record.workshop_name ?? '',
-    scheduledOn: record.scheduled_on ?? '',
-    completedOn: record.completed_on ?? '',
-    odometerKm: record.odometer_km !== null ? String(record.odometer_km) : '',
-    nextServiceOn: record.next_service_on ?? '',
-    nextServiceOdometerKm:
-      record.next_service_odometer_km !== null ? String(record.next_service_odometer_km) : '',
-    estimatedCost:
-      record.estimated_cost_minor > 0
-        ? minorToDecimalString(record.estimated_cost_minor, record.currency)
-        : '',
-    actualCost:
-      record.actual_cost_minor > 0
-        ? minorToDecimalString(record.actual_cost_minor, record.currency)
-        : '',
-    notes: record.notes ?? '',
-  }
-}
-
-function parseOptionalInt(raw: string): number | null | 'invalid' {
-  const trimmed = raw.trim()
-  if (!trimmed) return null
-  const num = Number(trimmed)
-  if (!Number.isInteger(num) || num < 0) return 'invalid'
-  return num
-}
-
-function MaintenanceDialog({
-  target,
-  onClose,
-}: {
-  target: MaintenanceRecord | 'new' | null
-  onClose: () => void
-}) {
-  const organization = useOrganization()
-  const toast = useToast()
-  const nowMs = useNow()
-  const today = useMemo(
-    () => toIsoDateInTimeZone(new Date(nowMs), organization.time_zone),
-    [nowMs, organization.time_zone],
-  )
-  const canCreateVendor = usePermission('expenses.create')
-  const vehiclesQuery = useVehicleOptions(target !== null)
-  const vendorsQuery = useExpenseVendors()
-  const createRecord = useCreateMaintenanceRecord()
-  const updateRecord = useUpdateMaintenanceRecord()
-
-  const existing = target && target !== 'new' ? target : null
-  const currency = existing?.currency ?? organization.default_currency
-
-  const [form, setForm] = useState<MaintenanceFormValues>(() =>
-    existing ? recordToForm(existing) : emptyMaintenanceForm(today),
-  )
-  const [error, setError] = useState<string | null>(null)
-
-  const vehicles = vehiclesQuery.data ?? []
-  const vendors = vendorsQuery.data ?? []
-  const currentVendor = existing?.vendor_id
-    ? (vendors.find((v) => v.id === existing.vendor_id) ?? null)
-    : null
-  const isSaving = createRecord.isPending || updateRecord.isPending
-
-  const vehicleOptions = [
-    { value: '', label: 'Select vehicle' },
-    ...vehicles
-      .filter((v) => !v.archived_at || v.id === existing?.vehicle_id)
-      .map((v) => ({
-        value: v.id,
-        label: `${v.registration_plate} — ${v.make} ${v.model}`,
-      })),
-  ]
-
-  const onVendorChange = (vendorId: string) => {
-    const matched = vendors.find((v) => v.id === vendorId)
-    setForm((prev) => ({
-      ...prev,
-      vendorId,
-      workshopName: matched ? matched.name : prev.workshopName,
-    }))
-  }
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setError(null)
-
-    if (!form.vehicleId) {
-      setError('Select the vehicle for this service job.')
-      return
-    }
-    const title = form.title.trim()
-    if (!title) {
-      setError('Enter a job title (for example "40,000 km periodic service").')
-      return
-    }
-
-    const odometerKm = parseOptionalInt(form.odometerKm)
-    if (odometerKm === 'invalid') {
-      setError('Odometer reading must be a non-negative whole number.')
-      return
-    }
-    const nextServiceOdometerKm = parseOptionalInt(form.nextServiceOdometerKm)
-    if (nextServiceOdometerKm === 'invalid') {
-      setError('Next service odometer must be a non-negative whole number.')
-      return
-    }
-
-    const estimatedMinor = form.estimatedCost.trim()
-      ? parseMoneyToMinor(form.estimatedCost, currency)
-      : 0
-    if (estimatedMinor === null || estimatedMinor < 0) {
-      setError('Estimated cost must be zero or positive.')
-      return
-    }
-
-    const actualMinor = form.actualCost.trim() ? parseMoneyToMinor(form.actualCost, currency) : 0
-    if (actualMinor === null || actualMinor < 0) {
-      setError('Actual cost must be zero or positive.')
-      return
-    }
-
-    const completedOn =
-      form.status === 'completed' ? form.completedOn || today : form.completedOn || null
-
-    const input = {
-      vehicleId: form.vehicleId,
-      vendorId: form.vendorId || null,
-      serviceType: form.serviceType,
-      status: form.status,
-      title,
-      description: form.description.trim() || null,
-      workshopName: form.workshopName.trim() || null,
-      scheduledOn: form.scheduledOn || null,
-      completedOn,
-      odometerKm,
-      nextServiceOn: form.nextServiceOn || null,
-      nextServiceOdometerKm,
-      currency,
-      estimatedCostMinor: estimatedMinor,
-      actualCostMinor: actualMinor,
-      notes: form.notes.trim() || null,
-    }
-
-    try {
-      if (existing) {
-        await updateRecord.mutateAsync({ recordId: existing.id, input })
-        toast.success('Maintenance job updated', title)
-      } else {
-        await createRecord.mutateAsync(input)
-        toast.success('Maintenance job logged', title)
-      }
-      onClose()
-    } catch (cause) {
-      setError(toErrorMessage(cause))
-    }
-  }
-
-  return (
-    <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        title={existing ? 'Edit maintenance job' : 'Log service or repair'}
-        description="Schedule preventive servicing, track active workshop repairs, and set next service intervals."
-        size="lg"
-        footer={
-          <>
-            <Button variant="ghost" onClick={onClose} disabled={isSaving}>
-              Cancel
-            </Button>
-            <Button type="submit" form="maintenance-form" variant="primary" isLoading={isSaving}>
-              {existing ? 'Save changes' : 'Save job'}
-            </Button>
-          </>
-        }
-      >
-        <form id="maintenance-form" onSubmit={(e) => void submit(e)} className="space-y-4">
-          {error ? <Alert tone="critical">{error}</Alert> : null}
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Vehicle" required className="sm:col-span-2">
-              <Select
-                value={form.vehicleId}
-                options={vehicleOptions}
-                onChange={(e) => setForm((f) => ({ ...f, vehicleId: e.target.value }))}
-              />
-            </Field>
-            <Field label="Status" required>
-              <Select
-                value={form.status}
-                options={MAINTENANCE_STATUS_OPTIONS.map((o) => ({
-                  value: o.value,
-                  label: o.label,
-                }))}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, status: e.target.value as MaintenanceStatus }))
-                }
-              />
-            </Field>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Job title" required className="sm:col-span-2">
-              <Input
-                maxLength={160}
-                value={form.title}
-                onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                placeholder="e.g. 40,000 km periodic service & brake pads"
-              />
-            </Field>
-            <Field label="Service type" required>
-              <Select
-                value={form.serviceType}
-                options={MAINTENANCE_SERVICE_TYPE_OPTIONS.map((o) => ({
-                  value: o.value,
-                  label: o.label,
-                }))}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, serviceType: e.target.value as MaintenanceServiceType }))
-                }
-              />
-            </Field>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <VendorPicker
-              value={form.vendorId}
-              onChange={onVendorChange}
-              canCreate={canCreateVendor}
-              currentVendor={currentVendor}
-            />
-            <Field label="Workshop / garage name">
-              <Input
-                maxLength={160}
-                value={form.workshopName}
-                onChange={(e) => setForm((f) => ({ ...f, workshopName: e.target.value }))}
-                placeholder="Garage or dealer service desk"
-              />
-            </Field>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-4">
-            <Field label="Scheduled date">
-              <Input
-                type="date"
-                value={form.scheduledOn}
-                onChange={(e) => setForm((f) => ({ ...f, scheduledOn: e.target.value }))}
-              />
-            </Field>
-            <Field label="Completed date">
-              <Input
-                type="date"
-                value={form.completedOn}
-                onChange={(e) => setForm((f) => ({ ...f, completedOn: e.target.value }))}
-              />
-            </Field>
-            <Field label="Odometer (km)">
-              <Input
-                inputMode="numeric"
-                value={form.odometerKm}
-                onChange={(e) => setForm((f) => ({ ...f, odometerKm: e.target.value }))}
-                placeholder="42500"
-              />
-            </Field>
-            <Field label={`Est. cost (${currency})`}>
-              <Input
-                inputMode="decimal"
-                value={form.estimatedCost}
-                onChange={(e) => setForm((f) => ({ ...f, estimatedCost: e.target.value }))}
-                placeholder="0.00"
-              />
-            </Field>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label={`Actual cost (${currency})`}>
-              <Input
-                inputMode="decimal"
-                value={form.actualCost}
-                onChange={(e) => setForm((f) => ({ ...f, actualCost: e.target.value }))}
-                placeholder="0.00"
-              />
-            </Field>
-            <Field label="Next service date">
-              <Input
-                type="date"
-                value={form.nextServiceOn}
-                onChange={(e) => setForm((f) => ({ ...f, nextServiceOn: e.target.value }))}
-              />
-            </Field>
-            <Field label="Next service (km)">
-              <Input
-                inputMode="numeric"
-                value={form.nextServiceOdometerKm}
-                onChange={(e) => setForm((f) => ({ ...f, nextServiceOdometerKm: e.target.value }))}
-                placeholder="52500"
-              />
-            </Field>
-          </div>
-
-          <Field label="Work scope">
-            <Textarea
-              rows={2}
-              maxLength={1000}
-              value={form.description}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="Oil, filters, parts replaced, or warranty claim details"
-            />
-          </Field>
-
-          <Field label="Notes">
-            <Textarea
-              rows={2}
-              maxLength={1000}
-              value={form.notes}
-              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-              placeholder="Optional internal notes or technician reference"
-            />
-          </Field>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 export function MaintenancePage() {
   const organization = useOrganization()
+  const navigate = useNavigate()
   const toast = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
   const nowMs = useNow()
   const today = useMemo(
     () => toIsoDateInTimeZone(new Date(nowMs), organization.time_zone),
@@ -427,22 +79,80 @@ export function MaintenancePage() {
   const canCreate = usePermission('maintenance.create')
   const canUpdate = usePermission('maintenance.update')
   const canDelete = usePermission('maintenance.delete')
+  const canRecordExpense = usePermission('expenses.create')
+  const hasExpenses = usePlanFeature('expenses')
+  const canViewPayables = usePermission('payables.view')
+  const canCreatePayable = usePermission('payables.create')
 
+  const initialVehicleId = searchParams.get('vehicleId') ?? ''
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'' | MaintenanceStatus>('')
   const [typeFilter, setTypeFilter] = useState<'' | MaintenanceServiceType>('')
-  const [vehicleFilter, setVehicleFilter] = useState('')
-  const [editing, setEditing] = useState<MaintenanceRecord | 'new' | null>(null)
+  const [vehicleFilter, setVehicleFilter] = useState(initialVehicleId)
   const [deleting, setDeleting] = useState<MaintenanceRecord | null>(null)
+  const [busyRecordId, setBusyRecordId] = useState<string | null>(null)
+
+  const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
+  const setPage = (nextPage: number) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextPage <= 1) next.delete('page')
+    else next.set('page', String(nextPage))
+    setSearchParams(next)
+  }
 
   const recordsQuery = useMaintenanceRecords()
+  const pagedQuery = useMaintenancePage({
+    search,
+    status: statusFilter,
+    serviceType: typeFilter,
+    vehicleId: vehicleFilter,
+    page,
+  })
   const vehiclesQuery = useVehicleOptions()
+  const vendorsQuery = useExpenseVendors()
+  const categoriesQuery = useExpenseCategories()
+  const expenseLinksQuery = useExpenseLinks(hasExpenses)
+  const apBillsQuery = useApBills(canViewPayables)
   const updateRecord = useUpdateMaintenanceRecord()
   const deleteRecord = useDeleteMaintenanceRecord()
+  const createLinkedExpense = useCreateLinkedExpense()
+  const createApBill = useCreateApBill()
 
   const records = useMemo(() => recordsQuery.data ?? [], [recordsQuery.data])
+  const rows = pagedQuery.data?.rows ?? []
+  const total = pagedQuery.data?.total ?? 0
+  const pageCount = pagedQuery.data?.pageCount ?? 1
+  const pageSize = pagedQuery.data?.pageSize ?? 25
+  const serialStart = (page - 1) * pageSize + 1
+
+  const activeFilterCount = (statusFilter ? 1 : 0) + (typeFilter ? 1 : 0) + (vehicleFilter ? 1 : 0)
+  const clearAllFilters = () => {
+    setStatusFilter('')
+    setTypeFilter('')
+    setVehicleFilter('')
+    if (page !== 1) setPage(1)
+  }
+
+  const newJobHref =
+    vehicleFilter || initialVehicleId
+      ? `${paths.maintenanceNew}?vehicleId=${vehicleFilter || initialVehicleId}`
+      : paths.maintenanceNew
   const vehicles = useMemo(() => vehiclesQuery.data ?? [], [vehiclesQuery.data])
+  const vendors = useMemo(() => vendorsQuery.data ?? [], [vendorsQuery.data])
+  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data])
+  const apBills = useMemo(() => apBillsQuery.data ?? [], [apBillsQuery.data])
+  const expenseLinks = expenseLinksQuery.data
   const vehicleMap = useMemo(() => new Map(vehicles.map((v) => [v.id, v])), [vehicles])
+  const vendorMap = useMemo(() => new Map(vendors.map((v) => [v.id, v])), [vendors])
+  const billByMaintenanceId = useMemo(() => {
+    const map = new Map<string, (typeof apBills)[number]>()
+    for (const bill of apBills) {
+      if (bill.maintenance_record_id && bill.status !== 'voided') {
+        map.set(bill.maintenance_record_id, bill)
+      }
+    }
+    return map
+  }, [apBills])
 
   const formatMultiCurrency = (map: ReadonlyMap<string, number>) => {
     if (map.size === 0) {
@@ -465,25 +175,6 @@ export function MaintenancePage() {
     )
     return { scheduledCount, inWorkshopCount, dueFollowupCount, completedSpend }
   }, [records, today])
-
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase()
-    return records.filter((record) => {
-      if (statusFilter && record.status !== statusFilter) return false
-      if (typeFilter && record.service_type !== typeFilter) return false
-      if (vehicleFilter && record.vehicle_id !== vehicleFilter) return false
-      if (!needle) return true
-      const vehicle = vehicleMap.get(record.vehicle_id)
-      const plate = vehicle?.registration_plate.toLowerCase() ?? ''
-      const model = vehicle ? `${vehicle.make} ${vehicle.model}`.toLowerCase() : ''
-      return (
-        record.title.toLowerCase().includes(needle) ||
-        (record.workshop_name ?? '').toLowerCase().includes(needle) ||
-        plate.includes(needle) ||
-        model.includes(needle)
-      )
-    })
-  }, [records, search, statusFilter, typeFilter, vehicleFilter, vehicleMap])
 
   const quickTransition = async (record: MaintenanceRecord, nextStatus: MaintenanceStatus) => {
     try {
@@ -529,6 +220,91 @@ export function MaintenancePage() {
     }
   }
 
+  const maintenanceCategoryKeys = (serviceType: MaintenanceServiceType): readonly string[] => {
+    if (serviceType === 'tire') return ['tyres', 'maintenance']
+    if (serviceType === 'repair' || serviceType === 'bodywork') return ['repair', 'maintenance']
+    return ['maintenance', 'repair']
+  }
+
+  const logMaintenanceExpense = async (record: MaintenanceRecord) => {
+    const categoryId = resolveExpenseCategoryId(
+      categories,
+      maintenanceCategoryKeys(record.service_type),
+    )
+    if (!categoryId) {
+      toast.error('Missing category', 'Add an expense category before logging costs.')
+      return
+    }
+    setBusyRecordId(record.id)
+    try {
+      await createLinkedExpense.mutateAsync({
+        values: {
+          incurredOn: record.completed_on || today,
+          description: record.title,
+          amount: record.actual_cost_minor,
+          taxAmount: 0,
+          taxRateBps: null,
+          taxLabel: null,
+          currency: record.currency,
+          categoryId,
+          allocation: 'vehicle',
+          vehicleId: record.vehicle_id,
+          rentalId: null,
+          vendorId: record.vendor_id,
+          paymentMethod: null,
+          reference: null,
+          notes: record.workshop_name ? `Workshop: ${record.workshop_name}` : null,
+          odometer: record.odometer_km,
+        },
+        links: { maintenanceRecordId: record.id },
+      })
+      toast.success(
+        'Expense recorded',
+        `${formatMoney(record.actual_cost_minor, record.currency, { locale: organization.locale })} logged for ${record.title}.`,
+      )
+    } catch (cause) {
+      toast.error('Could not log expense', toErrorMessage(cause))
+    } finally {
+      setBusyRecordId(null)
+    }
+  }
+
+  const sendMaintenanceToAp = async (record: MaintenanceRecord) => {
+    const categoryId = resolveExpenseCategoryId(
+      categories,
+      maintenanceCategoryKeys(record.service_type),
+    )
+    const vendorName = record.vendor_id ? vendorMap.get(record.vendor_id)?.name : undefined
+    const issuedOn = record.completed_on || today
+    setBusyRecordId(record.id)
+    try {
+      await createApBill.mutateAsync({
+        vendorId: record.vendor_id,
+        driverId: null,
+        vehicleId: record.vehicle_id,
+        categoryId,
+        maintenanceRecordId: record.id,
+        payeeName: record.workshop_name || vendorName || 'Workshop',
+        billNumber: null,
+        description: record.title,
+        currency: record.currency,
+        issuedOn,
+        dueOn: issuedOn,
+        totalMinor: record.actual_cost_minor,
+        notes: record.notes,
+      })
+      toast.success('Sent to Accounts Payable', `${record.title} queued as a vendor payable bill.`)
+    } catch (cause) {
+      toast.error('Could not create AP bill', toErrorMessage(cause))
+    } finally {
+      setBusyRecordId(null)
+    }
+  }
+
+  if (searchParams.get('new') === '1' && canCreate) {
+    return <Navigate to={newJobHref} replace />
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -536,10 +312,9 @@ export function MaintenancePage() {
         description="Schedule preventive servicing, track vehicles in the workshop, and log service costs & intervals."
         actions={
           canCreate ? (
-            <Button variant="primary" size="sm" onClick={() => setEditing('new')}>
-              <Plus className="size-4" aria-hidden="true" />
+            <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newJobHref}>
               Log service
-            </Button>
+            </ButtonLink>
           ) : undefined
         }
       />
@@ -577,31 +352,34 @@ export function MaintenancePage() {
         ]}
       />
 
-      <Card>
-        <CardBody className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[14rem] flex-1">
-            <Search
-              className="text-ink-subtle pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <Input
-              className="ps-9"
-              placeholder="Search vehicle, plate, job title, or workshop..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+      <ListToolbar
+        search={search}
+        onSearchChange={(value) => {
+          setSearch(value)
+          if (page !== 1) setPage(1)
+        }}
+        searchPlaceholder="Search vehicle, plate, job title, or workshop..."
+        searchAriaLabel="Search maintenance jobs"
+        activeFilterCount={activeFilterCount}
+        onClearAll={clearAllFilters}
+      >
+        <Field label="Status">
           <Select
-            className="w-40"
+            aria-label="Filter by maintenance status"
             value={statusFilter}
             options={[
               { value: '', label: 'All statuses' },
               ...MAINTENANCE_STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
             ]}
-            onChange={(e) => setStatusFilter(e.target.value as '' | MaintenanceStatus)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as '' | MaintenanceStatus)
+              if (page !== 1) setPage(1)
+            }}
           />
+        </Field>
+        <Field label="Service type">
           <Select
-            className="w-44"
+            aria-label="Filter by service type"
             value={typeFilter}
             options={[
               { value: '', label: 'All service types' },
@@ -610,10 +388,15 @@ export function MaintenancePage() {
                 label: o.label,
               })),
             ]}
-            onChange={(e) => setTypeFilter(e.target.value as '' | MaintenanceServiceType)}
+            onChange={(e) => {
+              setTypeFilter(e.target.value as '' | MaintenanceServiceType)
+              if (page !== 1) setPage(1)
+            }}
           />
+        </Field>
+        <Field label="Vehicle">
           <Select
-            className="w-48"
+            aria-label="Filter by vehicle"
             value={vehicleFilter}
             options={[
               { value: '', label: 'All vehicles' },
@@ -622,24 +405,27 @@ export function MaintenancePage() {
                 label: `${v.registration_plate} — ${v.make} ${v.model}`,
               })),
             ]}
-            onChange={(e) => setVehicleFilter(e.target.value)}
+            onChange={(e) => {
+              setVehicleFilter(e.target.value)
+              if (page !== 1) setPage(1)
+            }}
           />
-        </CardBody>
-      </Card>
+        </Field>
+      </ListToolbar>
 
-      {recordsQuery.isLoading ? (
-        <SkeletonTable rows={5} columns={6} />
-      ) : recordsQuery.isError ? (
+      {pagedQuery.isPending ? (
+        <SkeletonTable rows={5} columns={7} />
+      ) : pagedQuery.isError ? (
         <Card>
           <CardBody>
             <ErrorState
-              error={recordsQuery.error}
+              error={pagedQuery.error}
               title="Maintenance jobs could not be loaded"
-              onRetry={() => void recordsQuery.refetch()}
+              onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
         </Card>
-      ) : filtered.length === 0 ? (
+      ) : rows.length === 0 ? (
         <Card>
           <CardBody>
             <EmptyState
@@ -656,9 +442,9 @@ export function MaintenancePage() {
               }
               action={
                 records.length === 0 && canCreate ? (
-                  <Button variant="primary" size="sm" onClick={() => setEditing('new')}>
+                  <ButtonLink variant="primary" size="sm" to={newJobHref}>
                     Log first service job
-                  </Button>
+                  </ButtonLink>
                 ) : undefined
               }
             />
@@ -667,9 +453,12 @@ export function MaintenancePage() {
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[56rem] text-[0.8125rem]">
+            <table className="w-full min-w-[58rem] text-[0.8125rem]">
               <thead>
                 <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                    #
+                  </th>
                   <th scope="col" className="px-4 py-2.5 text-start font-medium">
                     Vehicle
                   </th>
@@ -691,14 +480,20 @@ export function MaintenancePage() {
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
-                {filtered.map((record) => {
+                {rows.map((record, index) => {
                   const vehicle = vehicleMap.get(record.vehicle_id)
                   const displayCostMinor =
                     record.actual_cost_minor > 0
                       ? record.actual_cost_minor
                       : record.estimated_cost_minor
+                  const hasLinkedExpense =
+                    expenseLinks?.maintenanceRecordIds.has(record.id) ?? false
+                  const linkedBill = billByMaintenanceId.get(record.id)
                   return (
                     <tr key={record.id} className="hover:bg-surface-muted/50">
+                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                        {serialStart + index}
+                      </td>
                       <td className="px-4 py-2.5">
                         {vehicle ? (
                           <>
@@ -787,9 +582,19 @@ export function MaintenancePage() {
                         </p>
                       </td>
                       <td className="px-4 py-2.5">
-                        <Badge tone={MAINTENANCE_STATUS_TONES[record.status]}>
-                          {MAINTENANCE_STATUS_LABELS[record.status]}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Badge tone={MAINTENANCE_STATUS_TONES[record.status]}>
+                            {MAINTENANCE_STATUS_LABELS[record.status]}
+                          </Badge>
+                          {hasLinkedExpense ? <Badge tone="positive">In Expenses</Badge> : null}
+                          {linkedBill ? (
+                            <Link to={paths.payables}>
+                              <Badge tone={linkedBill.status === 'paid' ? 'positive' : 'caution'}>
+                                AP Bill ({linkedBill.status === 'paid' ? 'Paid' : 'Open'})
+                              </Badge>
+                            </Link>
+                          ) : null}
+                        </div>
                       </td>
                       <td className="px-4 py-2.5 text-end">
                         <div className="inline-flex items-center justify-end gap-1">
@@ -812,12 +617,41 @@ export function MaintenancePage() {
                               Complete
                             </Button>
                           ) : null}
+                          {record.status === 'completed' &&
+                          record.actual_cost_minor > 0 &&
+                          !hasLinkedExpense &&
+                          !linkedBill ? (
+                            <>
+                              {hasExpenses && canRecordExpense ? (
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  isLoading={busyRecordId === record.id}
+                                  onClick={() => void logMaintenanceExpense(record)}
+                                >
+                                  <Banknote className="size-3.5" aria-hidden="true" />
+                                  Log expense
+                                </Button>
+                              ) : null}
+                              {canCreatePayable ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  isLoading={busyRecordId === record.id}
+                                  onClick={() => void sendMaintenanceToAp(record)}
+                                >
+                                  <FileSpreadsheet className="size-3.5" aria-hidden="true" />
+                                  Send to AP
+                                </Button>
+                              ) : null}
+                            </>
+                          ) : null}
                           {canUpdate ? (
                             <Button
                               size="sm"
                               variant="ghost"
                               aria-label={`Edit ${record.title}`}
-                              onClick={() => setEditing(record)}
+                              onClick={() => void navigate(maintenanceEditPath(record.id))}
                             >
                               <Pencil className="size-3.5" aria-hidden="true" />
                             </Button>
@@ -840,16 +674,15 @@ export function MaintenancePage() {
               </tbody>
             </table>
           </div>
+          <ListPagination
+            page={page}
+            pageCount={pageCount}
+            total={total}
+            noun="job"
+            onPageChange={setPage}
+          />
         </Card>
       )}
-
-      {editing !== null ? (
-        <MaintenanceDialog
-          key={editing === 'new' ? 'new' : editing.id}
-          target={editing}
-          onClose={() => setEditing(null)}
-        />
-      ) : null}
 
       <ConfirmDialog
         open={deleting !== null}

@@ -146,6 +146,9 @@ export function FinancingSection({
             <table className="w-full min-w-[52rem] text-[0.8125rem]">
               <thead>
                 <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+                  <th scope="col" className="w-10 py-2 ps-4 pe-2 text-start font-medium">
+                    #
+                  </th>
                   <th scope="col" className="px-4 py-2 text-start font-medium">
                     Vehicle
                   </th>
@@ -170,8 +173,14 @@ export function FinancingSection({
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
-                {scoped.map((row) => (
+                {scoped.map((row, index) => (
                   <tr key={row.agreement_id} className="hover:bg-surface-muted">
+                    <td
+                      data-numeric=""
+                      className="text-ink-subtle py-2.5 ps-4 pe-2 text-[0.8125rem] tabular-nums"
+                    >
+                      {index + 1}
+                    </td>
                     <td className="px-4 py-2.5">
                       <Link
                         to={vehicleDetailPath(row.vehicle_id)}
@@ -475,6 +484,9 @@ export function ComplianceCard({
             <table className="w-full min-w-[28rem] text-[0.8125rem]">
               <thead>
                 <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+                  <th scope="col" className="w-10 py-2 ps-4 pe-2 text-start font-medium">
+                    #
+                  </th>
                   <th scope="col" className="px-4 py-2 text-start font-medium">
                     Document
                   </th>
@@ -493,8 +505,14 @@ export function ComplianceCard({
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
-                {rows.map((row) => (
+                {rows.map((row, index) => (
                   <tr key={row.document_kind}>
+                    <td
+                      data-numeric=""
+                      className="text-ink-subtle py-2.5 ps-4 pe-2 text-[0.8125rem] tabular-nums"
+                    >
+                      {index + 1}
+                    </td>
                     <th scope="row" className="px-4 py-2.5 text-start font-medium">
                       {COMPLIANCE_LABELS[row.document_kind]}
                     </th>

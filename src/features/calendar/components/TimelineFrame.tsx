@@ -58,29 +58,34 @@ export interface TimelineHeaderProps {
 }
 
 export function TimelineHeader({ grid, locale }: TimelineHeaderProps) {
-  const width = 100 / grid.days.length
-  // A month column is ~56px wide, which fits "SAT 1" and nothing else. The
-  // range label above the board already names the month, so the inline one is
-  // dropped rather than allowed to collide with the next column.
+  // A month column is ~64px wide, which fits "SAT 1" cleanly. The range label
+  // above the board already names the month, so the inline one is dropped
+  // rather than allowed to collide with the next column.
   const showsMonth = grid.days.length <= 14
+  const isCompactScale = grid.days.length > 14
 
   return (
-    <div className="relative flex h-11 items-stretch" aria-hidden="true">
+    <div
+      className="relative grid h-11 items-stretch"
+      style={{ gridTemplateColumns: `repeat(${grid.days.length}, minmax(0, 1fr))` }}
+      aria-hidden="true"
+    >
       {grid.days.map((day, index) => (
         <div
           key={day.isoDate}
           className={cn(
-            'border-line relative flex flex-col justify-center border-s px-2',
+            'border-line relative flex min-w-0 flex-col justify-center overflow-hidden border-s',
+            isCompactScale ? 'px-1.5' : 'px-2',
             index === 0 && 'border-s-0',
             day.isWeekend && 'bg-surface-inset/50',
             day.isToday && 'bg-brand-50/70',
           )}
-          style={{ width: `${width}%` }}
         >
-          <div className="flex items-baseline gap-1.5">
+          <div className={cn('flex items-baseline', isCompactScale ? 'gap-1' : 'gap-1.5')}>
             <span
               className={cn(
-                'text-[0.6875rem] font-medium tracking-wide uppercase',
+                'font-medium tracking-wide uppercase',
+                isCompactScale ? 'text-[0.625rem]' : 'text-[0.6875rem]',
                 day.isToday ? 'text-brand-700' : 'text-ink-subtle',
               )}
             >
@@ -89,7 +94,8 @@ export function TimelineHeader({ grid, locale }: TimelineHeaderProps) {
             <span
               data-numeric=""
               className={cn(
-                'text-[0.8125rem] leading-4',
+                'leading-4',
+                isCompactScale ? 'text-[0.75rem]' : 'text-[0.8125rem]',
                 day.isToday ? 'text-brand-700 font-semibold' : 'text-ink font-medium',
               )}
             >
@@ -132,20 +138,21 @@ export function TimelineHeader({ grid, locale }: TimelineHeaderProps) {
  * different widths.
  */
 export function LaneGrid({ grid }: { grid: TimeGrid }) {
-  const width = 100 / grid.days.length
-
   return (
-    <div className="pointer-events-none absolute inset-0 flex" aria-hidden="true">
+    <div
+      className="pointer-events-none absolute inset-0 grid"
+      style={{ gridTemplateColumns: `repeat(${grid.days.length}, minmax(0, 1fr))` }}
+      aria-hidden="true"
+    >
       {grid.days.map((day, index) => (
         <div
           key={day.isoDate}
           className={cn(
-            'border-line/70 relative border-s',
+            'border-line/70 relative min-w-0 border-s',
             index === 0 && 'border-s-0',
             day.isWeekend && 'bg-surface-inset/40',
             day.isToday && 'bg-brand-50/40',
           )}
-          style={{ width: `${width}%` }}
         >
           {hourMarks(day, grid.hourStep, grid.timeZone).map((mark) => (
             <span

@@ -940,6 +940,7 @@ type PaymentRow = {
   id: string
   organization_id: string
   rental_id: string | null
+  rental_line_item_id: string | null
   customer_id: string | null
   direction: PaymentDirection
   purpose: PaymentPurpose
@@ -987,6 +988,9 @@ type ExpenseRow = {
   void_reason: string | null
   /** Reserved for the Financing module; always null for a hand-recorded cost. */
   financing_plan_id: string | null
+  ap_bill_payment_id: string | null
+  maintenance_record_id: string | null
+  toll_fine_id: string | null
   created_by: string | null
   created_at: string
   updated_by: string | null
@@ -1083,6 +1087,9 @@ type ExpenseLedgerRow = {
   created_at: string
   updated_by: string | null
   updated_at: string
+  ap_bill_payment_id: string | null
+  maintenance_record_id: string | null
+  toll_fine_id: string | null
 }
 
 /** One row per currency: this product never adds two together. */
@@ -1704,6 +1711,7 @@ type ApBillRow = {
   driver_id: string | null
   vehicle_id: string | null
   category_id: string | null
+  maintenance_record_id: string | null
   payee_name: string
   bill_number: string | null
   description: string
@@ -1788,6 +1796,7 @@ type InvoiceRow = {
   id: string
   organization_id: string
   rental_id: string | null
+  rental_line_item_id: string | null
   customer_id: string
   document_type: InvoiceDocumentType
   invoice_number: string
@@ -1811,6 +1820,7 @@ type InvoiceRow = {
 export type PlanLimits = {
   max_vehicles?: number | null
   max_team_members?: number | null
+  max_drivers?: number | null
   calendar?: boolean
   drivers?: boolean
   maintenance?: boolean
@@ -1843,6 +1853,7 @@ export type AgencyPlanOverviewRow = {
   limits: PlanLimits
   vehicle_count: number
   member_count: number
+  driver_count?: number
   status: SubscriptionStatus | null
   provider: SubscriptionProvider | null
   current_period_end: string | null
@@ -2313,6 +2324,12 @@ export type ReportPositionSummaryRow = {
   principal_unknown_count: number
   financing_overdue_minor: number
   financing_overdue_count: number
+  open_payables_minor: number
+  open_payables_count: number
+  unbilled_tolls_minor: number
+  unbilled_tolls_count: number
+  overpaid_minor: number
+  overpaid_rental_count: number
 }
 
 export type ReportSeriesRow = {

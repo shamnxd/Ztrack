@@ -168,6 +168,7 @@ export function RentalsPage() {
   const rentals = listQuery.data?.rows ?? []
   const total = listQuery.data?.total ?? 0
   const pageCount = listQuery.data?.pageCount ?? 1
+  const serialStart = (page - 1) * (listQuery.data?.pageSize ?? 25) + 1
 
   const activeFilterCount =
     (filters.status !== 'live' ? 1 : 0) +
@@ -275,6 +276,7 @@ export function RentalsPage() {
               rentals={rentals}
               locale={organization.locale}
               timeZone={organization.time_zone}
+              serialStart={serialStart}
             />
             <RentalCardList
               rentals={rentals}

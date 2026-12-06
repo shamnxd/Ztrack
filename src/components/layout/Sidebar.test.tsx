@@ -119,4 +119,29 @@ describe('Agency Sidebar', () => {
     expect(fleetBtn).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('link', { name: 'Vehicles' })).toBeInTheDocument()
   })
+
+  it('filters sidebar pages by label or keyword and reveals collapsed matches', () => {
+    const { container } = renderSidebar('/')
+
+    expect(container.firstElementChild?.className).toContain('bg-sidebar')
+
+    // Collapse Finance section first
+    const financeBtn = screen.getByRole('button', { name: 'Finance' })
+    fireEvent.click(financeBtn)
+    expect(screen.queryByRole('link', { name: 'Financing' })).not.toBeInTheDocument()
+
+    // Searching by keyword ("emi") expands matching Finance item immediately
+    const searchInput = screen.getByRole('searchbox', { name: 'Search sidebar' })
+    fireEvent.change(searchInput, { target: { value: 'emi' } })
+
+    expect(screen.getByRole('link', { name: 'Financing' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument()
+
+    // Non-matching query displays empty message + clear action
+    fireEvent.change(searchInput, { target: { value: 'zzzzz' } })
+    expect(screen.getByText(/No pages match/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Clear search/i }))
+    expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument()
+  })
 })
