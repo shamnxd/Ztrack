@@ -89,6 +89,11 @@ const CONSTRAINT_MESSAGES: ReadonlyArray<readonly [RegExp, string, AppErrorKind]
     'conflict',
   ],
   [
+    /platform_plans_active_name_unique|platform_plans_name_unique/i,
+    'An active plan with that name already exists. Rename or hide the existing plan first.',
+    'conflict',
+  ],
+  [
     /rentals_period_valid/i,
     'The return date and time must be after the pick-up date and time.',
     'validation',

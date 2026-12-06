@@ -345,7 +345,7 @@ describe('plans the admin assigns', () => {
     expect(Number(plan?.amount_minor)).toBe(9900)
   })
 
-  it('keeps exactly one default plan, and it is free and visible', async () => {
+  it('keeps one free default plan while allowing admin to hide or show it', async () => {
     const [free] = await db.sql<{ id: string }>(
       `select id from public.platform_plans where is_default`,
     )
@@ -355,12 +355,26 @@ describe('plans the admin assigns', () => {
         /visible and free/i,
       ),
     )
+
+    // Admin can hide the default Free plan from public pricing and onboarding.
     await db.asUser(cast.admin, (session) =>
-      session.expectRejection(
-        () => session.sql(`select public.platform_set_plan_active($1, false)`, [free!.id]),
-        /default plan cannot be hidden/i,
-      ),
+      session.sql(`select public.platform_set_plan_active($1, false)`, [free!.id]),
     )
+    const hiddenFromPublic = await db.sql<{ id: string }>(
+      `select id from public.public_pricing_plans() where id = $1`,
+      [free!.id],
+    )
+    expect(hiddenFromPublic).toEqual([])
+
+    // Restoring visibility brings Free back to the public catalog.
+    await db.asUser(cast.admin, (session) =>
+      session.sql(`select public.platform_set_plan_active($1, true)`, [free!.id]),
+    )
+    const visibleAgain = await db.sql<{ id: string }>(
+      `select id from public.public_pricing_plans() where id = $1`,
+      [free!.id],
+    )
+    expect(visibleAgain).toHaveLength(1)
   })
 })
 
@@ -594,19 +608,81 @@ describe('agency subscriptions through Razorpay', () => {
     }
   })
 
-  it('moves the agency back to Free when Razorpay cancels', async () => {
+  it('marks the agency canceled on expiry, blocks operational writes, and preserves past_due grace', async () => {
+    // Retry grace (`past_due`) keeps operational writes working while Razorpay retries.
+    await db.asServiceRole(thirdOwner, (session) =>
+      session.sql(
+        `select * from public.platform_service_record_subscription(null, null, 'sub_A', 'past_due')`,
+      ),
+    )
+    const [pastDueState] = await db.asUser(thirdOwner, (session) =>
+      session.sql<{ status: string; is_expired: boolean }>(
+        `select status, is_expired from public.my_agency_subscription_states() where organization_id = $1`,
+        [thirdOrg],
+      ),
+    )
+    expect(pastDueState).toMatchObject({ status: 'past_due', is_expired: false })
+    await db.asUser(thirdOwner, (session) =>
+      session.sql(
+        `insert into public.customers (organization_id, first_name, last_name) values ($1, 'Grace', 'Period')`,
+        [thirdOrg],
+      ),
+    )
+
+    // Expiration/cancellation stops silent Free fallback and locks operational writes until renewed.
     await db.asServiceRole(thirdOwner, (session) =>
       session.sql(
         `select * from public.platform_service_record_subscription(null, null, 'sub_A', 'canceled')`,
       ),
     )
     const [overview] = await db.asUser(thirdOwner, (session) =>
-      session.sql<{ plan_id: string; provider: string }>(
-        `select plan_id, provider from public.agency_plan_overview($1)`,
+      session.sql<{ plan_id: string; status: string }>(
+        `select plan_id, status from public.agency_plan_overview($1)`,
         [thirdOrg],
       ),
     )
-    expect(overview).toMatchObject({ plan_id: freeId, provider: 'free' })
+    expect(overview).toMatchObject({ plan_id: growthId, status: 'canceled' })
+
+    const [expiredState] = await db.asUser(thirdStaff, (session) =>
+      session.sql<{ status: string; is_expired: boolean }>(
+        `select status, is_expired from public.my_agency_subscription_states() where organization_id = $1`,
+        [thirdOrg],
+      ),
+    )
+    expect(expiredState).toMatchObject({ status: 'canceled', is_expired: true })
+
+    // Even the previously active Growth plan now offers Buy/Renew instead of is_current = true.
+    const [growthAvailable] = await db.asUser(thirdOwner, (session) =>
+      session.sql<{ is_current: boolean }>(
+        `select is_current from public.agency_available_plans($1) where id = $2`,
+        [thirdOrg, growthId],
+      ),
+    )
+    expect(growthAvailable?.is_current).toBe(false)
+
+    await db.asUser(thirdOwner, async (session) => {
+      await session.expectRejection(
+        () =>
+          session.sql(
+            `insert into public.vehicles (organization_id, make, model, registration_plate, currency)
+             values ($1, 'Honda', 'City', 'EXP-001', 'INR')`,
+            [thirdOrg],
+          ),
+        /subscription has expired/i,
+      )
+    })
+
+    // Explicitly switching back to Free restores access (unless Free is hidden).
+    await db.asUser(thirdOwner, (session) =>
+      session.sql(`select public.agency_select_free_plan($1, $2)`, [thirdOrg, freeId]),
+    )
+    const [restoredState] = await db.asUser(thirdOwner, (session) =>
+      session.sql<{ status: string; is_expired: boolean }>(
+        `select status, is_expired from public.my_agency_subscription_states() where organization_id = $1`,
+        [thirdOrg],
+      ),
+    )
+    expect(restoredState).toMatchObject({ status: 'active', is_expired: false })
   })
 
   it('applies a webhook event once', async () => {
@@ -720,5 +796,162 @@ describe('agency subscriptions through Razorpay', () => {
         /allows up to 1 active vehicles/i,
       )
     })
+  })
+
+  it('allows reusing hidden plan names, tracks single trials, manual expiries, cancel-at-period-end, and blocks un-onboarded access when Free is hidden', async () => {
+    // 1. Hide an existing paid plan and create a new active plan with the same name.
+    const [legacyPlanRow] = await db.asUser(cast.admin, (session) =>
+      session.sql<{ platform_create_plan: string }>(
+        `select public.platform_create_plan('Repriceable Plan', 'Old price', 29900, 'INR', 'month', 7)`,
+      ),
+    )
+    const legacyPlanId = legacyPlanRow!.platform_create_plan
+    await db.asUser(cast.admin, (session) =>
+      session.sql(`select public.platform_set_plan_active($1, false)`, [legacyPlanId]),
+    )
+
+    const [repricedPlanRow] = await db.asUser(cast.admin, (session) =>
+      session.sql<{ platform_create_plan: string }>(
+        `select public.platform_create_plan('Repriceable Plan', 'New price', 39900, 'INR', 'month', 7)`,
+      ),
+    )
+    const repricedPlanId = repricedPlanRow!.platform_create_plan
+    expect(repricedPlanId).toBeTruthy()
+    expect(repricedPlanId).not.toBe(legacyPlanId)
+
+    // Unhiding the legacy plan while the active plan uses that name must fail cleanly.
+    await db.asUser(cast.admin, (session) =>
+      session.expectRejection(
+        () => session.sql(`select public.platform_set_plan_active($1, true)`, [legacyPlanId]),
+        /active plan with that name already exists/i,
+      ),
+    )
+
+    // 2. Trial usage is marked once per agency and exposed on agency_plan_overview.
+    const freshAgency = await signUp(db, {
+      email: 'edgecases@platform.test',
+      fullName: 'Edge Owner',
+      organizationName: 'Edge Cases Agency',
+      currency: 'INR',
+      timeZone: 'Asia/Kolkata',
+    })
+    const freshOrg = freshAgency.organizationId!
+    const [defaultFreeRow] = await db.sql<{ id: string }>(
+      `select id from public.platform_plans where is_default = true limit 1`,
+    )
+    const freePlanId = defaultFreeRow!.id
+
+    // New agency with Free active and plan_selected_at NULL is not expired.
+    let [freshState] = await db.asUser(freshAgency.userId, (session) =>
+      session.sql<{ is_expired: boolean }>(`select is_expired from public.my_agency_subscription_states()`),
+    )
+    expect(freshState?.is_expired).toBe(false)
+
+    // Hiding Free while plan_selected_at IS NULL blocks operational writes at DB layer too.
+    await db.asUser(cast.admin, (session) =>
+      session.sql(`select public.platform_set_plan_active($1, false)`, [freePlanId]),
+    )
+    ;[freshState] = await db.asUser(freshAgency.userId, (session) =>
+      session.sql<{ is_expired: boolean }>(`select is_expired from public.my_agency_subscription_states()`),
+    )
+    expect(freshState?.is_expired).toBe(true)
+    await db.asUser(freshAgency.userId, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(
+            `insert into public.vehicles (organization_id, make, model, registration_plate, currency)
+             values ($1, 'Honda', 'City', 'BLK-001', 'INR')`,
+            [freshOrg],
+          ),
+        /subscription has expired|choose an active plan/i,
+      ),
+    )
+    await db.asUser(cast.admin, (session) =>
+      session.sql(`select public.platform_set_plan_active($1, true)`, [freePlanId]),
+    )
+
+    // Trialing records trial_used_at permanently; switching back keeps trial_used = true.
+    await db.asServiceRole(freshAgency.userId, async (session) => {
+      await session.sql(
+        `select * from public.platform_service_record_subscription($1, $2, 'sub_edge_trial', 'incomplete', null, now())`,
+        [freshOrg, repricedPlanId],
+      )
+      await session.sql(
+        `select * from public.platform_service_record_subscription(null, null, 'sub_edge_trial', 'trialing', now() + interval '7 days', now() + interval '1 second')`,
+      )
+    })
+
+    // Non-service roles cannot call service-only helpers.
+    await db.asUser(freshAgency.userId, (session) =>
+      session.expectRejection(
+        () => session.sql(`select public.platform_service_mark_cancel_at_period_end($1)`, [freshOrg]),
+        /permission denied/i,
+      ),
+    )
+    await db.asUser(freshAgency.userId, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(`select public.platform_service_clear_pending_subscription($1)`, [freshOrg]),
+        /permission denied/i,
+      ),
+    )
+
+    // Scheduled cancel_at_period_end stays accessible until current_period_end, then expires.
+    await db.asServiceRole(freshAgency.userId, (session) =>
+      session.sql(`select public.platform_service_mark_cancel_at_period_end($1)`, [freshOrg]),
+    )
+    const [overviewBefore] = await db.asUser(freshAgency.userId, (session) =>
+      session.sql<{ cancel_at_period_end: boolean; trial_used: boolean }>(
+        `select cancel_at_period_end, trial_used from public.agency_plan_overview($1)`,
+        [freshOrg],
+      ),
+    )
+    expect(overviewBefore).toEqual({ cancel_at_period_end: true, trial_used: true })
+
+    // Pending checkout can be cleared cleanly by service_role.
+    await db.asServiceRole(freshAgency.userId, async (session) => {
+      await session.sql(
+        `select * from public.platform_service_record_subscription($1, $2, 'sub_pending_clear', 'incomplete', null, now() + interval '5 seconds')`,
+        [freshOrg, repricedPlanId],
+      )
+      await session.sql(`select public.platform_service_clear_pending_subscription($1)`, [freshOrg])
+    })
+    const [afterClear] = await db.asUser(freshAgency.userId, (session) =>
+      session.sql<{ pending_plan_id: string | null; pending_razorpay_subscription_id: string | null }>(
+        `select pending_plan_id, pending_razorpay_subscription_id from public.agency_plan_overview($1)`,
+        [freshOrg],
+      ),
+    )
+    expect(afterClear).toEqual({
+      pending_plan_id: null,
+      pending_razorpay_subscription_id: null,
+    })
+
+    // Admin can set manual period end dates (expired past date pauses workspace) and edit grandfathered hidden plans.
+    await db.asUser(cast.admin, (session) =>
+      session.sql(`select public.platform_set_plan_active($1, false)`, [repricedPlanId]),
+    )
+    await db.asUser(cast.admin, (session) =>
+      session.sql(
+        `select public.platform_set_agency_plan($1, $2, 'active', now() - interval '1 day')`,
+        [freshOrg, repricedPlanId],
+      ),
+    )
+    const [expiredManualState] = await db.asUser(freshAgency.userId, (session) =>
+      session.sql<{ is_expired: boolean }>(`select is_expired from public.my_agency_subscription_states()`),
+    )
+    expect(expiredManualState?.is_expired).toBe(true)
+
+    // Extending manual period_end into the future while keeping the grandfathered hidden plan restores access.
+    await db.asUser(cast.admin, (session) =>
+      session.sql(
+        `select public.platform_set_agency_plan($1, $2, 'active', now() + interval '10 days')`,
+        [freshOrg, repricedPlanId],
+      ),
+    )
+    const [restoredState] = await db.asUser(freshAgency.userId, (session) =>
+      session.sql<{ is_expired: boolean }>(`select is_expired from public.my_agency_subscription_states()`),
+    )
+    expect(restoredState?.is_expired).toBe(false)
   })
 })

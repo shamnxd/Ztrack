@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
@@ -15,15 +15,24 @@ import {
   Skeleton,
   useToast,
 } from '@/components/ui'
-import { subscribeToPlan, verifyPayment } from '@/features/subscription/api'
 import {
+  cancelSubscription,
+  dismissPendingCheckout,
+  subscribeToPlan,
+  verifyPayment,
+} from '@/features/subscription/api'
+import { BillingCycleToggle } from '@/features/subscription/components/BillingCycleToggle'
+import {
+  PLAN_FEATURES,
   buildPlanFeatureBullets,
   disabledPlanFeatures,
   isPlanFeatureEnabled,
 } from '@/features/subscription/features'
 import {
+  type BillingCycle,
   PAYMENT_STATUS_LABEL,
   STATUS_LABEL,
+  formatCompactPlanMoney,
   paymentTone,
   priceLabel,
   statusTone,
@@ -47,10 +56,81 @@ function shortDate(value: string): string {
   return formatDate(new Date(value), { locale: 'en', timeZone: 'UTC' })
 }
 
-function CurrentPlan({ overview }: { overview: AgencyPlanOverviewRow }) {
+function isOverviewExpired(overview: AgencyPlanOverviewRow): boolean {
+  if (
+    overview.status === 'unpaid' ||
+    overview.status === 'canceled' ||
+    overview.status === 'incomplete_expired'
+  ) {
+    return true
+  }
+  const periodEndMs = overview.current_period_end ? Date.parse(overview.current_period_end) : NaN
+  if (!Number.isNaN(periodEndMs) && periodEndMs < Date.now()) {
+    if (overview.cancel_at_period_end || overview.provider === 'manual') return true
+  }
+  return false
+}
+
+function findDowngradeImpacts(
+  overview: AgencyPlanOverviewRow,
+  target: AgencyPlanRow,
+): { quotaWarnings: string[]; removedFeatures: string[] } {
+  const quotaWarnings: string[] = []
+  const limits = target.limits ?? {}
+  if (typeof limits.max_vehicles === 'number' && overview.vehicle_count > limits.max_vehicles) {
+    quotaWarnings.push(
+      `You currently have ${overview.vehicle_count} active vehicles, above ${target.name}’s limit of ${limits.max_vehicles}. New vehicles will be blocked until usage is under the limit.`,
+    )
+  }
+  if (
+    typeof limits.max_team_members === 'number' &&
+    overview.member_count > limits.max_team_members
+  ) {
+    quotaWarnings.push(
+      `You currently have ${overview.member_count} team members, above ${target.name}’s limit of ${limits.max_team_members}.`,
+    )
+  }
+  const driverCount = overview.driver_count ?? 0
+  if (
+    typeof limits.max_drivers === 'number' &&
+    isPlanFeatureEnabled(limits, 'drivers') &&
+    driverCount > limits.max_drivers
+  ) {
+    quotaWarnings.push(
+      `You currently have ${driverCount} active drivers, above ${target.name}’s limit of ${limits.max_drivers}.`,
+    )
+  }
+  const removedFeatures = PLAN_FEATURES.filter(
+    (feature) =>
+      isPlanFeatureEnabled(overview.limits, feature.key) &&
+      !isPlanFeatureEnabled(limits, feature.key),
+  ).map((feature) => feature.label)
+
+  return { quotaWarnings, removedFeatures }
+}
+
+function CurrentPlan({
+  overview,
+  onCancelAutopay,
+  cancelingAutopay,
+  onDismissPending,
+  dismissingPending,
+}: {
+  overview: AgencyPlanOverviewRow
+  onCancelAutopay: () => void
+  cancelingAutopay: boolean
+  onDismissPending: () => void
+  dismissingPending: boolean
+}) {
   const isPaid = (overview.amount_minor ?? 0) > 0
   const isTrial = overview.status === 'trialing'
-  const attention = overview.status === 'past_due' || overview.status === 'unpaid'
+  const isPastDue = overview.status === 'past_due'
+  const isExpired = isOverviewExpired(overview)
+  const cancelAtPeriodEnd = Boolean(overview.cancel_at_period_end)
+  const canCancelAutopay =
+    overview.provider === 'razorpay' &&
+    (overview.status === 'active' || overview.status === 'trialing') &&
+    !cancelAtPeriodEnd
   const maxVehicles = overview.limits?.max_vehicles
   const maxMembers = overview.limits?.max_team_members
   const maxDrivers = overview.limits?.max_drivers
@@ -67,15 +147,35 @@ function CurrentPlan({ overview }: { overview: AgencyPlanOverviewRow }) {
             <p className="text-ink-muted text-[0.8125rem]">
               {priceLabel(overview.amount_minor, overview.currency, overview.billing_interval)}
               {isPaid && overview.current_period_end
-                ? isTrial
-                  ? ` · trial ends ${shortDate(overview.current_period_end)}`
-                  : ` · next charge ${shortDate(overview.current_period_end)}`
+                ? cancelAtPeriodEnd
+                  ? ` · access ends ${shortDate(overview.current_period_end)}`
+                  : isTrial
+                    ? ` · trial ends ${shortDate(overview.current_period_end)}`
+                    : overview.provider === 'manual'
+                      ? ` · expires ${shortDate(overview.current_period_end)}`
+                      : ` · next charge ${shortDate(overview.current_period_end)}`
                 : ''}
             </p>
           </div>
-          {overview.status ? (
-            <Badge tone={statusTone(overview.status)}>{STATUS_LABEL[overview.status]}</Badge>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {canCancelAutopay ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                isLoading={cancelingAutopay}
+                onClick={onCancelAutopay}
+              >
+                Cancel auto-renewal
+              </Button>
+            ) : null}
+            {overview.status ? (
+              <Badge tone={isExpired ? 'critical' : statusTone(overview.status)}>
+                {isExpired && overview.status === 'active'
+                  ? 'Expired'
+                  : STATUS_LABEL[overview.status]}
+              </Badge>
+            ) : null}
+          </div>
         </div>
 
         <div className="border-line grid gap-3 border-t pt-3 sm:grid-cols-3">
@@ -113,20 +213,46 @@ function CurrentPlan({ overview }: { overview: AgencyPlanOverviewRow }) {
           </div>
         ) : null}
       </CardBody>
-      {attention ? (
+      {isExpired ? (
+        <CardBody className="pt-0">
+          <Alert tone="critical" title="Your subscription has expired">
+            Workspace access is paused until you renew or choose an active plan below.
+          </Alert>
+        </CardBody>
+      ) : cancelAtPeriodEnd ? (
+        <CardBody className="pt-0">
+          <Alert tone="info" title="Auto-renewal is turned off">
+            Your subscription will stay active until{' '}
+            {overview.current_period_end
+              ? shortDate(overview.current_period_end)
+              : 'the end of this billing period'}
+            , and Razorpay will not charge you again unless you choose a plan below.
+          </Alert>
+        </CardBody>
+      ) : isPastDue ? (
         <CardBody className="pt-0">
           <Alert tone="caution" title="The last payment did not go through">
             Razorpay will try again. Check the card or UPI mandate you used, or choose the plan
-            again to pay with another method. Everything keeps working in the meantime.
+            again to pay with another method.
           </Alert>
         </CardBody>
       ) : null}
       {overview.pending_plan_name ? (
         <CardBody className="pt-0">
-          <p className="text-ink-subtle text-[0.8125rem]">
-            Waiting for payment for {overview.pending_plan_name}. If you closed the payment window,
-            choose the plan again.
-          </p>
+          <div className="border-line bg-surface-muted/40 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
+            <p className="text-ink-subtle text-[0.8125rem]">
+              Waiting for payment for {overview.pending_plan_name}. If you closed the payment
+              window, choose the plan again or dismiss this reminder.
+            </p>
+            <Button
+              size="sm"
+              variant="ghost"
+              isLoading={dismissingPending}
+              onClick={onDismissPending}
+            >
+              Dismiss
+            </Button>
+          </div>
         </CardBody>
       ) : null}
     </Card>
@@ -135,85 +261,121 @@ function CurrentPlan({ overview }: { overview: AgencyPlanOverviewRow }) {
 
 function PlanCard({
   plan,
+  trialUsed,
+  allowRenewCurrent,
   busy,
   disabled,
   onChoose,
 }: {
   plan: AgencyPlanRow
+  trialUsed: boolean
+  allowRenewCurrent: boolean
   busy: boolean
   disabled: boolean
   onChoose: () => void
 }) {
   const isFree = plan.amount_minor === 0
-  const hasTrial = !isFree && plan.trial_days > 0
+  const hasTrial = !isFree && !trialUsed && plan.trial_days > 0
+  const perMonthMinor =
+    plan.billing_interval === 'year' ? Math.round(plan.amount_minor / 12) : plan.amount_minor
   const displayFeatures = buildPlanFeatureBullets(plan.features, plan.limits)
   const excludedFeatures = disabledPlanFeatures(plan.limits)
+  const showCurrentOnly = plan.is_current && !allowRenewCurrent
 
   return (
-    <Card
+    <div
       className={cn(
-        'flex flex-col',
+        'bg-surface flex flex-col justify-between rounded-xl border p-5 sm:p-6',
         plan.is_current
           ? 'border-brand-500 ring-brand-500 ring-1'
-          : plan.is_highlighted && 'border-brand-700/60',
+          : plan.is_highlighted
+            ? 'border-brand-700 shadow-raised ring-brand-700/15 ring-1'
+            : 'border-line-strong',
       )}
     >
-      <CardBody className="flex flex-1 flex-col gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2 text-[0.9375rem] font-semibold">
-            <span>{plan.name}</span>
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-ink text-lg font-semibold">{plan.name}</h3>
+          <div className="flex flex-wrap items-center gap-1.5">
             {plan.is_current ? <Badge tone="brand">Current</Badge> : null}
+            {hasTrial ? <Badge tone="positive">{plan.trial_days}-day trial</Badge> : null}
             {!plan.is_current && plan.badge_text ? (
               <Badge tone="info">{plan.badge_text}</Badge>
             ) : null}
-            {hasTrial ? <Badge tone="positive">{plan.trial_days}-day trial</Badge> : null}
           </div>
-          <p className="text-[1.5rem] font-semibold tabular-nums" data-numeric="">
-            {isFree ? 'Free' : formatMoney(plan.amount_minor, plan.currency, { locale: 'en' })}
-            {isFree ? null : (
-              <span className="text-ink-subtle ms-1 text-[0.8125rem] font-normal">
-                / {plan.billing_interval}
-              </span>
-            )}
+        </div>
+
+        {plan.description ? (
+          <p className="text-ink-muted mt-1.5 text-[0.8125rem] leading-5 font-light">
+            {plan.description}
           </p>
-          {plan.description ? (
-            <p className="text-ink-muted text-[0.8125rem]">{plan.description}</p>
-          ) : null}
-          {displayFeatures.length > 0 ? (
-            <ul className="border-line space-y-1.5 border-t pt-3">
-              {displayFeatures.map((feature) => (
-                <li key={feature} className="text-ink-muted flex items-start gap-2 text-[0.75rem]">
-                  <Check className="text-brand-600 mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                  <span>{feature}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {excludedFeatures.length > 0 ? (
-            <p className="text-ink-subtle text-[0.75rem]">
-              Excludes: {excludedFeatures.map((feature) => feature.label).join(', ')}
-            </p>
-          ) : null}
-        </div>
-        <div className="mt-auto">
-          {plan.is_current ? (
-            <p className="text-ink-subtle flex items-center gap-1.5 text-[0.8125rem]">
-              <Check className="size-4" aria-hidden="true" /> Your plan
-            </p>
-          ) : (
-            <Button
-              fullWidth
-              variant={isFree ? 'secondary' : 'primary'}
-              isLoading={busy}
-              disabled={disabled}
-              onClick={onChoose}
+        ) : null}
+
+        <div className="border-line-strong mt-4 border-y border-dashed py-3.5">
+          <div className="flex items-baseline gap-1.5">
+            <span
+              className="text-ink text-3xl font-semibold tracking-tight tabular-nums"
+              data-numeric=""
             >
-              {isFree ? 'Select' : hasTrial ? `Start ${plan.trial_days}-day trial` : 'Buy'}
-            </Button>
-          )}
+              {formatCompactPlanMoney(perMonthMinor, plan.currency)}
+            </span>
+            <span className="text-ink-subtle text-xs sm:text-sm">
+              {isFree ? 'forever' : '/ month'}
+            </span>
+          </div>
+          <p className="text-ink-subtle mt-1 text-[0.75rem]">
+            {isFree
+              ? 'No credit card required'
+              : plan.billing_interval === 'year'
+                ? `Billed ${formatCompactPlanMoney(plan.amount_minor, plan.currency)} yearly per agency`
+                : 'Billed monthly per agency'}
+            {hasTrial ? ` · ${plan.trial_days}-day trial included` : ''}
+          </p>
         </div>
-      </CardBody>
-    </Card>
+
+        {displayFeatures.length > 0 ? (
+          <ul className="mt-4 space-y-2">
+            {displayFeatures.map((feature) => (
+              <li key={feature} className="flex items-start gap-2 text-[0.8125rem]">
+                <Check className="text-brand-600 mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                <span className="text-ink">{feature}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        {excludedFeatures.length > 0 ? (
+          <p className="text-ink-subtle mt-3 text-[0.75rem]">
+            Excludes: {excludedFeatures.map((feature) => feature.label).join(', ')}
+          </p>
+        ) : null}
+      </div>
+
+      <div className="mt-5">
+        {showCurrentOnly ? (
+          <p className="text-ink-subtle flex items-center justify-center gap-1.5 py-2 text-[0.8125rem] font-medium">
+            <Check className="size-4" aria-hidden="true" /> Your plan
+          </p>
+        ) : (
+          <Button
+            fullWidth
+            className="rounded-full font-semibold"
+            variant={plan.is_highlighted ? 'primary' : 'secondary'}
+            isLoading={busy}
+            disabled={disabled}
+            onClick={onChoose}
+          >
+            {isFree
+              ? 'Select'
+              : plan.is_current && allowRenewCurrent
+                ? 'Renew plan'
+                : hasTrial
+                  ? `Start ${plan.trial_days}-day trial`
+                  : 'Buy'}
+          </Button>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -229,8 +391,41 @@ export function BillingPage() {
   const plans = useAvailablePlans(organization.id)
   const payments = usePaymentHistory(organization.id)
   const [busyPlan, setBusyPlan] = useState<string | null>(null)
+  const [cancelingAutopay, setCancelingAutopay] = useState(false)
+  const [dismissingPending, setDismissingPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [confirmCancelAutopay, setConfirmCancelAutopay] = useState(false)
   const [confirmFree, setConfirmFree] = useState<AgencyPlanRow | null>(null)
+  const [confirmDowngrade, setConfirmDowngrade] = useState<AgencyPlanRow | null>(null)
+  const [billingCycleOverride, setBillingCycleOverride] = useState<BillingCycle | null>(null)
+
+  const allPlans = useMemo(() => plans.data ?? [], [plans.data])
+  const hasYearlyPlans = allPlans.some((p) => p.amount_minor > 0 && p.billing_interval === 'year')
+  const hasMonthlyPlans = allPlans.some((p) => p.amount_minor > 0 && p.billing_interval === 'month')
+
+  const billingCycle: BillingCycle = useMemo(() => {
+    if (billingCycleOverride) return billingCycleOverride
+    if ((overview.data?.amount_minor ?? 0) > 0) {
+      return overview.data?.billing_interval === 'year' ? 'yearly' : 'monthly'
+    }
+    return hasYearlyPlans ? 'yearly' : 'monthly'
+  }, [
+    billingCycleOverride,
+    overview.data?.amount_minor,
+    overview.data?.billing_interval,
+    hasYearlyPlans,
+  ])
+
+  const isYearly = billingCycle === 'yearly'
+
+  const visiblePlans = useMemo(
+    () =>
+      allPlans.filter((plan) => {
+        if (plan.amount_minor === 0) return true
+        return isYearly ? plan.billing_interval === 'year' : plan.billing_interval === 'month'
+      }),
+    [allPlans, isYearly],
+  )
 
   const refresh = () =>
     client.invalidateQueries({ queryKey: subscriptionKeys.all(organization.id) })
@@ -290,7 +485,63 @@ export function BillingPage() {
     }
   }
 
+  const cancelAutopay = async () => {
+    setCancelingAutopay(true)
+    setError(null)
+    try {
+      const result = await cancelSubscription(organization.id)
+      toast.success(
+        result.state === 'cancel_scheduled'
+          ? 'Auto-renewal turned off. Access stays active until the end of this period.'
+          : 'Subscription cancelled.',
+      )
+      setConfirmCancelAutopay(false)
+    } catch (cancelError) {
+      setError(toErrorMessage(cancelError))
+    } finally {
+      setCancelingAutopay(false)
+      await refresh()
+    }
+  }
+
+  const dismissPending = async () => {
+    setDismissingPending(true)
+    setError(null)
+    try {
+      await dismissPendingCheckout(organization.id)
+      toast.success('Pending checkout dismissed')
+    } catch (dismissError) {
+      setError(toErrorMessage(dismissError))
+    } finally {
+      setDismissingPending(false)
+      await refresh()
+    }
+  }
+
   const isPaidNow = (overview.data?.amount_minor ?? 0) > 0
+  const trialUsed = Boolean(overview.data?.trial_used)
+  const overviewExpired = overview.data ? isOverviewExpired(overview.data) : false
+  const allowRenewCurrent = overviewExpired || Boolean(overview.data?.cancel_at_period_end)
+
+  const handleChoosePlan = (plan: AgencyPlanRow) => {
+    if (plan.amount_minor === 0 && isPaidNow) {
+      setConfirmFree(plan)
+      return
+    }
+    if (overview.data) {
+      const impacts = findDowngradeImpacts(overview.data, plan)
+      if (impacts.quotaWarnings.length > 0 || impacts.removedFeatures.length > 0) {
+        setConfirmDowngrade(plan)
+        return
+      }
+    }
+    void choose(plan)
+  }
+
+  const freeImpacts =
+    confirmFree && overview.data ? findDowngradeImpacts(overview.data, confirmFree) : null
+  const downgradeImpacts =
+    confirmDowngrade && overview.data ? findDowngradeImpacts(overview.data, confirmDowngrade) : null
 
   return (
     <div className="flex flex-col gap-6">
@@ -301,7 +552,13 @@ export function BillingPage() {
       ) : overview.isError ? (
         <ErrorState error={overview.error} onRetry={() => void overview.refetch()} />
       ) : overview.data ? (
-        <CurrentPlan overview={overview.data} />
+        <CurrentPlan
+          overview={overview.data}
+          onCancelAutopay={() => setConfirmCancelAutopay(true)}
+          cancelingAutopay={cancelingAutopay}
+          onDismissPending={() => void dismissPending()}
+          dismissingPending={dismissingPending}
+        />
       ) : null}
 
       {error ? (
@@ -310,28 +567,48 @@ export function BillingPage() {
         </Alert>
       ) : null}
 
-      <section className="space-y-3">
-        <h2 className="text-[0.9375rem] font-semibold">Plans</h2>
+      <section className="space-y-5">
+        <div className="space-y-3">
+          <h2 className="text-[0.9375rem] font-semibold">Plans</h2>
+          {hasMonthlyPlans || hasYearlyPlans ? (
+            <div className="flex justify-center">
+              <BillingCycleToggle value={billingCycle} onChange={setBillingCycleOverride} />
+            </div>
+          ) : null}
+        </div>
         {plans.isLoading ? (
-          <div className="grid gap-4 md:grid-cols-3">
-            <Skeleton className="h-44" />
-            <Skeleton className="h-44" />
-            <Skeleton className="h-44" />
+          <div className="grid gap-5 md:grid-cols-3">
+            <Skeleton className="h-64" />
+            <Skeleton className="h-64" />
+            <Skeleton className="h-64" />
           </div>
         ) : plans.isError ? (
           <ErrorState error={plans.error} onRetry={() => void plans.refetch()} />
+        ) : visiblePlans.length === 0 ? (
+          <p className="text-ink-muted py-6 text-center text-sm">
+            No {isYearly ? 'annual' : 'monthly'} plans published yet. Switch billing cycle above to
+            view available plans.
+          </p>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {(plans.data ?? []).map((plan) => (
+          <div
+            className={cn(
+              'grid gap-5',
+              visiblePlans.length === 1
+                ? 'mx-auto max-w-md'
+                : visiblePlans.length === 2
+                  ? 'mx-auto max-w-3xl md:grid-cols-2'
+                  : 'md:grid-cols-2 lg:grid-cols-3',
+            )}
+          >
+            {visiblePlans.map((plan) => (
               <PlanCard
                 key={plan.id}
                 plan={plan}
+                trialUsed={trialUsed}
+                allowRenewCurrent={allowRenewCurrent}
                 busy={busyPlan === plan.id}
                 disabled={busyPlan !== null}
-                onChoose={() => {
-                  if (plan.amount_minor === 0 && isPaidNow) setConfirmFree(plan)
-                  else void choose(plan)
-                }}
+                onChoose={() => handleChoosePlan(plan)}
               />
             ))}
           </div>
@@ -386,15 +663,58 @@ export function BillingPage() {
       ) : null}
 
       <ConfirmDialog
+        open={confirmCancelAutopay}
+        onOpenChange={setConfirmCancelAutopay}
+        title="Cancel auto-renewal?"
+        description={
+          overview.data?.current_period_end
+            ? `Razorpay will stop automatic charges. Your agency keeps access until ${shortDate(overview.data.current_period_end)}, and nothing is deleted.`
+            : 'Razorpay will stop automatic charges at the end of your current period. Nothing in your agency is deleted.'
+        }
+        confirmLabel="Cancel auto-renewal"
+        tone="danger"
+        isPending={cancelingAutopay}
+        onConfirm={() => void cancelAutopay()}
+      />
+
+      <ConfirmDialog
         open={confirmFree !== null}
         onOpenChange={(open) => {
           if (!open) setConfirmFree(null)
         }}
         title={`Move to ${confirmFree?.name ?? 'Free'}?`}
-        description="Your paid subscription is cancelled now and Razorpay stops charging you. Nothing in your agency is deleted."
+        description={[
+          'Your paid subscription is cancelled now and Razorpay stops charging you. Nothing in your agency is deleted.',
+          ...(freeImpacts?.quotaWarnings ?? []),
+          ...(freeImpacts && freeImpacts.removedFeatures.length > 0
+            ? [`Removes access to: ${freeImpacts.removedFeatures.join(', ')}.`]
+            : []),
+        ].join(' ')}
         confirmLabel={`Move to ${confirmFree?.name ?? 'Free'}`}
         isPending={busyPlan !== null}
         onConfirm={() => void leaveForFree()}
+      />
+
+      <ConfirmDialog
+        open={confirmDowngrade !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmDowngrade(null)
+        }}
+        title={`Switch to ${confirmDowngrade?.name ?? 'this plan'}?`}
+        description={[
+          ...(downgradeImpacts?.quotaWarnings ?? []),
+          ...(downgradeImpacts && downgradeImpacts.removedFeatures.length > 0
+            ? [`Removes access to: ${downgradeImpacts.removedFeatures.join(', ')}.`]
+            : []),
+          'Nothing is deleted from your account.',
+        ].join(' ')}
+        confirmLabel="Continue to payment"
+        isPending={busyPlan !== null}
+        onConfirm={() => {
+          const target = confirmDowngrade
+          setConfirmDowngrade(null)
+          if (target) void choose(target)
+        }}
       />
     </div>
   )

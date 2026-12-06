@@ -50,8 +50,15 @@ export function Sidebar({ isCollapsed, onToggleCollapsed, onNavigate, className 
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
   const [searchQuery, setSearchQuery] = useState('')
   const searchInputRef = useRef<HTMLInputElement>(null)
-  const { organization, memberships, membership, role, planLimits, switchOrganization } =
-    useWorkspace()
+  const {
+    organization,
+    memberships,
+    membership,
+    role,
+    planLimits,
+    isSubscriptionExpired,
+    switchOrganization,
+  } = useWorkspace()
   const supportUnreadCount = useAgencySupportAlert(
     organization?.id ?? null,
     isPlanFeatureEnabled(planLimits, 'support'),
@@ -69,7 +76,8 @@ export function Sidebar({ isCollapsed, onToggleCollapsed, onNavigate, className 
       const permittedItems = group.items.filter(
         (item) =>
           can(role, item.permission, membership?.permission_overrides) &&
-          isPlanFeatureEnabled(planLimits, item.planFeature),
+          isPlanFeatureEnabled(planLimits, item.planFeature) &&
+          (!isSubscriptionExpired || item.to === paths.billing || item.to === paths.support),
       )
 
       const matchedItems = isSearching

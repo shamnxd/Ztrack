@@ -1870,6 +1870,8 @@ export type AgencyPlanOverviewRow = {
   pending_razorpay_subscription_id: string | null
   company_name: string | null
   support_email: string | null
+  cancel_at_period_end?: boolean
+  trial_used?: boolean
 }
 
 export type AgencyPlanRow = {
@@ -1951,6 +1953,8 @@ export type PlatformAgencyDetailRow = {
   razorpay_subscription_id: string | null
   current_period_end: string | null
   pending_plan_name: string | null
+  cancel_at_period_end?: boolean
+  trial_used_at?: string | null
 }
 
 export type PlatformPlanRow = {
@@ -3323,6 +3327,15 @@ export interface Database {
         Args: Record<string, never>
         Returns: { organization_id: string; limits: PlanLimits }[]
       }
+      my_agency_subscription_states: {
+        Args: Record<string, never>
+        Returns: {
+          organization_id: string
+          status: SubscriptionStatus | null
+          is_expired: boolean
+          current_period_end: string | null
+        }[]
+      }
       agency_payment_history: {
         Args: { p_organization_id: string; p_limit?: number }
         Returns: AgencyPaymentRow[]
@@ -3389,6 +3402,7 @@ export interface Database {
           p_organization_id: string
           p_plan_id: string | null
           p_status: SubscriptionStatus
+          p_current_period_end?: string | null
         }
         Returns: undefined
       }

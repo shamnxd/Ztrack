@@ -107,6 +107,7 @@ interface PlanRow {
   trial_days: number
   is_active: boolean
   razorpay_plan_id: string | null
+  razorpay_mode: 'test' | 'live' | null
 }
 
 async function resolveRazorpayRuntime(asService: SupabaseClient): Promise<RazorpayRuntime> {
@@ -168,6 +169,9 @@ interface SubscriptionRow {
   status: string
   razorpay_subscription_id: string | null
   pending_razorpay_subscription_id: string | null
+  cancel_at_period_end: boolean
+  trial_used_at: string | null
+  current_period_end: string | null
 }
 
 function resolvePublicBaseUrl(supabaseUrl: string): string {
@@ -247,6 +251,7 @@ Deno.serve(
       try {
         if (action === 'subscribe') return await subscribe(context, body)
         if (action === 'verify') return await verify(context, body)
+        if (action === 'dismiss-pending') return await dismissPending(context, body)
         if (action === 'cancel') return await cancel(context, body)
         if (action === 'admin-change') return await adminChange(context, body)
         if (action === 'admin-status') return await adminStatus(context)
@@ -287,7 +292,7 @@ async function readSubscription(
   const { data, error } = await context.asService
     .from('platform_subscriptions')
     .select(
-      'plan_id, pending_plan_id, provider, status, razorpay_subscription_id, pending_razorpay_subscription_id',
+      'plan_id, pending_plan_id, provider, status, razorpay_subscription_id, pending_razorpay_subscription_id, cancel_at_period_end, trial_used_at, current_period_end',
     )
     .eq('organization_id', organizationId)
     .maybeSingle()
@@ -299,7 +304,7 @@ async function readPlan(context: Context, planId: string): Promise<PlanRow | nul
   const { data, error } = await context.asService
     .from('platform_plans')
     .select(
-      'id, name, description, amount_minor, currency, billing_interval, trial_days, is_active, razorpay_plan_id',
+      'id, name, description, amount_minor, currency, billing_interval, trial_days, is_active, razorpay_plan_id, razorpay_mode',
     )
     .eq('id', planId)
     .maybeSingle()
@@ -364,7 +369,8 @@ async function moveToFree(
 }
 
 async function ensureRazorpayPlan(context: Context, plan: PlanRow): Promise<string> {
-  if (plan.razorpay_plan_id) return plan.razorpay_plan_id
+  const mode = context.config!.mode
+  if (plan.razorpay_plan_id && plan.razorpay_mode === mode) return plan.razorpay_plan_id
   const created = await context.razorpay!.createPlan({
     interval: plan.billing_interval,
     name: plan.name,
@@ -373,17 +379,22 @@ async function ensureRazorpayPlan(context: Context, plan: PlanRow): Promise<stri
     currency: plan.currency,
     platformPlanId: plan.id,
   })
-  const { data, error } = await context.asService
+  const baseQuery = context.asService
     .from('platform_plans')
-    .update({ razorpay_plan_id: created.id })
+    .update({ razorpay_plan_id: created.id, razorpay_mode: mode })
     .eq('id', plan.id)
-    .is('razorpay_plan_id', null)
-    .select('razorpay_plan_id')
+  const guarded =
+    plan.razorpay_mode === null
+      ? baseQuery.is('razorpay_mode', null)
+      : baseQuery.eq('razorpay_mode', plan.razorpay_mode)
+  const { data, error } = await guarded.select('razorpay_plan_id')
   if (error) throw new Error('plan write failed')
   if (Array.isArray(data) && data.length === 1) return created.id
-  // Another request created it first; use theirs.
+  // Another request created it first; use theirs if mode matches.
   const fresh = await readPlan(context, plan.id)
-  if (!fresh?.razorpay_plan_id) throw new Error('plan id missing')
+  if (!fresh?.razorpay_plan_id || fresh.razorpay_mode !== mode) {
+    throw new Error('plan id missing')
+  }
   return fresh.razorpay_plan_id
 }
 
@@ -406,7 +417,8 @@ async function subscribe(context: Context, body: Record<string, unknown>): Promi
   if (
     current?.plan_id === plan.id &&
     current.provider === 'razorpay' &&
-    current.status === 'active'
+    current.status === 'active' &&
+    !current.cancel_at_period_end
   ) {
     return failure('conflict', 'The agency is already on this plan.', 409)
   }
@@ -429,12 +441,13 @@ async function subscribe(context: Context, body: Record<string, unknown>): Promi
   }
 
   const razorpayPlanId = await ensureRazorpayPlan(context, plan)
+  const trialDays = current?.trial_used_at ? 0 : (plan.trial_days ?? 0)
   const created = await context.razorpay.createSubscription({
     razorpayPlanId,
     interval: plan.billing_interval,
     organizationId,
     platformPlanId: plan.id,
-    trialDays: plan.trial_days ?? 0,
+    trialDays,
   })
 
   const superseded = await recordSubscription(context, {
@@ -543,12 +556,81 @@ async function verify(context: Context, body: Record<string, unknown>): Promise<
   return json({ ok: true, state: status })
 }
 
+async function dismissPending(context: Context, body: Record<string, unknown>): Promise<Response> {
+  const organizationId = organizationIdOf(body)
+  if (!organizationId) return failure('malformed_request', 'Choose an agency.')
+  const refused = await assertOwner(context, organizationId)
+  if (refused) return refused
+
+  const current = await readSubscription(context, organizationId)
+  const pendingSubId = current?.pending_razorpay_subscription_id ?? null
+  if (!pendingSubId) {
+    const { error } = await context.asService.rpc('platform_service_clear_pending_subscription', {
+      p_organization_id: organizationId,
+    })
+    if (error) throw new Error('pending clear failed')
+    return json({ ok: true, cleared: false })
+  }
+
+  if (context.razorpay) {
+    const remote = await context.razorpay.fetchSubscription(pendingSubId).catch(() => null)
+    if (remote && (remote.status === 'active' || remote.status === 'authenticated')) {
+      return failure(
+        'conflict',
+        'A payment for your pending subscription is already being processed. Refresh in a moment.',
+        409,
+      )
+    }
+    await cancelQuietly(context.razorpay, pendingSubId)
+  }
+
+  const { error } = await context.asService.rpc('platform_service_clear_pending_subscription', {
+    p_organization_id: organizationId,
+  })
+  if (error) throw new Error('pending clear failed')
+  return json({ ok: true, cleared: true })
+}
+
 async function cancel(context: Context, body: Record<string, unknown>): Promise<Response> {
   const organizationId = organizationIdOf(body)
   if (!organizationId) return failure('malformed_request', 'Choose an agency.')
   const refused = await assertOwner(context, organizationId)
   if (refused) return refused
-  return moveToFree(context, organizationId, null)
+  const current = await readSubscription(context, organizationId)
+  const immediate = body.immediate === true
+
+  if (
+    !immediate &&
+    current?.provider === 'razorpay' &&
+    current.razorpay_subscription_id &&
+    (current.status === 'active' || current.status === 'trialing')
+  ) {
+    if (!context.razorpay) return notConfigured()
+    await cancelQuietly(context.razorpay, current.razorpay_subscription_id, {
+      cancelAtCycleEnd: true,
+    })
+    if (current.pending_razorpay_subscription_id) {
+      await cancelQuietly(context.razorpay, current.pending_razorpay_subscription_id)
+      await context.asService.rpc('platform_service_clear_pending_subscription', {
+        p_organization_id: organizationId,
+      })
+    }
+    const { error } = await context.asService.rpc('platform_service_mark_cancel_at_period_end', {
+      p_organization_id: organizationId,
+    })
+    if (error) throw new Error('subscription write failed')
+    return json({ ok: true, state: 'cancel_scheduled' })
+  }
+
+  const cancelRefused = await cancelAtRazorpay(context, current)
+  if (cancelRefused) return cancelRefused
+  await recordSubscription(context, {
+    organizationId,
+    planId: null,
+    subscriptionId: null,
+    status: 'canceled',
+  })
+  return json({ ok: true, state: 'canceled' })
 }
 
 async function adminChange(context: Context, body: Record<string, unknown>): Promise<Response> {
@@ -556,6 +638,15 @@ async function adminChange(context: Context, body: Record<string, unknown>): Pro
   const rawPlanId = body.planId
   const planId = typeof rawPlanId === 'string' && rawPlanId !== '' ? rawPlanId : null
   const status = typeof body.status === 'string' ? body.status : 'active'
+  const rawPeriodEnd = body.currentPeriodEnd
+  let currentPeriodEnd: string | null = null
+  if (typeof rawPeriodEnd === 'string' && rawPeriodEnd.trim() !== '') {
+    const parsed = Date.parse(rawPeriodEnd)
+    if (Number.isNaN(parsed)) {
+      return failure('malformed_request', 'Enter a valid expiry date.')
+    }
+    currentPeriodEnd = new Date(parsed).toISOString()
+  }
   if (!organizationId) return failure('malformed_request', 'Choose an agency.')
   if (planId !== null && !UUID.test(planId)) {
     return failure('malformed_request', 'Choose an active plan.')
@@ -569,9 +660,11 @@ async function adminChange(context: Context, body: Record<string, unknown>): Pro
   })
   if (adminError) return databaseFailure(adminError)
 
+  const current = await readSubscription(context, organizationId)
+
   if (planId !== null) {
     const plan = await readPlan(context, planId)
-    if (!plan || !plan.is_active) {
+    if (!plan || (!plan.is_active && current?.plan_id !== planId)) {
       return failure('malformed_request', 'Choose an active plan.')
     }
   } else {
@@ -582,11 +675,10 @@ async function adminChange(context: Context, body: Record<string, unknown>): Pro
       .eq('is_active', true)
       .maybeSingle()
     if (!defaultPlan) {
-      return failure('malformed_request', 'Choose an active plan.')
+      return failure('malformed_request', 'The default Free plan is currently hidden.')
     }
   }
 
-  const current = await readSubscription(context, organizationId)
   const refused = await cancelAtRazorpay(context, current)
   if (refused) return refused
 
@@ -594,6 +686,7 @@ async function adminChange(context: Context, body: Record<string, unknown>): Pro
     p_organization_id: organizationId,
     p_plan_id: planId,
     p_status: status,
+    p_current_period_end: currentPeriodEnd,
   })
   if (error) return databaseFailure(error)
   return json({ ok: true })
@@ -675,6 +768,16 @@ async function adminConnectRazorpay(
     { onConflict: 'provider' },
   )
   if (upsertError) throw new Error('integration write failed')
+
+  await context.asService
+    .from('platform_plans')
+    .update({ razorpay_plan_id: null, razorpay_mode: null })
+    .neq('razorpay_mode', mode)
+  await context.asService
+    .from('platform_plans')
+    .update({ razorpay_plan_id: null, razorpay_mode: null })
+    .is('razorpay_mode', null)
+    .not('razorpay_plan_id', 'is', null)
 
   await context.asService.from('platform_admin_events').insert({
     actor_id: context.user.id,

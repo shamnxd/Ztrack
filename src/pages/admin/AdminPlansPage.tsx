@@ -295,21 +295,19 @@ function PlanRow({ plan, onChanged }: { plan: PlatformPlanRow; onChanged: () => 
               Make default
             </Button>
           ) : null}
-          {plan.is_default ? null : (
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={busy}
-              onClick={() =>
-                void run(
-                  () => setPlatformPlanActive(plan.id, !plan.is_active),
-                  plan.is_active ? `${plan.name} is hidden` : `${plan.name} is visible`,
-                )
-              }
-            >
-              {plan.is_active ? 'Hide' : 'Show'}
-            </Button>
-          )}
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onClick={() =>
+              void run(
+                () => setPlatformPlanActive(plan.id, !plan.is_active),
+                plan.is_active ? `${plan.name} is hidden` : `${plan.name} is visible`,
+              )
+            }
+          >
+            {plan.is_active ? 'Hide' : 'Show'}
+          </Button>
         </div>
       </div>
 
@@ -392,6 +390,14 @@ function PlanRow({ plan, onChanged }: { plan: PlatformPlanRow; onChanged: () => 
               setFeatureFlags(next)
             }}
           />
+
+          {!isFree ? (
+            <p className="text-ink-subtle text-[0.75rem]">
+              Price and billing interval are locked once a plan is created so existing Razorpay
+              Autopay subscribers keep their agreed mandate. To change pricing for new customers,
+              hide this plan and create a new active plan with the new price.
+            </p>
+          ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="inline-flex cursor-pointer items-center gap-2.5 text-[0.8125rem]">

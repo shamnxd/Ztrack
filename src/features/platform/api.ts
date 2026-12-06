@@ -94,6 +94,7 @@ export async function fetchPlatformAgency(
     amount_minor: asMinor(row.amount_minor),
     member_count: asNumber(row.member_count),
     vehicle_count: asNumber(row.vehicle_count),
+    cancel_at_period_end: Boolean(row.cancel_at_period_end),
   }
 }
 
@@ -242,12 +243,14 @@ export async function setAgencyPlan(
   organizationId: string,
   planId: string | null,
   status: SubscriptionStatus,
+  currentPeriodEnd: string | null = null,
 ): Promise<void> {
   await invokeEdgeFunction('agency-subscription', {
     action: 'admin-change',
     organizationId,
     planId,
     status,
+    currentPeriodEnd,
   })
 }
 

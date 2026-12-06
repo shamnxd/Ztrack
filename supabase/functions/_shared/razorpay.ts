@@ -299,9 +299,12 @@ export function createRazorpayClient(config: RazorpayConfig, fetchImpl: Fetch = 
       return call<RazorpaySubscription>('GET', `/subscriptions/${encodeURIComponent(id)}`)
     },
 
-    cancelSubscription(id: string): Promise<RazorpaySubscription> {
+    cancelSubscription(
+      id: string,
+      options?: { cancelAtCycleEnd?: boolean },
+    ): Promise<RazorpaySubscription> {
       return call<RazorpaySubscription>('POST', `/subscriptions/${encodeURIComponent(id)}/cancel`, {
-        cancel_at_cycle_end: 0,
+        cancel_at_cycle_end: options?.cancelAtCycleEnd ? 1 : 0,
       })
     },
 
@@ -317,9 +320,13 @@ export type RazorpayClient = ReturnType<typeof createRazorpayClient>
  * Cancels a subscription, treating "already cancelled" as success: Razorpay
  * answers 400 for a subscription that cannot be cancelled any more.
  */
-export async function cancelQuietly(client: RazorpayClient, id: string): Promise<void> {
+export async function cancelQuietly(
+  client: RazorpayClient,
+  id: string,
+  options?: { cancelAtCycleEnd?: boolean },
+): Promise<void> {
   try {
-    await client.cancelSubscription(id)
+    await client.cancelSubscription(id, options)
   } catch (error) {
     if (error instanceof RazorpayError && error.status === 400) {
       const current = await client.fetchSubscription(id).catch(() => null)

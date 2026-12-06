@@ -13,6 +13,12 @@ export function intervalPhrase(interval: BillingInterval, count = 1): string {
   return `every ${count} ${interval}s`
 }
 
+export type BillingCycle = 'monthly' | 'yearly'
+
+export function formatCompactPlanMoney(amountMinor: number, currency: string): string {
+  return formatMoney(amountMinor, currency, { locale: 'en' }).replace(/\.00$/, '')
+}
+
 export function priceLabel(
   amountMinor: number | null,
   currency: string | null,

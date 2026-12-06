@@ -1,9 +1,11 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { Menu, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 
+import { paths } from '@/app/routes/paths'
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary'
+import { Alert } from '@/components/ui'
 import { useWorkspace } from '@/features/workspace/workspace-context'
 
 import { NotificationBell } from '@/features/notifications/components/NotificationBell'
@@ -31,7 +33,7 @@ function readCollapsedPreference(): boolean {
  * to maintain rather than two that can drift apart.
  */
 export function AppShell() {
-  const { organization } = useWorkspace()
+  const { organization, role, isSubscriptionExpired, isSubscriptionPastDue } = useWorkspace()
   const { pathname } = useLocation()
   const [isCollapsed, setIsCollapsed] = useState(readCollapsedPreference)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
@@ -112,6 +114,37 @@ export function AppShell() {
 
         <main id="main" className="min-w-0 flex-1">
           <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            {isSubscriptionExpired ? (
+              <div className="mb-6">
+                <Alert tone="critical" title="Your subscription has expired">
+                  Workspace data entry is paused until you renew or choose an active plan on{' '}
+                  {pathname === paths.billing ? (
+                    'this page.'
+                  ) : (
+                    <Link to={paths.billing} className="font-medium underline">
+                      Billing
+                    </Link>
+                  )}
+                </Alert>
+              </div>
+            ) : isSubscriptionPastDue ? (
+              <div className="mb-6">
+                <Alert tone="caution" title="Subscription payment failed">
+                  Razorpay will retry automatically.{' '}
+                  {role === 'owner' ? (
+                    <>
+                      Update your payment method on{' '}
+                      <Link to={paths.billing} className="font-medium underline">
+                        Billing
+                      </Link>{' '}
+                      to avoid service interruption.
+                    </>
+                  ) : (
+                    'Ask your agency owner to check Billing to avoid service interruption.'
+                  )}
+                </Alert>
+              </div>
+            ) : null}
             <ErrorBoundary key={pathname} variant="panel">
               <Outlet />
             </ErrorBoundary>

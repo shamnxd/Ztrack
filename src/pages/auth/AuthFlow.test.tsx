@@ -209,4 +209,67 @@ describe('Auth & onboarding pages', () => {
     expect(refreshSpy).toHaveBeenCalled()
     expect(await screen.findByText('Workspace overview')).toBeInTheDocument()
   })
+
+  it('redirects expired owners to Billing and shows expired lock screen to staff', async () => {
+    const { RequireOrganization } = await import('@/app/routes/guards')
+
+    const ownerClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={ownerClient}>
+        <AuthContext.Provider value={{ ...authValue, status: 'authenticated' }}>
+          <WorkspaceContext.Provider
+            value={{
+              ...workspaceValue,
+              status: 'ready',
+              organization: { id: 'org-1', name: 'Expired Fleet' } as Organization,
+              role: 'owner',
+              planSelected: true,
+              isSubscriptionExpired: true,
+            }}
+          >
+            <MemoryRouter initialEntries={['/vehicles']}>
+              <Routes>
+                <Route element={<RequireOrganization />}>
+                  <Route path={paths.vehicles} element={<p>Vehicles Screen</p>} />
+                  <Route path={paths.billing} element={<p>Billing Renewal Screen</p>} />
+                </Route>
+              </Routes>
+            </MemoryRouter>
+          </WorkspaceContext.Provider>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Billing Renewal Screen')).toBeInTheDocument()
+    expect(screen.queryByText('Vehicles Screen')).not.toBeInTheDocument()
+
+    const staffClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={staffClient}>
+        <AuthContext.Provider value={{ ...authValue, status: 'authenticated' }}>
+          <WorkspaceContext.Provider
+            value={{
+              ...workspaceValue,
+              status: 'ready',
+              organization: { id: 'org-1', name: 'Expired Fleet' } as Organization,
+              role: 'staff',
+              planSelected: true,
+              isSubscriptionExpired: true,
+            }}
+          >
+            <MemoryRouter initialEntries={['/vehicles']}>
+              <Routes>
+                <Route element={<RequireOrganization />}>
+                  <Route path={paths.vehicles} element={<p>Staff Vehicles</p>} />
+                </Route>
+              </Routes>
+            </MemoryRouter>
+          </WorkspaceContext.Provider>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Subscription expired')).toBeInTheDocument()
+    expect(screen.queryByText('Staff Vehicles')).not.toBeInTheDocument()
+  })
 })

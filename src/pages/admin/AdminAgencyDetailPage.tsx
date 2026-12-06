@@ -14,6 +14,7 @@ import {
   CardHeader,
   ConfirmDialog,
   Field,
+  Input,
   PageHeader,
   Select,
   Skeleton,
@@ -60,18 +61,27 @@ function ChangePlan({ agency }: { agency: PlatformAgencyDetailRow }) {
   const [status, setStatus] = useState<SubscriptionStatus>(
     agency.status && ASSIGNABLE_STATUSES.includes(agency.status) ? agency.status : 'active',
   )
+  const [periodEndDate, setPeriodEndDate] = useState(
+    agency.current_period_end ? agency.current_period_end.slice(0, 10) : '',
+  )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmFree, setConfirmFree] = useState(false)
 
-  const options = (plans.data ?? []).filter((plan) => plan.is_active || plan.id === agency.plan_id)
+  const allPlans = plans.data ?? []
+  const options = allPlans.filter((plan) => plan.is_active || plan.id === agency.plan_id)
+  const hasActiveDefaultFree = allPlans.some((plan) => plan.is_default && plan.is_active)
   const isOnRazorpay = agency.provider === 'razorpay' || agency.pending_plan_name !== null
 
-  const apply = async (nextPlan: string | null, nextStatus: SubscriptionStatus) => {
+  const apply = async (
+    nextPlan: string | null,
+    nextStatus: SubscriptionStatus,
+    nextPeriodEnd: string | null = null,
+  ) => {
     setSaving(true)
     setError(null)
     try {
-      await setAgencyPlan(agency.organization_id, nextPlan, nextStatus)
+      await setAgencyPlan(agency.organization_id, nextPlan, nextStatus, nextPeriodEnd)
       await client.invalidateQueries({ queryKey: ['platform'] })
       toast.success('Plan updated')
       setConfirmFree(false)
@@ -93,13 +103,13 @@ function ChangePlan({ agency }: { agency: PlatformAgencyDetailRow }) {
         }
       />
       <CardBody className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Plan">
             <Select
               value={planId}
               options={options.map((plan) => ({
                 value: plan.id,
-                label: `${plan.name} · ${priceLabel(plan.amount_minor, plan.currency, plan.billing_interval, plan.interval_count)}`,
+                label: `${plan.name}${plan.is_active ? '' : ' (Hidden)'} · ${priceLabel(plan.amount_minor, plan.currency, plan.billing_interval, plan.interval_count)}`,
               }))}
               onChange={(event) => setPlanId(event.target.value)}
             />
@@ -111,6 +121,16 @@ function ChangePlan({ agency }: { agency: PlatformAgencyDetailRow }) {
               onChange={(event) => setStatus(event.target.value as SubscriptionStatus)}
             />
           </Field>
+          <Field
+            label="Period / access ends"
+            hint="Optional; manual access expires after this date"
+          >
+            <Input
+              type="date"
+              value={periodEndDate}
+              onChange={(event) => setPeriodEndDate(event.target.value)}
+            />
+          </Field>
         </div>
         {error ? <p className="text-critical-700 text-[0.8125rem]">{error}</p> : null}
         <div className="flex flex-wrap gap-2">
@@ -118,13 +138,25 @@ function ChangePlan({ agency }: { agency: PlatformAgencyDetailRow }) {
             variant="primary"
             isLoading={saving && !confirmFree}
             disabled={planId === ''}
-            onClick={() => void apply(planId, status)}
+            onClick={() =>
+              void apply(planId, status, periodEndDate ? `${periodEndDate}T23:59:59.000Z` : null)
+            }
           >
             Save plan
           </Button>
-          <Button variant="secondary" onClick={() => setConfirmFree(true)}>
-            Cancel and move to Free
-          </Button>
+          {hasActiveDefaultFree ? (
+            <Button variant="secondary" onClick={() => setConfirmFree(true)}>
+              Cancel and move to Free
+            </Button>
+          ) : agency.status !== 'canceled' ? (
+            <Button
+              variant="secondary"
+              disabled={saving || !agency.plan_id}
+              onClick={() => void apply(agency.plan_id, 'canceled', null)}
+            >
+              Cancel subscription
+            </Button>
+          ) : null}
         </div>
       </CardBody>
       <ConfirmDialog
@@ -213,7 +245,10 @@ export function AdminAgencyDetailPage() {
                 {priceLabel(row.amount_minor, row.currency, row.billing_interval)}
               </Fact>
               <Fact label="Paid through">{row.provider ? PROVIDER_LABEL[row.provider] : '—'}</Fact>
-              <Fact label="Next charge">{shortDate(row.current_period_end)}</Fact>
+              <Fact label={row.cancel_at_period_end ? 'Access ends' : 'Next charge'}>
+                {shortDate(row.current_period_end)}
+                {row.cancel_at_period_end ? ' (auto-renewal off)' : ''}
+              </Fact>
               <Fact label="Razorpay subscription">
                 <span className="font-mono text-[0.8125rem]">
                   {row.razorpay_subscription_id ?? '—'}
@@ -227,7 +262,10 @@ export function AdminAgencyDetailPage() {
         </Card>
       </div>
 
-      <ChangePlan key={`${row.plan_id ?? ''}:${row.status ?? ''}`} agency={row} />
+      <ChangePlan
+        key={`${row.plan_id ?? ''}:${row.status ?? ''}:${row.current_period_end ?? ''}`}
+        agency={row}
+      />
 
       <Card>
         <CardHeader title="Payments" description="Razorpay charges for this agency." />

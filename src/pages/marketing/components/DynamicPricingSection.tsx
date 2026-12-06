@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react'
 
 import { Badge } from '@/components/ui'
 import { normalizeFeaturesList, normalizePlanLimits } from '@/features/platform/api'
+import { BillingCycleToggle } from '@/features/subscription/components/BillingCycleToggle'
+import { type BillingCycle, formatCompactPlanMoney } from '@/features/subscription/domain'
 import { buildPlanFeatureBullets } from '@/features/subscription/features'
 import { rememberPreferredPlan } from '@/features/subscription/preferred-plan'
-import { formatMoney } from '@/lib/money/money'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils/cn'
 import type { PublicPricingPlanRow } from '@/types/database'
@@ -135,10 +136,6 @@ function normalizePublicPlan(row: PublicPricingPlanRow): PublicPricingPlanRow {
   }
 }
 
-function formatCardMoney(amountMinor: number, currency: string): string {
-  return formatMoney(amountMinor, currency, { locale: 'en' }).replace(/\.00$/, '')
-}
-
 function buildCardFeatures(plan: PublicPricingPlanRow): string[] {
   return buildPlanFeatureBullets(plan.features, plan.limits)
 }
@@ -150,10 +147,10 @@ export function DynamicPricingSection({
 }: {
   heading?: string
   subheading?: string
-  defaultInterval?: 'monthly' | 'yearly'
+  defaultInterval?: BillingCycle
 }) {
   const [plans, setPlans] = useState<readonly PublicPricingPlanRow[] | null>(null)
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>(defaultInterval)
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>(defaultInterval)
 
   useEffect(() => {
     let active = true
@@ -215,42 +212,7 @@ export function DynamicPricingSection({
         ) : null}
 
         {hasMonthlyPlans || hasYearlyPlans ? (
-          <div
-            role="group"
-            aria-label="Billing interval"
-            className="border-line-strong bg-surface mt-6 inline-flex items-center gap-1 rounded-full border p-1"
-          >
-            <button
-              type="button"
-              onClick={() => setBillingCycle('monthly')}
-              aria-pressed={!isYearly}
-              className={cn(
-                'rounded-full px-4 py-1.5 text-xs font-medium transition-colors sm:text-sm',
-                !isYearly ? 'bg-brand-700 text-ink-inverse' : 'text-ink-muted hover:text-ink',
-              )}
-            >
-              Monthly
-            </button>
-            <button
-              type="button"
-              onClick={() => setBillingCycle('yearly')}
-              aria-pressed={isYearly}
-              className={cn(
-                'inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium transition-colors sm:text-sm',
-                isYearly ? 'bg-brand-700 text-ink-inverse' : 'text-ink-muted hover:text-ink',
-              )}
-            >
-              <span>Annual</span>
-              <span
-                className={cn(
-                  'rounded-full px-2 py-0.5 text-[0.625rem] font-semibold',
-                  isYearly ? 'bg-white/20 text-white' : 'bg-brand-50 text-brand-700',
-                )}
-              >
-                Save 20%
-              </span>
-            </button>
-          </div>
+          <BillingCycleToggle value={billingCycle} onChange={setBillingCycle} className="mt-6" />
         ) : null}
       </div>
 
@@ -308,7 +270,7 @@ export function DynamicPricingSection({
                   <div className="border-line-strong mt-4 border-y border-dashed py-3.5">
                     <div className="flex items-baseline gap-1.5">
                       <span className="text-ink text-3xl font-semibold tracking-tight tabular-nums">
-                        {formatCardMoney(perMonthMinor, plan.currency)}
+                        {formatCompactPlanMoney(perMonthMinor, plan.currency)}
                       </span>
                       <span className="text-ink-subtle text-xs sm:text-sm">
                         {isFree ? 'forever' : '/ month'}
@@ -318,7 +280,7 @@ export function DynamicPricingSection({
                       {isFree
                         ? 'No credit card required'
                         : plan.billing_interval === 'year'
-                          ? `Billed ${formatCardMoney(plan.amount_minor, plan.currency)} yearly per agency`
+                          ? `Billed ${formatCompactPlanMoney(plan.amount_minor, plan.currency)} yearly per agency`
                           : 'Billed monthly per agency'}
                       {plan.trial_days > 0 ? ` · ${plan.trial_days}-day trial included` : ''}
                     </p>

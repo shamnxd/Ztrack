@@ -9,7 +9,14 @@ import { AppError } from '@/lib/supabase/errors'
 import { BillingPage } from '@/pages/billing/BillingPage'
 import type { AgencyPaymentRow, AgencyPlanOverviewRow, AgencyPlanRow } from '@/types/database'
 
-import { subscribeToPlan, verifyPayment } from './api'
+import {
+  cancelSubscription,
+  dismissPendingCheckout,
+  fetchAvailablePlans,
+  fetchPlanOverview,
+  subscribeToPlan,
+  verifyPayment,
+} from './api'
 import { openRazorpayCheckout } from './razorpay-checkout'
 
 vi.mock('@/features/workspace/workspace-context', () => ({
@@ -79,6 +86,8 @@ vi.mock('./api', () => ({
   fetchPaymentHistory: vi.fn(() => Promise.resolve(payments)),
   subscribeToPlan: vi.fn(),
   verifyPayment: vi.fn(() => Promise.resolve()),
+  cancelSubscription: vi.fn(() => Promise.resolve({ ok: true, state: 'cancel_scheduled' })),
+  dismissPendingCheckout: vi.fn(() => Promise.resolve()),
 }))
 
 vi.mock('./razorpay-checkout', () => ({
@@ -100,8 +109,12 @@ function renderPage() {
 
 describe('BillingPage', () => {
   beforeEach(() => {
+    vi.mocked(fetchPlanOverview).mockResolvedValue(overview)
+    vi.mocked(fetchAvailablePlans).mockResolvedValue(plans)
     vi.mocked(subscribeToPlan).mockReset()
     vi.mocked(verifyPayment).mockClear()
+    vi.mocked(cancelSubscription).mockClear()
+    vi.mocked(dismissPendingCheckout).mockClear()
     vi.mocked(openRazorpayCheckout).mockReset()
   })
 
@@ -200,5 +213,130 @@ describe('BillingPage', () => {
     expect(screen.getByText('14-day trial')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start 14-day trial' })).toBeInTheDocument()
     expect(screen.getByText('2 / 5')).toBeInTheDocument()
+  })
+
+  it('groups paid plans behind the Monthly and Annual toggle like the pricing page', async () => {
+    const mixedPlans: AgencyPlanRow[] = [
+      plans[0]!,
+      {
+        ...plans[1]!,
+        id: 'basic-month',
+        name: 'Basic',
+        amount_minor: 29900,
+        is_highlighted: false,
+      },
+      {
+        ...plans[1]!,
+        id: 'basic-year',
+        name: 'Basic (Yearly)',
+        amount_minor: 269100,
+        billing_interval: 'year',
+        badge_text: 'Save 25%',
+        is_highlighted: false,
+      },
+    ]
+    const apiModule = await import('./api')
+    vi.mocked(apiModule.fetchAvailablePlans).mockResolvedValueOnce(mixedPlans)
+
+    renderPage()
+
+    // Annual is active by default when yearly plans exist, showing per-month equivalent.
+    expect(await screen.findByText('Basic (Yearly)')).toBeInTheDocument()
+    expect(screen.getByText('₹224.25')).toBeInTheDocument()
+    expect(screen.queryByText('Basic')).not.toBeInTheDocument()
+
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Monthly' }))
+
+    expect(screen.getByText('Basic')).toBeInTheDocument()
+    expect(screen.getByText('₹299')).toBeInTheDocument()
+    expect(screen.queryByText('Basic (Yearly)')).not.toBeInTheDocument()
+  })
+
+  it('shows an expired alert and stops claiming the old paid plan is current when canceled or unpaid', async () => {
+    const apiModule = await import('./api')
+    vi.mocked(apiModule.fetchPlanOverview).mockResolvedValueOnce({
+      ...overview,
+      plan_id: 'growth',
+      plan_name: 'Growth',
+      amount_minor: 99900,
+      status: 'canceled',
+    })
+
+    renderPage()
+
+    expect(await screen.findByText('Your subscription has expired')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /Workspace access is paused until you renew or choose an active plan below/i,
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('lets an owner cancel Razorpay auto-renewal at period end and dismiss pending checkout', async () => {
+    vi.mocked(fetchPlanOverview).mockResolvedValue({
+      ...overview,
+      plan_id: 'growth',
+      plan_name: 'Growth',
+      amount_minor: 99900,
+      status: 'active',
+      provider: 'razorpay',
+      current_period_end: '2026-12-31T00:00:00Z',
+      pending_plan_id: 'pro',
+      pending_plan_name: 'Pro',
+      pending_razorpay_subscription_id: 'sub_pending_1',
+      cancel_at_period_end: false,
+      trial_used: true,
+    })
+
+    renderPage()
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('button', { name: 'Cancel auto-renewal' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+    await waitFor(() => expect(dismissPendingCheckout).toHaveBeenCalledWith('org-1'))
+
+    await user.click(screen.getByRole('button', { name: 'Cancel auto-renewal' }))
+    const dialogButtons = await screen.findAllByRole('button', { name: 'Cancel auto-renewal' })
+    await user.click(dialogButtons[dialogButtons.length - 1]!)
+    await waitFor(() => expect(cancelSubscription).toHaveBeenCalledWith('org-1'))
+  })
+
+  it('hides trial CTA once used and warns before switching to a lower-quota plan', async () => {
+    vi.mocked(fetchPlanOverview).mockResolvedValue({
+      ...overview,
+      plan_id: 'free',
+      plan_name: 'Free',
+      vehicle_count: 10,
+      trial_used: true,
+      limits: { max_vehicles: 50, max_team_members: 10, maintenance: true },
+    })
+    vi.mocked(fetchAvailablePlans).mockResolvedValue([
+      plans[0]!,
+      {
+        ...plans[1]!,
+        id: 'starter',
+        name: 'Starter',
+        trial_days: 14,
+        limits: { max_vehicles: 5, max_team_members: 2, maintenance: false },
+      },
+    ])
+    vi.mocked(subscribeToPlan).mockResolvedValueOnce({ ok: true, state: 'switched' })
+
+    renderPage()
+    const user = userEvent.setup()
+
+    // Trial already used -> Buy instead of Start 14-day trial.
+    expect(await screen.findByRole('button', { name: 'Buy' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /trial/i })).not.toBeInTheDocument()
+
+    // Selecting Starter with 10 vehicles and maintenance enabled opens a downgrade warning first.
+    await user.click(screen.getByRole('button', { name: 'Buy' }))
+    expect(await screen.findByText('Switch to Starter?')).toBeInTheDocument()
+    expect(screen.getByText(/10 active vehicles, above Starter’s limit of 5/i)).toBeInTheDocument()
+    expect(screen.getByText(/Removes access to: Maintenance & service/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Continue to payment' }))
+    await waitFor(() => expect(subscribeToPlan).toHaveBeenCalledWith('org-1', 'starter'))
   })
 })

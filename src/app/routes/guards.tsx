@@ -4,7 +4,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { FullPageLoader } from '@/components/feedback/FullPageLoader'
-import { ButtonLink, EmptyState } from '@/components/ui'
+import { Button, ButtonLink, EmptyState } from '@/components/ui'
 import { useAuth } from '@/features/auth/auth-context'
 import { useSignInGate } from '@/features/auth/sign-in-gate'
 import { usePlatformOperator } from '@/features/platform/queries'
@@ -115,7 +115,9 @@ export function WithWorkspace() {
  * being removed from the last agency they belonged to.
  */
 export function RequireOrganization() {
-  const { status, error, refresh, role, planSelected } = useWorkspace()
+  const { signOut } = useAuth()
+  const { pathname } = useLocation()
+  const { status, error, refresh, role, planSelected, isSubscriptionExpired } = useWorkspace()
   const operator = usePlatformOperator()
 
   if (status === 'loading' || operator.isLoading) {
@@ -155,6 +157,38 @@ export function RequireOrganization() {
           }
           onRetry={() => void refresh()}
         />
+      </div>
+    )
+  }
+
+  if (isSubscriptionExpired) {
+    const allowedWhileExpired = pathname === paths.billing || pathname === paths.support
+    if (role === 'owner') {
+      if (!allowedWhileExpired) {
+        return <Navigate to={paths.billing} replace />
+      }
+      return <Outlet />
+    }
+
+    return (
+      <div className="bg-canvas flex min-h-dvh items-center justify-center px-4">
+        <div className="w-full max-w-md space-y-4">
+          <EmptyState
+            icon={Lock}
+            title="Subscription expired"
+            description="Your agency’s subscription has expired or payment stopped. Ask your agency owner to renew or choose an active plan on Billing to restore access."
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button variant="primary" size="sm" onClick={() => void refresh()}>
+                  Check again
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => void signOut()}>
+                  Sign out
+                </Button>
+              </div>
+            }
+          />
+        </div>
       </div>
     )
   }

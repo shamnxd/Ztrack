@@ -172,6 +172,7 @@ describe('nothing in the schema can bypass RLS', () => {
       'gps_store_credential',
       'leave_organization',
       'my_agency_plan_limits',
+      'my_agency_subscription_states',
       'my_plan_selected_organizations',
       'notification_dismiss',
       'notification_feed',
@@ -198,7 +199,9 @@ describe('nothing in the schema can bypass RLS', () => {
       'platform_revenue_summary',
       'platform_revoke_operator',
       'platform_service_claim_webhook',
+      'platform_service_clear_pending_subscription',
       'platform_service_grant_operator',
+      'platform_service_mark_cancel_at_period_end',
       'platform_service_record_payment',
       'platform_service_record_subscription',
       'platform_set_agency_plan',
@@ -329,9 +332,7 @@ describe('agency A cannot obtain agency B analytics', () => {
 
   it('scopes an unfiltered availability query to the caller', async () => {
     const rows = await db.asUser(agencyA.userId, (session) =>
-      session.sql<{ organization_id: string }>(
-        `select organization_id from public.vehicle_fleet`,
-      ),
+      session.sql<{ organization_id: string }>(`select organization_id from public.vehicle_fleet`),
     )
 
     expect(rows.length).toBeGreaterThan(0)

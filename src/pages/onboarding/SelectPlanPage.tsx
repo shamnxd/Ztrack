@@ -11,6 +11,8 @@ import { ErrorState } from '@/components/feedback/ErrorState'
 import { Alert, Badge, Button, Skeleton, useToast } from '@/components/ui'
 import { useAuth } from '@/features/auth/auth-context'
 import { selectFreePlan, subscribeToPlan, verifyPayment } from '@/features/subscription/api'
+import { BillingCycleToggle } from '@/features/subscription/components/BillingCycleToggle'
+import type { BillingCycle } from '@/features/subscription/domain'
 import { buildPlanFeatureBullets, disabledPlanFeatures } from '@/features/subscription/features'
 import { clearPreferredPlan, readPreferredPlan } from '@/features/subscription/preferred-plan'
 import { subscriptionKeys, useAvailablePlans } from '@/features/subscription/queries'
@@ -50,9 +52,7 @@ export function SelectPlanPage() {
   const plansQuery = useAvailablePlans(organization.id)
   const [preferredPlanId] = useState(() => readPreferredPlan())
   const [explicitPlanId, setExplicitPlanId] = useState<string | null>(null)
-  const [billingCycleOverride, setBillingCycleOverride] = useState<'monthly' | 'yearly' | null>(
-    null,
-  )
+  const [billingCycleOverride, setBillingCycleOverride] = useState<BillingCycle | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -184,42 +184,7 @@ export function SelectPlanPage() {
               </div>
 
               {hasMonthlyPaid || hasYearlyPaid ? (
-                <div
-                  role="group"
-                  aria-label="Billing interval"
-                  className="border-line-strong bg-surface inline-flex shrink-0 items-center gap-1 rounded-full border p-1"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setBillingCycleOverride('monthly')}
-                    aria-pressed={!isYearly}
-                    className={cn(
-                      'rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors',
-                      !isYearly ? 'bg-brand-700 text-ink-inverse' : 'text-ink-muted hover:text-ink',
-                    )}
-                  >
-                    Monthly
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBillingCycleOverride('yearly')}
-                    aria-pressed={isYearly}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors',
-                      isYearly ? 'bg-brand-700 text-ink-inverse' : 'text-ink-muted hover:text-ink',
-                    )}
-                  >
-                    <span>Annual</span>
-                    <span
-                      className={cn(
-                        'rounded-full px-2 py-0.5 text-[0.625rem] font-semibold',
-                        isYearly ? 'bg-white/20 text-white' : 'bg-brand-50 text-brand-700',
-                      )}
-                    >
-                      Save 20%
-                    </span>
-                  </button>
-                </div>
+                <BillingCycleToggle value={billingCycle} onChange={setBillingCycleOverride} />
               ) : null}
             </div>
 

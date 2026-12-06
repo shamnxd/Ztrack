@@ -323,6 +323,25 @@ async function resolveConnection(
   return { ok: true, connection: data, role: member!.role }
 }
 
+async function subscriptionExpiredResponse(
+  asUser: SupabaseClient,
+  organizationId: string,
+): Promise<Response | null> {
+  const { data } = await asUser.rpc('my_agency_subscription_states')
+  const rows = Array.isArray(data)
+    ? (data as { organization_id?: string; is_expired?: boolean }[])
+    : []
+  const match = rows.find((row) => row.organization_id === organizationId)
+  if (match?.is_expired) {
+    return failure(
+      'permission_denied',
+      'Your agency subscription has expired. Renew your plan on Billing to resume GPS tracking.',
+      403,
+    )
+  }
+  return null
+}
+
 /**
  * Server-side floor between provider-reaching actions.
  *
@@ -529,6 +548,8 @@ async function handleSave(
     if (!resolved.ok) return resolved.response
     connectionId = resolved.connection.id as string
     organizationId = resolved.connection.organization_id as string
+    const expired = await subscriptionExpiredResponse(asUser, organizationId)
+    if (expired) return expired
   } else {
     const requested = body.organizationId
     if (typeof requested !== 'string' || !UUID.test(requested)) {
@@ -540,6 +561,8 @@ async function handleSave(
       return failure('permission_denied', 'Only an administrator can connect a provider.', 403)
     }
     organizationId = requested
+    const expired = await subscriptionExpiredResponse(asUser, organizationId)
+    if (expired) return expired
 
     const defaultLabel = PROVIDER_DISPLAY_NAMES[provider] ?? 'GPS Provider'
     const { data, error } = await service
@@ -608,6 +631,8 @@ async function handleSync(
 
   const connection = resolved.connection
   const connectionId = connection.id as string
+  const expired = await subscriptionExpiredResponse(asUser, connection.organization_id as string)
+  if (expired) return expired
 
   if (connection.disabled_at !== null) {
     return failure('malformed_config', 'This provider connection is switched off.')
@@ -808,6 +833,11 @@ async function handleDisconnect(
 ): Promise<Response> {
   const resolved = await resolveConnection(asUser, body.connectionId, 'gps.connect', userId)
   if (!resolved.ok) return resolved.response
+  const expired = await subscriptionExpiredResponse(
+    asUser,
+    resolved.connection.organization_id as string,
+  )
+  if (expired) return expired
 
   const service = serviceClient(url, key)
   const { error } = await service.rpc('gps_disconnect_connection', {

@@ -24,6 +24,10 @@ export async function fetchPlanOverview(organizationId: string): Promise<AgencyP
     vehicle_count: asNumber(row.vehicle_count),
     member_count: asNumber(row.member_count),
     driver_count: asNumber(row.driver_count),
+    company_name: row.company_name,
+    support_email: row.support_email,
+    cancel_at_period_end: Boolean(row.cancel_at_period_end),
+    trial_used: Boolean(row.trial_used),
   }
 }
 
@@ -87,4 +91,29 @@ export async function verifyPayment(input: {
   signature: string
 }): Promise<void> {
   await invokeEdgeFunction(FUNCTION, { action: 'verify', ...input })
+}
+
+export interface CancelSubscriptionResult {
+  ok: true
+  state: 'cancel_scheduled' | 'canceled'
+}
+
+/** Cancels Razorpay auto-renewal at period end (or cancels immediately if requested/unpaid). */
+export function cancelSubscription(
+  organizationId: string,
+  options?: { immediate?: boolean },
+): Promise<CancelSubscriptionResult> {
+  return invokeEdgeFunction<CancelSubscriptionResult>(FUNCTION, {
+    action: 'cancel',
+    organizationId,
+    immediate: options?.immediate === true,
+  })
+}
+
+/** Clears an abandoned pending Razorpay checkout after checking it was not paid. */
+export async function dismissPendingCheckout(organizationId: string): Promise<void> {
+  await invokeEdgeFunction(FUNCTION, {
+    action: 'dismiss-pending',
+    organizationId,
+  })
 }

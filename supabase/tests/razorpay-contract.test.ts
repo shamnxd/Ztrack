@@ -333,4 +333,32 @@ describe('Edge Function hardening contracts', () => {
     expect(resolved.status).toBe('trialing')
     expect(resolved.currentPeriodEnd).toBe(new Date(1_800_000_000 * 1000).toISOString())
   })
+
+  it('supports cancel_at_cycle_end when canceling Razorpay subscriptions and enforces trial/mode guards', async () => {
+    const cancelBodies: string[] = []
+    const client = createRazorpayClient(
+      { keyId: 'rzp_test_abc12345', keySecret: 'secret', mode: 'test' },
+      (_input, init) => {
+        cancelBodies.push(typeof init?.body === 'string' ? init.body : '')
+        return Promise.resolve(
+          new Response(JSON.stringify({ id: 'sub_1', status: 'active' }), { status: 200 }),
+        )
+      },
+    )
+
+    await client.cancelSubscription('sub_1', { cancelAtCycleEnd: true })
+    await client.cancelSubscription('sub_1')
+
+    expect(JSON.parse(cancelBodies[0]!)).toEqual({ cancel_at_cycle_end: 1 })
+    expect(JSON.parse(cancelBodies[1]!)).toEqual({ cancel_at_cycle_end: 0 })
+
+    const src = readFileSync(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), '../functions/agency-subscription/index.ts'),
+      'utf8',
+    )
+    expect(src).toContain('plan.razorpay_mode === mode')
+    expect(src).toContain('current?.trial_used_at ? 0')
+    expect(src).toContain("action === 'dismiss-pending'")
+    expect(src).toContain('cancelAtCycleEnd: true')
+  })
 })

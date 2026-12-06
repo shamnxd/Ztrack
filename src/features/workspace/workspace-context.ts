@@ -3,13 +3,22 @@ import { createContext, useContext } from 'react'
 import { type PlanFeatureKey, isPlanFeatureEnabled } from '@/features/subscription/features'
 import type { Permission } from '@/lib/authz/permissions'
 import { can } from '@/lib/authz/permissions'
-import type { Organization, OrganizationMember, OrgRole, PlanLimits } from '@/types/database'
+import type {
+  Organization,
+  OrganizationMember,
+  OrgRole,
+  PlanLimits,
+  SubscriptionStatus,
+} from '@/types/database'
 
 export interface WorkspaceMembership {
   readonly organization: Organization
   readonly membership: OrganizationMember
   readonly planSelected?: boolean
   readonly planLimits?: PlanLimits
+  readonly subscriptionStatus?: SubscriptionStatus | null
+  readonly isSubscriptionExpired?: boolean
+  readonly isSubscriptionPastDue?: boolean
 }
 
 export type WorkspaceStatus = 'loading' | 'ready' | 'no-organization' | 'error'
@@ -26,6 +35,10 @@ export interface WorkspaceContextValue {
   readonly planSelected?: boolean
   /** Active plan quotas and feature toggles for the current agency. */
   readonly planLimits?: PlanLimits
+  /** Current subscription status and expiry flags (defaults to active in test mocks). */
+  readonly subscriptionStatus?: SubscriptionStatus | null
+  readonly isSubscriptionExpired?: boolean
+  readonly isSubscriptionPastDue?: boolean
   readonly error: Error | null
   readonly switchOrganization: (organizationId: string) => void
   readonly refresh: () => Promise<void>
