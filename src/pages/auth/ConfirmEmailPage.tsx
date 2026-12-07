@@ -44,6 +44,7 @@ export function ConfirmEmailPage() {
   return (
     <AuthLayout
       title="Confirm your email"
+      fullScreenOnMobile
       description={
         email ? (
           <>
@@ -63,7 +64,7 @@ export function ConfirmEmailPage() {
       <div className="space-y-4">
         {error ? <Alert tone="critical">{error}</Alert> : null}
 
-        <div className="border-line flex items-center gap-3 rounded-lg border p-4">
+        <div className="border-line bg-surface-inset/70 flex items-center gap-3 rounded-xl border p-4">
           <MailCheck className="text-brand-600 size-5 shrink-0" aria-hidden="true" />
           <p className="text-ink-muted text-[0.8125rem] leading-5">
             Once your email is confirmed, you can enter your agency details and start using your
@@ -72,7 +73,14 @@ export function ConfirmEmailPage() {
         </div>
 
         {email ? (
-          <Button variant="secondary" fullWidth isLoading={isResending} onClick={handleResend}>
+          <Button
+            variant="secondary"
+            size="lg"
+            fullWidth
+            isLoading={isResending}
+            onClick={handleResend}
+            className="rounded-full font-semibold"
+          >
             Send the email again
           </Button>
         ) : null}

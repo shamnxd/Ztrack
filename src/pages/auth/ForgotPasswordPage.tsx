@@ -38,6 +38,7 @@ export function ForgotPasswordPage() {
     return (
       <AuthLayout
         title="Check your email"
+        fullScreenOnMobile
         description={
           <>
             If an account exists for <span className="text-ink font-medium">{sentTo}</span>, a reset
@@ -50,12 +51,24 @@ export function ForgotPasswordPage() {
           </Link>
         }
       >
-        <div className="border-line flex items-center gap-3 rounded-lg border p-4">
-          <MailCheck className="text-brand-600 size-5 shrink-0" aria-hidden="true" />
-          <p className="text-ink-muted text-[0.8125rem] leading-5">
-            Open the link on this device so the reset can complete. Nothing in your inbox after a
-            few minutes? Check the spam folder.
-          </p>
+        <div className="space-y-4">
+          <div className="border-line bg-surface-inset/70 flex items-center gap-3 rounded-xl border p-4">
+            <MailCheck className="text-brand-600 size-5 shrink-0" aria-hidden="true" />
+            <p className="text-ink-muted text-[0.8125rem] leading-5">
+              Open the link on this device so the reset can complete. Nothing in your inbox after a
+              few minutes? Check the spam folder.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            fullWidth
+            onClick={() => setSentTo(null)}
+            className="rounded-full font-semibold"
+          >
+            Try a different email
+          </Button>
         </div>
       </AuthLayout>
     )
@@ -65,6 +78,7 @@ export function ForgotPasswordPage() {
     <AuthLayout
       title="Reset your password"
       description="Enter the email you sign in with and we'll send you a reset link."
+      fullScreenOnMobile
       footer={
         <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
           Back to sign in
@@ -75,10 +89,23 @@ export function ForgotPasswordPage() {
         {formError ? <Alert tone="critical">{formError}</Alert> : null}
 
         <Field label="Email" error={errors.email?.message} required>
-          <Input type="email" autoComplete="email" autoFocus {...register('email')} />
+          <Input
+            type="email"
+            autoComplete="email"
+            autoFocus
+            placeholder="you@agency.com"
+            {...register('email')}
+          />
         </Field>
 
-        <Button type="submit" variant="primary" size="lg" fullWidth isLoading={isSubmitting}>
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          fullWidth
+          isLoading={isSubmitting}
+          className="rounded-full font-semibold"
+        >
           Send reset link
         </Button>
       </form>

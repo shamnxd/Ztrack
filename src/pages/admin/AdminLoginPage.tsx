@@ -88,6 +88,7 @@ export function AdminLoginPage() {
     <AuthLayout
       title="Admin sign in"
       description="This account manages agencies and their subscriptions. It is not an agency login."
+      fullScreenOnMobile
       footer={
         <Link to={paths.signIn} className="text-ink-muted hover:underline">
           Agency sign in
@@ -119,6 +120,7 @@ export function AdminLoginPage() {
           size="lg"
           fullWidth
           isLoading={signInForm.formState.isSubmitting}
+          className="rounded-full font-semibold"
         >
           Sign in
         </Button>

@@ -16,6 +16,9 @@ import { CreateAgencyPage } from '@/pages/onboarding/CreateAgencyPage'
 import { SelectPlanPage } from '@/pages/onboarding/SelectPlanPage'
 import type { Organization } from '@/types/database'
 
+import { ConfirmEmailPage } from './ConfirmEmailPage'
+import { ForgotPasswordPage } from './ForgotPasswordPage'
+import { ResetPasswordPage } from './ResetPasswordPage'
 import { SignInPage } from './SignInPage'
 import { SignUpPage } from './SignUpPage'
 
@@ -271,5 +274,113 @@ describe('Auth & onboarding pages', () => {
 
     expect(await screen.findByText('Subscription expired')).toBeInTheDocument()
     expect(screen.queryByText('Staff Vehicles')).not.toBeInTheDocument()
+  })
+
+  it('uses full-screen mobile styling on CreateAgencyPage, ConfirmEmailPage, ForgotPasswordPage, and ResetPasswordPage', async () => {
+    const user = userEvent.setup()
+
+    const { container: agencyContainer, unmount: unmountAgency } = render(
+      <AuthContext.Provider value={{ ...authValue, status: 'authenticated' }}>
+        <WorkspaceContext.Provider value={workspaceValue}>
+          <MemoryRouter initialEntries={[paths.createAgency]}>
+            <CreateAgencyPage />
+          </MemoryRouter>
+        </WorkspaceContext.Provider>
+      </AuthContext.Provider>,
+    )
+    expect(agencyContainer.firstChild).toHaveClass('bg-white', 'sm:bg-canvas')
+    unmountAgency()
+
+    const { container: confirmContainer, unmount: unmountConfirm } = render(
+      <ToastProvider>
+        <AuthContext.Provider value={authValue}>
+          <MemoryRouter
+            initialEntries={[{ pathname: paths.confirmEmail, state: { email: 'owner@zkqy.in' } }]}
+          >
+            <ConfirmEmailPage />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </ToastProvider>,
+    )
+    expect(confirmContainer.firstChild).toHaveClass('bg-white', 'sm:bg-canvas')
+    expect(screen.getByRole('button', { name: 'Send the email again' })).toBeInTheDocument()
+    unmountConfirm()
+
+    const authApi = await import('@/features/auth/api')
+    vi.spyOn(authApi, 'requestPasswordReset').mockResolvedValue(undefined)
+
+    const { container: forgotContainer, unmount: unmountForgot } = render(
+      <AuthContext.Provider value={authValue}>
+        <MemoryRouter initialEntries={[paths.forgotPassword]}>
+          <ForgotPasswordPage />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+    expect(forgotContainer.firstChild).toHaveClass('bg-white', 'sm:bg-canvas')
+    await user.type(screen.getByLabelText(/Email/i), 'owner@zkqy.in')
+    await user.click(screen.getByRole('button', { name: 'Send reset link' }))
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try a different email' })).toBeInTheDocument()
+    unmountForgot()
+
+    const { container: resetContainer } = render(
+      <ToastProvider>
+        <AuthContext.Provider value={authValue}>
+          <MemoryRouter initialEntries={[paths.resetPassword]}>
+            <ResetPasswordPage />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </ToastProvider>,
+    )
+    expect(resetContainer.firstChild).toHaveClass('bg-white', 'sm:bg-canvas')
+  })
+
+  it('displays per-month equivalent pricing on yearly plans in SelectPlanPage', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    vi.spyOn(subscriptionApi, 'fetchAvailablePlans').mockResolvedValue([
+      {
+        id: 'basic-year',
+        name: 'Basic (Yearly)',
+        description: 'Essential fleet tracking.',
+        amount_minor: 269100,
+        currency: 'INR',
+        billing_interval: 'year',
+        trial_days: 7,
+        badge_text: 'Save 25%',
+        is_highlighted: false,
+        features: ['Up to 10 vehicles'],
+        limits: { max_vehicles: 10 },
+        is_default: false,
+        is_current: false,
+      },
+    ])
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <AuthContext.Provider value={{ ...authValue, status: 'authenticated' }}>
+            <WorkspaceContext.Provider
+              value={{
+                ...workspaceValue,
+                status: 'ready',
+                organization: { id: 'org-1', name: 'Zkqy Fleet' } as Organization,
+                role: 'owner',
+                planSelected: false,
+              }}
+            >
+              <MemoryRouter initialEntries={[paths.selectPlan]}>
+                <SelectPlanPage />
+              </MemoryRouter>
+            </WorkspaceContext.Provider>
+          </AuthContext.Provider>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Basic (Yearly)')).toBeInTheDocument()
+    expect(screen.getByText('₹224.25')).toBeInTheDocument()
+    expect(screen.getByText(/Billed ₹2,691 yearly per agency/i)).toBeInTheDocument()
   })
 })
