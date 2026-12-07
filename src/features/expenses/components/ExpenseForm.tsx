@@ -45,6 +45,7 @@ export interface ExpenseFormProps {
   currentVendor?: ExpenseVendor | null
   canManageVendors: boolean
   locale: string
+  agencyCurrency?: string | null
   countryCode?: string | null
   /** Whether tax is enabled in agency settings. Defaults true for isolated unit tests. */
   taxEnabled?: boolean
@@ -77,6 +78,7 @@ export function ExpenseForm({
   currentVendor,
   canManageVendors,
   locale,
+  agencyCurrency,
   countryCode,
   taxEnabled = true,
   defaultTaxLabel,
@@ -212,6 +214,11 @@ export function ExpenseForm({
             <Field
               label="Currency"
               required
+              hint={
+                agencyCurrency && values.currency && values.currency !== agencyCurrency
+                  ? `Excluded from ${agencyCurrency} P&L totals on Dashboard.`
+                  : undefined
+              }
               {...(errors.currency ? { error: errors.currency } : {})}
             >
               <Input
@@ -219,7 +226,24 @@ export function ExpenseForm({
                 onChange={(event) => onChange({ currency: event.target.value.toUpperCase() })}
                 maxLength={3}
                 className="uppercase"
+                list="expense-iso-currencies"
               />
+              <datalist id="expense-iso-currencies">
+                {Array.from(
+                  new Set([
+                    agencyCurrency || 'INR',
+                    'INR',
+                    'USD',
+                    'EUR',
+                    'GBP',
+                    'AED',
+                    'SAR',
+                    'SGD',
+                  ]),
+                ).map((code) => (
+                  <option key={code} value={code} />
+                ))}
+              </datalist>
             </Field>
           </div>
 

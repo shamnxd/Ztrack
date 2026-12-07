@@ -2,6 +2,7 @@ import { Check } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
+import { formatTimeZoneLabel } from '@/lib/i18n/regions'
 import { cn } from '@/lib/utils/cn'
 import type { Organization, OrganizationOverviewRow } from '@/types/database'
 
@@ -37,7 +38,7 @@ export function SetupChecklist({ organization, overview, canEditSettings }: Setu
     {
       id: 'agency',
       title: 'Create your agency',
-      detail: `${organization.name} is set up in ${organization.default_currency}, ${organization.time_zone.replace(/_/g, ' ')}.`,
+      detail: `${organization.name} is set up in ${organization.default_currency}, ${formatTimeZoneLabel(organization.time_zone)}.`,
       isComplete: true,
       ...(canEditSettings ? { actionLabel: 'Change', actionTo: paths.settings } : {}),
     },

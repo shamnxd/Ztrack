@@ -43,7 +43,8 @@ export const TOLL_STATUS_TONES: Readonly<Record<TollFineStatus, BadgeTone>> = {
 
 /**
  * Finds the active/reserved/completed rental contract for a vehicle that covers
- * the exact timestamp when a toll or traffic fine occurred.
+ * the exact timestamp when a toll or traffic fine occurred, using actual
+ * hand-over (`picked_up_at`) and return (`returned_at`) timestamps when recorded.
  */
 export function findMatchingRentalForTimestamp(
   rentals: readonly RentalBoardEntry[],
@@ -57,8 +58,10 @@ export function findMatchingRentalForTimestamp(
     rentals.find((rental) => {
       if (rental.vehicle_id !== vehicleId) return false
       if (rental.status === 'draft' || rental.status === 'cancelled') return false
-      const start = new Date(rental.starts_at).getTime()
-      const end = new Date(rental.ends_at).getTime()
+      const startIso = rental.picked_up_at ?? rental.starts_at
+      const endIso = rental.returned_at ?? rental.ends_at
+      const start = new Date(startIso).getTime()
+      const end = new Date(endIso).getTime()
       return ts >= start && ts <= end
     }) ?? null
   )

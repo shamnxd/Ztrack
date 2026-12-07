@@ -147,14 +147,16 @@ function CurrentPlan({
             <p className="text-[1.25rem] font-semibold">{overview.plan_name ?? 'No plan'}</p>
             <p className="text-ink-muted text-[0.8125rem]">
               {priceLabel(overview.amount_minor, overview.currency, overview.billing_interval)}
-              {isPaid && overview.current_period_end && !isExpired
-                ? cancelAtPeriodEnd
-                  ? ` · access ends ${shortDate(overview.current_period_end)}`
-                  : isTrial
-                    ? ` · trial ends ${shortDate(overview.current_period_end)}`
-                    : overview.provider === 'manual'
-                      ? ` · expires ${shortDate(overview.current_period_end)}`
-                      : ` · next charge ${shortDate(overview.current_period_end)}`
+              {isPaid && overview.current_period_end
+                ? isExpired
+                  ? ` · expired ${shortDate(overview.current_period_end)}`
+                  : cancelAtPeriodEnd
+                    ? ` · access ends ${shortDate(overview.current_period_end)}`
+                    : isTrial
+                      ? ` · trial ends ${shortDate(overview.current_period_end)}`
+                      : overview.provider === 'manual'
+                        ? ` · expires ${shortDate(overview.current_period_end)}`
+                        : ` · next charge ${shortDate(overview.current_period_end)}`
                 : ''}
             </p>
           </div>
@@ -238,7 +240,7 @@ function CurrentPlan({
           </Alert>
         </CardBody>
       ) : null}
-      {overview.pending_plan_name ? (
+      {overview.pending_plan_name && !isExpired && !isTrial ? (
         <CardBody className="pt-0">
           <div className="border-line bg-surface-muted/40 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
             <p className="text-ink-subtle text-[0.8125rem]">
@@ -487,7 +489,10 @@ export function BillingPage() {
         planName: result.planName,
         prefill: result.prefill,
       })
-      if (outcome.kind === 'dismissed') return
+      if (outcome.kind === 'dismissed') {
+        await dismissPendingCheckout(organization.id).catch(() => {})
+        return
+      }
       if (outcome.kind === 'failed') {
         setError(outcome.message)
         return

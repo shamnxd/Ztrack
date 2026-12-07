@@ -86,6 +86,7 @@ export function ChangeHistory({ events, currency, locale, timeZone }: ChangeHist
             )}
             <span className="text-ink-subtle text-[0.75rem]">
               {formatDateTime(new Date(event.changed_at), { locale, timeZone })}
+              {event.changed_by_name ? ` · by ${event.changed_by_name}` : ''}
             </span>
           </div>
 

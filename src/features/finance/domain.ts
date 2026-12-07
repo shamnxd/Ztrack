@@ -254,7 +254,7 @@ export function reconcileInvoiceWithRental(
   if (rental) {
     const livePaidMinor = Math.min(Math.max(rental.amount_paid_minor, 0), invoice.total_minor)
     const liveDueMinor =
-      invoice.status === 'paid'
+      invoice.status === 'paid' && rental.balance_due_minor <= 0
         ? 0
         : Math.max(invoice.total_minor - rental.amount_paid_minor - unappliedCreditsMinor, 0)
 

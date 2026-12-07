@@ -259,6 +259,22 @@ const CONSTRAINT_MESSAGES: ReadonlyArray<readonly [RegExp, string, AppErrorKind]
     'A signed contract cannot be marked unsigned.',
     'conflict',
   ],
+  [
+    /invoices_number_unique/i,
+    'An invoice or credit note with that number already exists. Choose a different number.',
+    'conflict',
+  ],
+  [/lenders_name_unique/i, 'A lender with that name is already in your workspace.', 'conflict'],
+  [
+    /vendors_name_unique/i,
+    'A vendor or workshop with that name is already in your workspace.',
+    'conflict',
+  ],
+  [
+    /expense_categories_name_unique/i,
+    'An expense category with that name already exists.',
+    'conflict',
+  ],
 ]
 
 /** SQLSTATE fallbacks when no constraint-specific message matched. */
@@ -273,6 +289,7 @@ const SQLSTATE_MESSAGES: Readonly<Record<string, readonly [string, AppErrorKind]
     'validation',
   ],
   '23P01': ['This conflicts with an existing record for the same period.', 'conflict'],
+  '22P02': ['One of the identifiers or links in this request is not valid.', 'validation'],
   '22004': ['A required value was missing.', 'validation'],
   '22023': ['One of the values entered is not valid.', 'validation'],
   '42501': ['You do not have permission to do that.', 'permission'],

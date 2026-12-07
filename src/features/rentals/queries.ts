@@ -17,6 +17,7 @@ import {
   type HandoverInput,
   type RecordPaymentInput,
   type RentalQuery,
+  type RetainDepositInput,
   type SignContractInput,
   type UpdateRentalInput,
   addCharge,
@@ -33,6 +34,7 @@ import {
   fetchPeriodConflicts,
   fetchRental,
   fetchRentalBoardEntry,
+  retainDeposit,
   fetchRentalContracts,
   fetchRentalDrivers,
   fetchRentalLineItems,
@@ -458,6 +460,18 @@ export function useVoidPayment() {
   return useMutation({
     mutationFn: ({ paymentId, reason }: { paymentId: string; reason: string | null }) =>
       voidPayment(paymentId, reason),
+    onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
+  })
+}
+
+export function useRetainDeposit(rentalId: string) {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: Omit<RetainDepositInput, 'rentalId'>) =>
+      retainDeposit({ ...input, rentalId }),
     onSuccess: () => invalidateRentals(client, organization.id),
     meta: { silent: true },
   })

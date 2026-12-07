@@ -158,7 +158,11 @@ export function ExtendDialog({
             <Input
               type="datetime-local"
               value={newEndsAtLocal}
-              onChange={(event) => setNewEndsAtLocal(event.target.value)}
+              onChange={(event) => {
+                setNewEndsAtLocal(event.target.value)
+                if (error) setError(null)
+                if (submitError) setSubmitError(null)
+              }}
             />
           </Field>
 
@@ -177,6 +181,8 @@ export function ExtendDialog({
               onChange={(event) => {
                 setHasTouchedCharge(true)
                 setCharge(event.target.value)
+                if (chargeError) setChargeError(null)
+                if (submitError) setSubmitError(null)
               }}
             />
           </Field>

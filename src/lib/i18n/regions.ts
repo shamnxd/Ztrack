@@ -469,6 +469,16 @@ export function listCurrencies(locale = 'en'): ReferenceOption[] {
     .sort((a, b) => collator.compare(a.value, b.value))
 }
 
+export function isValidCurrencyCode(code: string): boolean {
+  const normalized = code.trim().toUpperCase()
+  if (!/^[A-Z]{3}$/.test(normalized)) return false
+  const supported = Intl.supportedValuesOf?.('currency')
+  if (supported && supported.length > 0) {
+    return supported.includes(normalized)
+  }
+  return true
+}
+
 export function getCurrencyForCountry(countryCode: string | null | undefined): string | null {
   if (!countryCode) return null
   const normalized = countryCode.trim().toUpperCase()
@@ -497,6 +507,11 @@ export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number]['value']
 
 export function isSupportedLocale(value: string): value is SupportedLocale {
   return SUPPORTED_LOCALES.some((locale) => locale.value === value)
+}
+
+export function formatTimeZoneLabel(zone: string): string {
+  const canonical = TIMEZONE_CANONICAL_ALIASES[zone] ?? zone
+  return canonical.replace(/_/g, ' ')
 }
 
 function resolveSelectableTimeZone(

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isValidCurrencyCode } from '@/lib/i18n/regions'
 import { parseMoneyToMinor } from '@/lib/money/money'
 
 /**
@@ -89,7 +90,11 @@ export function buildExpenseSchema(currency: string) {
         .string()
         .trim()
         .length(3, 'A currency is three letters.')
-        .transform((value) => value.toUpperCase()),
+        .transform((value) => value.toUpperCase())
+        .refine(
+          (value) => isValidCurrencyCode(value),
+          'Choose a recognised ISO 4217 currency code (e.g. INR, USD, EUR).',
+        ),
 
       categoryId: z.string().min(1, 'Choose a category.'),
       allocation: z.enum(['overhead', 'vehicle', 'rental']),

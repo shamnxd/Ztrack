@@ -23,6 +23,7 @@ import { useDrivers } from '@/features/drivers/queries'
 import { useExpenseCategories, useVehicleOptions } from '@/features/expenses/queries'
 import { useApBills, useCreateApBill } from '@/features/finance/queries'
 import { useRentalList } from '@/features/rentals/queries'
+import { billTollFineToRental } from '@/features/tolls/api'
 import {
   TOLL_KIND_OPTIONS,
   TOLL_STATUS_OPTIONS,
@@ -174,6 +175,14 @@ function TollFineFormBody({
       setError('Enter a valid date and time for when the toll or fine occurred.')
       return
     }
+    if (instant.getTime() > Date.now() + 5 * 60_000) {
+      setError('Toll or fine date and time cannot be in the future.')
+      return
+    }
+    if (form.status === 'billed_to_rental' && !form.rentalId) {
+      setError('Select a linked rental contract before marking this as billed to rental.')
+      return
+    }
     const description = form.description.trim()
     if (!description) {
       setError('Enter a short description (e.g. "Airport expressway toll" or "Speeding notice").')
@@ -214,6 +223,10 @@ function TollFineFormBody({
       const saved = existing
         ? await updateToll.mutateAsync({ recordId: existing.id, input })
         : await createToll.mutateAsync(input)
+
+      if (form.status === 'billed_to_rental' && form.rentalId && !saved.rental_line_item_id) {
+        await billTollFineToRental(organization.id, saved, form.rentalId)
+      }
 
       if (shouldQueuePayable) {
         const preferredKeys =

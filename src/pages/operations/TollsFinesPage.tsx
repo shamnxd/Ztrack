@@ -476,7 +476,9 @@ export function TollsFinesPage() {
                         )
                       : null
                   const showBill =
-                    canBill && record.status === 'unbilled' && !record.rental_line_item_id
+                    canBill &&
+                    (record.status === 'unbilled' || record.status === 'billed_to_rental') &&
+                    !record.rental_line_item_id
                   const showLogExpense =
                     hasExpenses &&
                     canRecordExpense &&
@@ -669,7 +671,9 @@ export function TollsFinesPage() {
                   ? findMatchingRentalForTimestamp(rentals, record.vehicle_id, record.occurred_at)
                   : null
               const showBill =
-                canBill && record.status === 'unbilled' && !record.rental_line_item_id
+                canBill &&
+                (record.status === 'unbilled' || record.status === 'billed_to_rental') &&
+                !record.rental_line_item_id
               const showLogExpense =
                 hasExpenses &&
                 canRecordExpense &&

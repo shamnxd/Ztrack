@@ -11,6 +11,7 @@ import type {
 
 import {
   type AgreementQuery,
+  type FinancingExcessMode,
   activateAgreement,
   closeAgreement,
   createAgreement,
@@ -392,7 +393,11 @@ export function useRecordPayment(agreementId: string) {
   const client = useQueryClient()
 
   return useMutation({
-    mutationFn: (values: FinancingPaymentFormValues) => recordPayment(agreementId, values),
+    mutationFn: ({
+      excessMode = 'none',
+      ...values
+    }: FinancingPaymentFormValues & { excessMode?: FinancingExcessMode }) =>
+      recordPayment(agreementId, values, excessMode),
     onSuccess: () => invalidateFinancing(client, organization.id),
   })
 }

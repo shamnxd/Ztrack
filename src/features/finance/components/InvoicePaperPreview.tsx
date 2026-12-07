@@ -171,6 +171,9 @@ export function InvoicePaperPreview({ data, className }: InvoicePaperPreviewProp
         <div className="space-y-0.5">
           <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">Bill to</p>
           <p className="font-semibold text-slate-900">{customer.displayName}</p>
+          {customer.taxIdentifier ? (
+            <p className="text-slate-700">GSTIN / Tax ID: {customer.taxIdentifier}</p>
+          ) : null}
           {customer.addressLines.map((line, i) => (
             <p key={`cust-${i}`} className="text-slate-600">
               {line}
@@ -178,6 +181,9 @@ export function InvoicePaperPreview({ data, className }: InvoicePaperPreviewProp
           ))}
           {customer.email ? <p className="text-slate-600">{customer.email}</p> : null}
           {customer.phone ? <p className="text-slate-600">{customer.phone}</p> : null}
+          {data.placeOfSupply ? (
+            <p className="text-slate-700">Place of supply: {data.placeOfSupply}</p>
+          ) : null}
         </div>
 
         {rental ? (
@@ -238,10 +244,15 @@ export function InvoicePaperPreview({ data, className }: InvoicePaperPreviewProp
                 ) : null}
                 <td className="px-2 py-2.5">
                   <p className="font-medium text-slate-900">{line.description}</p>
-                  {line.kindLabel ? (
+                  {line.kindLabel || line.sacCode || !line.isTaxable ? (
                     <p className="text-[11px] text-slate-500">
-                      {line.kindLabel}
-                      {line.isTaxable ? '' : ' · Non-taxable'}
+                      {[
+                        line.kindLabel,
+                        line.sacCode ? `SAC ${line.sacCode}` : null,
+                        line.isTaxable ? null : 'Non-taxable',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                   ) : null}
                 </td>
@@ -288,6 +299,7 @@ export function InvoicePaperPreview({ data, className }: InvoicePaperPreviewProp
                 taxRateBps: data.taxRateBps,
                 taxLabel: data.taxLabel,
                 countryCode: data.agency.countryCode,
+                gstMode: data.gstMode,
               }).map((line) => (
                 <div key={line.label} className="flex justify-between">
                   <span className="text-slate-600">

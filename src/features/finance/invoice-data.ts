@@ -1,4 +1,5 @@
 import { formatMoney, getCurrencySymbol } from '@/lib/money/money'
+import type { InvoiceGstMode } from '@/lib/money/tax'
 import type {
   Customer,
   InvoiceDocumentType,
@@ -15,6 +16,7 @@ import { DEFAULT_INVOICE_PRESET, type InvoiceTemplatePreferences } from './invoi
 export interface InvoicePdfLineItem {
   readonly description: string
   readonly kindLabel?: string | null
+  readonly sacCode?: string | null
   readonly quantity: number
   readonly unitAmountMinor: number
   readonly amountMinor: number
@@ -29,6 +31,9 @@ export interface InvoicePdfData {
   readonly currency: string
   readonly issuedOn: string
   readonly dueOn: string | null
+  readonly sacCode?: string | null
+  readonly placeOfSupply?: string | null
+  readonly gstMode?: InvoiceGstMode
   readonly agency: {
     readonly name: string
     readonly legalName: string | null
@@ -44,6 +49,7 @@ export interface InvoicePdfData {
   }
   readonly customer: {
     readonly displayName: string
+    readonly taxIdentifier?: string | null
     readonly email: string | null
     readonly phone: string | null
     readonly addressLines: readonly string[]
@@ -188,28 +194,59 @@ export function buildInvoicePdfData(input: BuildInvoicePdfInput): InvoicePdfData
 
   const nonTaxLines = (rentalLineItems ?? []).slice().sort((a, b) => a.sort_order - b.sort_order)
 
-  const mappedLines: InvoicePdfLineItem[] =
-    invoice.document_type === 'tax_invoice' && nonTaxLines.length > 0
-      ? nonTaxLines.map((item) => ({
-          description: item.description,
-          kindLabel: CHARGE_KIND_LABELS[item.kind] ?? 'Charge',
-          quantity: item.quantity,
-          unitAmountMinor: item.unit_amount_minor,
-          amountMinor: item.amount_minor,
-          isTaxable: item.is_taxable,
+  const storedLines: InvoicePdfLineItem[] = Array.isArray(invoice.line_items)
+    ? invoice.line_items
+        .filter((item): item is Record<string, unknown> =>
+          Boolean(item && typeof item === 'object'),
+        )
+        .map((item) => ({
+          description:
+            typeof item.description === 'string' && item.description.trim()
+              ? item.description
+              : invoice.line_summary || 'Rental services',
+          kindLabel: typeof item.kindLabel === 'string' ? item.kindLabel : null,
+          sacCode:
+            typeof item.sacCode === 'string' && item.sacCode.trim()
+              ? item.sacCode.trim()
+              : (invoice.sac_code ?? null),
+          quantity: typeof item.quantity === 'number' && item.quantity > 0 ? item.quantity : 1,
+          unitAmountMinor:
+            typeof item.unitAmountMinor === 'number'
+              ? item.unitAmountMinor
+              : typeof item.amountMinor === 'number'
+                ? item.amountMinor
+                : 0,
+          amountMinor: typeof item.amountMinor === 'number' ? item.amountMinor : 0,
+          isTaxable: item.taxable !== false && item.isTaxable !== false,
         }))
-      : [
-          {
-            description:
-              invoice.line_summary ||
-              (invoice.document_type === 'credit_note' ? 'Credit adjustment' : 'Rental services'),
-            kindLabel: invoice.document_type === 'credit_note' ? 'Credit' : 'Summary',
-            quantity: 1,
-            unitAmountMinor: invoice.subtotal_minor,
-            amountMinor: invoice.subtotal_minor,
-            isTaxable: invoice.tax_minor > 0,
-          },
-        ]
+    : []
+
+  const mappedLines: InvoicePdfLineItem[] =
+    storedLines.length > 0
+      ? storedLines
+      : invoice.document_type === 'tax_invoice' && nonTaxLines.length > 0
+        ? nonTaxLines.map((item) => ({
+            description: item.description,
+            kindLabel: CHARGE_KIND_LABELS[item.kind] ?? 'Charge',
+            sacCode: invoice.sac_code ?? null,
+            quantity: item.quantity,
+            unitAmountMinor: item.unit_amount_minor,
+            amountMinor: item.amount_minor,
+            isTaxable: item.is_taxable,
+          }))
+        : [
+            {
+              description:
+                invoice.line_summary ||
+                (invoice.document_type === 'credit_note' ? 'Credit adjustment' : 'Rental services'),
+              kindLabel: invoice.document_type === 'credit_note' ? 'Credit' : 'Summary',
+              sacCode: invoice.sac_code ?? null,
+              quantity: 1,
+              unitAmountMinor: invoice.subtotal_minor,
+              amountMinor: invoice.subtotal_minor,
+              isTaxable: invoice.tax_minor > 0,
+            },
+          ]
 
   const paidMinor =
     invoice.document_type === 'tax_invoice' && invoice.status !== 'voided'
@@ -247,10 +284,13 @@ export function buildInvoicePdfData(input: BuildInvoicePdfInput): InvoicePdfData
     currency: invoice.currency,
     issuedOn: invoice.issued_on,
     dueOn: invoice.due_on,
+    sacCode: invoice.sac_code ?? null,
+    placeOfSupply: invoice.place_of_supply ?? null,
+    gstMode: invoice.gst_mode ?? 'auto',
     agency: {
       name: organization.name,
       legalName: organization.legal_name,
-      taxIdentifier: organization.tax_identifier,
+      taxIdentifier: invoice.seller_gstin?.trim() || organization.tax_identifier,
       email: organization.email,
       phone: organization.phone,
       website: organization.website,
@@ -262,6 +302,11 @@ export function buildInvoicePdfData(input: BuildInvoicePdfInput): InvoicePdfData
     },
     customer: {
       displayName: customer?.display_name ?? customerNameFallback,
+      taxIdentifier:
+        invoice.customer_gstin?.trim() ||
+        ('tax_identifier' in (customer ?? {})
+          ? ((customer as { tax_identifier?: string | null }).tax_identifier ?? null)
+          : null),
       email: customer?.email ?? null,
       phone: customer?.phone ?? null,
       addressLines: customer ? buildAddressLines(customer) : [],

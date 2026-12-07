@@ -29,6 +29,7 @@ import type { Driver, DriverStatus, DriverType } from '@/types/database'
 
 interface DriverFormValues {
   fullName: string
+  dateOfBirth: string
   phone: string
   email: string
   driverType: DriverType
@@ -48,6 +49,7 @@ interface DriverFormValues {
 function emptyDriverForm(defaultCountry: string): DriverFormValues {
   return {
     fullName: '',
+    dateOfBirth: '',
     phone: '',
     email: '',
     driverType: 'chauffeur',
@@ -68,6 +70,7 @@ function emptyDriverForm(defaultCountry: string): DriverFormValues {
 function driverToForm(driver: Driver, currency: string): DriverFormValues {
   return {
     fullName: driver.full_name,
+    dateOfBirth: driver.date_of_birth ?? '',
     phone: driver.phone ?? '',
     email: driver.email ?? '',
     driverType: driver.driver_type,
@@ -103,26 +106,64 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
       ? driverToForm(existing, existing.currency)
       : emptyDriverForm(organization.country_code ?? ''),
   )
-  const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const vehicles = vehiclesQuery.data ?? []
   const isSaving = createDriver.isPending || updateDriver.isPending
 
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!(key in prev)) return prev
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+  }
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    setError(null)
+    setSubmitError(null)
+    const nextErrors: Record<string, string> = {}
 
     const fullName = form.fullName.trim()
     if (!fullName) {
-      setError('Enter the driver full name.')
-      return
+      nextErrors.fullName = 'Enter the driver full name.'
+    }
+
+    const trimmedPhone = form.phone.trim()
+    if (trimmedPhone) {
+      const digits = trimmedPhone.replace(/\D/g, '')
+      if (!/^[\d\s+().-]+$/.test(trimmedPhone) || digits.length < 6) {
+        nextErrors.phone = 'Enter a valid phone number with at least 6 digits.'
+      }
+    }
+
+    const trimmedEmail = form.email.trim()
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      nextErrors.email = 'Enter a valid email address.'
+    }
+
+    if (form.dateOfBirth) {
+      const todayIso = new Date().toISOString().slice(0, 10)
+      if (form.dateOfBirth > todayIso) {
+        nextErrors.dateOfBirth = 'Date of birth cannot be in the future.'
+      } else {
+        const dob = new Date(`${form.dateOfBirth}T00:00:00Z`)
+        const now = new Date()
+        const minBirth = new Date(
+          Date.UTC(now.getUTCFullYear() - 18, now.getUTCMonth(), now.getUTCDate()),
+        )
+        if (!Number.isNaN(dob.getTime()) && dob > minBirth) {
+          nextErrors.dateOfBirth = 'Driver must be at least 18 years old.'
+        }
+      }
     }
 
     const allowanceMinor =
       form.dailyAllowance.trim() === '' ? 0 : parseMoneyToMinor(form.dailyAllowance, currency)
     if (allowanceMinor === null || allowanceMinor < 0) {
-      setError('Enter a valid non-negative daily allowance.')
-      return
+      nextErrors.dailyAllowance = 'Enter a valid non-negative daily allowance.'
     }
 
     if (
@@ -130,14 +171,21 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
       form.licenseExpiresOn &&
       form.licenseExpiresOn < form.licenseIssuedOn
     ) {
-      setError('Licence expiry date cannot be before issue date.')
+      nextErrors.licenseExpiresOn = 'Licence expiry date cannot be before issue date.'
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors)
+      setSubmitError('Check the highlighted fields below.')
       return
     }
+    setFieldErrors({})
 
     const payload = {
       fullName,
-      phone: form.phone.trim() || null,
-      email: form.email.trim() || null,
+      dateOfBirth: form.dateOfBirth || null,
+      phone: trimmedPhone || null,
+      email: trimmedEmail || null,
       driverType: form.driverType,
       status: form.status,
       defaultVehicleId: form.defaultVehicleId || null,
@@ -149,7 +197,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
       commercialPermitNumber: form.commercialPermitNumber.trim() || null,
       commercialPermitExpiresOn: form.commercialPermitExpiresOn || null,
       currency,
-      dailyAllowanceMinor: allowanceMinor,
+      dailyAllowanceMinor: allowanceMinor!,
       notes: form.notes.trim() || null,
     }
 
@@ -163,13 +211,13 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
       }
       void navigate(paths.drivers, { replace: true })
     } catch (cause) {
-      setError(toErrorMessage(cause))
+      setSubmitError(toErrorMessage(cause))
     }
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="space-y-6">
-      {error ? <Alert tone="critical">{error}</Alert> : null}
+    <form onSubmit={(e) => void submit(e)} className="space-y-6" noValidate>
+      {submitError ? <Alert tone="critical">{submitError}</Alert> : null}
 
       <Card>
         <CardHeader
@@ -177,14 +225,34 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
           description="Contact details, driver classification, and default fleet assignment."
         />
         <CardBody className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Full name" required>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field
+              label="Full name"
+              required
+              {...(fieldErrors.fullName ? { error: fieldErrors.fullName } : {})}
+            >
               <Input
                 autoFocus
                 maxLength={160}
                 value={form.fullName}
-                onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
+                onChange={(e) => {
+                  clearFieldError('fullName')
+                  setForm((f) => ({ ...f, fullName: e.target.value }))
+                }}
                 placeholder="e.g. Rajesh Kumar"
+              />
+            </Field>
+            <Field
+              label="Date of birth"
+              {...(fieldErrors.dateOfBirth ? { error: fieldErrors.dateOfBirth } : {})}
+            >
+              <Input
+                type="date"
+                value={form.dateOfBirth}
+                onChange={(e) => {
+                  clearFieldError('dateOfBirth')
+                  setForm((f) => ({ ...f, dateOfBirth: e.target.value }))
+                }}
               />
             </Field>
             <Field label="Driver type">
@@ -199,20 +267,26 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Phone">
+            <Field label="Phone" {...(fieldErrors.phone ? { error: fieldErrors.phone } : {})}>
               <Input
                 maxLength={40}
                 value={form.phone}
-                onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                onChange={(e) => {
+                  clearFieldError('phone')
+                  setForm((f) => ({ ...f, phone: e.target.value }))
+                }}
                 placeholder="+91 98765 43210"
               />
             </Field>
-            <Field label="Email">
+            <Field label="Email" {...(fieldErrors.email ? { error: fieldErrors.email } : {})}>
               <Input
                 type="email"
                 maxLength={320}
                 value={form.email}
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                onChange={(e) => {
+                  clearFieldError('email')
+                  setForm((f) => ({ ...f, email: e.target.value }))
+                }}
                 placeholder="driver@agency.com"
               />
             </Field>
@@ -277,14 +351,23 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
               <Input
                 type="date"
                 value={form.licenseIssuedOn}
-                onChange={(e) => setForm((f) => ({ ...f, licenseIssuedOn: e.target.value }))}
+                onChange={(e) => {
+                  clearFieldError('licenseExpiresOn')
+                  setForm((f) => ({ ...f, licenseIssuedOn: e.target.value }))
+                }}
               />
             </Field>
-            <Field label="Licence expires on">
+            <Field
+              label="Licence expires on"
+              {...(fieldErrors.licenseExpiresOn ? { error: fieldErrors.licenseExpiresOn } : {})}
+            >
               <Input
                 type="date"
                 value={form.licenseExpiresOn}
-                onChange={(e) => setForm((f) => ({ ...f, licenseExpiresOn: e.target.value }))}
+                onChange={(e) => {
+                  clearFieldError('licenseExpiresOn')
+                  setForm((f) => ({ ...f, licenseExpiresOn: e.target.value }))
+                }}
               />
             </Field>
             <Field label="Commercial badge / permit">
@@ -311,12 +394,18 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
         <CardHeader title="Allowance & notes" />
         <CardBody className="space-y-4">
           <div className="sm:max-w-xs">
-            <Field label={`Daily trip allowance (${currency})`}>
+            <Field
+              label={`Daily trip allowance (${currency})`}
+              {...(fieldErrors.dailyAllowance ? { error: fieldErrors.dailyAllowance } : {})}
+            >
               <Input
                 inputMode="decimal"
                 placeholder="0.00"
                 value={form.dailyAllowance}
-                onChange={(e) => setForm((f) => ({ ...f, dailyAllowance: e.target.value }))}
+                onChange={(e) => {
+                  clearFieldError('dailyAllowance')
+                  setForm((f) => ({ ...f, dailyAllowance: e.target.value }))
+                }}
               />
             </Field>
           </div>

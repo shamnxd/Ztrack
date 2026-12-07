@@ -44,7 +44,7 @@ export function DepositsPage() {
   )
   const [action, setAction] = useState<{
     rental: RentalBoardEntry
-    intent: 'deposit' | 'refund-deposit'
+    intent: 'deposit' | 'refund-deposit' | 'retain-deposit'
   } | null>(null)
 
   const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
@@ -185,7 +185,7 @@ export function DepositsPage() {
           <CardBody>
             <EmptyState
               icon={ShieldCheck}
-              title="No matching deposits"
+              title={rows.length === 0 ? 'No deposits recorded yet' : 'No matching deposits'}
               description={
                 rows.length === 0
                   ? 'Contracts with agreed or collected security deposits appear here.'
@@ -312,6 +312,15 @@ export function DepositsPage() {
                                 Collect
                               </Button>
                             ) : null}
+                            {row.deposit_held_minor > 0 && row.balance_due_minor > 0 ? (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => setAction({ rental: row, intent: 'retain-deposit' })}
+                              >
+                                Apply to balance
+                              </Button>
+                            ) : null}
                             {row.deposit_held_minor > 0 ? (
                               <Button
                                 size="sm"
@@ -409,6 +418,15 @@ export function DepositsPage() {
                             onClick={() => setAction({ rental: row, intent: 'deposit' })}
                           >
                             Collect
+                          </Button>
+                        ) : null}
+                        {row.deposit_held_minor > 0 && row.balance_due_minor > 0 ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setAction({ rental: row, intent: 'retain-deposit' })}
+                          >
+                            Apply to balance
                           </Button>
                         ) : null}
                         {row.deposit_held_minor > 0 ? (

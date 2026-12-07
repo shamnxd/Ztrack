@@ -18,6 +18,7 @@ import { toErrorMessage } from '@/lib/supabase/errors'
 import type { FinancingAgreementOverview, FinancingInstallmentStatus } from '@/types/database'
 
 import { PAYMENT_PURPOSE_LABELS } from '../domain'
+import { type FinancingExcessMode } from '../api'
 import { useDuplicatePayments, useRecordPayment } from '../queries'
 import {
   PAYMENT_PURPOSE_VALUES,
@@ -65,6 +66,25 @@ export function PaymentDialog(props: PaymentDialogProps) {
   return <PaymentDialogContent {...props} />
 }
 
+function computeScheduledSplit(
+  row: FinancingInstallmentStatus,
+  paymentMinor: number,
+  currency: string,
+): { principal: string; interest: string } | null {
+  if (row.expected_principal_minor === null || row.expected_interest_minor === null) return null
+  const capMinor = Math.min(Math.max(paymentMinor, 0), row.outstanding_minor)
+  const expectedTotal = Math.max(row.expected_principal_minor + row.expected_interest_minor, 1)
+  const interestMinor = Math.min(
+    capMinor,
+    Math.round((capMinor * row.expected_interest_minor) / expectedTotal),
+  )
+  const principalMinor = Math.max(0, capMinor - interestMinor)
+  return {
+    principal: minorToDecimalString(principalMinor, currency),
+    interest: minorToDecimalString(interestMinor, currency),
+  }
+}
+
 function PaymentDialogContent({
   open,
   onOpenChange,
@@ -77,6 +97,15 @@ function PaymentDialogContent({
   const toast = useToast()
   const record = useRecordPayment(agreement.id)
 
+  const initialSplit = useMemo(
+    () =>
+      installment
+        ? computeScheduledSplit(installment, installment.outstanding_minor, agreement.currency)
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+
   const [values, setValues] = useState<FinancingPaymentFormInput>(() => {
     const base = emptyPaymentForm(todayIso)
     if (!installment) return base
@@ -84,11 +113,13 @@ function PaymentDialogContent({
       ...base,
       installmentId: installment.id,
       amount: minorToDecimalString(installment.outstanding_minor, agreement.currency),
+      ...(initialSplit ?? {}),
     }
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [splitOpen, setSplitOpen] = useState(false)
-  const [suggested, setSuggested] = useState(false)
+  const [splitOpen, setSplitOpen] = useState(() => initialSplit !== null)
+  const [suggested, setSuggested] = useState(() => initialSplit !== null)
+  const [excessMode, setExcessMode] = useState<FinancingExcessMode>('cascade')
 
   const currency = agreement.currency
   const amountMinor = parseMoneyToMinor(values.amount || '0', currency) ?? 0
@@ -144,14 +175,23 @@ function PaymentDialogContent({
 
     setErrors({})
 
+    const excessMinor =
+      selected && amountMinor > selected.outstanding_minor
+        ? amountMinor - selected.outstanding_minor
+        : 0
+    const activeExcessMode: FinancingExcessMode = excessMinor > 0 ? excessMode : 'none'
+
     try {
-      await record.mutateAsync(parsed.data)
-      toast.success(
-        'Payment recorded',
-        unallocated > 0
-          ? `${formatMoney(unallocated, currency, { locale })} is unallocated until the split is known.`
-          : undefined,
-      )
+      await record.mutateAsync({ ...parsed.data, excessMode: activeExcessMode })
+      const excessDetail =
+        excessMinor > 0 && activeExcessMode === 'cascade'
+          ? `${formatMoney(excessMinor, currency, { locale })} applied across upcoming instalments.`
+          : excessMinor > 0 && activeExcessMode === 'principal'
+            ? `${formatMoney(excessMinor, currency, { locale })} applied toward principal.`
+            : unallocated > 0
+              ? `${formatMoney(unallocated, currency, { locale })} is unallocated until the split is known.`
+              : undefined
+      toast.success('Payment recorded', excessDetail)
       onOpenChange(false)
     } catch (failure) {
       setErrors({ form: toErrorMessage(failure) })
@@ -195,7 +235,19 @@ function PaymentDialogContent({
                 value={values.amount}
                 inputMode="decimal"
                 placeholder="0.00"
-                onChange={(event) => setValues({ ...values, amount: event.target.value })}
+                onChange={(event) => {
+                  const nextAmount = event.target.value
+                  const nextMinor = parseMoneyToMinor(nextAmount || '0', currency) ?? 0
+                  const autoSplit =
+                    suggested && selected
+                      ? computeScheduledSplit(selected, nextMinor, currency)
+                      : null
+                  setValues({
+                    ...values,
+                    amount: nextAmount,
+                    ...(autoSplit ?? {}),
+                  })
+                }}
               />
             </Field>
           </div>
@@ -206,14 +258,22 @@ function PaymentDialogContent({
                 value={values.installmentId ?? ''}
                 onChange={(event) => {
                   const next = installments.find((row) => row.id === event.target.value)
-                  setSuggested(false)
+                  const nextAmountStr =
+                    next && values.amount === ''
+                      ? minorToDecimalString(next.outstanding_minor, currency)
+                      : values.amount
+                  const nextAmountMinor = parseMoneyToMinor(nextAmountStr || '0', currency) ?? 0
+                  const nextSplit = next
+                    ? computeScheduledSplit(next, nextAmountMinor, currency)
+                    : null
+                  setSuggested(nextSplit !== null)
+                  if (nextSplit) setSplitOpen(true)
                   setValues({
                     ...values,
                     installmentId: event.target.value,
-                    amount:
-                      next && values.amount === ''
-                        ? minorToDecimalString(next.outstanding_minor, currency)
-                        : values.amount,
+                    amount: nextAmountStr,
+                    principal: nextSplit?.principal ?? '',
+                    interest: nextSplit?.interest ?? '',
                   })
                 }}
                 options={[
@@ -245,6 +305,23 @@ function PaymentDialogContent({
               />
             </Field>
           </div>
+
+          {selected && amountMinor > selected.outstanding_minor ? (
+            <Field
+              label={`Excess payment (${formatMoney(amountMinor - selected.outstanding_minor, currency, { locale })})`}
+              hint="Payment exceeds this instalment's remaining balance."
+            >
+              <Select
+                value={excessMode}
+                onChange={(event) => setExcessMode(event.target.value as FinancingExcessMode)}
+                options={[
+                  { value: 'cascade', label: 'Apply excess to next scheduled instalment(s)' },
+                  { value: 'principal', label: 'Apply excess directly to principal' },
+                  { value: 'none', label: 'Keep excess unallocated on this payment' },
+                ]}
+              />
+            </Field>
+          ) : null}
 
           {/* ------------------------------------------------------- the split */}
           <div className="border-line bg-surface-muted rounded-md border p-3">

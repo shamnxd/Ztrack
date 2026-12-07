@@ -11,8 +11,10 @@ import {
   useToast,
 } from '@/components/ui'
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
+import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
+import { billableDays, type QuoteLine } from '../pricing'
 import { useCheckInRental, useCheckOutRental } from '../queries'
 import { handoverSchema } from '../schemas'
 
@@ -25,18 +27,14 @@ export interface HandoverDialogProps {
   distanceUnit: 'km' | 'mi'
   /** The last known reading, so the desk can see what it is starting from. */
   currentOdometer: number | null
+  endsAt?: string | null
+  dailyRateMinor?: number | null
+  currency?: string | null
+  locale?: string | null
+  pickupFuelPercent?: number | null
+  onAddReturnLines?: (lines: QuoteLine[]) => Promise<void>
 }
 
-/**
- * Recording a hand-over or a return.
- *
- * The same three facts are captured either way — when, how far, how much fuel —
- * so this is one dialog with two labels rather than two nearly identical ones
- * that drift apart.
- *
- * The odometer is required. It is what every distance, fuel and damage question
- * is later answered from, and "we will fill it in afterwards" never happens.
- */
 export function HandoverDialog({
   open,
   onOpenChange,
@@ -45,6 +43,12 @@ export function HandoverDialog({
   timeZone,
   distanceUnit,
   currentOdometer,
+  endsAt = null,
+  dailyRateMinor = null,
+  currency = null,
+  locale = 'en',
+  pickupFuelPercent = null,
+  onAddReturnLines,
 }: HandoverDialogProps) {
   const toast = useToast()
   const checkOut = useCheckOutRental(rentalId)
@@ -55,8 +59,42 @@ export function HandoverDialog({
   const [fuelPercent, setFuelPercent] = useState('')
   const [notes, setNotes] = useState('')
   const [at, setAt] = useState(() => toDateTimeLocalValue(new Date(), timeZone))
+  const [addLateFee, setAddLateFee] = useState(true)
+  const [fuelFeeInput, setFuelFeeInput] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
+
+  const clearError = (key: string) => {
+    setErrors((prev) => {
+      if (!(key in prev)) return prev
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+  }
+
+  const instantPreview = fromDateTimeLocalValue(at, timeZone)
+  const scheduledEnd = endsAt ? new Date(endsAt) : null
+  const lateExtraDays =
+    phase === 'return' &&
+    instantPreview &&
+    scheduledEnd &&
+    !Number.isNaN(scheduledEnd.getTime()) &&
+    instantPreview.getTime() > scheduledEnd.getTime()
+      ? Math.max(1, billableDays(scheduledEnd, instantPreview))
+      : 0
+  const suggestedLateMinor =
+    lateExtraDays > 0 && (dailyRateMinor ?? 0) > 0 ? lateExtraDays * (dailyRateMinor ?? 0) : 0
+  const parsedFuelNow = fuelPercent.trim() === '' ? null : Number(fuelPercent.trim())
+  const fuelShortfall =
+    phase === 'return' &&
+    pickupFuelPercent !== null &&
+    parsedFuelNow !== null &&
+    Number.isFinite(parsedFuelNow) &&
+    parsedFuelNow >= 0 &&
+    parsedFuelNow < pickupFuelPercent
+      ? pickupFuelPercent - parsedFuelNow
+      : 0
 
   const submit = async () => {
     setErrors({})
@@ -78,6 +116,42 @@ export function HandoverDialog({
       setErrors({ at: 'Choose a valid date and time.' })
       return
     }
+    if (phase === 'return' && instant.getTime() > Date.now() + 5 * 60_000) {
+      setErrors({ at: 'Return date and time cannot be in the future.' })
+      return
+    }
+
+    const extraReturnLines: QuoteLine[] = []
+    if (phase === 'return' && onAddReturnLines) {
+      if (addLateFee && suggestedLateMinor > 0) {
+        extraReturnLines.push({
+          kind: 'late_return',
+          description: `Late return (${lateExtraDays} ${lateExtraDays === 1 ? 'day' : 'days'})`,
+          quantity: lateExtraDays,
+          unitAmountMinor: dailyRateMinor ?? suggestedLateMinor,
+          amountMinor: suggestedLateMinor,
+          isTaxable: true,
+        })
+      }
+      if (fuelFeeInput.trim() !== '' && currency) {
+        const fuelMinor = parseMoneyToMinor(fuelFeeInput.trim(), currency)
+        if (fuelMinor === null || fuelMinor <= 0) {
+          setErrors({ fuelFee: 'Enter a valid refuelling charge above zero, or leave blank.' })
+          return
+        }
+        extraReturnLines.push({
+          kind: 'fuel',
+          description:
+            fuelShortfall > 0
+              ? `Refuelling charge (${fuelShortfall}% lower than hand-over)`
+              : 'Refuelling charge',
+          quantity: 1,
+          unitAmountMinor: fuelMinor,
+          amountMinor: fuelMinor,
+          isTaxable: true,
+        })
+      }
+    }
 
     try {
       await mutation.mutateAsync({
@@ -86,11 +160,16 @@ export function HandoverDialog({
         notes: parsed.data.notes,
         at: instant.toISOString(),
       })
+      if (extraReturnLines.length > 0 && onAddReturnLines) {
+        await onAddReturnLines(extraReturnLines)
+      }
       toast.success(
         phase === 'pickup' ? 'Vehicle handed over' : 'Return recorded',
         phase === 'pickup'
           ? 'The contract is now out with the customer.'
-          : 'Add any final charges, then complete the rental.',
+          : extraReturnLines.length > 0
+            ? 'Return recorded and return charges added.'
+            : 'Add any final charges, then complete the rental.',
       )
       onOpenChange(false)
     } catch (error) {
@@ -144,7 +223,10 @@ export function HandoverDialog({
             <Input
               type="datetime-local"
               value={at}
-              onChange={(event) => setAt(event.target.value)}
+              onChange={(event) => {
+                clearError('at')
+                setAt(event.target.value)
+              }}
             />
           </Field>
 
@@ -160,7 +242,10 @@ export function HandoverDialog({
               <Input
                 value={odometer}
                 inputMode="numeric"
-                onChange={(event) => setOdometer(event.target.value)}
+                onChange={(event) => {
+                  clearError('odometer')
+                  setOdometer(event.target.value)
+                }}
               />
             </Field>
 
@@ -169,10 +254,53 @@ export function HandoverDialog({
                 value={fuelPercent}
                 inputMode="numeric"
                 placeholder="100"
-                onChange={(event) => setFuelPercent(event.target.value)}
+                onChange={(event) => {
+                  clearError('fuelPercent')
+                  setFuelPercent(event.target.value)
+                }}
               />
             </Field>
           </div>
+
+          {phase === 'return' &&
+          onAddReturnLines &&
+          (suggestedLateMinor > 0 || fuelShortfall > 0) ? (
+            <div className="border-line bg-surface-muted space-y-3 rounded-md border p-3">
+              <p className="text-ink text-[0.8125rem] font-medium">Suggested return charges</p>
+              {suggestedLateMinor > 0 && currency ? (
+                <label className="text-ink flex items-center gap-2 text-[0.8125rem]">
+                  <input
+                    type="checkbox"
+                    checked={addLateFee}
+                    onChange={(event) => setAddLateFee(event.target.checked)}
+                    className="accent-brand-600 size-4 rounded"
+                  />
+                  <span>
+                    Add late-return fee ({lateExtraDays} {lateExtraDays === 1 ? 'day' : 'days'} ×{' '}
+                    {formatMoney(dailyRateMinor ?? 0, currency, { locale: locale ?? 'en' })} ={' '}
+                    {formatMoney(suggestedLateMinor, currency, { locale: locale ?? 'en' })})
+                  </span>
+                </label>
+              ) : null}
+              {fuelShortfall > 0 && currency ? (
+                <Field
+                  label={`Refuelling charge (${currency})`}
+                  hint={`Fuel dropped from ${pickupFuelPercent}% at hand-over to ${parsedFuelNow}% (-${fuelShortfall}%). Leave blank to add later.`}
+                  {...(errors.fuelFee ? { error: errors.fuelFee } : {})}
+                >
+                  <Input
+                    value={fuelFeeInput}
+                    inputMode="decimal"
+                    placeholder={minorToDecimalString(0, currency)}
+                    onChange={(event) => {
+                      clearError('fuelFee')
+                      setFuelFeeInput(event.target.value)
+                    }}
+                  />
+                </Field>
+              ) : null}
+            </div>
+          ) : null}
 
           <Field
             label="Condition"

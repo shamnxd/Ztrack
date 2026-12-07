@@ -6,7 +6,7 @@ import type { ReportBusinessSummaryRow, ReportPositionSummaryRow } from '@/types
 
 import { COST_INCOMPLETE_NOTE, formatCount } from '../domain'
 import { type Change, type ReportGranularity, compareValues } from '../period'
-import { useFinancialSeries } from '../queries'
+import { useFinancialSeries, useReportTaxSummary } from '../queries'
 
 import { PerformanceChart } from './PerformanceChart'
 import { ReportMetric } from './ReportMetric'
@@ -57,6 +57,8 @@ export function BusinessSection({
   isLoading,
 }: BusinessSectionProps) {
   const series = useFinancialSeries(window, granularity, currency)
+  const taxSummaryQuery = useReportTaxSummary(window, currency !== null)
+  const taxRow = taxSummaryQuery.data?.find((row) => row.currency === currency) ?? null
 
   if (!isLoading && currency === null) {
     return (
@@ -227,7 +229,7 @@ export function BusinessSection({
                 }
                 hint={
                   positions
-                    ? `${formatCount(positions.outstanding_rental_count, locale)} contracts with a balance.`
+                    ? `${formatCount(positions.outstanding_rental_count, locale)} ${positions.outstanding_rental_count === 1 ? 'contract' : 'contracts'} with a balance.`
                     : undefined
                 }
               />
@@ -307,6 +309,47 @@ export function BusinessSection({
           </CardBody>
         </Card>
       </div>
+
+      {taxRow &&
+      (taxRow.output_tax_minor > 0 ||
+        taxRow.input_tax_minor > 0 ||
+        taxRow.gross_collected_minor > 0) ? (
+        <Card className="min-w-0">
+          <CardHeader
+            title="GST & tax summary"
+            description="Output tax collected on rentals and input tax recorded on expenses during this period."
+          />
+          <CardBody>
+            <dl className="divide-line divide-y">
+              <Line
+                label="Gross collected (incl. tax)"
+                value={money(taxRow.gross_collected_minor)}
+                hint="Total rental payments collected in period."
+              />
+              <Line
+                label="Net revenue (excl. output tax)"
+                value={money(taxRow.net_revenue_minor)}
+                hint="Revenue base net of proportional output GST/VAT."
+              />
+              <Line
+                label="Output GST / tax collected"
+                value={money(taxRow.output_tax_minor)}
+                hint="Proportional tax portion of rental collections."
+              />
+              <Line
+                label="Input GST / tax credit"
+                value={money(taxRow.input_tax_minor)}
+                hint="Tax paid on recorded Fleet Expenses."
+              />
+              <Line
+                label="Net tax position"
+                value={money(taxRow.net_tax_payable_minor)}
+                hint="Output tax less input tax credit."
+              />
+            </dl>
+          </CardBody>
+        </Card>
+      ) : null}
     </div>
   )
 }

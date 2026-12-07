@@ -17,6 +17,7 @@ import {
   fetchPositionSummary,
   fetchRentalOperations,
   fetchRentalValues,
+  fetchReportTaxSummary,
   fetchUtilisationSeries,
 } from './api'
 
@@ -69,6 +70,8 @@ export const reportKeys = {
   gps: (organizationId: string) => ['organization', organizationId, 'reports', 'gps'] as const,
   compliance: (organizationId: string) =>
     ['organization', organizationId, 'reports', 'compliance'] as const,
+  taxSummary: (organizationId: string, from: string, to: string) =>
+    ['organization', organizationId, 'reports', 'tax-summary', from, to] as const,
 }
 
 /**
@@ -277,6 +280,18 @@ export function useComplianceSummary(enabled = true) {
   return useQuery({
     queryKey: reportKeys.compliance(organization.id),
     queryFn: () => fetchComplianceSummary(organization.id),
+    enabled,
+    staleTime: REPORT_STALE_MS,
+  })
+}
+
+export function useReportTaxSummary(window: Window, enabled = true) {
+  const organization = useOrganization()
+
+  return useQuery({
+    queryKey: reportKeys.taxSummary(organization.id, window.from, window.to),
+    queryFn: () =>
+      fetchReportTaxSummary({ organizationId: organization.id, from: window.from, to: window.to }),
     enabled,
     staleTime: REPORT_STALE_MS,
   })

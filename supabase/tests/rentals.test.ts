@@ -1348,4 +1348,61 @@ describe('permissions and isolation', () => {
       /rental_line_items_rental_fkey|violates foreign key|Rental not found/i,
     )
   })
+
+  it('retains security deposit into rental charge atomically and voids both rows together', async () => {
+    const id = await createRental({ depositMinor: 50000 })
+    await addPrimaryDriver(id, driverId)
+    await addLine(id, { amountMinor: 40000, description: 'Hire charge' })
+    await db.sql(`select public.rental_confirm($1)`, [id])
+    await db.sql(`select public.rental_check_out($1, $2)`, [id, nextOdometer()])
+    await db.sql(`select public.rental_record_payment($1, 50000, 'inbound', 'deposit')`, [id])
+
+    const [retained] = await db.sql<{ retention_group_id: string }>(
+      `select retention_group_id from public.rental_retain_deposit($1, 40000, 'Settled from deposit') limit 1`,
+      [id],
+    )
+    expect(retained?.retention_group_id).toBeTruthy()
+
+    const [afterRetain] = await db.sql<{
+      deposit_held_minor: number
+      amount_paid_minor: number
+      balance_due_minor: number
+    }>(
+      `select deposit_held_minor, amount_paid_minor, balance_due_minor from public.rentals where id = $1`,
+      [id],
+    )
+    expect(afterRetain?.deposit_held_minor).toBe(10000)
+    expect(afterRetain?.amount_paid_minor).toBe(40000)
+    expect(afterRetain?.balance_due_minor).toBe(0)
+
+    const [depVoidTarget] = await db.sql<{ id: string }>(
+      `select id from public.payments where rental_id = $1 and retention_group_id = $2 limit 1`,
+      [id, retained!.retention_group_id],
+    )
+    await db.sql(`select public.rental_void_payment($1, 'Reversed retention')`, [depVoidTarget!.id])
+
+    const [afterVoid] = await db.sql<{
+      deposit_held_minor: number
+      amount_paid_minor: number
+    }>(`select deposit_held_minor, amount_paid_minor from public.rentals where id = $1`, [id])
+    expect(afterVoid?.deposit_held_minor).toBe(50000)
+    expect(afterVoid?.amount_paid_minor).toBe(0)
+  })
+
+  it('rejects future return timestamps on check-in', async () => {
+    const id = await createRental()
+    await addPrimaryDriver(id, driverId)
+    await addLine(id, { amountMinor: 20000, description: 'Hire charge' })
+    await db.sql(`select public.rental_confirm($1)`, [id])
+    await db.sql(`select public.rental_check_out($1, $2)`, [id, nextOdometer()])
+
+    await db.expectRejection(
+      () =>
+        db.sql(
+          `select public.rental_check_in($1, $2, null, null, now() + interval '2 days')`,
+          [id, nextOdometer()],
+        ),
+      /future/i,
+    )
+  })
 })

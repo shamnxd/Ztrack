@@ -29,7 +29,11 @@ import {
   Skeleton,
 } from '@/components/ui'
 import { FinancingObligationsCard } from '@/features/financing/components/FinancingObligationsCard'
-import { fetchFinancialSeries, fetchOverview } from '@/features/overview/api'
+import {
+  fetchFinancialSeries,
+  fetchOverview,
+  fetchOverviewTaxSummary,
+} from '@/features/overview/api'
 import { FleetStrip } from '@/features/overview/components/FleetStrip'
 import { MetricTile } from '@/features/overview/components/MetricTile'
 import { RevenueExpensesChart } from '@/features/overview/components/RevenueExpensesChart'
@@ -87,6 +91,15 @@ export function OverviewPage() {
       period.to.toISOString(),
     ),
     queryFn: () => fetchOverview(organization.id, period.from, period.to),
+    staleTime: 30_000,
+  })
+
+  const overviewTaxQuery = useQuery({
+    queryKey: [
+      ...queryKeys.overview(organization.id, period.from.toISOString(), period.to.toISOString()),
+      'tax-summary',
+    ],
+    queryFn: () => fetchOverviewTaxSummary(organization.id, period.from, period.to),
     staleTime: 30_000,
   })
 
@@ -229,7 +242,7 @@ export function OverviewPage() {
           <MetricTile
             label="Outstanding"
             value={money(overview?.outstanding_minor ?? 0)}
-            caption="Owed on open contracts"
+            caption="Owed on all contracts"
             icon={AlertCircle}
             iconColor="#ef4444"
             isLoading={overviewQuery.isPending}
@@ -241,6 +254,9 @@ export function OverviewPage() {
           The operating result is what came in from rentals less what was recorded as spent. It is
           not profit: financing, depreciation and anything nobody entered are outside it. Deposits
           are never counted as revenue.
+          {overviewTaxQuery.data?.[0] && overviewTaxQuery.data[0].output_tax_minor > 0
+            ? ` Revenue includes ${money(overviewTaxQuery.data[0].output_tax_minor)} output tax (net ${money(overviewTaxQuery.data[0].net_revenue_minor)}).`
+            : ''}
         </p>
       </section>
 

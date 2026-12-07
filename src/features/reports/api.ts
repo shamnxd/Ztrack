@@ -15,6 +15,7 @@ import type {
   ReportRentalOperationsRow,
   ReportRentalValueRow,
   ReportSeriesRow,
+  ReportTaxSummaryRow,
   ReportUtilisationRow,
 } from '@/types/database'
 
@@ -245,6 +246,18 @@ export async function fetchComplianceSummary(
   const { data, error } = await getSupabaseClient().rpc('report_compliance_summary', {
     p_organization_id: organizationId,
     p_lead_days: null,
+  })
+  if (error) throw toAppError(error)
+  return data ?? []
+}
+
+export async function fetchReportTaxSummary(
+  args: ReportPeriodArgs,
+): Promise<ReportTaxSummaryRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('report_tax_summary', {
+    p_organization_id: args.organizationId,
+    p_from: args.from,
+    p_to: args.to,
   })
   if (error) throw toAppError(error)
   return data ?? []

@@ -12,6 +12,7 @@ import { type CreateOrganizationInput, createOrganizationSchema } from '@/featur
 import { useWorkspace } from '@/features/workspace/workspace-context'
 import { listTimeZones } from '@/lib/datetime/timezone'
 import {
+  formatTimeZoneLabel,
   getCurrencyForCountry,
   guessRegionalDefaults,
   listCountries,
@@ -34,7 +35,7 @@ export function CreateAgencyPage() {
   const currencies = useMemo(() => listCurrencies(), [])
   const rawTimeZones = useMemo(() => listTimeZones(), [])
   const timeZones = useMemo(
-    () => rawTimeZones.map((zone) => ({ value: zone, label: zone.replace(/_/g, ' ') })),
+    () => rawTimeZones.map((zone) => ({ value: zone, label: formatTimeZoneLabel(zone) })),
     [rawTimeZones],
   )
   const defaults = useMemo(

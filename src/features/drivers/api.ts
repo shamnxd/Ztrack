@@ -11,6 +11,7 @@ import type { Driver, DriverStatus, DriverType, TablesInsert, TablesUpdate } fro
 export interface CreateDriverInput {
   readonly organizationId: string
   readonly fullName: string
+  readonly dateOfBirth: string | null
   readonly phone: string | null
   readonly email: string | null
   readonly driverType: DriverType
@@ -118,6 +119,7 @@ export async function createDriver(input: CreateDriverInput): Promise<Driver> {
   const payload: TablesInsert<'drivers'> = {
     organization_id: input.organizationId,
     full_name: input.fullName,
+    date_of_birth: input.dateOfBirth,
     phone: input.phone,
     email: input.email,
     driver_type: input.driverType,
@@ -147,6 +149,7 @@ export async function createDriver(input: CreateDriverInput): Promise<Driver> {
 export async function updateDriver(driverId: string, input: UpdateDriverInput): Promise<Driver> {
   const payload: TablesUpdate<'drivers'> = {
     full_name: input.fullName,
+    date_of_birth: input.dateOfBirth,
     phone: input.phone,
     email: input.email,
     driver_type: input.driverType,

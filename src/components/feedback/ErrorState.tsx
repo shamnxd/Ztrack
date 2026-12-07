@@ -28,7 +28,7 @@ export function ErrorState({ error, onRetry, title, className }: ErrorStateProps
       title={title ?? 'This could not be loaded'}
       description={appError.message}
       action={
-        onRetry ? (
+        onRetry && appError.kind !== 'notFound' ? (
           <Button variant="secondary" size="sm" onClick={onRetry}>
             Try again
           </Button>

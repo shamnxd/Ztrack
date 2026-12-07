@@ -31,7 +31,9 @@ export interface PaymentsPanelProps {
   onRecordCharge: () => void
   onTakeDeposit: () => void
   onRefundDeposit: () => void
+  onRetainDeposit?: () => void
   onRefundCharge?: () => void
+  canTakeDeposit?: boolean
   depositHeldMinor: number
   depositAgreedMinor: number
   balanceDueMinor: number
@@ -64,7 +66,9 @@ export function PaymentsPanel({
   onRecordCharge,
   onTakeDeposit,
   onRefundDeposit,
+  onRetainDeposit,
   onRefundCharge,
+  canTakeDeposit = true,
   depositHeldMinor,
   depositAgreedMinor,
   balanceDueMinor,
@@ -98,15 +102,27 @@ export function PaymentsPanel({
           canRecord ? (
             <div className="flex flex-wrap items-center gap-2">
               {depositHeldMinor > 0 ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  leadingIcon={<Undo2 />}
-                  onClick={onRefundDeposit}
-                >
-                  Return deposit
-                </Button>
-              ) : depositAgreedMinor > 0 ? (
+                <>
+                  {onRetainDeposit ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      leadingIcon={<ShieldCheck />}
+                      onClick={onRetainDeposit}
+                    >
+                      Apply to balance
+                    </Button>
+                  ) : null}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon={<Undo2 />}
+                    onClick={onRefundDeposit}
+                  >
+                    Return deposit
+                  </Button>
+                </>
+              ) : canTakeDeposit && depositAgreedMinor > 0 ? (
                 <Button
                   variant="secondary"
                   size="sm"

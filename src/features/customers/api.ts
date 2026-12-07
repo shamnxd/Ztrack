@@ -247,6 +247,17 @@ export async function fetchCustomer(customerId: string): Promise<CustomerDirecto
   return data
 }
 
+export async function fetchCustomerTaxIdentifier(customerId: string): Promise<string | null> {
+  const { data, error } = await getSupabaseClient()
+    .from('customers')
+    .select('tax_identifier')
+    .eq('id', customerId)
+    .maybeSingle()
+
+  if (error) return null
+  return data?.tax_identifier ?? null
+}
+
 interface CustomerWritePayload {
   customer_type: 'individual' | 'company'
   first_name: string | null

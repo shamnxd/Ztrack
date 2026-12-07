@@ -167,6 +167,7 @@ export function RentalNewPage() {
   const [hasTouchedRate, setHasTouchedRate] = useState(false)
   const [hasTouchedDeposit, setHasTouchedDeposit] = useState(false)
   const [hasTouchedTax, setHasTouchedTax] = useState(false)
+  const [ackExpiredVehicle, setAckExpiredVehicle] = useState(false)
   const [prefillResolved, setPrefillResolved] = useState(prefill.vehicleId === null)
 
   const startsAt = useMemo(() => fromDateTimeLocalValue(startsAtLocal, zone), [startsAtLocal, zone])
@@ -260,9 +261,51 @@ export function RentalNewPage() {
   )
   const conflicts = conflictsQuery.data ?? []
 
+  const todayIso = new Date().toISOString().slice(0, 10)
+  const vehicleExpiredAlerts = vehicle
+    ? [
+        vehicle.insurance_expires_on && vehicle.insurance_expires_on < todayIso
+          ? `Insurance expired on ${vehicle.insurance_expires_on}`
+          : null,
+        vehicle.inspection_expires_on && vehicle.inspection_expires_on < todayIso
+          ? `Inspection expired on ${vehicle.inspection_expires_on}`
+          : null,
+        vehicle.registration_expires_on && vehicle.registration_expires_on < todayIso
+          ? `Registration expired on ${vehicle.registration_expires_on}`
+          : null,
+      ].filter((item): item is string => item !== null)
+    : []
+
+  const minDriverAge = settings?.minimum_driver_age ?? 18
+  const driverAge = (dob: string | null | undefined): number | null => {
+    if (!dob) return null
+    const parsed = new Date(`${dob}T00:00:00Z`)
+    if (Number.isNaN(parsed.getTime())) return null
+    const now = new Date()
+    let age = now.getUTCFullYear() - parsed.getUTCFullYear()
+    const mDiff = now.getUTCMonth() - parsed.getUTCMonth()
+    if (mDiff < 0 || (mDiff === 0 && now.getUTCDate() < parsed.getUTCDate())) {
+      age -= 1
+    }
+    return age
+  }
+  const renterAge = driverAge(renter?.date_of_birth)
+  const primaryDriverAge = driverAge(primaryDriver?.date_of_birth)
+  const underageIssues = [
+    renterAge !== null && renterAge < minDriverAge
+      ? `${renter?.display_name ?? 'Renter'} is ${renterAge} years old (minimum required age is ${minDriverAge}).`
+      : null,
+    primaryDriverAge !== null &&
+    primaryDriverAge < minDriverAge &&
+    primaryDriver?.customer_id !== renter?.customer_id
+      ? `${primaryDriver?.display_name ?? 'Primary driver'} is ${primaryDriverAge} years old (minimum required age is ${minDriverAge}).`
+      : null,
+  ].filter((item): item is string => item !== null)
+
   const canLeavePeriod = periodIsValid
-  const canLeaveVehicle = vehicle !== null
-  const canLeavePeople = renter !== null && primaryDriver !== null
+  const canLeaveVehicle =
+    vehicle !== null && (vehicleExpiredAlerts.length === 0 || ackExpiredVehicle)
+  const canLeavePeople = renter !== null && primaryDriver !== null && underageIssues.length === 0
   const canLeavePricing = quote.totalMinor >= 0 && days > 0 && advanceError === null
 
   const stepIndex = STEPS.findIndex((entry) => entry.key === step)
@@ -477,9 +520,32 @@ export function RentalNewPage() {
                   from={startsAt?.toISOString() ?? null}
                   to={endsAt?.toISOString() ?? null}
                   selectedId={vehicle?.vehicle_id ?? null}
-                  onSelect={setVehicle}
+                  onSelect={(nextVehicle) => {
+                    setVehicle(nextVehicle)
+                    setAckExpiredVehicle(false)
+                  }}
                   locale={locale}
                 />
+
+                {vehicleExpiredAlerts.length > 0 ? (
+                  <Alert tone="critical" title="Vehicle compliance alert">
+                    <div className="space-y-2">
+                      <p>
+                        {vehicleExpiredAlerts.join(' · ')}. Renew before dispatch or confirm if you
+                        still want to book this vehicle.
+                      </p>
+                      <label className="text-ink flex items-center gap-2 text-[0.8125rem] font-medium">
+                        <input
+                          type="checkbox"
+                          checked={ackExpiredVehicle}
+                          onChange={(event) => setAckExpiredVehicle(event.target.checked)}
+                          className="accent-brand-600 size-4 rounded"
+                        />
+                        I acknowledge the expired compliance record and want to continue
+                      </label>
+                    </div>
+                  </Alert>
+                ) : null}
               </CardBody>
             </Card>
           ) : null}
@@ -568,6 +634,16 @@ export function RentalNewPage() {
                   />
                 </CardBody>
               </Card>
+
+              {underageIssues.length > 0 ? (
+                <Alert tone="critical" title="Minimum age requirement not met">
+                  <ul className="list-disc ps-4">
+                    {underageIssues.map((msg) => (
+                      <li key={msg}>{msg}</li>
+                    ))}
+                  </ul>
+                </Alert>
+              ) : null}
             </div>
           ) : null}
 
@@ -633,8 +709,20 @@ export function RentalNewPage() {
 
                 <AddChargeForm
                   currency={currency}
+                  locale={locale}
+                  maxDiscountMinor={Math.max(
+                    quote.subtotalMinor + quote.extrasMinor - quote.discountMinor,
+                    0,
+                  )}
                   onAdd={(line) => setExtraLines((current) => [...current, line])}
                 />
+
+                {quote.totalMinor < 0 ? (
+                  <Alert tone="critical" title="Quote total cannot be negative">
+                    Discounts currently exceed total charges. Remove or reduce the discount to
+                    continue.
+                  </Alert>
+                ) : null}
 
                 {canRecordPayment ? (
                   <div className="border-line bg-surface-muted space-y-3 rounded-lg border p-4">
