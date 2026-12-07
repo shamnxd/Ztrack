@@ -37,6 +37,7 @@ export interface InvoicePdfData {
     readonly phone: string | null
     readonly website: string | null
     readonly addressLines: readonly string[]
+    readonly countryCode?: string | null
     readonly timeZone: string
     readonly locale: string
     readonly logoUrl: string | null
@@ -254,6 +255,7 @@ export function buildInvoicePdfData(input: BuildInvoicePdfInput): InvoicePdfData
       phone: organization.phone,
       website: organization.website,
       addressLines: buildAddressLines(organization),
+      countryCode: organization.country_code ?? null,
       timeZone: organization.time_zone || 'UTC',
       locale: organization.locale || 'en',
       logoUrl,

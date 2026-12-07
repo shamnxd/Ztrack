@@ -276,6 +276,138 @@ describe('Auth & onboarding pages', () => {
     expect(screen.queryByText('Staff Vehicles')).not.toBeInTheDocument()
   })
 
+  it('persists confirmation email and auto-redirects ConfirmEmailPage when authenticated', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <AuthContext.Provider value={authValue}>
+            <MemoryRouter
+              initialEntries={[
+                { pathname: paths.confirmEmail, state: { email: 'new@agency.example' } },
+              ]}
+            >
+              <Routes>
+                <Route path={paths.confirmEmail} element={<ConfirmEmailPage />} />
+                <Route path={paths.overview} element={<p>Workspace overview</p>} />
+              </Routes>
+            </MemoryRouter>
+          </AuthContext.Provider>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText('new@agency.example')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Send the email again/i })).toBeInTheDocument()
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <AuthContext.Provider value={{ ...authValue, status: 'authenticated' }}>
+            <MemoryRouter
+              initialEntries={[
+                { pathname: paths.confirmEmail, state: { email: 'new@agency.example' } },
+              ]}
+            >
+              <Routes>
+                <Route path={paths.confirmEmail} element={<ConfirmEmailPage />} />
+                <Route path={paths.overview} element={<p>Workspace overview</p>} />
+              </Routes>
+            </MemoryRouter>
+          </AuthContext.Provider>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Workspace overview')).toBeInTheDocument()
+  })
+
+  it('redirects cleanly from SelectPlanPage even when verify reports subscription already verified', async () => {
+    const user = userEvent.setup()
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const org = {
+      id: 'org-1',
+      name: 'Deccan Fleet Rentals',
+      country_code: 'IN',
+      default_currency: 'INR',
+      time_zone: 'Asia/Kolkata',
+      locale: 'en-IN',
+      created_at: '2026-12-04T00:00:00Z',
+      updated_at: '2026-12-04T00:00:00Z',
+    } as Organization
+
+    vi.spyOn(subscriptionApi, 'fetchAvailablePlans').mockResolvedValue([
+      {
+        id: 'plan-growth',
+        name: 'Growth',
+        description: 'For active fleets.',
+        amount_minor: 249900,
+        currency: 'INR',
+        billing_interval: 'month',
+        trial_days: 0,
+        badge_text: null,
+        is_highlighted: true,
+        features: ['Up to 30 vehicles'],
+        limits: { max_vehicles: 30 },
+        is_default: false,
+        is_current: false,
+      },
+    ])
+    vi.spyOn(subscriptionApi, 'subscribeToPlan').mockResolvedValue({
+      ok: true,
+      state: 'checkout',
+      keyId: 'rzp_test_key',
+      subscriptionId: 'sub_123',
+      planName: 'Growth',
+      prefill: { email: 'owner@agency.example', name: 'Owner' },
+    })
+    const checkoutModule = await import('@/features/subscription/razorpay-checkout')
+    vi.spyOn(checkoutModule, 'openRazorpayCheckout').mockResolvedValue({
+      kind: 'paid',
+      response: {
+        razorpay_payment_id: 'pay_123',
+        razorpay_subscription_id: 'sub_123',
+        razorpay_signature: 'a'.repeat(64),
+      },
+    })
+    vi.spyOn(subscriptionApi, 'verifyPayment').mockRejectedValue(
+      new Error('That subscription has already been verified.'),
+    )
+    const refreshSpy = vi.fn().mockResolvedValue(undefined)
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <AuthContext.Provider value={{ ...authValue, status: 'authenticated' }}>
+            <WorkspaceContext.Provider
+              value={{
+                ...workspaceValue,
+                status: 'ready',
+                organization: org,
+                role: 'owner',
+                planSelected: false,
+                refresh: refreshSpy,
+              }}
+            >
+              <MemoryRouter initialEntries={[paths.selectPlan]}>
+                <Routes>
+                  <Route path={paths.selectPlan} element={<SelectPlanPage />} />
+                  <Route path={paths.overview} element={<p>Workspace overview</p>} />
+                </Routes>
+              </MemoryRouter>
+            </WorkspaceContext.Provider>
+          </AuthContext.Provider>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+
+    await user.click(await screen.findByRole('radio', { name: /Growth/i }))
+    await user.click(screen.getByRole('button', { name: /Pay & complete sign-up/i }))
+
+    expect(refreshSpy).toHaveBeenCalled()
+    expect(await screen.findByText('Workspace overview')).toBeInTheDocument()
+  })
+
   it('uses full-screen mobile styling on CreateAgencyPage, ConfirmEmailPage, ForgotPasswordPage, and ResetPasswordPage', async () => {
     const user = userEvent.setup()
 

@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { Menu, X } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 
@@ -87,13 +87,11 @@ export function AppShell() {
               >
                 <Dialog.Title className="sr-only">Navigation</Dialog.Title>
                 <div className="relative h-full">
-                  <Sidebar isCollapsed={false} onNavigate={() => setIsDrawerOpen(false)} />
-                  <Dialog.Close
-                    className="text-ink-muted hover:bg-surface-inset absolute end-3 top-3.5 rounded-md p-1.5 transition-colors"
-                    aria-label="Close navigation"
-                  >
-                    <X className="size-4" aria-hidden="true" />
-                  </Dialog.Close>
+                  <Sidebar
+                    isCollapsed={false}
+                    onNavigate={() => setIsDrawerOpen(false)}
+                    onClose={() => setIsDrawerOpen(false)}
+                  />
                 </div>
               </Dialog.Content>
             </Dialog.Portal>

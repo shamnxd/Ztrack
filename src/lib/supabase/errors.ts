@@ -299,10 +299,22 @@ const AUTH_MESSAGES: ReadonlyArray<readonly [RegExp, string]> = [
   [/invalid login credentials/i, 'That email and password combination is not recognised.'],
   [/email not confirmed/i, 'Confirm your email address first — check your inbox for the link.'],
   [
-    /user already registered|already been registered/i,
+    /user already registered|already been registered|user_already_exists/i,
     'An account already exists for this email address.',
   ],
   [/password should be at least/i, 'Choose a longer password.'],
+  [
+    /password should contain|at least one character of each|character_set|lowercase|uppercase|digit|symbol/i,
+    'Password must include uppercase, lowercase, a number, and a symbol.',
+  ],
+  [
+    /known to be weak|easy to guess|pwned|common password/i,
+    'That password is too common or has appeared in a data breach. Choose a stronger password.',
+  ],
+  [
+    /weak_password|weak password/i,
+    'Choose a stronger password (at least 8 characters with uppercase, lowercase, a number, and a symbol).',
+  ],
   [
     /for security purposes, you can only request this after/i,
     'Please wait a moment before trying again.',
@@ -348,7 +360,13 @@ export function toAppError(error: unknown): AppError {
     if (pattern.test(raw)) return new AppError(kind, message, { code, cause: error })
   }
 
-  const authText = code ? `${error.message} ${code}` : error.message
+  const reasonsText =
+    'reasons' in error && Array.isArray((error as { reasons?: unknown }).reasons)
+      ? (error as { reasons: unknown[] }).reasons
+          .filter((item): item is string => typeof item === 'string')
+          .join(' ')
+      : ''
+  const authText = [error.message, code ?? '', reasonsText].filter(Boolean).join(' ')
   for (const [pattern, message] of AUTH_MESSAGES) {
     if (pattern.test(authText)) return new AppError('auth', message, { code, cause: error })
   }

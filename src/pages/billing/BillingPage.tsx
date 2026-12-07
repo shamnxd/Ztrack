@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
@@ -19,6 +19,7 @@ import {
   cancelSubscription,
   dismissPendingCheckout,
   subscribeToPlan,
+  syncSubscriptionPayments,
   verifyPayment,
 } from '@/features/subscription/api'
 import { BillingCycleToggle } from '@/features/subscription/components/BillingCycleToggle'
@@ -44,7 +45,7 @@ import {
   usePlanOverview,
 } from '@/features/subscription/queries'
 import { openRazorpayCheckout } from '@/features/subscription/razorpay-checkout'
-import { useOrganization } from '@/features/workspace/workspace-context'
+import { useOrganization, useWorkspace } from '@/features/workspace/workspace-context'
 import { getAppName } from '@/lib/config/env'
 import { formatDate } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
@@ -385,11 +386,13 @@ function PlanCard({
  */
 export function BillingPage() {
   const organization = useOrganization()
+  const { refresh: refreshWorkspace } = useWorkspace()
   const client = useQueryClient()
   const toast = useToast()
   const overview = usePlanOverview(organization.id)
   const plans = useAvailablePlans(organization.id)
   const payments = usePaymentHistory(organization.id)
+  const syncedMissingPaymentsRef = useRef<string | null>(null)
   const [busyPlan, setBusyPlan] = useState<string | null>(null)
   const [cancelingAutopay, setCancelingAutopay] = useState(false)
   const [dismissingPending, setDismissingPending] = useState(false)
@@ -427,8 +430,31 @@ export function BillingPage() {
     [allPlans, isYearly],
   )
 
-  const refresh = () =>
-    client.invalidateQueries({ queryKey: subscriptionKeys.all(organization.id) })
+  const refresh = async () => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: subscriptionKeys.all(organization.id) }),
+      refreshWorkspace(),
+    ])
+  }
+
+  useEffect(() => {
+    if (
+      overview.data?.provider === 'razorpay' &&
+      payments.isSuccess &&
+      payments.data.length === 0 &&
+      syncedMissingPaymentsRef.current !== organization.id
+    ) {
+      syncedMissingPaymentsRef.current = organization.id
+      void syncSubscriptionPayments(organization.id)
+        .then((res) => {
+          if (res.synced > 0) {
+            return client.invalidateQueries({ queryKey: subscriptionKeys.all(organization.id) })
+          }
+          return undefined
+        })
+        .catch(() => {})
+    }
+  }, [client, organization.id, overview.data?.provider, payments.data?.length, payments.isSuccess])
 
   const choose = async (plan: AgencyPlanRow) => {
     setBusyPlan(plan.id)
@@ -453,12 +479,20 @@ export function BillingPage() {
         return
       }
 
-      await verifyPayment({
-        organizationId: organization.id,
-        paymentId: outcome.response.razorpay_payment_id,
-        subscriptionId: outcome.response.razorpay_subscription_id,
-        signature: outcome.response.razorpay_signature,
-      })
+      try {
+        await verifyPayment({
+          organizationId: organization.id,
+          paymentId: outcome.response.razorpay_payment_id,
+          subscriptionId: outcome.response.razorpay_subscription_id,
+          signature: outcome.response.razorpay_signature,
+        })
+      } catch (verifyError) {
+        const rawMessage = verifyError instanceof Error ? verifyError.message : ''
+        const message = `${rawMessage} ${toErrorMessage(verifyError)}`
+        if (!/already been verified/i.test(message)) {
+          throw verifyError
+        }
+      }
       toast.success(`Payment received. You are on ${plan.name}.`)
     } catch (chooseError) {
       setError(toErrorMessage(chooseError))

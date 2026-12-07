@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { type FormEvent, useMemo, useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
@@ -30,7 +30,6 @@ import { useOrganization, usePermission } from '@/features/workspace/workspace-c
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import { useNow } from '@/lib/utils/useNow'
 import type { ApBill } from '@/types/database'
 
 interface BillFormValues {
@@ -83,11 +82,6 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
   const organization = useOrganization()
   const navigate = useNavigate()
   const toast = useToast()
-  const nowMs = useNow()
-  const today = useMemo(
-    () => toIsoDateInTimeZone(new Date(nowMs), organization.time_zone),
-    [nowMs, organization.time_zone],
-  )
   const canCreateVendor = usePermission('expenseVendors.manage')
   const createBill = useCreateApBill()
   const updateBill = useUpdateApBill()
@@ -99,7 +93,9 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
 
   const currency = existing?.currency ?? organization.default_currency
   const [form, setForm] = useState<BillFormValues>(() =>
-    existing ? billToForm(existing, currency) : emptyBillForm(today),
+    existing
+      ? billToForm(existing, currency)
+      : emptyBillForm(toIsoDateInTimeZone(new Date(), organization.time_zone)),
   )
   const [error, setError] = useState<string | null>(null)
 

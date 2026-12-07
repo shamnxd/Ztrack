@@ -9,12 +9,14 @@ import {
   Field,
   Input,
   SaveBar,
+  Switch,
   Textarea,
   useToast,
 } from '@/components/ui'
 import { updateOrganizationSettings } from '@/features/workspace/api'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization } from '@/features/workspace/workspace-context'
+import { isAgencyTaxEnabled, resolveDefaultTaxLabel, shouldSplitIndiaGst } from '@/lib/money/tax'
 import { queryKeys } from '@/lib/query/keys'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
@@ -88,7 +90,10 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
 
   const [draft, setDraft] = useState<Record<string, string> | null>(null)
   const [taxPercent, setTaxPercent] = useState<string | null>(null)
+  const [taxEnabledDraft, setTaxEnabledDraft] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const taxEnabled = taxEnabledDraft ?? isAgencyTaxEnabled(settings)
 
   const values = draft ?? {
     contract_terms: settings?.contract_terms ?? '',
@@ -102,11 +107,23 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
   }
 
   const rate = taxPercent ?? (settings ? String(settings.tax_rate_bps / 100) : '0')
+  const previewBps = parseTaxRatePercent(rate) ?? 0
+  const isIndiaGst = shouldSplitIndiaGst({
+    countryCode: organization.country_code,
+    taxLabel: values.tax_label || resolveDefaultTaxLabel(organization.country_code),
+  })
 
   const save = useMutation({
     mutationFn: async () => {
       const bps = parseTaxRatePercent(rate)
-      if (bps === null) throw new Error('Enter the tax rate as a percentage, such as 20.')
+      if (bps === null) throw new Error('Enter the tax rate as a percentage, such as 18.')
+      if (taxEnabled && bps <= 0) {
+        throw new Error('Enter a tax rate greater than 0%, or disable tax.')
+      }
+
+      const resolvedLabel =
+        (values.tax_label ?? '').trim() ||
+        (taxEnabled ? resolveDefaultTaxLabel(organization.country_code) : null)
 
       return updateOrganizationSettings(organization.id, {
         contract_terms: values.contract_terms?.trim() || null,
@@ -116,13 +133,15 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
         damage_policy: values.damage_policy?.trim() || null,
         deposit_policy: values.deposit_policy?.trim() || null,
         contract_footer: values.contract_footer?.trim() || null,
-        tax_label: values.tax_label?.trim() || null,
+        tax_enabled: taxEnabled,
+        tax_label: resolvedLabel,
         tax_rate_bps: bps,
       })
     },
     onSuccess: async () => {
       setDraft(null)
       setTaxPercent(null)
+      setTaxEnabledDraft(null)
       setError(null)
       await client.invalidateQueries({ queryKey: queryKeys.organizationSettings(organization.id) })
       toast.success('Contract terms saved', 'New contracts will carry this wording.')
@@ -137,7 +156,17 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
   const set = (key: string, value: string) =>
     setDraft((current) => ({ ...(current ?? values), [key]: value }))
 
-  const isDirty = draft !== null || taxPercent !== null
+  const handleToggleTax = (enabled: boolean) => {
+    setTaxEnabledDraft(enabled)
+    if (enabled && !(values.tax_label ?? '').trim()) {
+      set('tax_label', resolveDefaultTaxLabel(organization.country_code))
+    }
+    if (enabled && (parseTaxRatePercent(rate) ?? 0) === 0) {
+      setTaxPercent(organization.country_code === 'IN' ? '18' : '0')
+    }
+  }
+
+  const isDirty = draft !== null || taxPercent !== null || taxEnabledDraft !== null
 
   useEffect(() => {
     onDirtyChange?.(isDirty)
@@ -152,35 +181,73 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
       </Alert>
 
       <Card>
-        <CardHeader title="Tax" description="Applied to the contracts you write from now on." />
+        <CardHeader
+          title="Tax (GST / VAT)"
+          description="Control whether tax is enabled on new contracts, invoices, and expenses."
+        />
         <CardBody className="divide-line divide-y">
-          <Field
-            layout="row"
-            label="Tax rate"
-            hint={`Entered as a percentage. Applied to new contracts as ${formatTaxRate(parseTaxRatePercent(rate) ?? 0)}.`}
-            className="pb-5"
-          >
-            <Input
-              value={rate}
-              inputMode="decimal"
+          <div className="flex items-start justify-between gap-4 pb-5">
+            <div className="min-w-0 space-y-0.5">
+              <label
+                htmlFor="settings-tax-enabled"
+                className="text-ink block text-[0.8125rem] leading-5 font-medium"
+              >
+                Enable tax on bookings &amp; invoices
+              </label>
+              <p className="text-ink-subtle text-[0.75rem]">
+                {taxEnabled
+                  ? 'Tax is active across new rental quotes, invoices, and expense entries.'
+                  : 'Tax is disabled — new quotes and invoices start with 0% tax.'}
+              </p>
+            </div>
+            <Switch
+              id="settings-tax-enabled"
+              checked={taxEnabled}
               disabled={!canEdit}
-              onChange={(event) => setTaxPercent(event.target.value)}
+              onChange={(event) => handleToggleTax(event.target.checked)}
             />
-          </Field>
+          </div>
 
-          <Field
-            layout="row"
-            label="What the tax is called"
-            hint="Printed beside the figure, for example VAT or TVA."
-            className="pt-5"
-          >
-            <Input
-              value={values.tax_label}
-              maxLength={40}
-              disabled={!canEdit}
-              onChange={(event) => set('tax_label', event.target.value)}
-            />
-          </Field>
+          {taxEnabled ? (
+            <>
+              <Field
+                layout="row"
+                label="Tax rate"
+                hint={
+                  isIndiaGst && previewBps > 0
+                    ? `Applied as ${formatTaxRate(previewBps)} (CGST ${formatTaxRate(previewBps / 2)} + SGST ${formatTaxRate(previewBps / 2)} in India).`
+                    : `Entered as a percentage. Applied to new contracts as ${formatTaxRate(previewBps)}.`
+                }
+                className="py-5"
+              >
+                <Input
+                  value={rate}
+                  inputMode="decimal"
+                  disabled={!canEdit}
+                  onChange={(event) => setTaxPercent(event.target.value)}
+                />
+              </Field>
+
+              <Field
+                layout="row"
+                label="What the tax is called"
+                hint={
+                  organization.country_code === 'IN'
+                    ? 'Use GST for automatic CGST + SGST split, or enter VAT / IGST / custom name.'
+                    : 'Printed beside the figure, for example VAT, GST, TVA, or Sales Tax.'
+                }
+                className="pt-5"
+              >
+                <Input
+                  value={values.tax_label ?? ''}
+                  maxLength={40}
+                  disabled={!canEdit}
+                  placeholder={organization.country_code === 'IN' ? 'GST' : 'VAT / GST / Tax'}
+                  onChange={(event) => set('tax_label', event.target.value)}
+                />
+              </Field>
+            </>
+          ) : null}
         </CardBody>
       </Card>
 
@@ -248,6 +315,7 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
           onDiscard={() => {
             setDraft(null)
             setTaxPercent(null)
+            setTaxEnabledDraft(null)
             setError(null)
           }}
           onSave={() => save.mutate()}

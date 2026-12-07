@@ -93,7 +93,10 @@ export function SetupChecklist({ organization, overview, canEditSettings }: Setu
 
       <ol className="divide-line divide-y">
         {steps.map((step) => (
-          <li key={step.id} className="flex items-start gap-3 px-5 py-3.5">
+          <li
+            key={step.id}
+            className="flex flex-wrap items-start gap-3 px-4 py-3.5 sm:flex-nowrap sm:px-5"
+          >
             <span
               aria-hidden="true"
               className={cn(

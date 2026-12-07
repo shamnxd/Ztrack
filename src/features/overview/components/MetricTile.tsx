@@ -44,7 +44,7 @@ export function MetricTile({
   return (
     <div
       className={cn(
-        'rounded-lg border px-4 py-2.5 shadow-raised transition-colors',
+        'min-w-0 rounded-lg border px-3.5 py-2.5 shadow-raised transition-colors sm:px-4',
         isVoltHero
           ? 'bg-brand-600 border-brand-600 text-ink-on-brand'
           : 'bg-surface border-line text-ink',
@@ -95,8 +95,10 @@ export function MetricTile({
         <p
           data-numeric=""
           className={cn(
-            'mt-1.5 leading-7 font-semibold tracking-tight',
-            emphasis === 'strong' ? 'text-[1.5rem]' : 'text-[1.25rem]',
+            'mt-1.5 leading-7 font-semibold tracking-tight break-words',
+            emphasis === 'strong'
+              ? 'text-[1.25rem] sm:text-[1.5rem]'
+              : 'text-[1.125rem] sm:text-[1.25rem]',
             isVoltHero ? 'text-ink-on-brand' : 'text-ink',
           )}
         >

@@ -1,6 +1,7 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 import { formatDate, formatDateTime, parseIsoDate } from '@/lib/datetime/format'
+import { computeTaxBreakdown } from '@/lib/money/tax'
 import type { InvoiceStatus } from '@/types/database'
 
 import { formatPdfMoney, type InvoicePdfData } from './invoice-data'
@@ -785,12 +786,21 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
               <Text style={styles.totLabel}>Subtotal</Text>
               <Text style={styles.totVal}>{cash(data.subtotalMinor)}</Text>
             </View>
-            <View style={styles.totRow}>
-              <Text style={styles.totLabel}>
-                {data.taxLabel || 'Tax'} ({(data.taxRateBps / 100).toFixed(2)}%)
-              </Text>
-              <Text style={styles.totVal}>{cash(data.taxMinor)}</Text>
-            </View>
+            {data.taxRateBps > 0 || data.taxMinor > 0
+              ? computeTaxBreakdown({
+                  taxMinor: data.taxMinor,
+                  taxRateBps: data.taxRateBps,
+                  taxLabel: data.taxLabel,
+                  countryCode: data.agency.countryCode,
+                }).map((line) => (
+                  <View key={line.label} style={styles.totRow}>
+                    <Text style={styles.totLabel}>
+                      {line.label} ({line.rateText})
+                    </Text>
+                    <Text style={styles.totVal}>{cash(line.amountMinor)}</Text>
+                  </View>
+                ))
+              : null}
 
             <View
               style={

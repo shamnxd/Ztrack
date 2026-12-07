@@ -42,7 +42,8 @@ import {
   useVehicleOptions,
 } from '@/features/expenses/queries'
 import { KpiStrip } from '@/features/finance/components/KpiStrip'
-import { sumByCurrency } from '@/features/finance/domain'
+import { AP_STATUS_LABELS, AP_STATUS_TONES, sumByCurrency } from '@/features/finance/domain'
+import { useApBills, useCreateApBill } from '@/features/finance/queries'
 import { useRentalList } from '@/features/rentals/queries'
 import {
   TOLL_KIND_LABELS,
@@ -67,7 +68,7 @@ import { formatDate } from '@/lib/datetime/format'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import type { TollAndFine, TollFineKind, TollFineStatus } from '@/types/database'
+import type { ApBill, TollAndFine, TollFineKind, TollFineStatus } from '@/types/database'
 
 export function TollsFinesPage() {
   const organization = useOrganization()
@@ -81,6 +82,9 @@ export function TollsFinesPage() {
   const canDelete = usePermission('tolls.delete')
   const hasExpenses = usePlanFeature('expenses')
   const canRecordExpense = usePermission('expenses.create')
+  const hasPayables = usePlanFeature('accounts_payable')
+  const canViewPayables = usePermission('payables.view') && hasPayables
+  const canCreatePayable = usePermission('payables.create') && hasPayables
 
   const initialVehicleId = searchParams.get('vehicleId') ?? ''
   const initialRentalId = searchParams.get('rentalId') ?? ''
@@ -109,9 +113,11 @@ export function TollsFinesPage() {
   const rentalsQuery = useRentalList({ status: 'all', pageSize: 100, sort: 'starting_desc' })
   const categoriesQuery = useExpenseCategories()
   const expenseLinksQuery = useExpenseLinks(hasExpenses)
+  const apBillsQuery = useApBills(canViewPayables)
   const billToRental = useBillTollToRental()
   const deleteToll = useDeleteTollOrFine()
   const createLinkedExpense = useCreateLinkedExpense()
+  const createApBill = useCreateApBill()
 
   const records = useMemo(() => tollsQuery.data ?? [], [tollsQuery.data])
   const rows = pagedQuery.data?.rows ?? []
@@ -139,6 +145,16 @@ export function TollsFinesPage() {
   const expenseLinks = expenseLinksQuery.data
   const vehicleMap = useMemo(() => new Map(vehicles.map((v) => [v.id, v])), [vehicles])
   const rentalMap = useMemo(() => new Map(rentals.map((r) => [r.id, r])), [rentals])
+  const apBills = useMemo(() => apBillsQuery.data ?? [], [apBillsQuery.data])
+  const billByTollId = useMemo(() => {
+    const map = new Map<string, ApBill>()
+    for (const bill of apBills) {
+      if (bill.toll_fine_id && bill.status !== 'voided') {
+        map.set(bill.toll_fine_id, bill)
+      }
+    }
+    return map
+  }, [apBills])
 
   const formatMultiCurrency = (map: ReadonlyMap<string, number>) => {
     if (map.size === 0) {
@@ -242,6 +258,43 @@ export function TollsFinesPage() {
       )
     } catch (cause) {
       toast.error('Could not log expense', toErrorMessage(cause))
+    } finally {
+      setBusyTollId(null)
+    }
+  }
+
+  const sendTollToAp = async (record: TollAndFine) => {
+    const preferredKeys =
+      record.kind === 'toll'
+        ? ['tolls', 'parking', 'other']
+        : record.kind === 'parking_fine'
+          ? ['fines', 'parking']
+          : ['fines', 'tolls']
+    const categoryId = resolveExpenseCategoryId(categories, preferredKeys)
+    const issuedOn = toIsoDateInTimeZone(new Date(record.occurred_at), organization.time_zone)
+    setBusyTollId(record.id)
+    try {
+      await createApBill.mutateAsync({
+        vendorId: null,
+        driverId: record.driver_id,
+        vehicleId: record.vehicle_id,
+        categoryId,
+        tollFineId: record.id,
+        payeeName: record.authority_or_plaza || 'Traffic / Toll Authority',
+        billNumber: record.reference_number,
+        description: record.description,
+        currency: record.currency,
+        issuedOn,
+        dueOn: record.due_on && record.due_on >= issuedOn ? record.due_on : issuedOn,
+        totalMinor: record.amount_minor,
+        notes: record.notes,
+      })
+      toast.success(
+        'Added to Accounts Payable',
+        `${record.description} queued as an unpaid payable.`,
+      )
+    } catch (cause) {
+      toast.error('Could not create AP bill', toErrorMessage(cause))
     } finally {
       setBusyTollId(null)
     }
@@ -429,6 +482,12 @@ export function TollsFinesPage() {
                     canRecordExpense &&
                     record.status === 'paid_by_agency' &&
                     !expenseLinks?.tollFineIds.has(record.id)
+                  const linkedBill = billByTollId.get(record.id)
+                  const showSendToAp =
+                    canCreatePayable &&
+                    record.status !== 'paid_by_agency' &&
+                    record.status !== 'waived' &&
+                    !linkedBill
 
                   return (
                     <tr key={record.id} className="hover:bg-surface-muted/50">
@@ -507,6 +566,13 @@ export function TollsFinesPage() {
                           <Badge tone={TOLL_STATUS_TONES[record.status]}>
                             {TOLL_STATUS_LABELS[record.status]}
                           </Badge>
+                          {linkedBill ? (
+                            <Link to={paths.payables}>
+                              <Badge tone={AP_STATUS_TONES[linkedBill.status]}>
+                                Payable · {AP_STATUS_LABELS[linkedBill.status]}
+                              </Badge>
+                            </Link>
+                          ) : null}
                           {expenseLinks?.tollFineIds.has(record.id) ? (
                             <Badge tone="info">In Expenses</Badge>
                           ) : null}
@@ -533,6 +599,15 @@ export function TollsFinesPage() {
                               <Banknote className="size-3.5" aria-hidden="true" />
                               Log expense
                             </Button>
+                          ) : showSendToAp ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              isLoading={busyTollId === record.id}
+                              onClick={() => void sendTollToAp(record)}
+                            >
+                              Add to Payables
+                            </Button>
                           ) : null}
                           {canUpdate || canDelete ? (
                             <DropdownMenu>
@@ -547,6 +622,12 @@ export function TollsFinesPage() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
+                                {showSendToAp ? (
+                                  <DropdownMenuItem onSelect={() => void sendTollToAp(record)}>
+                                    <Banknote aria-hidden="true" />
+                                    Add to Payables
+                                  </DropdownMenuItem>
+                                ) : null}
                                 {canUpdate ? (
                                   <DropdownMenuItem
                                     onSelect={() => void navigate(tollFineEditPath(record.id))}
@@ -594,6 +675,12 @@ export function TollsFinesPage() {
                 canRecordExpense &&
                 record.status === 'paid_by_agency' &&
                 !expenseLinks?.tollFineIds.has(record.id)
+              const linkedBill = billByTollId.get(record.id)
+              const showSendToAp =
+                canCreatePayable &&
+                record.status !== 'paid_by_agency' &&
+                record.status !== 'waived' &&
+                !linkedBill
 
               return (
                 <li key={record.id} className="space-y-2.5 px-4 py-3.5">
@@ -632,6 +719,13 @@ export function TollsFinesPage() {
                       <Badge tone={TOLL_STATUS_TONES[record.status]}>
                         {TOLL_STATUS_LABELS[record.status]}
                       </Badge>
+                      {linkedBill ? (
+                        <Link to={paths.payables}>
+                          <Badge tone={AP_STATUS_TONES[linkedBill.status]}>
+                            Payable · {AP_STATUS_LABELS[linkedBill.status]}
+                          </Badge>
+                        </Link>
+                      ) : null}
                     </div>
                   </div>
 
@@ -642,8 +736,8 @@ export function TollsFinesPage() {
                     {!rental && suggested ? ` · Suggested: ${suggested.reference}` : ''}
                   </p>
 
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {showBill ? (
                         <Button
                           size="sm"
@@ -662,6 +756,16 @@ export function TollsFinesPage() {
                         >
                           <Banknote className="size-3.5" aria-hidden="true" />
                           Log expense
+                        </Button>
+                      ) : null}
+                      {showSendToAp ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          isLoading={busyTollId === record.id}
+                          onClick={() => void sendTollToAp(record)}
+                        >
+                          Add to Payables
                         </Button>
                       ) : null}
                     </div>

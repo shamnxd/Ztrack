@@ -219,6 +219,18 @@ export interface RazorpayPlan {
   id: string
 }
 
+export interface RazorpayInvoice {
+  id: string
+  status?: string | null
+  subscription_id?: string | null
+  payment_id?: string | null
+  amount?: number | null
+  amount_paid?: number | null
+  currency?: string | null
+  paid_at?: number | null
+  created_at?: number | null
+}
+
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
 export function createRazorpayClient(config: RazorpayConfig, fetchImpl: Fetch = fetch) {
@@ -310,6 +322,13 @@ export function createRazorpayClient(config: RazorpayConfig, fetchImpl: Fetch = 
 
     fetchPayment(id: string): Promise<RazorpayPayment> {
       return call<RazorpayPayment>('GET', `/payments/${encodeURIComponent(id)}`)
+    },
+
+    fetchSubscriptionInvoices(subscriptionId: string): Promise<{ items?: RazorpayInvoice[] }> {
+      return call<{ items?: RazorpayInvoice[] }>(
+        'GET',
+        `/invoices?subscription_id=${encodeURIComponent(subscriptionId)}`,
+      )
     },
   }
 }

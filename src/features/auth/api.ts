@@ -1,5 +1,5 @@
 import { getSupabaseClient } from '@/lib/supabase/client'
-import { toAppError } from '@/lib/supabase/errors'
+import { AppError, toAppError } from '@/lib/supabase/errors'
 
 import type { CreateOrganizationInput, SignInInput, SignUpInput } from './schemas'
 
@@ -48,6 +48,19 @@ export async function signUp(
   })
 
   if (error) throw toAppError(error)
+
+  // When email confirmation is enabled, Supabase may return a user with empty
+  // `identities` instead of throwing an error for an already-registered email.
+  if (
+    !data.session &&
+    data.user &&
+    Array.isArray(data.user.identities) &&
+    data.user.identities.length === 0
+  ) {
+    throw new AppError('auth', 'An account already exists for this email address.', {
+      code: 'user_already_exists',
+    })
+  }
 
   return { hasSession: data.session !== null, email: input.email }
 }

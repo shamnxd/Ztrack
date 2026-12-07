@@ -2,9 +2,10 @@ import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/rendere
 
 import { formatDate, formatDateTime } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
+import { computeTaxBreakdown } from '@/lib/money/tax'
 import type { ContractSnapshot } from '@/types/database'
 
-import { CHARGE_KIND_LABELS, formatTaxRate } from './pricing'
+import { CHARGE_KIND_LABELS } from './pricing'
 
 /**
  * The rental contract, as a real PDF.
@@ -395,14 +396,21 @@ export function ContractDocument({ snapshot }: ContractDocumentProps) {
               <Text style={styles.totalValue}>−{cash(pricing.discount_minor)}</Text>
             </View>
           ) : null}
-          {pricing.tax_rate_bps > 0 ? (
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>
-                {pricing.tax_label || 'Tax'} ({formatTaxRate(pricing.tax_rate_bps)})
-              </Text>
-              <Text style={styles.totalValue}>{cash(pricing.tax_minor)}</Text>
-            </View>
-          ) : null}
+          {pricing.tax_rate_bps > 0 || pricing.tax_minor > 0
+            ? computeTaxBreakdown({
+                taxMinor: pricing.tax_minor,
+                taxRateBps: pricing.tax_rate_bps,
+                taxLabel: pricing.tax_label,
+                countryCode: agency.country_code,
+              }).map((line) => (
+                <View key={line.label} style={styles.totalRow}>
+                  <Text style={styles.totalLabel}>
+                    {line.label} ({line.rateText})
+                  </Text>
+                  <Text style={styles.totalValue}>{cash(line.amountMinor)}</Text>
+                </View>
+              ))
+            : null}
           <View style={styles.grandRow}>
             <Text style={styles.grandLabel}>Total</Text>
             <Text style={styles.grandValue}>{cash(pricing.total_minor)}</Text>

@@ -1,4 +1,4 @@
-import { Plus, ReceiptText, SearchX, Settings2, Upload } from 'lucide-react'
+import { Plus, ReceiptText, SearchX, Settings2, Upload, Wallet } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -29,7 +29,12 @@ import {
   useExpenseSummary,
   useExpenseVendors,
 } from '@/features/expenses/queries'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import { useApBills } from '@/features/finance/queries'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import {
   addMonthsInTimeZone,
   startOfMonthInTimeZone,
@@ -57,6 +62,8 @@ export function ExpensesPage() {
   const canCreate = usePermission('expenses.create')
   const canManageCategories = usePermission('expenseCategories.manage')
   const canManageVendors = usePermission('expenseVendors.manage')
+  const hasPayables = usePlanFeature('accounts_payable')
+  const canViewPayables = usePermission('payables.view') && hasPayables
   const [searchParams, setSearchParams] = useSearchParams()
   const [now] = useState(() => new Date())
   const [showSettings, setShowSettings] = useState(false)
@@ -163,6 +170,14 @@ export function ExpensesPage() {
   const breakdownQuery = useCategoryBreakdown(period.from, period.to)
   const categoriesQuery = useExpenseCategories()
   const vendorsQuery = useExpenseVendors()
+  const payablesQuery = useApBills(canViewPayables)
+  const openPayablesCount = useMemo(
+    () =>
+      (payablesQuery.data ?? []).filter(
+        (bill) => bill.status === 'unpaid' || bill.status === 'partially_paid',
+      ).length,
+    [payablesQuery.data],
+  )
 
   const listQuery = useExpenseList({
     search: filters.search,
@@ -219,6 +234,11 @@ export function ExpensesPage() {
                 Categories and suppliers
               </Button>
             ) : null}
+            {canViewPayables ? (
+              <ButtonLink variant="secondary" leadingIcon={<Wallet />} to={paths.payables}>
+                Payables{openPayablesCount > 0 ? ` (${openPayablesCount})` : ''}
+              </ButtonLink>
+            ) : null}
             {canCreate ? (
               <Button
                 variant="secondary"
@@ -227,6 +247,11 @@ export function ExpensesPage() {
               >
                 Import
               </Button>
+            ) : null}
+            {canViewPayables ? (
+              <ButtonLink variant="secondary" leadingIcon={<Wallet />} to={paths.payables}>
+                Payables{openPayablesCount > 0 ? ` (${openPayablesCount})` : ''}
+              </ButtonLink>
             ) : null}
             {canCreate ? (
               <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.expenseNew}>

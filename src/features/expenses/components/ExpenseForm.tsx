@@ -16,6 +16,7 @@ import {
 } from '@/components/ui'
 import { formatDate } from '@/lib/datetime/format'
 import { formatMoney, parseMoneyToMinor } from '@/lib/money/money'
+import { computeTaxBreakdown, resolveDefaultTaxLabel, shouldSplitIndiaGst } from '@/lib/money/tax'
 import { cn } from '@/lib/utils/cn'
 import type { ExpenseCategoryRecord, ExpenseVendor } from '@/types/database'
 
@@ -25,6 +26,17 @@ import { useDuplicateExpenses, useRentalOptions, useVehicleOptions } from '../qu
 import { PAYMENT_METHOD_LABELS, PAYMENT_METHOD_VALUES, type ExpenseFormInput } from '../schemas'
 import { VendorPicker } from './VendorPicker'
 
+export interface ExpensePayableState {
+  readonly status: 'paid' | 'unpaid'
+  readonly dueOn: string
+  readonly payeeName: string
+  readonly onChange: (patch: {
+    status?: 'paid' | 'unpaid'
+    dueOn?: string
+    payeeName?: string
+  }) => void
+}
+
 export interface ExpenseFormProps {
   values: ExpenseFormInput
   onChange: (patch: Partial<ExpenseFormInput>) => void
@@ -33,6 +45,12 @@ export interface ExpenseFormProps {
   currentVendor?: ExpenseVendor | null
   canManageVendors: boolean
   locale: string
+  countryCode?: string | null
+  /** Whether tax is enabled in agency settings. Defaults true for isolated unit tests. */
+  taxEnabled?: boolean
+  defaultTaxLabel?: string | null
+  /** Optional paid/unpaid switch when creating a cost that may route to Accounts Payable. */
+  payable?: ExpensePayableState
   /** Excluded from the duplicate check when editing, so it cannot match itself. */
   editingExpenseId?: string
   /** Locks the relation when the form was opened from a vehicle or a rental. */
@@ -59,15 +77,30 @@ export function ExpenseForm({
   currentVendor,
   canManageVendors,
   locale,
+  countryCode,
+  taxEnabled = true,
+  defaultTaxLabel,
+  payable,
   editingExpenseId,
   lockedRelation,
 }: ExpenseFormProps) {
   const [showTax, setShowTax] = useState(() => values.taxAmount !== '' && values.taxAmount !== '0')
+  const isUnpaid = payable?.status === 'unpaid'
 
   const currency = values.currency || 'EUR'
   const amountMinor = parseMoneyToMinor(values.amount || '0', currency) ?? 0
   const taxMinor = parseMoneyToMinor(values.taxAmount || '0', currency) ?? 0
   const netMinor = Math.max(0, amountMinor - taxMinor)
+  const resolvedTaxLabel = values.taxLabel || resolveDefaultTaxLabel(countryCode, defaultTaxLabel)
+  const taxBreakdown =
+    taxMinor > 0
+      ? computeTaxBreakdown({
+          taxMinor,
+          taxRateBps: values.taxRateBps ?? 0,
+          taxLabel: resolvedTaxLabel,
+          countryCode,
+        })
+      : []
 
   const selectedCategory = categories.find((category) => category.id === values.categoryId)
 
@@ -159,9 +192,13 @@ export function ExpenseForm({
 
           <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
             <Field
-              label="Amount paid"
+              label={isUnpaid ? 'Amount due (billed)' : 'Amount paid'}
               required
-              hint="The total that left the agency, tax included."
+              hint={
+                isUnpaid
+                  ? 'Total payable to the supplier, including any tax.'
+                  : 'The total that left the agency, tax included.'
+              }
               {...(errors.amount ? { error: errors.amount } : {})}
             >
               <Input
@@ -193,7 +230,7 @@ export function ExpenseForm({
                   <Input
                     value={values.taxRateBps === null ? '' : String(values.taxRateBps / 100)}
                     inputMode="decimal"
-                    placeholder="20"
+                    placeholder={countryCode === 'IN' ? '18' : '20'}
                     onChange={(event) => applyRate(event.target.value)}
                   />
                 </Field>
@@ -210,9 +247,20 @@ export function ExpenseForm({
                   />
                 </Field>
 
-                <Field label="Called" hint="VAT, TVA, IVA…">
+                <Field
+                  label="Called"
+                  hint={
+                    shouldSplitIndiaGst({
+                      countryCode,
+                      taxLabel: values.taxLabel || defaultTaxLabel,
+                    })
+                      ? 'GST splits into CGST + SGST.'
+                      : 'VAT, GST, TVA…'
+                  }
+                >
                   <Input
                     value={values.taxLabel ?? ''}
+                    placeholder={resolveDefaultTaxLabel(countryCode, defaultTaxLabel)}
                     onChange={(event) => onChange({ taxLabel: event.target.value })}
                     maxLength={40}
                   />
@@ -220,18 +268,33 @@ export function ExpenseForm({
               </div>
 
               <p className="text-ink-muted text-[0.75rem]">
-                {formatMoney(amountMinor, currency, { locale })} paid ·{' '}
-                {formatMoney(netMinor, currency, { locale })} before {values.taxLabel || 'tax'} ·{' '}
-                {formatMoney(taxMinor, currency, { locale })} tax
-                {values.taxRateBps ? ` at ${formatTaxRate(values.taxRateBps)}` : ''}. Totals
-                everywhere use the amount paid.
+                {formatMoney(amountMinor, currency, { locale })} total ·{' '}
+                {formatMoney(netMinor, currency, { locale })} before {resolvedTaxLabel}
+                {taxBreakdown.length > 0
+                  ? ` · ${taxBreakdown
+                      .map(
+                        (line) =>
+                          `${formatMoney(line.amountMinor, currency, { locale })} ${line.label}${line.rateBps > 0 ? ` (${line.rateText})` : ''}`,
+                      )
+                      .join(' + ')}`
+                  : ` · ${formatMoney(taxMinor, currency, { locale })} tax${values.taxRateBps ? ` at ${formatTaxRate(values.taxRateBps)}` : ''}`}
+                . Totals everywhere use the gross amount.
               </p>
             </div>
-          ) : (
-            <Button variant="ghost" size="sm" onClick={() => setShowTax(true)}>
+          ) : taxEnabled ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setShowTax(true)
+                if (!values.taxLabel?.trim()) {
+                  onChange({ taxLabel: resolveDefaultTaxLabel(countryCode, defaultTaxLabel) })
+                }
+              }}
+            >
               Record the tax on this
             </Button>
-          )}
+          ) : null}
         </CardBody>
       </Card>
 
@@ -377,8 +440,66 @@ export function ExpenseForm({
 
       {/* ------------------------------------------------- vendor / payment */}
       <Card>
-        <CardHeader title="Who was paid" description="All optional." />
+        <CardHeader
+          title={isUnpaid ? 'Payable & supplier' : 'Who was paid'}
+          description={
+            isUnpaid ? 'Recorded in Accounts Payable until payment is settled.' : 'All optional.'
+          }
+        />
         <CardBody className="space-y-4">
+          {payable ? (
+            <fieldset>
+              <legend className="text-ink mb-1.5 block text-[0.8125rem] leading-5 font-medium">
+                Payment status
+              </legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(
+                  [
+                    {
+                      value: 'paid' as const,
+                      label: 'Paid',
+                      hint: 'Already settled — records directly in Expenses.',
+                    },
+                    {
+                      value: 'unpaid' as const,
+                      label: 'Not paid (Payable)',
+                      hint: 'Due later — creates an unpaid bill in Accounts Payable.',
+                    },
+                  ] as const
+                ).map((option) => {
+                  const isActive = payable.status === option.value
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => payable.onChange({ status: option.value })}
+                      aria-pressed={isActive}
+                      className={cn(
+                        'border-line rounded-md border px-3 py-2.5 text-start transition-colors',
+                        'focus-visible:outline-brand-500 focus-visible:outline-2 focus-visible:outline-offset-1',
+                        isActive
+                          ? 'border-brand-400 bg-brand-50/60'
+                          : 'hover:border-line-strong bg-surface',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'block text-[0.8125rem] font-medium',
+                          isActive ? 'text-brand-700' : 'text-ink',
+                        )}
+                      >
+                        {option.label}
+                      </span>
+                      <span className="text-ink-subtle mt-0.5 block text-[0.6875rem]">
+                        {option.hint}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+          ) : null}
+
           <VendorPicker
             value={values.vendorId ?? ''}
             onChange={(vendorId) => onChange({ vendorId })}
@@ -387,19 +508,29 @@ export function ExpenseForm({
           />
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Paid by">
-              <Select
-                value={values.paymentMethod ?? ''}
-                onChange={(event) => onChange({ paymentMethod: event.target.value })}
-                options={[
-                  { value: '', label: 'Not recorded' },
-                  ...PAYMENT_METHOD_VALUES.map((method) => ({
-                    value: method,
-                    label: PAYMENT_METHOD_LABELS[method],
-                  })),
-                ]}
-              />
-            </Field>
+            {isUnpaid && payable ? (
+              <Field label="Due date" required {...(errors.dueOn ? { error: errors.dueOn } : {})}>
+                <Input
+                  type="date"
+                  value={payable.dueOn}
+                  onChange={(event) => payable.onChange({ dueOn: event.target.value })}
+                />
+              </Field>
+            ) : (
+              <Field label="Paid by">
+                <Select
+                  value={values.paymentMethod ?? ''}
+                  onChange={(event) => onChange({ paymentMethod: event.target.value })}
+                  options={[
+                    { value: '', label: 'Not recorded' },
+                    ...PAYMENT_METHOD_VALUES.map((method) => ({
+                      value: method,
+                      label: PAYMENT_METHOD_LABELS[method],
+                    })),
+                  ]}
+                />
+              </Field>
+            )}
 
             <Field label="Invoice or receipt number">
               <Input
@@ -410,6 +541,21 @@ export function ExpenseForm({
               />
             </Field>
           </div>
+
+          {isUnpaid && payable ? (
+            <Field
+              label="Payee name (if no supplier picked above)"
+              hint="Shown on Accounts Payable if no supplier is selected."
+              {...(errors.payeeName ? { error: errors.payeeName } : {})}
+            >
+              <Input
+                value={payable.payeeName}
+                onChange={(event) => payable.onChange({ payeeName: event.target.value })}
+                maxLength={160}
+                placeholder="e.g. City Auto Parts, Shell Station"
+              />
+            </Field>
+          ) : null}
 
           {duplicates.length > 0 ? (
             <Alert

@@ -6,10 +6,11 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { paths } from '@/app/routes/paths'
 import { Alert, Button, Field, Input } from '@/components/ui'
 import { signUp } from '@/features/auth/api'
+import { rememberPendingConfirmEmail } from '@/features/auth/confirm-email'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { type SignUpInput, signUpSchema } from '@/features/auth/schemas'
 import { rememberPreferredPlan } from '@/features/subscription/preferred-plan'
-import { toErrorMessage } from '@/lib/supabase/errors'
+import { toAppError } from '@/lib/supabase/errors'
 
 /**
  * Step 1 of registration: creates the user account only.
@@ -32,6 +33,7 @@ export function SignUpPage() {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<SignUpInput>({
     resolver: zodResolver(signUpSchema),
@@ -50,10 +52,18 @@ export function SignUpPage() {
       if (result.hasSession) {
         void navigate(paths.createAgency, { replace: true })
       } else {
-        void navigate(paths.confirmEmail, { replace: true, state: { email: result.email } })
+        rememberPendingConfirmEmail(result.email)
+        void navigate(`${paths.confirmEmail}?email=${encodeURIComponent(result.email)}`, {
+          replace: true,
+          state: { email: result.email },
+        })
       }
     } catch (error) {
-      setFormError(toErrorMessage(error))
+      const appError = toAppError(error)
+      if (/password/i.test(appError.message)) {
+        setError('password', { type: 'server', message: appError.message })
+      }
+      setFormError(appError.message)
     }
   })
 
@@ -96,7 +106,7 @@ export function SignUpPage() {
           <Field
             label="Password"
             error={errors.password?.message}
-            hint="At least 8 characters."
+            hint="At least 8 characters. Include uppercase, lowercase, a number, and a symbol."
             required
           >
             <Input type="password" autoComplete="new-password" {...register('password')} />

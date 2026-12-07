@@ -636,7 +636,18 @@ export function PayablesPage() {
                         {serialStart + index}
                       </td>
                       <td className="max-w-[15rem] px-3 py-2.5">
-                        <p className="text-ink truncate font-medium">{bill.payee_name}</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-ink truncate font-medium">{bill.payee_name}</p>
+                          {bill.toll_fine_id ? (
+                            <Link to={paths.tollsFines}>
+                              <Badge tone="neutral">Toll / fine</Badge>
+                            </Link>
+                          ) : bill.maintenance_record_id ? (
+                            <Link to={paths.maintenance}>
+                              <Badge tone="neutral">Maintenance</Badge>
+                            </Link>
+                          ) : null}
+                        </div>
                         <p className="text-ink-subtle text-xs whitespace-nowrap">
                           {bill.bill_number ? (
                             <span className="identifier">{bill.bill_number} · </span>
@@ -773,9 +784,20 @@ export function PayablesPage() {
                 <li key={bill.id} className="space-y-2.5 px-4 py-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-ink truncate text-[0.875rem] font-semibold">
-                        {bill.payee_name}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-ink truncate text-[0.875rem] font-semibold">
+                          {bill.payee_name}
+                        </p>
+                        {bill.toll_fine_id ? (
+                          <Link to={paths.tollsFines}>
+                            <Badge tone="neutral">Toll / fine</Badge>
+                          </Link>
+                        ) : bill.maintenance_record_id ? (
+                          <Link to={paths.maintenance}>
+                            <Badge tone="neutral">Maintenance</Badge>
+                          </Link>
+                        ) : null}
+                      </div>
                       <p className="text-ink-subtle text-xs">
                         {bill.bill_number ? (
                           <span className="identifier">{bill.bill_number} · </span>
