@@ -131,7 +131,7 @@ export function Sidebar({ isCollapsed, onToggleCollapsed, onNavigate, className 
                       <span className="block truncate text-[0.8125rem] font-semibold">
                         {organization.name}
                       </span>
-                      <span className="text-ink-subtle block truncate text-[0.6875rem]">
+                      <span className="text-ink-subtle block truncate text-xs">
                         {role ? ROLE_LABELS[role] : ''}
                       </span>
                     </span>
@@ -172,7 +172,7 @@ export function Sidebar({ isCollapsed, onToggleCollapsed, onNavigate, className 
                   <span className="block truncate text-[0.8125rem] font-semibold">
                     {organization.name}
                   </span>
-                  <span className="text-ink-subtle block truncate text-[0.6875rem]">
+                  <span className="text-ink-subtle block truncate text-xs">
                     {role ? ROLE_LABELS[role] : ''}
                   </span>
                 </span>
@@ -367,7 +367,7 @@ export function Sidebar({ isCollapsed, onToggleCollapsed, onNavigate, className 
                                     />
                                     <span
                                       className={cn(
-                                        'inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold tabular-nums',
+                                        'inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xs font-semibold tabular-nums',
                                         isActive &&
                                           (themeStyle === 'default' || themeStyle === 'vivid')
                                           ? 'bg-white/20 text-white'

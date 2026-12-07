@@ -43,7 +43,7 @@ export function QuoteSummary({
           <li key={`${line.kind}-${index}`} className="flex items-center gap-3 py-2">
             <div className="min-w-0 flex-1">
               <p className="text-ink truncate text-[0.8125rem]">{line.description}</p>
-              <p className="text-ink-subtle text-[0.6875rem]">
+              <p className="text-ink-subtle text-xs">
                 {CHARGE_KIND_LABELS[line.kind]}
                 {line.quantity !== 1 ? ` · ${line.quantity} × ${cash(line.unitAmountMinor)}` : ''}
                 {line.isTaxable ? '' : ' · not taxed'}

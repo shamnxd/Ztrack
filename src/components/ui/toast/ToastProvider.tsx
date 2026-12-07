@@ -32,6 +32,7 @@ let counter = 0
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastRecord[]>([])
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  const recentRef = useRef(new Map<string, { id: string; at: number }>())
 
   const dismiss = useCallback((id: string) => {
     const timer = timers.current.get(id)
@@ -44,9 +45,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback(
     (options: ToastOptions): string => {
+      const tone = options.tone ?? 'info'
+      const dedupeKey = `${tone}::${options.description ?? options.title}`
+      const now = Date.now()
+      const recent = recentRef.current.get(dedupeKey)
+      if (recent && now - recent.at < 1000) {
+        return recent.id
+      }
+
       counter += 1
       const id = `toast-${counter}`
-      const tone = options.tone ?? 'info'
+      recentRef.current.set(dedupeKey, { id, at: now })
       const duration =
         options.duration ?? (tone === 'critical' ? DEFAULT_DURATION * 1.6 : DEFAULT_DURATION)
 
@@ -84,7 +93,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-2 p-4 sm:inset-x-auto sm:end-0 sm:items-end"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-[100] flex flex-col items-center gap-2 p-4 sm:inset-x-auto sm:end-0 sm:items-end"
       >
         {toasts.map((item) => {
           const { accent, Icon } = TONE[item.tone]

@@ -4,8 +4,10 @@ import {
   Check,
   MoreHorizontal,
   Repeat,
+  RotateCcw,
   Trash2,
   UserRound,
+  Wallet,
   XCircle,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -238,6 +240,80 @@ export function RentalDetailPage() {
 
   const menuActions: RentalAction[] = ['extend', 'substitute-vehicle', 'cancel']
 
+  const statusDescription =
+    rental.status === 'active' && rental.returned_at !== null
+      ? 'Returned — settle final charges or deposit to complete.'
+      : RENTAL_STATUS_DESCRIPTIONS[rental.status]
+
+  const canLifecyclePrimary = Boolean(canUpdate && next && state(next).available)
+  const canPayPrimary =
+    !canLifecyclePrimary &&
+    canRecordPayment &&
+    rental.status !== 'cancelled' &&
+    rental.balance_due_minor > 0
+  const canRefundDepositPrimary =
+    !canLifecyclePrimary &&
+    !canPayPrimary &&
+    canRecordPayment &&
+    rental.status !== 'cancelled' &&
+    rental.deposit_held_minor > 0 &&
+    rental.returned_at !== null
+  const showStickyMobileBar =
+    canLifecyclePrimary || canPayPrimary || canRefundDepositPrimary || canUpdate || canRecordPayment
+
+  const renderMoreMenu = (side: 'top' | 'bottom' = 'bottom') =>
+    canUpdate || canRecordPayment ? (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="secondary" aria-label="More actions">
+            <MoreHorizontal className="size-4" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" side={side}>
+          {canRecordPayment && state('record-payment').available ? (
+            <DropdownMenuItem onSelect={() => setPayment('charge')}>
+              <Wallet aria-hidden="true" />
+              Record payment
+            </DropdownMenuItem>
+          ) : null}
+          {canRecordPayment && state('refund-deposit').available ? (
+            <DropdownMenuItem onSelect={() => setPayment('refund-deposit')}>
+              <RotateCcw aria-hidden="true" />
+              Refund deposit
+            </DropdownMenuItem>
+          ) : null}
+          {canUpdate
+            ? menuActions.map((action) => {
+                const status = state(action)
+                return (
+                  <DropdownMenuItem
+                    key={action}
+                    disabled={!status.available}
+                    onSelect={() => {
+                      if (action === 'extend') setIsExtending(true)
+                      if (action === 'substitute-vehicle') setIsSubstituting(true)
+                      if (action === 'cancel') setIsCancelling(true)
+                    }}
+                  >
+                    {action === 'extend' ? <CalendarClock className="size-4" /> : null}
+                    {action === 'substitute-vehicle' ? <Repeat className="size-4" /> : null}
+                    {action === 'cancel' ? <XCircle className="size-4" /> : null}
+                    {ACTION_LABELS[action]}
+                  </DropdownMenuItem>
+                )
+              })
+            : null}
+
+          {canDelete && usageQuery.data?.can_delete ? (
+            <DropdownMenuItem onSelect={() => setIsDeleting(true)}>
+              <Trash2 className="size-4" />
+              Delete draft
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : null
+
   return (
     <div className="space-y-6">
       <div>
@@ -252,9 +328,9 @@ export function RentalDetailPage() {
 
       <PageHeader
         title={rental.reference}
-        description={RENTAL_STATUS_DESCRIPTIONS[rental.status]}
+        description={statusDescription}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden flex-wrap items-center gap-2 lg:flex">
             {canUpdate && next ? (
               <Button
                 variant="primary"
@@ -266,43 +342,7 @@ export function RentalDetailPage() {
               </Button>
             ) : null}
 
-            {canUpdate ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="secondary" aria-label="More actions">
-                    <MoreHorizontal className="size-4" aria-hidden="true" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {menuActions.map((action) => {
-                    const status = state(action)
-                    return (
-                      <DropdownMenuItem
-                        key={action}
-                        disabled={!status.available}
-                        onSelect={() => {
-                          if (action === 'extend') setIsExtending(true)
-                          if (action === 'substitute-vehicle') setIsSubstituting(true)
-                          if (action === 'cancel') setIsCancelling(true)
-                        }}
-                      >
-                        {action === 'extend' ? <CalendarClock className="size-4" /> : null}
-                        {action === 'substitute-vehicle' ? <Repeat className="size-4" /> : null}
-                        {action === 'cancel' ? <XCircle className="size-4" /> : null}
-                        {ACTION_LABELS[action]}
-                      </DropdownMenuItem>
-                    )
-                  })}
-
-                  {canDelete && usageQuery.data?.can_delete ? (
-                    <DropdownMenuItem onSelect={() => setIsDeleting(true)}>
-                      <Trash2 className="size-4" />
-                      Delete draft
-                    </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : null}
+            {renderMoreMenu('bottom')}
           </div>
         }
       />
@@ -330,8 +370,8 @@ export function RentalDetailPage() {
         </Alert>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader title="The hire" />
             <CardBody>
@@ -371,10 +411,7 @@ export function RentalDetailPage() {
           </Card>
 
           <Card>
-            <CardHeader
-              title="People"
-              description="The renter signs and pays. The drivers are who may take the keys."
-            />
+            <CardHeader title="People" description="Renter and authorised drivers." />
             <CardBody className="space-y-3">
               {board ? (
                 <Person
@@ -407,10 +444,7 @@ export function RentalDetailPage() {
           </Card>
 
           <Card>
-            <CardHeader
-              title="Charges"
-              description="What the contract totals to. Every figure comes from these lines."
-            />
+            <CardHeader title="Charges" description="Contract line items and totals." />
             <CardBody className="space-y-4">
               <QuoteSummary
                 quote={quote}
@@ -477,7 +511,7 @@ export function RentalDetailPage() {
             <Card>
               <CardHeader
                 title="Invoices & pass-through tolls"
-                description="Tax invoices, credit notes, and road tolls/fines tied to this contract."
+                description="Tax invoices, credit notes, and road tolls."
                 actions={
                   <div className="flex flex-wrap items-center gap-2">
                     {hasAr && canViewPayments && (board?.balance_due_minor ?? 0) > 0 ? (
@@ -759,6 +793,50 @@ export function RentalDetailPage() {
         isPending={deleteRental.isPending}
         onConfirm={() => void confirmDelete()}
       />
+
+      {showStickyMobileBar ? (
+        <div className="border-line bg-surface/95 sticky bottom-0 z-30 -mx-4 flex items-center justify-between gap-2 border-t px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:-mx-6 sm:px-6 lg:hidden">
+          <div className="min-w-0 flex-1">
+            {canLifecyclePrimary && next ? (
+              <Button
+                variant="primary"
+                className="w-full"
+                leadingIcon={<Check />}
+                onClick={() => void runPrimary()}
+                isLoading={confirmRental.isPending || completeRental.isPending}
+              >
+                {ACTION_LABELS[next]}
+              </Button>
+            ) : canPayPrimary ? (
+              <Button
+                variant="primary"
+                className="w-full"
+                leadingIcon={<Wallet />}
+                onClick={() => setPayment('charge')}
+              >
+                Record payment
+              </Button>
+            ) : canRefundDepositPrimary ? (
+              <Button
+                variant="primary"
+                className="w-full"
+                leadingIcon={<RotateCcw />}
+                onClick={() => setPayment('refund-deposit')}
+              >
+                Refund deposit
+              </Button>
+            ) : (
+              <span className="text-ink-subtle text-xs">
+                {rental.balance_due_minor > 0
+                  ? `${formatMoney(rental.balance_due_minor, rental.currency, { locale })} owed`
+                  : RENTAL_STATUS_DESCRIPTIONS[rental.status]}
+              </span>
+            )}
+          </div>
+
+          {renderMoreMenu('top')}
+        </div>
+      ) : null}
     </div>
   )
 }

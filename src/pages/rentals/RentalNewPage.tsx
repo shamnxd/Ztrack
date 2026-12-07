@@ -345,7 +345,7 @@ export function RentalNewPage() {
     <div className="space-y-6">
       <PageHeader
         title="New rental"
-        description="Pick the dates first — everything else follows from what is free."
+        description="Choose dates, vehicle, people, and pricing."
         actions={
           <ButtonLink variant="ghost" leadingIcon={<X />} to={paths.rentals}>
             Cancel
@@ -386,11 +386,11 @@ export function RentalNewPage() {
         })}
       </ol>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <div className="space-y-4">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-4">
           {step === 'period' ? (
             <Card>
-              <CardHeader title="Period" description="Times are in the agency's own time zone." />
+              <CardHeader title="Period" description="Agency local time." />
               <CardBody className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Collection" required>
@@ -447,7 +447,7 @@ export function RentalNewPage() {
             <Card>
               <CardHeader
                 title="Vehicle"
-                description="Only vehicles with nothing else booked over this period."
+                description="Available for these dates."
                 actions={
                   <Button variant="ghost" size="sm" onClick={() => setStep('period')}>
                     Change dates
@@ -485,10 +485,7 @@ export function RentalNewPage() {
           {step === 'people' ? (
             <div className="space-y-4">
               <Card>
-                <CardHeader
-                  title="Renter"
-                  description="The person or company the contract is with, and who pays."
-                />
+                <CardHeader title="Renter" description="Contract holder and payer." />
                 <CardBody className="space-y-3">
                   {renter ? (
                     <SelectedPerson
@@ -512,10 +509,7 @@ export function RentalNewPage() {
               </Card>
 
               <Card>
-                <CardHeader
-                  title="Primary driver"
-                  description="Who will actually be driving. Often the renter, but not always."
-                />
+                <CardHeader title="Primary driver" description="Driver taking the keys." />
                 <CardBody className="space-y-3">
                   {primaryDriver ? (
                     <SelectedPerson
@@ -536,10 +530,7 @@ export function RentalNewPage() {
               </Card>
 
               <Card>
-                <CardHeader
-                  title="Additional drivers"
-                  description="Anyone else authorised to drive under this contract."
-                />
+                <CardHeader title="Additional drivers" description="Other authorised drivers." />
                 <CardBody className="space-y-3">
                   {additionalDrivers.length > 0 ? (
                     <ul className="space-y-2">
@@ -580,10 +571,7 @@ export function RentalNewPage() {
 
           {step === 'pricing' ? (
             <Card>
-              <CardHeader
-                title="Pricing"
-                description="The hire is priced from the rate and the days. Everything else is a line you add."
-              />
+              <CardHeader title="Pricing" description="Daily rate, deposit, tax, and extras." />
               <CardBody className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-3">
                   <Field label="Daily rate" required>
@@ -638,7 +626,7 @@ export function RentalNewPage() {
                       <div>
                         <p className="text-ink flex items-center gap-2 text-[0.875rem] font-semibold">
                           <span>Advance</span>
-                          <span className="border-brand-200 bg-brand-50 text-brand-700 rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium">
+                          <span className="border-brand-200 bg-brand-50 text-brand-800 rounded-full border px-2 py-0.5 text-xs font-medium">
                             Optional
                           </span>
                         </p>
@@ -717,7 +705,7 @@ export function RentalNewPage() {
 
           {step === 'review' ? (
             <Card>
-              <CardHeader title="Review" description="Everything this contract will say." />
+              <CardHeader title="Review" description="Confirm contract details." />
               <CardBody className="space-y-4">
                 <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                   <Detail label="Collection">
@@ -767,7 +755,7 @@ export function RentalNewPage() {
             </Card>
           ) : null}
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="hidden flex-wrap items-center justify-between gap-3 lg:flex">
             <Button
               variant="ghost"
               leadingIcon={<ArrowLeft />}
@@ -813,7 +801,7 @@ export function RentalNewPage() {
           </div>
         </div>
 
-        <aside className="space-y-4">
+        <aside className="min-w-0 space-y-4">
           <Card>
             <CardHeader title="Quote" />
             <CardBody>
@@ -879,6 +867,53 @@ export function RentalNewPage() {
             </Card>
           ) : null}
         </aside>
+      </div>
+
+      <div className="border-line bg-surface/95 sticky bottom-0 z-30 -mx-4 flex items-center justify-between gap-2 border-t px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:-mx-6 sm:px-6 lg:hidden">
+        <Button
+          variant="ghost"
+          leadingIcon={<ArrowLeft />}
+          onClick={goBack}
+          disabled={stepIndex === 0}
+        >
+          Back
+        </Button>
+
+        {step === 'review' ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void submit(false)}
+              isLoading={isSubmitting || createRental.isPending}
+            >
+              Save draft
+            </Button>
+            <Button
+              variant="primary"
+              leadingIcon={<Check />}
+              onClick={() => void submit(true)}
+              isLoading={isSubmitting || createRental.isPending}
+            >
+              Confirm
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="primary"
+            className="min-w-[8rem]"
+            trailingIcon={<ArrowRight />}
+            onClick={goNext}
+            disabled={
+              (step === 'period' && !canLeavePeriod) ||
+              (step === 'vehicle' && !canLeaveVehicle) ||
+              (step === 'people' && !canLeavePeople) ||
+              (step === 'pricing' && !canLeavePricing)
+            }
+          >
+            Continue
+          </Button>
+        )}
       </div>
     </div>
   )

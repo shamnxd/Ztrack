@@ -115,7 +115,7 @@ export function ReceivablesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Accounts receivable"
-        description={`Open customer balances and overdue aging across contracts in ${organization.name}.`}
+        description="Open customer balances and overdue aging."
       />
 
       <KpiStrip
@@ -224,30 +224,36 @@ export function ReceivablesPage() {
           </CardBody>
         </Card>
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[54rem] text-[0.8125rem]">
+        <Card className="overflow-hidden">
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-[0.8125rem]">
               <thead>
-                <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
-                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                <tr className="border-line text-ink-subtle border-b text-xs tracking-wide uppercase">
+                  <th
+                    scope="col"
+                    className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
+                  >
                     #
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Contract
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
-                    Customer & vehicle
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
+                    Customer &amp; vehicle
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Aging
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th
+                    scope="col"
+                    className="hidden px-3 py-2.5 text-end font-medium whitespace-nowrap xl:table-cell"
+                  >
                     Total / Paid
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     Balance due
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     <span className="sr-only">Action</span>
                   </th>
                 </tr>
@@ -259,20 +265,23 @@ export function ReceivablesPage() {
 
                   return (
                     <tr key={row.id} className="hover:bg-surface-muted/50">
-                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                      <td
+                        data-numeric=""
+                        className="text-ink-subtle py-2.5 ps-4 pe-2 whitespace-nowrap tabular-nums"
+                      >
                         {serialStart + index}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             to={rentalDetailPath(row.id)}
-                            className="identifier text-brand-700 font-medium hover:underline"
+                            className="identifier text-brand-700 font-medium whitespace-nowrap hover:underline"
                           >
                             {row.reference}
                           </Link>
                           <RentalStatusBadge status={row.status} />
                         </div>
-                        <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
+                        <p className="text-ink-subtle mt-0.5 text-xs">
                           End{' '}
                           {formatDate(new Date(row.ends_at), {
                             locale: organization.locale,
@@ -280,42 +289,42 @@ export function ReceivablesPage() {
                           })}
                         </p>
                       </td>
-                      <td className="px-4 py-2.5">
-                        <p className="text-ink font-medium">{row.customer_name}</p>
-                        <p className="text-ink-subtle text-[0.75rem]">
+                      <td className="max-w-[15rem] px-3 py-2.5">
+                        <p className="text-ink truncate font-medium">{row.customer_name}</p>
+                        <p className="text-ink-subtle truncate text-xs">
                           <span className="identifier">{row.vehicle_plate}</span> ·{' '}
                           {row.vehicle_make} {row.vehicle_model}
                         </p>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <Badge tone={AR_BUCKET_TONES[bucket]}>{AR_BUCKET_LABELS[bucket]}</Badge>
                         {daysPast > 0 ? (
-                          <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
+                          <p className="text-ink-subtle mt-0.5 text-xs">
                             {daysPast} {daysPast === 1 ? 'day' : 'days'} past end date
                           </p>
                         ) : null}
                       </td>
-                      <td className="numeric px-4 py-2.5 text-end">
+                      <td className="numeric hidden px-3 py-2.5 text-end whitespace-nowrap xl:table-cell">
                         <p className="text-ink">
                           {formatMoney(row.total_minor, row.currency, {
                             locale: organization.locale,
                           })}
                         </p>
-                        <p className="text-ink-subtle text-[0.75rem]">
+                        <p className="text-ink-subtle text-xs">
                           Paid{' '}
                           {formatMoney(row.amount_paid_minor, row.currency, {
                             locale: organization.locale,
                           })}
                         </p>
                       </td>
-                      <td className="numeric px-4 py-2.5 text-end">
+                      <td className="numeric px-3 py-2.5 text-end whitespace-nowrap">
                         <p className="text-critical-600 font-semibold">
                           {formatMoney(row.balance_due_minor, row.currency, {
                             locale: organization.locale,
                           })}
                         </p>
                         {row.deposit_held_minor > 0 ? (
-                          <p className="text-ink-subtle text-[0.75rem]">
+                          <p className="text-ink-subtle text-xs">
                             Escrow{' '}
                             {formatMoney(row.deposit_held_minor, row.currency, {
                               locale: organization.locale,
@@ -323,7 +332,7 @@ export function ReceivablesPage() {
                           </p>
                         ) : null}
                       </td>
-                      <td className="px-4 py-2.5 text-end whitespace-nowrap">
+                      <td className="px-3 py-2.5 text-end whitespace-nowrap">
                         {canCollect ? (
                           <Button
                             size="sm"
@@ -335,7 +344,7 @@ export function ReceivablesPage() {
                         ) : (
                           <Link
                             to={rentalDetailPath(row.id)}
-                            className="text-brand-600 text-[0.75rem] font-medium hover:underline"
+                            className="text-brand-600 text-xs font-medium hover:underline"
                           >
                             View
                           </Link>
@@ -347,6 +356,83 @@ export function ReceivablesPage() {
               </tbody>
             </table>
           </div>
+
+          <ul className="divide-line divide-y md:hidden">
+            {pagedRows.map((row) => {
+              const bucket = arAgingBucket(row, now)
+              const daysPast = arDaysPastDue(row, now)
+
+              return (
+                <li key={row.id} className="space-y-2.5 px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link
+                        to={rentalDetailPath(row.id)}
+                        className="identifier text-brand-700 font-semibold whitespace-nowrap hover:underline"
+                      >
+                        {row.reference}
+                      </Link>
+                      <p className="text-ink mt-0.5 truncate text-[0.875rem] font-medium">
+                        {row.customer_name}
+                      </p>
+                      <p className="text-ink-subtle truncate text-xs">
+                        <span className="identifier">{row.vehicle_plate}</span> · {row.vehicle_make}{' '}
+                        {row.vehicle_model}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        data-numeric=""
+                        className="text-critical-600 text-[0.9375rem] font-semibold whitespace-nowrap"
+                      >
+                        {formatMoney(row.balance_due_minor, row.currency, {
+                          locale: organization.locale,
+                        })}
+                      </span>
+                      <Badge tone={AR_BUCKET_TONES[bucket]}>{AR_BUCKET_LABELS[bucket]}</Badge>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <RentalStatusBadge status={row.status} />
+                    <span className="text-ink-subtle">
+                      End{' '}
+                      {formatDate(new Date(row.ends_at), {
+                        locale: organization.locale,
+                        timeZone: organization.time_zone,
+                      })}
+                      {daysPast > 0 ? ` · ${daysPast}d overdue` : ''}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-ink-subtle text-xs">
+                      Paid{' '}
+                      {formatMoney(row.amount_paid_minor, row.currency, {
+                        locale: organization.locale,
+                      })}{' '}
+                      of{' '}
+                      {formatMoney(row.total_minor, row.currency, {
+                        locale: organization.locale,
+                      })}
+                    </span>
+                    {canCollect ? (
+                      <Button size="sm" variant="secondary" onClick={() => setCollectTarget(row)}>
+                        Collect payment
+                      </Button>
+                    ) : (
+                      <Link
+                        to={rentalDetailPath(row.id)}
+                        className="text-brand-700 text-xs font-medium hover:underline"
+                      >
+                        View
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
           <ListPagination
             page={page}
             pageCount={pageCount}
@@ -358,32 +444,38 @@ export function ReceivablesPage() {
       )}
 
       {overpaymentRows.length > 0 ? (
-        <Card>
+        <Card className="overflow-hidden">
           <CardHeader
             title="Customer overpayments due"
-            description="Contracts where payments exceed total charges. Issue an outbound rental-charge refund to bring the balance back to zero."
+            description="Issue an outbound refund to bring overpaid contracts to zero."
             actions={<Badge tone="caution">{overpaymentRows.length} overpaid</Badge>}
           />
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[50rem] text-[0.8125rem]">
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-[0.8125rem]">
               <thead>
-                <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
-                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                <tr className="border-line text-ink-subtle border-b text-xs tracking-wide uppercase">
+                  <th
+                    scope="col"
+                    className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
+                  >
                     #
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Contract
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
-                    Customer & vehicle
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
+                    Customer &amp; vehicle
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th
+                    scope="col"
+                    className="hidden px-3 py-2.5 text-end font-medium whitespace-nowrap xl:table-cell"
+                  >
                     Contract / Paid
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     Credit due
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     <span className="sr-only">Action</span>
                   </th>
                 </tr>
@@ -391,13 +483,16 @@ export function ReceivablesPage() {
               <tbody className="divide-line divide-y">
                 {overpaymentRows.map((row, index) => (
                   <tr key={row.id} className="hover:bg-surface-muted/50">
-                    <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                    <td
+                      data-numeric=""
+                      className="text-ink-subtle py-2.5 ps-4 pe-2 whitespace-nowrap tabular-nums"
+                    >
                       {index + 1}
                     </td>
-                    <td className="px-4 py-2.5">
+                    <td className="px-3 py-2.5 whitespace-nowrap">
                       <Link
                         to={rentalDetailPath(row.id)}
-                        className="text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
+                        className="identifier text-ink hover:text-brand-700 font-medium whitespace-nowrap underline-offset-2 hover:underline"
                       >
                         {row.reference}
                       </Link>
@@ -405,34 +500,34 @@ export function ReceivablesPage() {
                         <RentalStatusBadge status={row.status} />
                       </div>
                     </td>
-                    <td className="px-4 py-2.5">
-                      <p className="text-ink font-medium">{row.customer_name}</p>
-                      <p className="text-ink-subtle text-[0.75rem]">
+                    <td className="max-w-[15rem] px-3 py-2.5">
+                      <p className="text-ink truncate font-medium">{row.customer_name}</p>
+                      <p className="text-ink-subtle truncate text-xs">
                         <span className="identifier">{row.vehicle_plate}</span> · {row.vehicle_make}{' '}
                         {row.vehicle_model}
                       </p>
                     </td>
-                    <td className="numeric px-4 py-2.5 text-end">
+                    <td className="numeric hidden px-3 py-2.5 text-end whitespace-nowrap xl:table-cell">
                       <p className="text-ink">
                         {formatMoney(row.total_minor, row.currency, {
                           locale: organization.locale,
                         })}
                       </p>
-                      <p className="text-ink-subtle text-[0.75rem]">
+                      <p className="text-ink-subtle text-xs">
                         Paid{' '}
                         {formatMoney(row.amount_paid_minor, row.currency, {
                           locale: organization.locale,
                         })}
                       </p>
                     </td>
-                    <td className="numeric px-4 py-2.5 text-end">
+                    <td className="numeric px-3 py-2.5 text-end whitespace-nowrap">
                       <p className="text-caution-700 font-semibold">
                         {formatMoney(Math.abs(row.balance_due_minor), row.currency, {
                           locale: organization.locale,
                         })}
                       </p>
                     </td>
-                    <td className="px-4 py-2.5 text-end whitespace-nowrap">
+                    <td className="px-3 py-2.5 text-end whitespace-nowrap">
                       {canCollect ? (
                         <Button
                           size="sm"
@@ -445,7 +540,7 @@ export function ReceivablesPage() {
                       ) : (
                         <Link
                           to={rentalDetailPath(row.id)}
-                          className="text-brand-600 text-[0.75rem] font-medium hover:underline"
+                          className="text-brand-600 text-xs font-medium hover:underline"
                         >
                           View
                         </Link>
@@ -456,6 +551,66 @@ export function ReceivablesPage() {
               </tbody>
             </table>
           </div>
+
+          <ul className="divide-line divide-y md:hidden">
+            {overpaymentRows.map((row) => (
+              <li key={row.id} className="space-y-2.5 px-4 py-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link
+                      to={rentalDetailPath(row.id)}
+                      className="identifier text-brand-700 font-semibold whitespace-nowrap hover:underline"
+                    >
+                      {row.reference}
+                    </Link>
+                    <p className="text-ink mt-0.5 truncate text-[0.875rem] font-medium">
+                      {row.customer_name}
+                    </p>
+                    <p className="text-ink-subtle truncate text-xs">
+                      <span className="identifier">{row.vehicle_plate}</span> · {row.vehicle_make}{' '}
+                      {row.vehicle_model}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span
+                      data-numeric=""
+                      className="text-caution-700 text-[0.9375rem] font-semibold whitespace-nowrap"
+                    >
+                      {formatMoney(Math.abs(row.balance_due_minor), row.currency, {
+                        locale: organization.locale,
+                      })}
+                    </span>
+                    <RentalStatusBadge status={row.status} />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <span className="text-ink-subtle text-xs">
+                    Paid{' '}
+                    {formatMoney(row.amount_paid_minor, row.currency, {
+                      locale: organization.locale,
+                    })}
+                  </span>
+                  {canCollect ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      leadingIcon={<RotateCcw />}
+                      onClick={() => setRefundTarget(row)}
+                    >
+                      Refund overpayment
+                    </Button>
+                  ) : (
+                    <Link
+                      to={rentalDetailPath(row.id)}
+                      className="text-brand-700 text-xs font-medium hover:underline"
+                    >
+                      View
+                    </Link>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
           <ListPagination
             page={page}
             pageCount={pageCount}

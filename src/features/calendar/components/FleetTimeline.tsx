@@ -503,7 +503,7 @@ export function FleetTimeline({
                   >
                     {vehicle.make} {vehicle.model}
                   </Link>
-                  <span className="identifier text-ink-subtle block truncate text-[0.6875rem]">
+                  <span className="identifier text-ink-subtle block truncate text-xs">
                     {vehicle.registration_plate}
                   </span>
                 </span>
@@ -604,7 +604,7 @@ export function FleetTimeline({
                     block never moves until the database has agreed. */}
                 {isDropTarget && dragPlacement ? (
                   <div
-                    className="border-brand-500 bg-brand-100/70 text-brand-800 pointer-events-none absolute top-1 bottom-1 z-30 flex items-center overflow-hidden rounded-md border-2 border-dashed px-2 text-[0.6875rem] font-medium"
+                    className="border-brand-500 bg-brand-100/70 text-brand-800 pointer-events-none absolute top-1 bottom-1 z-30 flex items-center overflow-hidden rounded-md border-2 border-dashed px-2 text-xs font-medium"
                     style={{
                       insetInlineStart: `${dragPlacement.leftPct}%`,
                       width: `max(${dragPlacement.widthPct}%, 6px)`,
@@ -623,7 +623,7 @@ export function FleetTimeline({
                   >
                     <div className="bg-brand-500/70 h-full w-px" />
                     <span
-                      className="bg-ink text-surface absolute top-1 rounded px-1.5 py-0.5 text-[0.625rem] font-medium whitespace-nowrap shadow-xs"
+                      className="bg-ink text-surface absolute top-1 rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap shadow-xs"
                       style={{
                         transform: hoverSlot.leftPct > 78 ? 'translateX(-100%)' : 'translateX(4px)',
                       }}
@@ -649,7 +649,7 @@ export function FleetTimeline({
                       return (
                         <div
                           className={cn(
-                            'pointer-events-none absolute top-1 bottom-1 z-30 flex items-center overflow-hidden rounded-md border-2 px-2 text-[0.6875rem] font-medium shadow-xs',
+                            'pointer-events-none absolute top-1 bottom-1 z-30 flex items-center overflow-hidden rounded-md border-2 px-2 text-xs font-medium shadow-xs',
                             hasConflict
                               ? 'border-critical-600 bg-critical-50/95 text-critical-700'
                               : 'border-brand-500 bg-brand-100/95 text-brand-800',

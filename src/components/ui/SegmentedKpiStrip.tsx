@@ -131,7 +131,7 @@ export function SegmentedKpiStrip({ items, isLoading = false, className }: Segme
                 <span
                   data-numeric=""
                   className={cn(
-                    'block truncate text-[1.125rem] leading-6 font-semibold',
+                    'block text-[1rem] leading-6 font-semibold break-words sm:text-[1.125rem]',
                     isVoltActive
                       ? 'text-ink-on-brand'
                       : tone === 'critical' || tone === 'caution' || tone === 'positive'
@@ -144,8 +144,8 @@ export function SegmentedKpiStrip({ items, isLoading = false, className }: Segme
               )}
               <span
                 className={cn(
-                  'block truncate text-[0.75rem] leading-4',
-                  isVoltActive ? 'text-ink-on-brand/80' : 'text-ink-subtle',
+                  'block text-xs leading-4',
+                  isVoltActive ? 'text-ink-on-brand/85' : 'text-ink-muted',
                 )}
               >
                 {item.label}
@@ -153,8 +153,8 @@ export function SegmentedKpiStrip({ items, isLoading = false, className }: Segme
               {item.hint ? (
                 <span
                   className={cn(
-                    'block truncate text-[0.6875rem] leading-3.5',
-                    isVoltActive ? 'text-ink-on-brand/70' : 'text-ink-subtle/80',
+                    'mt-0.5 block text-xs leading-4',
+                    isVoltActive ? 'text-ink-on-brand/80' : 'text-ink-subtle',
                   )}
                 >
                   {item.hint}

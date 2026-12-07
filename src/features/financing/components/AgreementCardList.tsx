@@ -60,7 +60,7 @@ export function AgreementCardList({
                   <span className="text-ink block truncate text-[0.875rem] font-medium">
                     {agreement.vehicle_make} {agreement.vehicle_model}
                   </span>
-                  <span className="identifier text-ink-subtle block truncate text-[0.6875rem]">
+                  <span className="identifier text-ink-subtle block truncate text-xs">
                     {agreement.vehicle_plate} · {agreement.lender_name}
                   </span>
                 </span>
@@ -68,7 +68,7 @@ export function AgreementCardList({
               </span>
 
               <span className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <span className="text-ink-subtle text-[0.6875rem]">
+                <span className="text-ink-subtle text-xs">
                   Payment{' '}
                   {agreement.installment_amount_minor === null ? (
                     '—'
@@ -82,7 +82,7 @@ export function AgreementCardList({
                   )}
                 </span>
 
-                <span className="text-ink-subtle text-[0.6875rem]">
+                <span className="text-ink-subtle text-xs">
                   Principal left{' '}
                   {agreement.agreement_status === 'draft' ? (
                     <span className="text-ink">—</span>

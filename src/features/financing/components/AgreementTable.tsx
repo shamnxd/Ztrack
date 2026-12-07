@@ -111,7 +111,7 @@ export function AgreementTable({
                       </Link>
                       <Link
                         to={vehicleDetailPath(agreement.vehicle_id)}
-                        className="identifier text-ink-subtle block truncate text-[0.6875rem] hover:underline"
+                        className="identifier text-ink-subtle block truncate text-xs hover:underline"
                       >
                         {agreement.vehicle_plate}
                         {agreement.vehicle_archived ? ' · retired' : ''}
@@ -122,7 +122,7 @@ export function AgreementTable({
 
                 <td className="px-3 py-2.5">
                   <span className="text-ink block truncate">{agreement.lender_name}</span>
-                  <span className="text-ink-subtle block truncate text-[0.6875rem]">
+                  <span className="text-ink-subtle block truncate text-xs">
                     {AGREEMENT_TYPE_LABELS[agreement.agreement_type]}
                     {agreement.reference ? ` · ${agreement.reference}` : ''}
                   </span>
@@ -138,7 +138,7 @@ export function AgreementTable({
                           locale,
                         })}
                       </span>
-                      <span className="text-ink-subtle block text-[0.6875rem]">
+                      <span className="text-ink-subtle block text-xs">
                         {FREQUENCY_SHORT[agreement.payment_frequency]}
                       </span>
                     </>
@@ -184,7 +184,7 @@ export function AgreementTable({
                       {agreement.next_due_minor !== null ? (
                         <span
                           data-numeric=""
-                          className="text-ink-subtle block text-[0.6875rem] whitespace-nowrap"
+                          className="text-ink-subtle block text-xs whitespace-nowrap"
                         >
                           {formatMoney(agreement.next_due_minor, agreement.currency, { locale })}
                         </span>

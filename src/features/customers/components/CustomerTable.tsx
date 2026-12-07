@@ -39,7 +39,7 @@ export function CustomerTable({
 }: CustomerTableProps) {
   return (
     <div className="hidden overflow-x-auto lg:block">
-      <table className="w-full min-w-[940px] border-collapse text-start">
+      <table className="w-full min-w-[740px] border-collapse text-start">
         <thead>
           <tr className="border-line border-b">
             <th scope="col" className="eyebrow w-12 py-2.5 ps-5 pe-2 text-start font-semibold">
@@ -51,7 +51,10 @@ export function CustomerTable({
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
               Contact
             </th>
-            <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
+            <th
+              scope="col"
+              className="eyebrow hidden px-3 py-2.5 text-start font-semibold xl:table-cell"
+            >
               Nationality
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
@@ -137,9 +140,7 @@ export function CustomerTable({
                           <div className="mt-0.5 flex items-center gap-1.5">
                             {customer.archived_at ? <ArchivedBadge /> : null}
                             {customer.identity_document_count === 0 ? (
-                              <span className="text-ink-subtle text-[0.6875rem]">
-                                No ID on file
-                              </span>
+                              <span className="text-ink-subtle text-xs">No ID on file</span>
                             ) : null}
                           </div>
                         </div>
@@ -153,7 +154,7 @@ export function CustomerTable({
                       ) : null}
                     </td>
 
-                    <td className="text-ink-muted px-3 py-3 text-[0.8125rem]">
+                    <td className="text-ink-muted hidden px-3 py-3 text-[0.8125rem] xl:table-cell">
                       {customer.nationality_country_code
                         ? getCountryName(customer.nationality_country_code, locale)
                         : '—'}
@@ -178,7 +179,7 @@ export function CustomerTable({
                         </span>
                       )}
                       {customer.last_rental_ends_at && !customer.active_rental_id ? (
-                        <p className="text-ink-subtle mt-0.5 text-[0.6875rem]">
+                        <p className="text-ink-subtle mt-0.5 text-xs whitespace-nowrap">
                           Last{' '}
                           {formatDate(new Date(customer.last_rental_ends_at), {
                             locale,
@@ -188,7 +189,10 @@ export function CustomerTable({
                       ) : null}
                     </td>
 
-                    <td data-numeric="" className="px-3 py-3 text-end text-[0.8125rem]">
+                    <td
+                      data-numeric=""
+                      className="px-3 py-3 text-end text-[0.8125rem] whitespace-nowrap"
+                    >
                       <OutstandingCell customer={customer} locale={locale} />
                     </td>
 

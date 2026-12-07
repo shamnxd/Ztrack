@@ -174,7 +174,7 @@ export function FinancingPage() {
     <div className="space-y-6">
       <PageHeader
         title="Financing"
-        description="What the agency owes on its fleet, and what it has actually paid."
+        description="Fleet loans, leases, and lender balances."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -281,10 +281,8 @@ export function FinancingPage() {
       </Card>
 
       {hasAgreements ? (
-        <p className="text-ink-subtle text-[0.75rem] leading-4">
-          Money paid to a lender is not an operating cost. Repaying principal settles a debt; only
-          interest and fees are the price of borrowing, and only those appear as a financing cost.
-          None of it touches the operating result on the dashboard.
+        <p className="text-ink-subtle text-xs leading-4">
+          Principal repayments settle debt; only interest and fees count as financing cost.
         </p>
       ) : null}
 

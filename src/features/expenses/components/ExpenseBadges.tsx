@@ -66,9 +66,7 @@ export function AllocationCell({ expense, linked = true, className }: Allocation
             </span>
           )}
           {expense.vehicle_plate ? (
-            <span className="text-ink-subtle block truncate text-[0.6875rem]">
-              {expense.vehicle_plate}
-            </span>
+            <span className="text-ink-subtle block truncate text-xs">{expense.vehicle_plate}</span>
           ) : null}
         </span>
       </span>
@@ -91,7 +89,7 @@ export function AllocationCell({ expense, linked = true, className }: Allocation
             {expense.vehicle_make} {expense.vehicle_model}
           </span>
         )}
-        <span className="identifier text-ink-subtle block truncate text-[0.6875rem]">
+        <span className="identifier text-ink-subtle block truncate text-xs">
           {expense.vehicle_plate}
           {expense.vehicle_archived ? ' · retired' : ''}
         </span>
@@ -104,7 +102,7 @@ export function AttachmentIndicator({ count }: { count: number }) {
   if (count === 0) return null
   return (
     <span
-      className="text-ink-subtle inline-flex items-center gap-0.5 text-[0.6875rem]"
+      className="text-ink-subtle inline-flex items-center gap-0.5 text-xs"
       title={`${count} ${count === 1 ? 'document' : 'documents'} attached`}
     >
       <Paperclip className="size-3" aria-hidden="true" />

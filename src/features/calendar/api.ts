@@ -40,8 +40,14 @@ export async function fetchSchedule(query: ScheduleQuery): Promise<RentalSchedul
     .select('*')
     .eq('organization_id', query.organizationId)
     .in('status', [...query.statuses])
-    .lt('starts_at', query.to)
-    .gt('ends_at', query.from)
+
+  if (query.statuses.includes('active')) {
+    request = request.or(
+      `and(starts_at.lt.${query.to},ends_at.gt.${query.from}),and(status.eq.active,returned_at.is.null)`,
+    )
+  } else {
+    request = request.lt('starts_at', query.to).gt('ends_at', query.from)
+  }
 
   if (query.vehicleIds && query.vehicleIds.length > 0) {
     request = request.in('vehicle_id', [...query.vehicleIds])

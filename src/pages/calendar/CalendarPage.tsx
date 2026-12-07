@@ -23,6 +23,7 @@ import {
 import {
   DayOperationsList,
   DayOperationsStrip,
+  RangeAgendaList,
   type DayGroup,
 } from '@/features/calendar/components/DayOperations'
 import { FleetTimeline, type DragProposal } from '@/features/calendar/components/FleetTimeline'
@@ -53,6 +54,7 @@ import { useOrganization, usePermission } from '@/features/workspace/workspace-c
 import { formatDate } from '@/lib/datetime/format'
 import {
   addDaysInTimeZone,
+  formatTimeZoneLabel,
   startOfDayInTimeZone,
   toDateTimeLocalValue,
   toIsoDateInTimeZone,
@@ -356,6 +358,16 @@ export function CalendarPage() {
     }
   }, [])
 
+  const mobileRentals = useMemo(() => {
+    if (!dimmedAgainst) return rentals
+    return rentals.filter((rental) => dimmedAgainst.has(rental.id))
+  }, [rentals, dimmedAgainst])
+
+  const mobileOperations = useMemo(
+    () => dayOperations(mobileRentals, selectedDay, selectedDayEnd, now),
+    [mobileRentals, selectedDay, selectedDayEnd, now],
+  )
+
   const rangeLabel = useMemo(() => {
     const first = formatDate(range.start, { locale, timeZone })
     if (range.dayCount === 1) return first
@@ -379,7 +391,7 @@ export function CalendarPage() {
     <div className="space-y-6">
       <PageHeader
         title="Calendar"
-        description={`What ${organization.name} has out, what is coming back, and what is free.`}
+        description="Fleet schedule, pickups, and returns."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -410,9 +422,9 @@ export function CalendarPage() {
         isLoading={isLoading}
       />
 
-      <p className="text-ink-subtle -mt-2 text-[0.75rem]">
+      <p className="text-ink-subtle -mt-2 text-xs">
         {isTodayInRange ? 'Today' : formatDate(selectedDay, { locale, timeZone })} ·{' '}
-        {organization.time_zone.replace(/_/g, ' ')}
+        {formatTimeZoneLabel(organization.time_zone)}
       </p>
 
       {showAvailability ? (
@@ -549,8 +561,16 @@ export function CalendarPage() {
 
       <Card className={cn('overflow-hidden lg:hidden')}>
         <CardHeader
-          title={isTodayInRange ? 'Today' : formatDate(selectedDay, { locale, timeZone })}
-          description="Pickups, returns and what is out."
+          title={
+            range.dayCount === 1
+              ? isTodayInRange
+                ? 'Today'
+                : formatDate(selectedDay, { locale, timeZone })
+              : rangeLabel
+          }
+          description={
+            range.dayCount === 1 ? 'Pickups, returns and what is out.' : 'Day-by-day schedule'
+          }
         />
         {isLoading ? (
           <div className="space-y-2 p-4">
@@ -558,11 +578,20 @@ export function CalendarPage() {
               <Skeleton key={index} className="h-10 w-full" />
             ))}
           </div>
-        ) : (
+        ) : range.dayCount === 1 ? (
           <DayOperationsList
-            operations={operations}
+            operations={mobileOperations}
             locale={locale}
             timeZone={timeZone}
+            onOpen={setQuickView}
+          />
+        ) : (
+          <RangeAgendaList
+            days={grid.days}
+            rentals={mobileRentals}
+            locale={locale}
+            timeZone={timeZone}
+            now={now}
             onOpen={setQuickView}
           />
         )}

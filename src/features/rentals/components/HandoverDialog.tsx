@@ -56,8 +56,11 @@ export function HandoverDialog({
   const [notes, setNotes] = useState('')
   const [at, setAt] = useState(() => toDateTimeLocalValue(new Date(), timeZone))
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const submit = async () => {
+    setErrors({})
+    setSubmitError(null)
     const parsed = handoverSchema.safeParse({ odometer, fuelPercent, notes, at })
 
     if (!parsed.success) {
@@ -91,7 +94,17 @@ export function HandoverDialog({
       )
       onOpenChange(false)
     } catch (error) {
-      toast.error('Could not save this', toErrorMessage(error))
+      const message = toErrorMessage(error)
+      if (/odometer|mileage|reading|\bkm\b|\bmi\b|below|less than/i.test(message)) {
+        setErrors({ odometer: message })
+      } else if (/fuel/i.test(message)) {
+        setErrors({ fuelPercent: message })
+      } else if (/date|time|picked|return/i.test(message)) {
+        setErrors({ at: message })
+      } else {
+        setSubmitError(message)
+      }
+      toast.error('Could not save this', message)
     }
   }
 
@@ -121,6 +134,8 @@ export function HandoverDialog({
         }
       >
         <div className="space-y-4">
+          {submitError ? <Alert tone="critical">{submitError}</Alert> : null}
+
           <Field
             label={phase === 'pickup' ? 'Handed over at' : 'Returned at'}
             required

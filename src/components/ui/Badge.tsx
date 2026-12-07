@@ -6,7 +6,7 @@ export type BadgeTone = 'neutral' | 'brand' | 'positive' | 'info' | 'caution' | 
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
   neutral: 'bg-neutral-badge-50 text-neutral-badge-600 border-neutral-badge-200',
-  brand: 'bg-brand-50 text-brand-700 border-brand-200',
+  brand: 'bg-brand-50 text-brand-800 border-brand-200',
   positive: 'bg-positive-50 text-positive-700 border-positive-200',
   info: 'bg-info-50 text-info-700 border-info-200',
   caution: 'bg-caution-50 text-caution-700 border-caution-200',
@@ -44,7 +44,7 @@ export function Badge({
     <span
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5',
-        'text-2xs leading-4 font-medium whitespace-nowrap',
+        'text-xs leading-4 font-medium whitespace-nowrap',
         TONE_CLASSES[tone],
         className,
       )}

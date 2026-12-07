@@ -40,9 +40,11 @@ export function SubstituteVehicleDialog({
   const toast = useToast()
   const substitute = useSubstituteVehicle(rentalId)
   const [chosen, setChosen] = useState<VehicleFleetEntry | null>(null)
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const submit = async () => {
     if (!chosen) return
+    setSubmitError(null)
 
     try {
       await substitute.mutateAsync(chosen.vehicle_id)
@@ -53,7 +55,9 @@ export function SubstituteVehicleDialog({
       onOpenChange(false)
       setChosen(null)
     } catch (error) {
-      toast.error('Could not change the vehicle', toErrorMessage(error))
+      const message = toErrorMessage(error)
+      setSubmitError(message)
+      toast.error('Could not change the vehicle', message)
     }
   }
 
@@ -84,6 +88,8 @@ export function SubstituteVehicleDialog({
         }
       >
         <div className="space-y-4">
+          {submitError ? <Alert tone="critical">{submitError}</Alert> : null}
+
           <Alert tone="info" title="The pricing does not change by itself">
             If the replacement is priced differently, adjust the charges afterwards and reissue the
             contract.

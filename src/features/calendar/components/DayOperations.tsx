@@ -1,12 +1,13 @@
 import { ArrowDownLeft, ArrowUpRight, CarFront, Clock, TriangleAlert } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-import { type KpiTone, SegmentedKpiStrip } from '@/components/ui'
+import { Badge, type KpiTone, SegmentedKpiStrip } from '@/components/ui'
 import { formatTime } from '@/lib/datetime/format'
 import { cn } from '@/lib/utils/cn'
 import type { RentalScheduleEntry } from '@/types/database'
 
-import type { DayOperations as DayOperationsData } from '../schedule'
+import { dayOperations, type DayOperations as DayOperationsData } from '../schedule'
+import type { GridDay } from '../time-grid'
 
 export type DayGroup = 'pickups' | 'returns' | 'out' | 'overdue' | 'free'
 
@@ -147,11 +148,11 @@ export function DayOperationsList({
                     <span className="text-ink block truncate text-[0.8125rem]">
                       {rental.customer_name}
                     </span>
-                    <span className="text-ink-subtle block truncate text-[0.6875rem]">
+                    <span className="text-ink-subtle block truncate text-xs">
                       {rental.vehicle_make} {rental.vehicle_model} · {rental.vehicle_plate}
                     </span>
                   </span>
-                  <span className="identifier text-ink-subtle shrink-0 text-[0.6875rem]">
+                  <span className="identifier text-ink-subtle shrink-0 text-xs whitespace-nowrap">
                     {rental.reference}
                   </span>
                 </button>
@@ -160,6 +161,188 @@ export function DayOperationsList({
           </ul>
         </section>
       ))}
+    </div>
+  )
+}
+
+export interface RangeAgendaListProps {
+  days: readonly GridDay[]
+  rentals: readonly RentalScheduleEntry[]
+  locale: string
+  timeZone: string
+  now: Date
+  onOpen: (rental: RentalScheduleEntry) => void
+}
+
+interface AgendaEntry {
+  readonly rental: RentalScheduleEntry
+  readonly badge: string
+  readonly tone: 'critical' | 'info' | 'brand' | 'neutral'
+  readonly timeLabel: string
+}
+
+/**
+ * Day-by-day agenda for phones across multi-day spans (week, 2 weeks, month).
+ * Replaces a horizontal Gantt grid on narrow screens while still showing the
+ * full selected range rather than collapsing to a single day.
+ */
+export function RangeAgendaList({
+  days,
+  rentals,
+  locale,
+  timeZone,
+  now,
+  onOpen,
+}: RangeAgendaListProps) {
+  const isMonthScale = days.length > 14
+
+  const daySections = days.map((day) => {
+    const ops = dayOperations(rentals, day.start, day.end, now)
+    const entries: AgendaEntry[] = []
+    const seen = new Set<string>()
+
+    const push = (
+      list: readonly RentalScheduleEntry[],
+      badge: string,
+      tone: AgendaEntry['tone'],
+      timeKey: 'starts_at' | 'ends_at' | null,
+    ) => {
+      for (const rental of list) {
+        if (seen.has(rental.id)) continue
+        seen.add(rental.id)
+        entries.push({
+          rental,
+          badge,
+          tone,
+          timeLabel: timeKey
+            ? formatTime(new Date(rental[timeKey]), { locale, timeZone })
+            : 'All day',
+        })
+      }
+    }
+
+    if (day.isToday) {
+      push(ops.overdue, 'Overdue', 'critical', 'ends_at')
+    }
+    push(ops.pickups, 'Going out', 'info', 'starts_at')
+    push(ops.returns, 'Due back', 'brand', 'ends_at')
+    push(ops.out, 'Out', 'neutral', null)
+
+    // In multi-day ranges also surface reserved/draft/completed bookings active during this day.
+    const fromMs = day.start.getTime()
+    const toMs = day.end.getTime()
+    for (const rental of rentals) {
+      if (seen.has(rental.id)) continue
+      const rStart = Date.parse(rental.starts_at)
+      const rEnd = Date.parse(rental.ends_at)
+      if (rStart < toMs && rEnd > fromMs) {
+        seen.add(rental.id)
+        entries.push({
+          rental,
+          badge:
+            rental.status === 'reserved'
+              ? 'Reserved'
+              : rental.status === 'draft'
+                ? 'Draft'
+                : rental.status === 'completed'
+                  ? 'Completed'
+                  : 'Cancelled',
+          tone: 'neutral',
+          timeLabel:
+            rStart >= fromMs
+              ? formatTime(new Date(rental.starts_at), { locale, timeZone })
+              : 'Ongoing',
+        })
+      }
+    }
+
+    return { day, entries }
+  })
+
+  const visibleSections = isMonthScale
+    ? daySections.filter((section) => section.entries.length > 0 || section.day.isToday)
+    : daySections
+
+  if (visibleSections.every((section) => section.entries.length === 0)) {
+    return (
+      <p className="text-ink-subtle px-4 py-8 text-center text-[0.8125rem]">
+        Nothing scheduled in this range.
+      </p>
+    )
+  }
+
+  return (
+    <div className="divide-line divide-y">
+      {visibleSections.map(({ day, entries }) => {
+        const dayLabel = new Intl.DateTimeFormat(locale, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          timeZone,
+        }).format(day.start)
+
+        return (
+          <section key={day.isoDate}>
+            <div
+              className={cn(
+                'flex items-center justify-between gap-2 px-4 py-2',
+                day.isToday ? 'bg-brand-50/70' : 'bg-surface-muted',
+              )}
+            >
+              <h3
+                className={cn(
+                  'text-xs font-semibold tracking-wide uppercase',
+                  day.isToday ? 'text-brand-800' : 'text-ink-muted',
+                )}
+              >
+                {dayLabel}
+              </h3>
+              {day.isToday ? <Badge tone="brand">Today</Badge> : null}
+            </div>
+
+            {entries.length === 0 ? (
+              <p className="text-ink-subtle px-4 py-2.5 text-xs">No bookings</p>
+            ) : (
+              <ul className="divide-line divide-y">
+                {entries.map((entry) => (
+                  <li key={`${day.isoDate}-${entry.rental.id}`}>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(entry.rental)}
+                      className="hover:bg-surface-muted focus-visible:outline-brand-500 flex w-full items-center gap-3 px-4 py-2.5 text-start transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
+                    >
+                      <span
+                        data-numeric=""
+                        className={cn(
+                          'w-[4.25rem] shrink-0 text-[0.8125rem] font-medium whitespace-nowrap',
+                          entry.tone === 'critical' ? 'text-critical-700' : 'text-ink',
+                        )}
+                      >
+                        {entry.timeLabel}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="text-ink block truncate text-[0.8125rem] font-medium">
+                          {entry.rental.customer_name}
+                        </span>
+                        <span className="text-ink-subtle block truncate text-xs">
+                          {entry.rental.vehicle_make} {entry.rental.vehicle_model} ·{' '}
+                          {entry.rental.vehicle_plate}
+                        </span>
+                      </span>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <Badge tone={entry.tone}>{entry.badge}</Badge>
+                        <span className="identifier text-ink-subtle text-xs whitespace-nowrap">
+                          {entry.rental.reference}
+                        </span>
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )
+      })}
     </div>
   )
 }

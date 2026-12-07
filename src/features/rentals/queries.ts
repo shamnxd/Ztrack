@@ -304,6 +304,7 @@ export function useCreateRental() {
     mutationFn: (input: Omit<CreateRentalInput, 'organizationId'>) =>
       createRental({ ...input, organizationId: organization.id }),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -315,6 +316,7 @@ export function useUpdateRental(rentalId: string) {
     mutationFn: (input: Omit<UpdateRentalInput, 'rentalId'>) =>
       updateRental({ ...input, rentalId }),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -325,6 +327,7 @@ export function useDeleteRental() {
   return useMutation({
     mutationFn: (rentalId: string) => deleteRental(rentalId),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -344,6 +347,7 @@ export function useConfirmRental(rentalId: string) {
   return useMutation({
     mutationFn: () => confirmRental(rentalId),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -354,6 +358,7 @@ export function useCheckOutRental(rentalId: string) {
   return useMutation({
     mutationFn: (input: Omit<HandoverInput, 'rentalId'>) => checkOutRental({ ...input, rentalId }),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -364,6 +369,7 @@ export function useCheckInRental(rentalId: string) {
   return useMutation({
     mutationFn: (input: Omit<HandoverInput, 'rentalId'>) => checkInRental({ ...input, rentalId }),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -374,6 +380,7 @@ export function useCompleteRental(rentalId: string) {
   return useMutation({
     mutationFn: () => completeRental(rentalId),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -384,6 +391,7 @@ export function useCancelRental(rentalId: string) {
   return useMutation({
     mutationFn: (reason: string | null) => cancelRental(rentalId, reason),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -395,6 +403,7 @@ export function useExtendRental(rentalId: string) {
     mutationFn: (input: Omit<ExtendRentalInput, 'rentalId'>) =>
       extendRental({ ...input, rentalId }),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -405,6 +414,7 @@ export function useSubstituteVehicle(rentalId: string) {
   return useMutation({
     mutationFn: (vehicleId: string) => substituteVehicle(rentalId, vehicleId),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -437,6 +447,7 @@ export function useRecordPayment(rentalId: string) {
     mutationFn: (input: Omit<RecordPaymentInput, 'rentalId'>) =>
       recordPayment({ ...input, rentalId }),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -448,6 +459,7 @@ export function useVoidPayment() {
     mutationFn: ({ paymentId, reason }: { paymentId: string; reason: string | null }) =>
       voidPayment(paymentId, reason),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -458,6 +470,7 @@ export function useIssueContract(rentalId: string) {
   return useMutation({
     mutationFn: (reason: string | null) => issueContract(rentalId, reason),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -468,6 +481,7 @@ export function useSignContract() {
   return useMutation({
     mutationFn: (input: SignContractInput) => signContract(input),
     onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -480,6 +494,7 @@ export function useUploadConditionPhoto(rentalId: string) {
       uploadConditionPhoto({ ...input, organizationId: organization.id, rentalId }),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: rentalKeys.photos(organization.id, rentalId) }),
+    meta: { silent: true },
   })
 }
 
@@ -491,5 +506,6 @@ export function useDeleteConditionPhoto(rentalId: string) {
     mutationFn: (photo: RentalConditionPhoto) => deleteConditionPhoto(photo),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: rentalKeys.photos(organization.id, rentalId) }),
+    meta: { silent: true },
   })
 }

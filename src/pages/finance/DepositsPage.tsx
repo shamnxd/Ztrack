@@ -103,7 +103,7 @@ export function DepositsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Security deposits"
-        description="Escrow ledger separating refundable customer deposits from earned agency revenue."
+        description="Refundable customer deposits held in escrow."
       />
 
       <KpiStrip
@@ -117,9 +117,9 @@ export function DepositsPage() {
             tone: 'brand',
           },
           {
-            label: 'Pending refund (returned)',
+            label: 'Pending refund',
             value: formatMultiCurrency(kpis.pendingRefund),
-            hint: `${kpis.refundCount} returned or closed contracts still holding deposit`,
+            hint: `${kpis.refundCount} awaiting refund`,
             tone: kpis.refundCount > 0 ? 'caution' : 'default',
             icon: RotateCcw,
           },
@@ -195,30 +195,36 @@ export function DepositsPage() {
           </CardBody>
         </Card>
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[54rem] text-[0.8125rem]">
+        <Card className="overflow-hidden">
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-[0.8125rem]">
               <thead>
-                <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
-                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                <tr className="border-line text-ink-subtle border-b text-xs tracking-wide uppercase">
+                  <th
+                    scope="col"
+                    className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
+                  >
                     #
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Contract
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
-                    Customer & vehicle
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
+                    Customer &amp; vehicle
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Escrow status
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th
+                    scope="col"
+                    className="hidden px-3 py-2.5 text-end font-medium whitespace-nowrap xl:table-cell"
+                  >
                     Agreed
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     Held in escrow
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -230,20 +236,23 @@ export function DepositsPage() {
 
                   return (
                     <tr key={row.id} className="hover:bg-surface-muted/50">
-                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                      <td
+                        data-numeric=""
+                        className="text-ink-subtle py-2.5 ps-4 pe-2 whitespace-nowrap tabular-nums"
+                      >
                         {serialStart + index}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             to={rentalDetailPath(row.id)}
-                            className="identifier text-brand-700 font-medium hover:underline"
+                            className="identifier text-brand-700 font-medium whitespace-nowrap hover:underline"
                           >
                             {row.reference}
                           </Link>
                           <RentalStatusBadge status={row.status} />
                         </div>
-                        <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
+                        <p className="text-ink-subtle mt-0.5 text-xs">
                           End{' '}
                           {formatDate(new Date(row.ends_at), {
                             locale: organization.locale,
@@ -251,19 +260,19 @@ export function DepositsPage() {
                           })}
                         </p>
                       </td>
-                      <td className="px-4 py-2.5">
-                        <p className="text-ink font-medium">{row.customer_name}</p>
-                        <p className="text-ink-subtle text-[0.75rem]">
+                      <td className="max-w-[15rem] px-3 py-2.5">
+                        <p className="text-ink truncate font-medium">{row.customer_name}</p>
+                        <p className="text-ink-subtle truncate text-xs">
                           <span className="identifier">{row.vehicle_plate}</span> ·{' '}
                           {row.vehicle_make} {row.vehicle_model}
                         </p>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <Badge tone={DEPOSIT_ESCROW_TONES[state]}>
                           {DEPOSIT_ESCROW_LABELS[state]}
                         </Badge>
                         {row.balance_due_minor > 0 ? (
-                          <p className="text-caution-700 mt-0.5 text-[0.75rem]">
+                          <p className="text-caution-700 mt-0.5 text-xs">
                             Rent due:{' '}
                             {formatMoney(row.balance_due_minor, row.currency, {
                               locale: organization.locale,
@@ -271,19 +280,25 @@ export function DepositsPage() {
                           </p>
                         ) : null}
                       </td>
-                      <td className="numeric px-4 py-2.5 text-end">
+                      <td className="numeric hidden px-3 py-2.5 text-end whitespace-nowrap xl:table-cell">
                         {formatMoney(row.deposit_minor, row.currency, {
                           locale: organization.locale,
                         })}
                       </td>
-                      <td className="numeric px-4 py-2.5 text-end">
+                      <td className="numeric px-3 py-2.5 text-end whitespace-nowrap">
                         <span className="text-ink font-semibold">
                           {formatMoney(row.deposit_held_minor, row.currency, {
                             locale: organization.locale,
                           })}
                         </span>
+                        <p className="text-ink-subtle text-xs xl:hidden">
+                          Agreed{' '}
+                          {formatMoney(row.deposit_minor, row.currency, {
+                            locale: organization.locale,
+                          })}
+                        </p>
                       </td>
-                      <td className="px-4 py-2.5 text-end whitespace-nowrap">
+                      <td className="px-3 py-2.5 text-end whitespace-nowrap">
                         {canRecord ? (
                           <div className="inline-flex items-center gap-1.5">
                             {shortfall > 0 &&
@@ -310,7 +325,7 @@ export function DepositsPage() {
                         ) : (
                           <Link
                             to={rentalDetailPath(row.id)}
-                            className="text-brand-600 text-[0.75rem] font-medium hover:underline"
+                            className="text-brand-600 text-xs font-medium hover:underline"
                           >
                             View
                           </Link>
@@ -322,6 +337,103 @@ export function DepositsPage() {
               </tbody>
             </table>
           </div>
+
+          <ul className="divide-line divide-y md:hidden">
+            {pagedRows.map((row) => {
+              const state = depositEscrowState(row)
+              const shortfall = Math.max(row.deposit_minor - row.deposit_held_minor, 0)
+              const canCollectShortfall =
+                canRecord &&
+                shortfall > 0 &&
+                row.status !== 'completed' &&
+                row.status !== 'cancelled'
+
+              return (
+                <li key={row.id} className="space-y-2.5 px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link
+                        to={rentalDetailPath(row.id)}
+                        className="identifier text-brand-700 font-semibold whitespace-nowrap hover:underline"
+                      >
+                        {row.reference}
+                      </Link>
+                      <p className="text-ink mt-0.5 truncate text-[0.875rem] font-medium">
+                        {row.customer_name}
+                      </p>
+                      <p className="text-ink-subtle truncate text-xs">
+                        <span className="identifier">{row.vehicle_plate}</span> · {row.vehicle_make}{' '}
+                        {row.vehicle_model}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        data-numeric=""
+                        className="text-ink text-[0.9375rem] font-semibold whitespace-nowrap"
+                      >
+                        {formatMoney(row.deposit_held_minor, row.currency, {
+                          locale: organization.locale,
+                        })}
+                      </span>
+                      <Badge tone={DEPOSIT_ESCROW_TONES[state]}>
+                        {DEPOSIT_ESCROW_LABELS[state]}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <RentalStatusBadge status={row.status} />
+                    <span className="text-ink-subtle">
+                      Agreed{' '}
+                      {formatMoney(row.deposit_minor, row.currency, {
+                        locale: organization.locale,
+                      })}
+                    </span>
+                    {row.balance_due_minor > 0 ? (
+                      <span className="text-caution-700">
+                        · Rent due{' '}
+                        {formatMoney(row.balance_due_minor, row.currency, {
+                          locale: organization.locale,
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-0.5">
+                    {canRecord ? (
+                      <>
+                        {canCollectShortfall ? (
+                          <Button
+                            size="sm"
+                            variant={state === 'needs_refund' ? 'secondary' : 'primary'}
+                            onClick={() => setAction({ rental: row, intent: 'deposit' })}
+                          >
+                            Collect
+                          </Button>
+                        ) : null}
+                        {row.deposit_held_minor > 0 ? (
+                          <Button
+                            size="sm"
+                            variant={state === 'needs_refund' ? 'primary' : 'secondary'}
+                            onClick={() => setAction({ rental: row, intent: 'refund-deposit' })}
+                          >
+                            Refund
+                          </Button>
+                        ) : null}
+                      </>
+                    ) : (
+                      <Link
+                        to={rentalDetailPath(row.id)}
+                        className="text-brand-700 text-xs font-medium hover:underline"
+                      >
+                        View
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
           <ListPagination
             page={page}
             pageCount={pageCount}

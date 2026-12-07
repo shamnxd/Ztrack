@@ -191,7 +191,7 @@ export function RentalsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Rentals"
-        description={`Every contract ${organization.name} is running, and what each one needs next.`}
+        description="Active, upcoming, and closed contracts."
         actions={
           canCreate ? (
             <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.rentalNew}>

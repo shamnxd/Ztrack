@@ -221,7 +221,7 @@ export function CompliancePage() {
     <div className="space-y-6">
       <PageHeader
         title="Compliance & renewals"
-        description={`Track expiring vehicle insurance, registration, road tax, and driver licences (${DEFAULT_COMPLIANCE_LEAD_DAYS}-day warning window).`}
+        description={`Expiring vehicle documents and driver licences (${DEFAULT_COMPLIANCE_LEAD_DAYS}-day warning).`}
       />
 
       <KpiStrip
@@ -338,27 +338,30 @@ export function CompliancePage() {
           </CardBody>
         </Card>
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[56rem] text-[0.8125rem]">
+        <Card className="overflow-hidden">
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-[0.8125rem]">
               <thead>
-                <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
-                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                <tr className="border-line text-ink-subtle border-b text-xs tracking-wide uppercase">
+                  <th
+                    scope="col"
+                    className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
+                  >
                     #
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Vehicle or driver
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Document / licence
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Expiry date
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Status
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -366,42 +369,47 @@ export function CompliancePage() {
               <tbody className="divide-line divide-y">
                 {pagedRows.map((item, index) => (
                   <tr key={item.id} className="hover:bg-surface-muted/50">
-                    <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                    <td
+                      data-numeric=""
+                      className="text-ink-subtle py-2.5 ps-4 pe-2 whitespace-nowrap tabular-nums"
+                    >
                       {serialStart + index}
                     </td>
-                    <td className="px-4 py-2.5">
+                    <td className="max-w-[14rem] px-3 py-2.5">
                       {item.scope === 'vehicle' ? (
                         <>
                           <Link
                             to={vehicleDetailPath(item.entityId)}
-                            className="text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
+                            className="identifier text-ink hover:text-brand-700 block truncate font-medium underline-offset-2 hover:underline"
                           >
                             {item.subLabel ?? item.entityLabel}
                           </Link>
-                          <p className="text-ink-subtle text-xs">Vehicle · {item.entityLabel}</p>
+                          <p className="text-ink-subtle truncate text-xs">
+                            Vehicle · {item.entityLabel}
+                          </p>
                         </>
                       ) : (
                         <>
                           <Link
                             to={paths.drivers}
-                            className="text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
+                            className="text-ink hover:text-brand-700 block truncate font-medium underline-offset-2 hover:underline"
                           >
                             {item.entityLabel}
                           </Link>
-                          <p className="text-ink-subtle text-xs">
+                          <p className="text-ink-subtle truncate text-xs">
                             Driver{item.subLabel ? ` · ${item.subLabel}` : ''}
                           </p>
                         </>
                       )}
                     </td>
-                    <td className="px-4 py-2.5">
-                      <p className="text-ink font-medium">{item.documentLabel}</p>
-                      <p className="text-ink-subtle text-xs">
+                    <td className="max-w-[14rem] px-3 py-2.5">
+                      <p className="text-ink truncate font-medium">{item.documentLabel}</p>
+                      <p className="text-ink-subtle truncate text-xs">
                         {item.documentNumber ? `#${item.documentNumber}` : 'No number'}
                         {item.issuer ? ` · ${item.issuer}` : ''}
                       </p>
                     </td>
-                    <td className="px-4 py-2.5 text-xs">
+                    <td className="px-3 py-2.5 text-xs whitespace-nowrap">
                       {item.expiresOn ? (
                         <span className="text-ink">
                           {formatDate(
@@ -417,10 +425,10 @@ export function CompliancePage() {
                         <span className="text-ink-subtle">Not set</span>
                       )}
                     </td>
-                    <td className="px-4 py-2.5">
+                    <td className="px-3 py-2.5 whitespace-nowrap">
                       <Badge tone={complianceTone(item.state)}>{complianceLabel(item)}</Badge>
                     </td>
-                    <td className="px-4 py-2.5 text-end">
+                    <td className="px-3 py-2.5 text-end whitespace-nowrap">
                       {item.scope === 'vehicle' &&
                       item.rawVehicleDocument &&
                       canUpdateVehicleDocs ? (
@@ -439,7 +447,7 @@ export function CompliancePage() {
                               ? vehicleDetailPath(item.entityId)
                               : paths.drivers
                           }
-                          className="text-brand-700 hover:underline text-xs font-medium"
+                          className="text-brand-700 text-xs font-medium hover:underline"
                         >
                           Update
                         </Link>
@@ -450,6 +458,69 @@ export function CompliancePage() {
               </tbody>
             </table>
           </div>
+
+          <ul className="divide-line divide-y md:hidden">
+            {pagedRows.map((item) => {
+              const titleHref =
+                item.scope === 'vehicle' ? vehicleDetailPath(item.entityId) : paths.drivers
+              const titleText =
+                item.scope === 'vehicle' ? (item.subLabel ?? item.entityLabel) : item.entityLabel
+
+              return (
+                <li key={item.id} className="space-y-2 px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link
+                        to={titleHref}
+                        className="text-ink block truncate text-[0.875rem] font-semibold hover:underline"
+                      >
+                        {titleText}
+                      </Link>
+                      <p className="text-ink-muted truncate text-xs font-medium">
+                        {item.documentLabel}
+                      </p>
+                      <p className="text-ink-subtle truncate text-xs">
+                        {item.scope === 'vehicle' ? `Vehicle · ${item.entityLabel}` : 'Driver'}
+                        {item.documentNumber ? ` · #${item.documentNumber}` : ''}
+                      </p>
+                    </div>
+                    <Badge tone={complianceTone(item.state)} className="shrink-0">
+                      {complianceLabel(item)}
+                    </Badge>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
+                    <span className="text-ink-subtle">
+                      {item.expiresOn
+                        ? `Expires ${formatDate(
+                            parseIsoDate(item.expiresOn, organization.time_zone) ??
+                              new Date(item.expiresOn),
+                            { locale: organization.locale, timeZone: organization.time_zone },
+                          )}`
+                        : 'Expiry not set'}
+                    </span>
+                    {item.scope === 'vehicle' && item.rawVehicleDocument && canUpdateVehicleDocs ? (
+                      <Button
+                        size="sm"
+                        variant={item.state === 'valid' ? 'ghost' : 'secondary'}
+                        onClick={() => setRenewTarget(item)}
+                      >
+                        <RefreshCw className="size-3.5" aria-hidden="true" />
+                        Renew
+                      </Button>
+                    ) : (
+                      <Link
+                        to={titleHref}
+                        className="text-brand-700 text-xs font-medium hover:underline"
+                      >
+                        Update
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
           <ListPagination
             page={page}
             pageCount={pageCount}
