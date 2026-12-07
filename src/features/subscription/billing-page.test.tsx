@@ -254,13 +254,14 @@ describe('BillingPage', () => {
   })
 
   it('shows an expired alert and stops claiming the old paid plan is current when canceled or unpaid', async () => {
-    const apiModule = await import('./api')
-    vi.mocked(apiModule.fetchPlanOverview).mockResolvedValueOnce({
+    vi.mocked(fetchPlanOverview).mockResolvedValue({
       ...overview,
       plan_id: 'growth',
       plan_name: 'Growth',
       amount_minor: 99900,
       status: 'canceled',
+      provider: 'manual',
+      current_period_end: '2026-12-14T17:25:49Z',
     })
 
     renderPage()
@@ -271,6 +272,7 @@ describe('BillingPage', () => {
         /Workspace access is paused until you renew or choose an active plan below/i,
       ),
     ).toBeInTheDocument()
+    expect(screen.queryByText(/expires Dec 14, 2026/i)).not.toBeInTheDocument()
   })
 
   it('lets an owner cancel Razorpay auto-renewal at period end and dismiss pending checkout', async () => {

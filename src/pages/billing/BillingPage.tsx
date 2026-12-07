@@ -146,7 +146,7 @@ function CurrentPlan({
             <p className="text-[1.25rem] font-semibold">{overview.plan_name ?? 'No plan'}</p>
             <p className="text-ink-muted text-[0.8125rem]">
               {priceLabel(overview.amount_minor, overview.currency, overview.billing_interval)}
-              {isPaid && overview.current_period_end
+              {isPaid && overview.current_period_end && !isExpired
                 ? cancelAtPeriodEnd
                   ? ` · access ends ${shortDate(overview.current_period_end)}`
                   : isTrial
@@ -665,13 +665,17 @@ export function BillingPage() {
       <ConfirmDialog
         open={confirmCancelAutopay}
         onOpenChange={setConfirmCancelAutopay}
-        title="Cancel auto-renewal?"
+        title={overview.data?.status === 'trialing' ? 'Cancel free trial?' : 'Cancel auto-renewal?'}
         description={
-          overview.data?.current_period_end
-            ? `Razorpay will stop automatic charges. Your agency keeps access until ${shortDate(overview.data.current_period_end)}, and nothing is deleted.`
-            : 'Razorpay will stop automatic charges at the end of your current period. Nothing in your agency is deleted.'
+          overview.data?.status === 'trialing'
+            ? 'Razorpay will cancel your trial mandate now so you are not charged, and workspace access will pause until you choose an active plan.'
+            : overview.data?.current_period_end
+              ? `Razorpay will stop automatic charges. Your agency keeps access until ${shortDate(overview.data.current_period_end)}, and nothing is deleted.`
+              : 'Razorpay will stop automatic charges at the end of your current period. Nothing in your agency is deleted.'
         }
-        confirmLabel="Cancel auto-renewal"
+        confirmLabel={
+          overview.data?.status === 'trialing' ? 'Cancel free trial' : 'Cancel auto-renewal'
+        }
         tone="danger"
         isPending={cancelingAutopay}
         onConfirm={() => void cancelAutopay()}
