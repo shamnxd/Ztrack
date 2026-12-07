@@ -6,6 +6,7 @@ import { paths } from '@/app/routes/paths'
 import { Alert, Button, useToast } from '@/components/ui'
 import { resendConfirmationEmail } from '@/features/auth/api'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
+import { useResendCooldown } from '@/features/auth/use-resend-cooldown'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 /**
@@ -20,17 +21,19 @@ export function ConfirmEmailPage() {
   const toast = useToast()
   const [isResending, setIsResending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { secondsRemaining, isCoolingDown, startCooldown } = useResendCooldown(60)
 
   const state = location.state as { email?: string } | null
   const email = state?.email ?? null
 
   const handleResend = () => {
-    if (!email) return
+    if (!email || isCoolingDown || isResending) return
     setIsResending(true)
     setError(null)
 
     resendConfirmationEmail(email)
       .then(() => {
+        startCooldown()
         toast.success('Confirmation email sent', `Sent again to ${email}.`)
       })
       .catch((cause: unknown) => {
@@ -56,20 +59,35 @@ export function ConfirmEmailPage() {
         )
       }
       footer={
-        <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
-          Back to sign in
-        </Link>
+        <div className="space-y-1.5">
+          <div>
+            <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
+              Back to sign in
+            </Link>
+          </div>
+          {!email ? (
+            <p className="text-ink-subtle text-[0.75rem]">
+              Entered a wrong email?{' '}
+              <Link to={paths.signUp} className="text-brand-700 font-medium hover:underline">
+                Create an agency account
+              </Link>
+            </p>
+          ) : null}
+        </div>
       }
     >
       <div className="space-y-4">
         {error ? <Alert tone="critical">{error}</Alert> : null}
 
-        <div className="border-line bg-surface-inset/70 flex items-center gap-3 rounded-xl border p-4">
-          <MailCheck className="text-brand-600 size-5 shrink-0" aria-hidden="true" />
-          <p className="text-ink-muted text-[0.8125rem] leading-5">
-            Once your email is confirmed, you can enter your agency details and start using your
-            workspace.
-          </p>
+        <div className="border-line bg-surface-inset/70 flex items-start gap-3 rounded-xl border p-4">
+          <MailCheck className="text-brand-600 mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <div className="text-ink-muted space-y-1.5 text-[0.8125rem] leading-5">
+            <p>
+              Once your email is confirmed, you can enter your agency details and start using your
+              workspace.
+            </p>
+            <p>Didn’t see it? Check your spam folder before requesting another email.</p>
+          </div>
         </div>
 
         {email ? (
@@ -78,10 +96,11 @@ export function ConfirmEmailPage() {
             size="lg"
             fullWidth
             isLoading={isResending}
+            disabled={isCoolingDown}
             onClick={handleResend}
             className="rounded-full font-semibold"
           >
-            Send the email again
+            {isCoolingDown ? `Send again in ${secondsRemaining}s` : 'Send the email again'}
           </Button>
         ) : null}
       </div>

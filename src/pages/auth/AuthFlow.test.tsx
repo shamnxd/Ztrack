@@ -291,6 +291,10 @@ describe('Auth & onboarding pages', () => {
     expect(agencyContainer.firstChild).toHaveClass('bg-white', 'sm:bg-canvas')
     unmountAgency()
 
+    const authApi = await import('@/features/auth/api')
+    vi.spyOn(authApi, 'resendConfirmationEmail').mockResolvedValue(undefined)
+    vi.spyOn(authApi, 'requestPasswordReset').mockResolvedValue(undefined)
+
     const { container: confirmContainer, unmount: unmountConfirm } = render(
       <ToastProvider>
         <AuthContext.Provider value={authValue}>
@@ -303,23 +307,29 @@ describe('Auth & onboarding pages', () => {
       </ToastProvider>,
     )
     expect(confirmContainer.firstChild).toHaveClass('bg-white', 'sm:bg-canvas')
-    expect(screen.getByRole('button', { name: 'Send the email again' })).toBeInTheDocument()
+    const resendConfirmBtn = screen.getByRole('button', { name: 'Send the email again' })
+    await user.click(resendConfirmBtn)
+    expect(await screen.findByRole('button', { name: /Send again in \d+s/i })).toBeDisabled()
     unmountConfirm()
 
-    const authApi = await import('@/features/auth/api')
-    vi.spyOn(authApi, 'requestPasswordReset').mockResolvedValue(undefined)
-
     const { container: forgotContainer, unmount: unmountForgot } = render(
-      <AuthContext.Provider value={authValue}>
-        <MemoryRouter initialEntries={[paths.forgotPassword]}>
-          <ForgotPasswordPage />
-        </MemoryRouter>
-      </AuthContext.Provider>,
+      <ToastProvider>
+        <AuthContext.Provider value={authValue}>
+          <MemoryRouter initialEntries={[paths.forgotPassword]}>
+            <ForgotPasswordPage />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </ToastProvider>,
     )
     expect(forgotContainer.firstChild).toHaveClass('bg-white', 'sm:bg-canvas')
     await user.type(screen.getByLabelText(/Email/i), 'owner@zkqy.in')
     await user.click(screen.getByRole('button', { name: 'Send reset link' }))
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Resend link in \d+s/i })).toBeDisabled()
+    expect(screen.getByRole('link', { name: 'Create an agency account' })).toHaveAttribute(
+      'href',
+      paths.signUp,
+    )
     expect(screen.getByRole('button', { name: 'Try a different email' })).toBeInTheDocument()
     unmountForgot()
 
