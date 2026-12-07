@@ -112,20 +112,17 @@ export function AppShell() {
 
         <main id="main" className="min-w-0 flex-1">
           <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-            {isSubscriptionExpired ? (
+            {isSubscriptionExpired && pathname !== paths.billing ? (
               <div className="mb-6">
                 <Alert tone="critical" title="Your subscription has expired">
                   Workspace data entry is paused until you renew or choose an active plan on{' '}
-                  {pathname === paths.billing ? (
-                    'this page.'
-                  ) : (
-                    <Link to={paths.billing} className="font-medium underline">
-                      Billing
-                    </Link>
-                  )}
+                  <Link to={paths.billing} className="font-medium underline">
+                    Billing
+                  </Link>
+                  .
                 </Alert>
               </div>
-            ) : isSubscriptionPastDue ? (
+            ) : isSubscriptionPastDue && pathname !== paths.billing ? (
               <div className="mb-6">
                 <Alert tone="caution" title="Subscription payment failed">
                   Razorpay will retry automatically.{' '}

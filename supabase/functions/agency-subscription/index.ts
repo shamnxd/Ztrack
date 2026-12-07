@@ -670,7 +670,7 @@ async function cancel(context: Context, body: Record<string, unknown>): Promise<
     !immediate &&
     current?.provider === 'razorpay' &&
     current.razorpay_subscription_id &&
-    (current.status === 'active' || current.status === 'trialing')
+    current.status === 'active'
   ) {
     if (!context.razorpay) return notConfigured()
     await cancelQuietly(context.razorpay, current.razorpay_subscription_id, {

@@ -120,6 +120,7 @@ export function AuthCallbackPage() {
     <AuthLayout
       title="This link did not work"
       description="Confirmation links expire and can only be used once."
+      fullScreenOnMobile
       footer={
         <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
           Back to sign in
@@ -132,13 +133,20 @@ export function AuthCallbackPage() {
           : 'If you have already confirmed your address, sign in as normal. Otherwise request a new confirmation email.'}
       </Alert>
       <div className="mt-4 space-y-2">
-        <Button variant="primary" size="lg" fullWidth onClick={() => void navigate(paths.signIn)}>
+        <Button
+          variant="primary"
+          size="lg"
+          fullWidth
+          className="rounded-full font-semibold"
+          onClick={() => void navigate(paths.signIn)}
+        >
           Go to sign in
         </Button>
         <Button
           variant="secondary"
           size="lg"
           fullWidth
+          className="rounded-full font-semibold"
           onClick={() => void navigate(paths.confirmEmail)}
         >
           Resend confirmation email

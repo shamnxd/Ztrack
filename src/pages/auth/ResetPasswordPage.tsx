@@ -56,6 +56,7 @@ export function ResetPasswordPage() {
       <AuthLayout
         title="This link is no longer valid"
         description="Reset links expire after an hour and can only be used once."
+        fullScreenOnMobile
         footer={
           <Link
             to={status === 'authenticated' ? paths.overview : paths.signIn}
@@ -73,7 +74,7 @@ export function ResetPasswordPage() {
           variant="primary"
           size="lg"
           fullWidth
-          className="mt-4"
+          className="mt-4 rounded-full font-semibold"
           onClick={() => void navigate(paths.forgotPassword)}
         >
           Request a new link
@@ -83,7 +84,11 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <AuthLayout title="Choose a new password" description="You are signed in while you set it.">
+    <AuthLayout
+      title="Choose a new password"
+      description="You are signed in while you set it."
+      fullScreenOnMobile
+    >
       <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
         {formError ? <Alert tone="critical">{formError}</Alert> : null}
 
@@ -100,7 +105,14 @@ export function ResetPasswordPage() {
           <Input type="password" autoComplete="new-password" {...register('confirmPassword')} />
         </Field>
 
-        <Button type="submit" variant="primary" size="lg" fullWidth isLoading={isSubmitting}>
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          fullWidth
+          isLoading={isSubmitting}
+          className="rounded-full font-semibold"
+        >
           Update password
         </Button>
       </form>

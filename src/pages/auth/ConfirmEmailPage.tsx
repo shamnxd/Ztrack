@@ -9,6 +9,7 @@ import {
   rememberPendingConfirmEmail,
 } from '@/features/auth/confirm-email'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
+import { useResendCooldown } from '@/features/auth/use-resend-cooldown'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { MailCheck } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
@@ -37,6 +38,7 @@ export function ConfirmEmailPage() {
   const [isEditingEmail, setIsEditingEmail] = useState(!initialEmail)
   const [isResending, setIsResending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { secondsRemaining, isCoolingDown, startCooldown } = useResendCooldown(60)
 
   useEffect(() => {
     if (initialEmail) {
@@ -61,6 +63,9 @@ export function ConfirmEmailPage() {
       setError('Enter your email address to resend the confirmation link.')
       return
     }
+    if (isResending || (isCoolingDown && target === confirmedTargetEmail)) {
+      return
+    }
     setIsResending(true)
     setError(null)
 
@@ -70,6 +75,7 @@ export function ConfirmEmailPage() {
       setConfirmedTargetEmail(target)
       setEmailInput(target)
       setIsEditingEmail(false)
+      startCooldown()
       toast.success('Confirmation email sent', `Sent to ${target}.`)
     } catch (cause) {
       setError(toErrorMessage(cause))
@@ -86,6 +92,7 @@ export function ConfirmEmailPage() {
   return (
     <AuthLayout
       title="Confirm your email"
+      fullScreenOnMobile
       description={
         confirmedTargetEmail ? (
           <>
@@ -98,20 +105,35 @@ export function ConfirmEmailPage() {
         )
       }
       footer={
-        <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
-          Back to sign in
-        </Link>
+        <div className="space-y-1.5">
+          <div>
+            <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
+              Back to sign in
+            </Link>
+          </div>
+          {!confirmedTargetEmail ? (
+            <p className="text-ink-subtle text-[0.75rem]">
+              Entered a wrong email?{' '}
+              <Link to={paths.signUp} className="text-brand-700 font-medium hover:underline">
+                Create an agency account
+              </Link>
+            </p>
+          ) : null}
+        </div>
       }
     >
       <div className="space-y-4">
         {error ? <Alert tone="critical">{error}</Alert> : null}
 
-        <div className="border-line flex items-center gap-3 rounded-lg border p-4">
-          <MailCheck className="text-brand-600 size-5 shrink-0" aria-hidden="true" />
-          <p className="text-ink-muted text-[0.8125rem] leading-5">
-            Once your email is confirmed, this page will continue automatically so you can enter
-            your agency details and start using your workspace.
-          </p>
+        <div className="border-line bg-surface-inset/70 flex items-start gap-3 rounded-xl border p-4">
+          <MailCheck className="text-brand-600 mt-0.5 size-5 shrink-0" aria-hidden="true" />
+          <div className="text-ink-muted space-y-1.5 text-[0.8125rem] leading-5">
+            <p>
+              Once your email is confirmed, this page will continue automatically so you can enter
+              your agency details and start using your workspace.
+            </p>
+            <p>Didn’t see it? Check your spam folder before requesting another email.</p>
+          </div>
         </div>
 
         {isEditingEmail ? (
@@ -126,13 +148,22 @@ export function ConfirmEmailPage() {
               />
             </Field>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Button type="submit" variant="secondary" fullWidth isLoading={isResending}>
+              <Button
+                type="submit"
+                variant="secondary"
+                size="lg"
+                fullWidth
+                isLoading={isResending}
+                className="rounded-full font-semibold"
+              >
                 Send confirmation email
               </Button>
               {confirmedTargetEmail ? (
                 <Button
                   type="button"
                   variant="ghost"
+                  size="lg"
+                  className="rounded-full"
                   onClick={() => {
                     setEmailInput(confirmedTargetEmail)
                     setIsEditingEmail(false)
@@ -145,14 +176,17 @@ export function ConfirmEmailPage() {
             </div>
           </form>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <Button
               variant="secondary"
+              size="lg"
               fullWidth
               isLoading={isResending}
+              disabled={isCoolingDown}
               onClick={() => void submitResend(confirmedTargetEmail)}
+              className="rounded-full font-semibold"
             >
-              Send the email again
+              {isCoolingDown ? `Send again in ${secondsRemaining}s` : 'Send the email again'}
             </Button>
             <button
               type="button"
