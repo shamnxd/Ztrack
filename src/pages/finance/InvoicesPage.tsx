@@ -4,6 +4,7 @@ import {
   Download,
   Eye,
   FileText,
+  MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
@@ -23,6 +24,11 @@ import {
   Card,
   CardBody,
   ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   Field,
   ListPagination,
@@ -317,7 +323,7 @@ export function InvoicesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Invoices & credit notes"
-        description="Issue numbered tax invoices and credit notes with tax breakdown and printable customer summaries."
+        description="Numbered tax invoices and credit notes."
         actions={
           canCreate ? (
             <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newInvoiceHref}>
@@ -333,28 +339,28 @@ export function InvoicesPage() {
           {
             label: 'Total invoiced',
             value: formatMultiCurrency(kpis.totalBilled),
-            hint: 'Active tax invoices (incl. tax)',
+            hint: 'Active tax invoices',
             icon: FileText,
             tone: 'brand',
           },
           {
             label: 'Awaiting payment',
             value: formatMultiCurrency(kpis.openReceivable),
-            hint: `${kpis.openCount} issued invoices open`,
+            hint: `${kpis.openCount} open`,
             icon: Send,
             tone: kpis.openCount > 0 ? 'caution' : 'default',
           },
           {
             label: 'Paid invoices',
             value: formatMultiCurrency(kpis.paidTotal),
-            hint: 'Settled invoice volume',
+            hint: 'Settled volume',
             icon: CheckCircle2,
             tone: 'positive',
           },
           {
             label: 'Credit notes',
             value: formatMultiCurrency(kpis.creditTotal),
-            hint: 'Refunds & adjustments issued',
+            hint: 'Refunds & adjustments',
             icon: FileText,
           },
         ]}
@@ -444,30 +450,36 @@ export function InvoicesPage() {
           </CardBody>
         </Card>
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[58rem] text-[0.8125rem]">
+        <Card className="overflow-hidden">
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-[0.8125rem]">
               <thead>
-                <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
-                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                <tr className="border-line text-ink-subtle border-b text-xs tracking-wide uppercase">
+                  <th
+                    scope="col"
+                    className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
+                  >
                     #
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Document #
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
-                    Customer & contract
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
+                    Customer &amp; contract
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th
+                    scope="col"
+                    className="hidden px-3 py-2.5 text-start font-medium 2xl:table-cell"
+                  >
                     Summary
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
-                    Total (incl. tax)
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
+                    Total
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Status
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -481,13 +493,24 @@ export function InvoicesPage() {
                     rental,
                     inv.rental_id ? (unappliedCreditsByRental.get(inv.rental_id) ?? 0) : 0,
                   )
+                  const canCollect =
+                    canCollectPayment &&
+                    Boolean(rental) &&
+                    inv.document_type === 'tax_invoice' &&
+                    inv.status !== 'voided' &&
+                    (rental?.balance_due_minor ?? 0) > 0
+                  const canSync = canUpdate && rec.hasContractDrift
+
                   return (
                     <tr key={inv.id} className="hover:bg-surface-muted/50">
-                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                      <td
+                        data-numeric=""
+                        className="text-ink-subtle py-2.5 ps-4 pe-2 whitespace-nowrap tabular-nums"
+                      >
                         {serialStart + index}
                       </td>
-                      <td className="px-4 py-2.5">
-                        <p className="text-ink font-medium">{inv.invoice_number}</p>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <p className="identifier text-ink font-medium">{inv.invoice_number}</p>
                         <p className="text-ink-subtle text-xs">
                           {INVOICE_TYPE_LABELS[inv.document_type]} ·{' '}
                           {formatDate(
@@ -500,25 +523,28 @@ export function InvoicesPage() {
                           )}
                         </p>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="max-w-[16rem] px-3 py-2.5">
                         <Link
                           to={customerDetailPath(inv.customer_id)}
-                          className="text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
+                          className="text-ink hover:text-brand-700 block truncate font-medium underline-offset-2 hover:underline"
                         >
                           {customer?.display_name ?? 'Customer'}
                         </Link>
                         {rental ? (
-                          <p className="text-xs">
+                          <p className="text-xs whitespace-nowrap">
                             <Link
                               to={rentalDetailPath(rental.id)}
-                              className="text-ink-subtle hover:underline"
+                              className="identifier text-ink-subtle hover:underline"
                             >
                               {rental.reference}
                             </Link>
                           </p>
                         ) : null}
+                        <p className="text-ink-muted mt-0.5 truncate text-xs 2xl:hidden">
+                          {inv.line_summary}
+                        </p>
                       </td>
-                      <td className="text-ink-muted max-w-[18rem] px-4 py-2.5">
+                      <td className="text-ink-muted hidden max-w-[18rem] px-3 py-2.5 2xl:table-cell">
                         <p className="truncate">{inv.line_summary}</p>
                         <div className="mt-1 flex flex-wrap items-center gap-1">
                           {rec.hasContractDrift ? (
@@ -542,14 +568,14 @@ export function InvoicesPage() {
                           ) : null}
                         </div>
                       </td>
-                      <td className="numeric px-4 py-2.5 text-end">
+                      <td className="numeric px-3 py-2.5 text-end whitespace-nowrap">
                         <p className="text-ink font-medium">
                           {formatMoney(inv.total_minor, inv.currency, {
                             locale: organization.locale,
                           })}
                         </p>
                         {inv.tax_minor > 0 ? (
-                          <p className="text-ink-subtle text-2xs">
+                          <p className="text-ink-subtle text-xs">
                             Tax{' '}
                             {formatMoney(inv.tax_minor, inv.currency, {
                               locale: organization.locale,
@@ -560,7 +586,7 @@ export function InvoicesPage() {
                         inv.status !== 'draft' &&
                         inv.status !== 'voided' &&
                         rental ? (
-                          <p className="text-ink-subtle text-2xs">
+                          <p className="text-ink-subtle text-xs">
                             Paid{' '}
                             {formatMoney(rec.livePaidMinor, inv.currency, {
                               locale: organization.locale,
@@ -571,14 +597,30 @@ export function InvoicesPage() {
                           </p>
                         ) : null}
                       </td>
-                      <td className="px-4 py-2.5">
-                        <Badge tone={INVOICE_STATUS_TONES[inv.status]}>
-                          {INVOICE_STATUS_LABELS[inv.status]}
-                        </Badge>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <div className="flex flex-col items-start gap-1">
+                          <Badge tone={INVOICE_STATUS_TONES[inv.status]}>
+                            {INVOICE_STATUS_LABELS[inv.status]}
+                          </Badge>
+                          {rec.hasContractDrift ? (
+                            <Badge tone="caution" className="2xl:hidden">
+                              Drift
+                            </Badge>
+                          ) : null}
+                        </div>
                       </td>
-                      <td className="px-4 py-2.5 text-end">
+                      <td className="px-3 py-2.5 text-end whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1">
-                          {canUpdate && rec.hasContractDrift ? (
+                          {canCollect && rental ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setCollectRental(rental)}
+                            >
+                              <Wallet className="size-3.5" aria-hidden="true" />
+                              Collect
+                            </Button>
+                          ) : canSync ? (
                             <Button
                               size="sm"
                               variant="secondary"
@@ -588,76 +630,96 @@ export function InvoicesPage() {
                               <RefreshCw className="size-3.5" aria-hidden="true" />
                               Sync
                             </Button>
-                          ) : null}
-                          {canCollectPayment &&
-                          rental &&
-                          inv.document_type === 'tax_invoice' &&
-                          inv.status !== 'voided' &&
-                          rental.balance_due_minor > 0 ? (
+                          ) : canUpdate && inv.status === 'draft' ? (
                             <Button
                               size="sm"
                               variant="secondary"
-                              onClick={() => setCollectRental(rental)}
-                            >
-                              <Wallet className="size-3.5" aria-hidden="true" />
-                              Collect
-                            </Button>
-                          ) : null}
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Preview ${inv.invoice_number}`}
-                            onClick={() => setPreviewing(inv)}
-                          >
-                            <Eye className="size-3.5" aria-hidden="true" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Download PDF ${inv.invoice_number}`}
-                            isLoading={downloadingId === inv.id}
-                            onClick={() => void handleDownloadPdf(inv)}
-                          >
-                            <Download className="size-3.5" aria-hidden="true" />
-                          </Button>
-                          {canUpdate && inv.status === 'draft' ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
                               onClick={() => void quickStatus(inv, 'issued')}
                             >
                               Issue
                             </Button>
-                          ) : null}
-                          {canUpdate && inv.status === 'issued' ? (
+                          ) : canUpdate && inv.status === 'issued' ? (
                             <Button
                               size="sm"
-                              variant="ghost"
+                              variant="secondary"
                               onClick={() => void quickStatus(inv, 'paid')}
                             >
                               Mark paid
                             </Button>
-                          ) : null}
-                          {canUpdate ? (
+                          ) : (
                             <Button
                               size="sm"
                               variant="ghost"
-                              aria-label={`Edit ${inv.invoice_number}`}
-                              onClick={() => void navigate(invoiceEditPath(inv.id))}
+                              aria-label={`Preview ${inv.invoice_number}`}
+                              onClick={() => setPreviewing(inv)}
                             >
-                              <Pencil className="size-3.5" aria-hidden="true" />
+                              <Eye className="size-3.5" aria-hidden="true" />
                             </Button>
-                          ) : null}
-                          {canDelete ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              aria-label={`Delete ${inv.invoice_number}`}
-                              onClick={() => setDeleting(inv)}
-                            >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
-                            </Button>
-                          ) : null}
+                          )}
+
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`More actions for ${inv.invoice_number}`}
+                                className="size-8 p-0"
+                              >
+                                <MoreHorizontal className="size-4" aria-hidden="true" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onSelect={() => setPreviewing(inv)}>
+                                <Eye aria-hidden="true" />
+                                Preview
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                disabled={downloadingId === inv.id}
+                                onSelect={() => void handleDownloadPdf(inv)}
+                              >
+                                <Download aria-hidden="true" />
+                                Download PDF
+                              </DropdownMenuItem>
+                              {canSync && canCollect ? (
+                                <DropdownMenuItem onSelect={() => void syncFromContract(inv)}>
+                                  <RefreshCw aria-hidden="true" />
+                                  Sync with contract
+                                </DropdownMenuItem>
+                              ) : null}
+                              {canUpdate && inv.status === 'draft' && (canCollect || canSync) ? (
+                                <DropdownMenuItem onSelect={() => void quickStatus(inv, 'issued')}>
+                                  <Send aria-hidden="true" />
+                                  Issue document
+                                </DropdownMenuItem>
+                              ) : null}
+                              {canUpdate && inv.status === 'issued' && (canCollect || canSync) ? (
+                                <DropdownMenuItem onSelect={() => void quickStatus(inv, 'paid')}>
+                                  <CheckCircle2 aria-hidden="true" />
+                                  Mark paid
+                                </DropdownMenuItem>
+                              ) : null}
+                              {canUpdate ? (
+                                <DropdownMenuItem
+                                  onSelect={() => void navigate(invoiceEditPath(inv.id))}
+                                >
+                                  <Pencil aria-hidden="true" />
+                                  Edit
+                                </DropdownMenuItem>
+                              ) : null}
+                              {canDelete ? (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    tone="critical"
+                                    onSelect={() => setDeleting(inv)}
+                                  >
+                                    <Trash2 aria-hidden="true" />
+                                    Delete
+                                  </DropdownMenuItem>
+                                </>
+                              ) : null}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </td>
                     </tr>
@@ -666,6 +728,188 @@ export function InvoicesPage() {
               </tbody>
             </table>
           </div>
+
+          <ul className="divide-line divide-y md:hidden">
+            {rows.map((inv) => {
+              const customer = customerMap.get(inv.customer_id)
+              const rental = inv.rental_id ? rentalMap.get(inv.rental_id) : undefined
+              const rec = reconcileInvoiceWithRental(
+                inv,
+                rental,
+                inv.rental_id ? (unappliedCreditsByRental.get(inv.rental_id) ?? 0) : 0,
+              )
+              const canCollect =
+                canCollectPayment &&
+                Boolean(rental) &&
+                inv.document_type === 'tax_invoice' &&
+                inv.status !== 'voided' &&
+                (rental?.balance_due_minor ?? 0) > 0
+              const canSync = canUpdate && rec.hasContractDrift
+
+              return (
+                <li key={inv.id} className="space-y-2.5 px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="identifier text-ink font-semibold whitespace-nowrap">
+                        {inv.invoice_number}
+                      </p>
+                      <Link
+                        to={customerDetailPath(inv.customer_id)}
+                        className="text-ink mt-0.5 block truncate text-[0.875rem] font-medium hover:underline"
+                      >
+                        {customer?.display_name ?? 'Customer'}
+                      </Link>
+                      {rental ? (
+                        <Link
+                          to={rentalDetailPath(rental.id)}
+                          className="identifier text-ink-subtle mt-0.5 block text-xs hover:underline"
+                        >
+                          {rental.reference}
+                        </Link>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        data-numeric=""
+                        className="text-ink text-[0.9375rem] font-semibold whitespace-nowrap"
+                      >
+                        {formatMoney(inv.total_minor, inv.currency, {
+                          locale: organization.locale,
+                        })}
+                      </span>
+                      <Badge tone={INVOICE_STATUS_TONES[inv.status]}>
+                        {INVOICE_STATUS_LABELS[inv.status]}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <p className="text-ink-subtle text-xs">
+                    {INVOICE_TYPE_LABELS[inv.document_type]} ·{' '}
+                    {formatDate(
+                      parseIsoDate(inv.issued_on, organization.time_zone) ??
+                        new Date(inv.issued_on),
+                      { locale: organization.locale, timeZone: organization.time_zone },
+                    )}
+                    {inv.line_summary ? ` · ${inv.line_summary}` : ''}
+                  </p>
+
+                  {inv.document_type === 'tax_invoice' &&
+                  inv.status !== 'draft' &&
+                  inv.status !== 'voided' &&
+                  rental ? (
+                    <p className="text-ink-muted text-xs">
+                      Paid{' '}
+                      {formatMoney(rec.livePaidMinor, inv.currency, {
+                        locale: organization.locale,
+                      })}
+                      {rec.liveDueMinor > 0
+                        ? ` · Due ${formatMoney(rec.liveDueMinor, inv.currency, { locale: organization.locale })}`
+                        : ' · Settled'}
+                    </p>
+                  ) : null}
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div>
+                      {canCollect && rental ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setCollectRental(rental)}
+                        >
+                          <Wallet className="size-3.5" aria-hidden="true" />
+                          Collect
+                        </Button>
+                      ) : canSync ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          isLoading={syncingId === inv.id}
+                          onClick={() => void syncFromContract(inv)}
+                        >
+                          <RefreshCw className="size-3.5" aria-hidden="true" />
+                          Sync
+                        </Button>
+                      ) : canUpdate && inv.status === 'draft' ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void quickStatus(inv, 'issued')}
+                        >
+                          Issue
+                        </Button>
+                      ) : canUpdate && inv.status === 'issued' ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void quickStatus(inv, 'paid')}
+                        >
+                          Mark paid
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="secondary" onClick={() => setPreviewing(inv)}>
+                          <Eye className="size-3.5" aria-hidden="true" />
+                          Preview
+                        </Button>
+                      )}
+                    </div>
+
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`More actions for ${inv.invoice_number}`}
+                          className="size-8 p-0"
+                        >
+                          <MoreHorizontal className="size-4" aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => setPreviewing(inv)}>
+                          <Eye aria-hidden="true" />
+                          Preview
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          disabled={downloadingId === inv.id}
+                          onSelect={() => void handleDownloadPdf(inv)}
+                        >
+                          <Download aria-hidden="true" />
+                          Download PDF
+                        </DropdownMenuItem>
+                        {canSync && canCollect ? (
+                          <DropdownMenuItem onSelect={() => void syncFromContract(inv)}>
+                            <RefreshCw aria-hidden="true" />
+                            Sync with contract
+                          </DropdownMenuItem>
+                        ) : null}
+                        {canUpdate && inv.status === 'issued' && (canCollect || canSync) ? (
+                          <DropdownMenuItem onSelect={() => void quickStatus(inv, 'paid')}>
+                            <CheckCircle2 aria-hidden="true" />
+                            Mark paid
+                          </DropdownMenuItem>
+                        ) : null}
+                        {canUpdate ? (
+                          <DropdownMenuItem onSelect={() => void navigate(invoiceEditPath(inv.id))}>
+                            <Pencil aria-hidden="true" />
+                            Edit
+                          </DropdownMenuItem>
+                        ) : null}
+                        {canDelete ? (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem tone="critical" onSelect={() => setDeleting(inv)}>
+                              <Trash2 aria-hidden="true" />
+                              Delete
+                            </DropdownMenuItem>
+                          </>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
           <ListPagination
             page={page}
             pageCount={pageCount}

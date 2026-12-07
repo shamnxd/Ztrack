@@ -3,7 +3,9 @@ import {
   CalendarClock,
   CheckCircle2,
   FileSpreadsheet,
+  MoreHorizontal,
   Pencil,
+  Play,
   Plus,
   Trash2,
   Wrench,
@@ -20,6 +22,11 @@ import {
   Card,
   CardBody,
   ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   Field,
   ListPagination,
@@ -309,7 +316,7 @@ export function MaintenancePage() {
     <div className="space-y-6">
       <PageHeader
         title="Maintenance & service"
-        description="Schedule preventive servicing, track vehicles in the workshop, and log service costs & intervals."
+        description="Preventive servicing, workshop tracking, and costs."
         actions={
           canCreate ? (
             <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newJobHref}>
@@ -451,30 +458,36 @@ export function MaintenancePage() {
           </CardBody>
         </Card>
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[58rem] text-[0.8125rem]">
+        <Card className="overflow-hidden">
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-[0.8125rem]">
               <thead>
-                <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
-                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                <tr className="border-line text-ink-subtle border-b text-xs tracking-wide uppercase">
+                  <th
+                    scope="col"
+                    className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
+                  >
                     #
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Vehicle
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
-                    Job & workshop
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
+                    Job &amp; workshop
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
-                    Dates & interval
+                  <th
+                    scope="col"
+                    className="hidden px-3 py-2.5 text-start font-medium whitespace-nowrap xl:table-cell"
+                  >
+                    Dates &amp; interval
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     Cost
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Status
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -489,17 +502,29 @@ export function MaintenancePage() {
                   const hasLinkedExpense =
                     expenseLinks?.maintenanceRecordIds.has(record.id) ?? false
                   const linkedBill = billByMaintenanceId.get(record.id)
+                  const canLogOrSend =
+                    record.status === 'completed' &&
+                    record.actual_cost_minor > 0 &&
+                    !hasLinkedExpense &&
+                    !linkedBill
+                  const canStart = canUpdate && record.status === 'scheduled'
+                  const canComplete =
+                    canUpdate && (record.status === 'scheduled' || record.status === 'in_progress')
+
                   return (
                     <tr key={record.id} className="hover:bg-surface-muted/50">
-                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                      <td
+                        data-numeric=""
+                        className="text-ink-subtle py-2.5 ps-4 pe-2 whitespace-nowrap tabular-nums"
+                      >
                         {serialStart + index}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         {vehicle ? (
                           <>
                             <Link
                               to={vehicleDetailPath(vehicle.id)}
-                              className="text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
+                              className="identifier text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
                             >
                               {vehicle.registration_plate}
                             </Link>
@@ -511,9 +536,9 @@ export function MaintenancePage() {
                           <span className="text-ink-subtle">Unknown vehicle</span>
                         )}
                       </td>
-                      <td className="px-4 py-2.5">
-                        <p className="text-ink font-medium">{record.title}</p>
-                        <p className="text-ink-subtle text-xs">
+                      <td className="max-w-[16rem] px-3 py-2.5">
+                        <p className="text-ink truncate font-medium">{record.title}</p>
+                        <p className="text-ink-subtle truncate text-xs">
                           {MAINTENANCE_SERVICE_TYPE_LABELS[record.service_type]}
                           {record.workshop_name ? ` · ${record.workshop_name}` : ''}
                           {record.odometer_km !== null
@@ -521,7 +546,7 @@ export function MaintenancePage() {
                             : ''}
                         </p>
                       </td>
-                      <td className="px-4 py-2.5 text-xs">
+                      <td className="hidden px-3 py-2.5 text-xs whitespace-nowrap xl:table-cell">
                         {record.completed_on ? (
                           <p className="text-ink">
                             Completed{' '}
@@ -571,17 +596,17 @@ export function MaintenancePage() {
                           </p>
                         ) : null}
                       </td>
-                      <td className="numeric px-4 py-2.5 text-end">
+                      <td className="numeric px-3 py-2.5 text-end whitespace-nowrap">
                         <p className="text-ink font-medium">
                           {formatMoney(displayCostMinor, record.currency, {
                             locale: organization.locale,
                           })}
                         </p>
-                        <p className="text-ink-subtle text-2xs">
+                        <p className="text-ink-subtle text-xs">
                           {record.actual_cost_minor > 0 ? 'Actual' : 'Estimated'}
                         </p>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <div className="flex flex-wrap items-center gap-1">
                           <Badge tone={MAINTENANCE_STATUS_TONES[record.status]}>
                             {MAINTENANCE_STATUS_LABELS[record.status]}
@@ -596,75 +621,113 @@ export function MaintenancePage() {
                           ) : null}
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 text-end">
+                      <td className="px-3 py-2.5 text-end whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1">
-                          {canUpdate && record.status === 'scheduled' ? (
+                          {canStart ? (
                             <Button
                               size="sm"
-                              variant="ghost"
+                              variant="secondary"
                               onClick={() => void quickTransition(record, 'in_progress')}
                             >
                               Start
                             </Button>
-                          ) : null}
-                          {canUpdate &&
-                          (record.status === 'scheduled' || record.status === 'in_progress') ? (
+                          ) : canComplete ? (
                             <Button
                               size="sm"
-                              variant="ghost"
+                              variant="secondary"
                               onClick={() => void quickTransition(record, 'completed')}
                             >
                               Complete
                             </Button>
+                          ) : canLogOrSend && hasExpenses && canRecordExpense ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              isLoading={busyRecordId === record.id}
+                              onClick={() => void logMaintenanceExpense(record)}
+                            >
+                              <Banknote className="size-3.5" aria-hidden="true" />
+                              Log expense
+                            </Button>
+                          ) : canLogOrSend && canCreatePayable ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              isLoading={busyRecordId === record.id}
+                              onClick={() => void sendMaintenanceToAp(record)}
+                            >
+                              <FileSpreadsheet className="size-3.5" aria-hidden="true" />
+                              Send to AP
+                            </Button>
                           ) : null}
-                          {record.status === 'completed' &&
-                          record.actual_cost_minor > 0 &&
-                          !hasLinkedExpense &&
-                          !linkedBill ? (
-                            <>
-                              {hasExpenses && canRecordExpense ? (
-                                <Button
-                                  size="sm"
-                                  variant="secondary"
-                                  isLoading={busyRecordId === record.id}
-                                  onClick={() => void logMaintenanceExpense(record)}
-                                >
-                                  <Banknote className="size-3.5" aria-hidden="true" />
-                                  Log expense
-                                </Button>
-                              ) : null}
-                              {canCreatePayable ? (
+
+                          {canUpdate || canDelete || canLogOrSend ? (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  isLoading={busyRecordId === record.id}
-                                  onClick={() => void sendMaintenanceToAp(record)}
+                                  aria-label={`Actions for ${record.title}`}
+                                  className="size-8 p-0"
                                 >
-                                  <FileSpreadsheet className="size-3.5" aria-hidden="true" />
-                                  Send to AP
+                                  <MoreHorizontal className="size-4" aria-hidden="true" />
                                 </Button>
-                              ) : null}
-                            </>
-                          ) : null}
-                          {canUpdate ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              aria-label={`Edit ${record.title}`}
-                              onClick={() => void navigate(maintenanceEditPath(record.id))}
-                            >
-                              <Pencil className="size-3.5" aria-hidden="true" />
-                            </Button>
-                          ) : null}
-                          {canDelete ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              aria-label={`Delete ${record.title}`}
-                              onClick={() => setDeleting(record)}
-                            >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
-                            </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                {canStart && canComplete ? (
+                                  <DropdownMenuItem
+                                    onSelect={() => void quickTransition(record, 'completed')}
+                                  >
+                                    <CheckCircle2 aria-hidden="true" />
+                                    Complete
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canStart ? (
+                                  <DropdownMenuItem
+                                    onSelect={() => void quickTransition(record, 'in_progress')}
+                                  >
+                                    <Play aria-hidden="true" />
+                                    Start
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canLogOrSend && hasExpenses && canRecordExpense ? (
+                                  <DropdownMenuItem
+                                    onSelect={() => void logMaintenanceExpense(record)}
+                                  >
+                                    <Banknote aria-hidden="true" />
+                                    Log expense
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canLogOrSend && canCreatePayable ? (
+                                  <DropdownMenuItem
+                                    onSelect={() => void sendMaintenanceToAp(record)}
+                                  >
+                                    <FileSpreadsheet aria-hidden="true" />
+                                    Send to AP
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canUpdate ? (
+                                  <DropdownMenuItem
+                                    onSelect={() => void navigate(maintenanceEditPath(record.id))}
+                                  >
+                                    <Pencil aria-hidden="true" />
+                                    Edit
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canDelete ? (
+                                  <>
+                                    {canUpdate ? <DropdownMenuSeparator /> : null}
+                                    <DropdownMenuItem
+                                      tone="critical"
+                                      onSelect={() => setDeleting(record)}
+                                    >
+                                      <Trash2 aria-hidden="true" />
+                                      Delete
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : null}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           ) : null}
                         </div>
                       </td>
@@ -674,6 +737,164 @@ export function MaintenancePage() {
               </tbody>
             </table>
           </div>
+
+          <ul className="divide-line divide-y md:hidden">
+            {rows.map((record) => {
+              const vehicle = vehicleMap.get(record.vehicle_id)
+              const displayCostMinor =
+                record.actual_cost_minor > 0
+                  ? record.actual_cost_minor
+                  : record.estimated_cost_minor
+              const hasLinkedExpense = expenseLinks?.maintenanceRecordIds.has(record.id) ?? false
+              const linkedBill = billByMaintenanceId.get(record.id)
+              const canLogOrSend =
+                record.status === 'completed' &&
+                record.actual_cost_minor > 0 &&
+                !hasLinkedExpense &&
+                !linkedBill
+              const canStart = canUpdate && record.status === 'scheduled'
+              const canComplete =
+                canUpdate && (record.status === 'scheduled' || record.status === 'in_progress')
+
+              return (
+                <li key={record.id} className="space-y-2.5 px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-ink truncate text-[0.875rem] font-semibold">
+                        {record.title}
+                      </p>
+                      <p className="text-ink-subtle text-xs">
+                        {vehicle ? (
+                          <Link
+                            to={vehicleDetailPath(vehicle.id)}
+                            className="identifier text-ink hover:underline"
+                          >
+                            {vehicle.registration_plate}
+                          </Link>
+                        ) : (
+                          'Unknown vehicle'
+                        )}{' '}
+                        · {MAINTENANCE_SERVICE_TYPE_LABELS[record.service_type]}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        data-numeric=""
+                        className="text-ink text-[0.9375rem] font-semibold whitespace-nowrap"
+                      >
+                        {formatMoney(displayCostMinor, record.currency, {
+                          locale: organization.locale,
+                        })}
+                      </span>
+                      <Badge tone={MAINTENANCE_STATUS_TONES[record.status]}>
+                        {MAINTENANCE_STATUS_LABELS[record.status]}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <p className="text-ink-subtle text-xs">
+                    {record.workshop_name ? `${record.workshop_name} · ` : ''}
+                    {record.completed_on
+                      ? `Completed ${formatDate(
+                          parseIsoDate(record.completed_on, organization.time_zone) ??
+                            new Date(record.completed_on),
+                          { locale: organization.locale, timeZone: organization.time_zone },
+                        )}`
+                      : record.scheduled_on
+                        ? `Scheduled ${formatDate(
+                            parseIsoDate(record.scheduled_on, organization.time_zone) ??
+                              new Date(record.scheduled_on),
+                            { locale: organization.locale, timeZone: organization.time_zone },
+                          )}`
+                        : 'Unscheduled'}
+                  </p>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div>
+                      {canStart ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void quickTransition(record, 'in_progress')}
+                        >
+                          Start
+                        </Button>
+                      ) : canComplete ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void quickTransition(record, 'completed')}
+                        >
+                          Complete
+                        </Button>
+                      ) : canLogOrSend && hasExpenses && canRecordExpense ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          isLoading={busyRecordId === record.id}
+                          onClick={() => void logMaintenanceExpense(record)}
+                        >
+                          <Banknote className="size-3.5" aria-hidden="true" />
+                          Log expense
+                        </Button>
+                      ) : null}
+                    </div>
+
+                    {canUpdate || canDelete || canLogOrSend ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Actions for ${record.title}`}
+                            className="size-8 p-0"
+                          >
+                            <MoreHorizontal className="size-4" aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {canStart && canComplete ? (
+                            <DropdownMenuItem
+                              onSelect={() => void quickTransition(record, 'completed')}
+                            >
+                              <CheckCircle2 aria-hidden="true" />
+                              Complete
+                            </DropdownMenuItem>
+                          ) : null}
+                          {canLogOrSend && canCreatePayable ? (
+                            <DropdownMenuItem onSelect={() => void sendMaintenanceToAp(record)}>
+                              <FileSpreadsheet aria-hidden="true" />
+                              Send to AP
+                            </DropdownMenuItem>
+                          ) : null}
+                          {canUpdate ? (
+                            <DropdownMenuItem
+                              onSelect={() => void navigate(maintenanceEditPath(record.id))}
+                            >
+                              <Pencil aria-hidden="true" />
+                              Edit
+                            </DropdownMenuItem>
+                          ) : null}
+                          {canDelete ? (
+                            <>
+                              {canUpdate ? <DropdownMenuSeparator /> : null}
+                              <DropdownMenuItem
+                                tone="critical"
+                                onSelect={() => setDeleting(record)}
+                              >
+                                <Trash2 aria-hidden="true" />
+                                Delete
+                              </DropdownMenuItem>
+                            </>
+                          ) : null}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
           <ListPagination
             page={page}
             pageCount={pageCount}

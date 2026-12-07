@@ -81,6 +81,7 @@ export function PaymentDialog({
   const [notes, setNotes] = useState('')
   const [chargeKind, setChargeKind] = useState<'full' | 'advance'>('full')
   const [error, setError] = useState<string | null>(null)
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const selectChargeKind = (kind: 'full' | 'advance') => {
     setChargeKind(kind)
@@ -112,6 +113,7 @@ export function PaymentDialog({
     }
 
     setError(null)
+    setSubmitError(null)
 
     const effectiveNotes =
       notes.trim() ||
@@ -143,7 +145,13 @@ export function PaymentDialog({
       )
       onOpenChange(false)
     } catch (failure) {
-      toast.error('Could not record this', toErrorMessage(failure))
+      const message = toErrorMessage(failure)
+      if (/amount|deposit|balance|refund|zero|exceed/i.test(message)) {
+        setError(message)
+      } else {
+        setSubmitError(message)
+      }
+      toast.error('Could not record this', message)
     }
   }
 
@@ -182,6 +190,8 @@ export function PaymentDialog({
         }
       >
         <div className="space-y-4">
+          {submitError ? <Alert tone="critical">{submitError}</Alert> : null}
+
           {purpose === 'deposit' && !isRefund ? (
             <Alert tone="info" title="A deposit is not payment for the hire">
               It is held against damage and returned at the end. It will not reduce what the

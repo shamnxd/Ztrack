@@ -238,7 +238,7 @@ export function FleetPerformanceCardList({
             </div>
           </dl>
 
-          <p className="text-ink-subtle text-[0.6875rem]">
+          <p className="text-ink-subtle text-xs">
             Contribution excludes agency overhead, financing and depreciation.
           </p>
         </li>

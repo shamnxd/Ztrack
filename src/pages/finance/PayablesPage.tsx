@@ -4,6 +4,7 @@ import {
   Ban,
   CalendarClock,
   CheckCircle2,
+  MoreHorizontal,
   Pencil,
   Plus,
   Trash2,
@@ -24,6 +25,11 @@ import {
   ConfirmDialog,
   Dialog,
   DialogContent,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   Field,
   Input,
@@ -216,7 +222,7 @@ function ApBillPaymentsDialog({
         }
       >
         <div className="space-y-4">
-          <div className="bg-surface-muted border-line grid grid-cols-3 gap-3 rounded-md border px-3.5 py-2.5 text-[0.8125rem]">
+          <div className="bg-surface-muted border-line grid grid-cols-1 gap-3 rounded-md border px-3.5 py-2.5 text-[0.8125rem] sm:grid-cols-3">
             <div>
               <p className="text-ink-subtle text-[0.75rem]">Total bill</p>
               <p className="numeric font-semibold">
@@ -460,7 +466,7 @@ export function PayablesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Accounts payable"
-        description={`Unpaid workshop, vendor, and driver bills with due dates for ${organization.name}.`}
+        description="Workshop, vendor, and driver bills with due dates."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -576,33 +582,39 @@ export function PayablesPage() {
           </CardBody>
         </Card>
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[56rem] text-[0.8125rem]">
+        <Card className="overflow-hidden">
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-[0.8125rem]">
               <thead>
-                <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
-                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                <tr className="border-line text-ink-subtle border-b text-xs tracking-wide uppercase">
+                  <th
+                    scope="col"
+                    className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
+                  >
                     #
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
-                    Payee & bill
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
+                    Payee &amp; bill
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th
+                    scope="col"
+                    className="hidden px-3 py-2.5 text-start font-medium 2xl:table-cell"
+                  >
                     Description
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Due date
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     Total / Paid
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     Balance due
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Status
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -610,15 +622,22 @@ export function PayablesPage() {
               <tbody className="divide-line divide-y">
                 {rows.map((bill, index) => {
                   const timing = apBillDueTiming(bill, organization.time_zone, now)
+                  const canVoid =
+                    canUpdate && bill.status !== 'voided' && bill.amount_paid_minor === 0
+                  const canEdit = canUpdate && bill.status !== 'voided'
+                  const hasMenu = canEdit || canVoid || canDelete
 
                   return (
                     <tr key={bill.id} className="hover:bg-surface-muted/50">
-                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                      <td
+                        data-numeric=""
+                        className="text-ink-subtle py-2.5 ps-4 pe-2 whitespace-nowrap tabular-nums"
+                      >
                         {serialStart + index}
                       </td>
-                      <td className="px-4 py-2.5">
-                        <p className="text-ink font-medium">{bill.payee_name}</p>
-                        <p className="text-ink-subtle text-[0.75rem]">
+                      <td className="max-w-[15rem] px-3 py-2.5">
+                        <p className="text-ink truncate font-medium">{bill.payee_name}</p>
+                        <p className="text-ink-subtle text-xs whitespace-nowrap">
                           {bill.bill_number ? (
                             <span className="identifier">{bill.bill_number} · </span>
                           ) : null}
@@ -628,11 +647,14 @@ export function PayablesPage() {
                             timeZone: 'UTC',
                           })}
                         </p>
+                        <p className="text-ink-muted mt-0.5 truncate text-xs 2xl:hidden">
+                          {bill.description}
+                        </p>
                       </td>
-                      <td className="text-ink-muted max-w-[18rem] px-4 py-2.5">
+                      <td className="text-ink-muted hidden max-w-[18rem] px-3 py-2.5 2xl:table-cell">
                         <span className="line-clamp-2">{bill.description}</span>
                       </td>
-                      <td className="px-4 py-2.5 whitespace-nowrap">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <p className="text-ink">
                           {formatDate(new Date(`${bill.due_on}T00:00:00Z`), {
                             locale: organization.locale,
@@ -641,20 +663,20 @@ export function PayablesPage() {
                         </p>
                         <Badge tone={timing.tone}>{timing.label}</Badge>
                       </td>
-                      <td className="numeric px-4 py-2.5 text-end">
+                      <td className="numeric px-3 py-2.5 text-end whitespace-nowrap">
                         <p>
                           {formatMoney(bill.total_minor, bill.currency, {
                             locale: organization.locale,
                           })}
                         </p>
-                        <p className="text-ink-subtle text-[0.75rem]">
+                        <p className="text-ink-subtle text-xs">
                           Paid{' '}
                           {formatMoney(bill.amount_paid_minor, bill.currency, {
                             locale: organization.locale,
                           })}
                         </p>
                       </td>
-                      <td className="numeric px-4 py-2.5 text-end font-semibold">
+                      <td className="numeric px-3 py-2.5 text-end font-semibold whitespace-nowrap">
                         <span
                           className={
                             bill.balance_due_minor > 0 && bill.status !== 'voided'
@@ -669,12 +691,12 @@ export function PayablesPage() {
                           )}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <Badge tone={AP_STATUS_TONES[bill.status]}>
                           {AP_STATUS_LABELS[bill.status]}
                         </Badge>
                       </td>
-                      <td className="px-4 py-2.5 text-end whitespace-nowrap">
+                      <td className="px-3 py-2.5 text-end whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <Button
                             size="sm"
@@ -689,35 +711,47 @@ export function PayablesPage() {
                               ? 'Pay'
                               : 'History'}
                           </Button>
-                          {canUpdate && bill.status !== 'voided' ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              aria-label={`Edit ${bill.payee_name} bill`}
-                              onClick={() => void navigate(payableEditPath(bill.id))}
-                            >
-                              <Pencil className="size-3.5" aria-hidden="true" />
-                            </Button>
-                          ) : null}
-                          {canUpdate && bill.status !== 'voided' && bill.amount_paid_minor === 0 ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              aria-label={`Void ${bill.payee_name} bill`}
-                              onClick={() => setVoidTarget(bill)}
-                            >
-                              <Ban className="size-3.5" aria-hidden="true" />
-                            </Button>
-                          ) : null}
-                          {canDelete ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              aria-label={`Delete ${bill.payee_name} bill`}
-                              onClick={() => setDeleteTarget(bill)}
-                            >
-                              <Trash2 className="text-critical-600 size-3.5" aria-hidden="true" />
-                            </Button>
+                          {hasMenu ? (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`More actions for ${bill.payee_name} bill`}
+                                  className="size-8 p-0"
+                                >
+                                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                {canEdit ? (
+                                  <DropdownMenuItem
+                                    onSelect={() => void navigate(payableEditPath(bill.id))}
+                                  >
+                                    <Pencil aria-hidden="true" />
+                                    Edit
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canVoid ? (
+                                  <DropdownMenuItem onSelect={() => setVoidTarget(bill)}>
+                                    <Ban aria-hidden="true" />
+                                    Void bill
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canDelete ? (
+                                  <>
+                                    {canEdit || canVoid ? <DropdownMenuSeparator /> : null}
+                                    <DropdownMenuItem
+                                      tone="critical"
+                                      onSelect={() => setDeleteTarget(bill)}
+                                    >
+                                      <Trash2 aria-hidden="true" />
+                                      Delete
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : null}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           ) : null}
                         </div>
                       </td>
@@ -727,6 +761,133 @@ export function PayablesPage() {
               </tbody>
             </table>
           </div>
+
+          <ul className="divide-line divide-y md:hidden">
+            {rows.map((bill) => {
+              const timing = apBillDueTiming(bill, organization.time_zone, now)
+              const canVoid = canUpdate && bill.status !== 'voided' && bill.amount_paid_minor === 0
+              const canEdit = canUpdate && bill.status !== 'voided'
+              const hasMenu = canEdit || canVoid || canDelete
+
+              return (
+                <li key={bill.id} className="space-y-2.5 px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-ink truncate text-[0.875rem] font-semibold">
+                        {bill.payee_name}
+                      </p>
+                      <p className="text-ink-subtle text-xs">
+                        {bill.bill_number ? (
+                          <span className="identifier">{bill.bill_number} · </span>
+                        ) : null}
+                        Due{' '}
+                        {formatDate(new Date(`${bill.due_on}T00:00:00Z`), {
+                          locale: organization.locale,
+                          timeZone: 'UTC',
+                        })}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        data-numeric=""
+                        className={
+                          bill.balance_due_minor > 0 && bill.status !== 'voided'
+                            ? 'text-critical-600 text-[0.9375rem] font-semibold whitespace-nowrap'
+                            : 'text-ink text-[0.9375rem] font-semibold whitespace-nowrap'
+                        }
+                      >
+                        {formatMoney(
+                          bill.status === 'voided' ? 0 : bill.balance_due_minor,
+                          bill.currency,
+                          { locale: organization.locale },
+                        )}
+                      </span>
+                      <Badge tone={AP_STATUS_TONES[bill.status]}>
+                        {AP_STATUS_LABELS[bill.status]}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  {bill.description ? (
+                    <p className="text-ink-muted line-clamp-2 text-xs">{bill.description}</p>
+                  ) : null}
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <Badge tone={timing.tone}>{timing.label}</Badge>
+                    <span className="text-ink-subtle">
+                      Total{' '}
+                      {formatMoney(bill.total_minor, bill.currency, {
+                        locale: organization.locale,
+                      })}{' '}
+                      · Paid{' '}
+                      {formatMoney(bill.amount_paid_minor, bill.currency, {
+                        locale: organization.locale,
+                      })}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <Button
+                      size="sm"
+                      variant={
+                        bill.status !== 'paid' && bill.status !== 'voided' && canUpdate
+                          ? 'secondary'
+                          : 'ghost'
+                      }
+                      onClick={() => setPayingBill(bill)}
+                    >
+                      {bill.status !== 'paid' && bill.status !== 'voided' && canUpdate
+                        ? 'Pay'
+                        : 'History'}
+                    </Button>
+
+                    {hasMenu ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`More actions for ${bill.payee_name} bill`}
+                            className="size-8 p-0"
+                          >
+                            <MoreHorizontal className="size-4" aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {canEdit ? (
+                            <DropdownMenuItem
+                              onSelect={() => void navigate(payableEditPath(bill.id))}
+                            >
+                              <Pencil aria-hidden="true" />
+                              Edit
+                            </DropdownMenuItem>
+                          ) : null}
+                          {canVoid ? (
+                            <DropdownMenuItem onSelect={() => setVoidTarget(bill)}>
+                              <Ban aria-hidden="true" />
+                              Void bill
+                            </DropdownMenuItem>
+                          ) : null}
+                          {canDelete ? (
+                            <>
+                              {canEdit || canVoid ? <DropdownMenuSeparator /> : null}
+                              <DropdownMenuItem
+                                tone="critical"
+                                onSelect={() => setDeleteTarget(bill)}
+                              >
+                                <Trash2 aria-hidden="true" />
+                                Delete
+                              </DropdownMenuItem>
+                            </>
+                          ) : null}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
           <ListPagination
             page={page}
             pageCount={pageCount}

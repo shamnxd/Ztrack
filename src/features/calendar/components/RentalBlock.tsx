@@ -119,7 +119,7 @@ export function RentalBlock({
             {density === 'full' ? rental.customer_name : rental.vehicle_plate}
           </span>
           {density === 'full' ? (
-            <span className="block truncate text-[0.625rem] leading-3 opacity-80">
+            <span className="block truncate text-xs leading-4 opacity-85">
               {rental.reference} · {formatTime(new Date(rental.starts_at), { locale, timeZone })}
               {' – '}
               {formatTime(new Date(rental.ends_at), { locale, timeZone })}

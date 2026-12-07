@@ -1,5 +1,6 @@
 import {
   Archive,
+  MoreHorizontal,
   Pencil,
   Plus,
   RotateCcw,
@@ -21,6 +22,11 @@ import {
   Card,
   CardBody,
   ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   Field,
   ListPagination,
@@ -139,7 +145,7 @@ export function DriversPage() {
     <div className="space-y-6">
       <PageHeader
         title="Drivers"
-        description={`Chauffeurs, freelance, and fleet drivers for ${organization.name} with licence expiry tracking.`}
+        description="Chauffeurs, freelance, and fleet drivers."
         actions={
           canCreate ? (
             <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.driverNew}>
@@ -265,30 +271,39 @@ export function DriversPage() {
           </CardBody>
         </Card>
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[48rem] text-[0.8125rem]">
+        <Card className="overflow-hidden">
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-[0.8125rem]">
               <thead>
-                <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
-                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                <tr className="border-line text-ink-subtle border-b text-xs tracking-wide uppercase">
+                  <th
+                    scope="col"
+                    className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
+                  >
                     #
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Driver
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
-                    Type & vehicle
+                  <th
+                    scope="col"
+                    className="hidden px-3 py-2.5 text-start font-medium whitespace-nowrap lg:table-cell"
+                  >
+                    Type &amp; vehicle
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
-                    Licence & expiry
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
+                    Licence &amp; expiry
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th
+                    scope="col"
+                    className="hidden px-3 py-2.5 text-end font-medium whitespace-nowrap xl:table-cell"
+                  >
                     Daily allowance
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Status
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -302,32 +317,33 @@ export function DriversPage() {
 
                   return (
                     <tr key={driver.id} className="hover:bg-surface-muted/50">
-                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                      <td
+                        data-numeric=""
+                        className="text-ink-subtle py-2.5 ps-4 pe-2 whitespace-nowrap tabular-nums"
+                      >
                         {serialStart + index}
                       </td>
-                      <td className="px-4 py-2.5">
-                        <p className="text-ink font-medium">
+                      <td className="max-w-[14rem] px-3 py-2.5">
+                        <p className="text-ink truncate font-medium">
                           {driver.full_name}
                           {driver.archived_at ? (
-                            <span className="text-ink-subtle ms-1.5 text-[0.75rem]">
-                              (archived)
-                            </span>
+                            <span className="text-ink-subtle ms-1.5 text-xs">(archived)</span>
                           ) : null}
                         </p>
-                        <p className="text-ink-subtle text-[0.75rem]">
+                        <p className="text-ink-subtle truncate text-xs">
                           {[driver.phone, driver.email].filter(Boolean).join(' · ') || 'No contact'}
                         </p>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="hidden px-3 py-2.5 lg:table-cell">
                         <Badge tone="neutral">{DRIVER_TYPE_LABELS[driver.driver_type]}</Badge>
                         {vehicle ? (
-                          <p className="text-ink-subtle mt-1 text-[0.75rem]">
+                          <p className="text-ink-subtle mt-1 text-xs whitespace-nowrap">
                             <span className="identifier">{vehicle.registration_plate}</span> ·{' '}
                             {vehicle.make} {vehicle.model}
                           </p>
                         ) : null}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="identifier text-ink">
                             {driver.license_number ?? 'No licence #'}
@@ -335,7 +351,7 @@ export function DriversPage() {
                           <Badge tone={licence.tone}>{licence.label}</Badge>
                         </div>
                         {driver.license_expires_on ? (
-                          <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
+                          <p className="text-ink-subtle mt-0.5 text-xs">
                             Expires{' '}
                             {formatDate(new Date(`${driver.license_expires_on}T00:00:00Z`), {
                               locale: organization.locale,
@@ -344,70 +360,80 @@ export function DriversPage() {
                           </p>
                         ) : null}
                       </td>
-                      <td className="numeric px-4 py-2.5 text-end">
+                      <td className="numeric hidden px-3 py-2.5 text-end whitespace-nowrap xl:table-cell">
                         {driver.daily_allowance_minor > 0
                           ? formatMoney(driver.daily_allowance_minor, driver.currency, {
                               locale: organization.locale,
                             })
                           : '—'}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <Badge tone={DRIVER_STATUS_TONES[driver.status]} withDot>
                           {DRIVER_STATUS_LABELS[driver.status]}
                         </Badge>
                       </td>
-                      <td className="px-4 py-2.5 text-end whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          {canUpdate ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-label={`Edit ${driver.full_name}`}
-                              onClick={() => void navigate(driverEditPath(driver.id))}
-                            >
-                              <Pencil className="size-3.5" aria-hidden="true" />
-                            </Button>
-                          ) : null}
-                          {canUpdate ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-label={
-                                driver.archived_at
-                                  ? `Restore ${driver.full_name}`
-                                  : `Archive ${driver.full_name}`
-                              }
-                              onClick={() =>
-                                void setArchived
-                                  .mutateAsync({
-                                    driverId: driver.id,
-                                    archived: !driver.archived_at,
-                                  })
-                                  .then(() =>
-                                    toast.success(
-                                      driver.archived_at ? 'Driver restored' : 'Driver archived',
-                                    ),
-                                  )
-                              }
-                            >
-                              {driver.archived_at ? (
-                                <RotateCcw className="size-3.5" aria-hidden="true" />
-                              ) : (
-                                <Archive className="size-3.5" aria-hidden="true" />
-                              )}
-                            </Button>
-                          ) : null}
-                          {canDelete ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-label={`Delete ${driver.full_name}`}
-                              onClick={() => setDeleteTarget(driver)}
-                            >
-                              <Trash2 className="text-critical-600 size-3.5" aria-hidden="true" />
-                            </Button>
-                          ) : null}
-                        </div>
+                      <td className="px-3 py-2.5 text-end whitespace-nowrap">
+                        {canUpdate || canDelete ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Actions for ${driver.full_name}`}
+                                className="size-8 p-0"
+                              >
+                                <MoreHorizontal className="size-4" aria-hidden="true" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {canUpdate ? (
+                                <DropdownMenuItem
+                                  onSelect={() => void navigate(driverEditPath(driver.id))}
+                                >
+                                  <Pencil aria-hidden="true" />
+                                  Edit
+                                </DropdownMenuItem>
+                              ) : null}
+                              {canUpdate ? (
+                                <DropdownMenuItem
+                                  onSelect={() =>
+                                    void setArchived
+                                      .mutateAsync({
+                                        driverId: driver.id,
+                                        archived: !driver.archived_at,
+                                      })
+                                      .then(() =>
+                                        toast.success(
+                                          driver.archived_at
+                                            ? 'Driver restored'
+                                            : 'Driver archived',
+                                        ),
+                                      )
+                                  }
+                                >
+                                  {driver.archived_at ? (
+                                    <RotateCcw aria-hidden="true" />
+                                  ) : (
+                                    <Archive aria-hidden="true" />
+                                  )}
+                                  {driver.archived_at ? 'Restore' : 'Archive'}
+                                </DropdownMenuItem>
+                              ) : null}
+                              {canDelete ? (
+                                <>
+                                  {canUpdate ? <DropdownMenuSeparator /> : null}
+                                  <DropdownMenuItem
+                                    tone="critical"
+                                    onSelect={() => setDeleteTarget(driver)}
+                                  >
+                                    <Trash2 aria-hidden="true" />
+                                    Delete
+                                  </DropdownMenuItem>
+                                </>
+                              ) : null}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : null}
                       </td>
                     </tr>
                   )
@@ -415,6 +441,123 @@ export function DriversPage() {
               </tbody>
             </table>
           </div>
+
+          <ul className="divide-line divide-y md:hidden">
+            {rows.map((driver) => {
+              const vehicle = driver.default_vehicle_id
+                ? vehicleById.get(driver.default_vehicle_id)
+                : undefined
+              const licence = driverLicenseBadge(driver, organization.time_zone)
+
+              return (
+                <li key={driver.id} className="space-y-2 px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-ink truncate text-[0.875rem] font-semibold">
+                        {driver.full_name}
+                        {driver.archived_at ? (
+                          <span className="text-ink-subtle ms-1.5 text-xs font-normal">
+                            (archived)
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="text-ink-subtle truncate text-xs">
+                        {[driver.phone, driver.email].filter(Boolean).join(' · ') || 'No contact'}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Badge tone={DRIVER_STATUS_TONES[driver.status]} withDot>
+                        {DRIVER_STATUS_LABELS[driver.status]}
+                      </Badge>
+                      {canUpdate || canDelete ? (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={`Actions for ${driver.full_name}`}
+                              className="size-8 p-0"
+                            >
+                              <MoreHorizontal className="size-4" aria-hidden="true" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {canUpdate ? (
+                              <DropdownMenuItem
+                                onSelect={() => void navigate(driverEditPath(driver.id))}
+                              >
+                                <Pencil aria-hidden="true" />
+                                Edit
+                              </DropdownMenuItem>
+                            ) : null}
+                            {canUpdate ? (
+                              <DropdownMenuItem
+                                onSelect={() =>
+                                  void setArchived
+                                    .mutateAsync({
+                                      driverId: driver.id,
+                                      archived: !driver.archived_at,
+                                    })
+                                    .then(() =>
+                                      toast.success(
+                                        driver.archived_at ? 'Driver restored' : 'Driver archived',
+                                      ),
+                                    )
+                                }
+                              >
+                                {driver.archived_at ? (
+                                  <RotateCcw aria-hidden="true" />
+                                ) : (
+                                  <Archive aria-hidden="true" />
+                                )}
+                                {driver.archived_at ? 'Restore' : 'Archive'}
+                              </DropdownMenuItem>
+                            ) : null}
+                            {canDelete ? (
+                              <>
+                                {canUpdate ? <DropdownMenuSeparator /> : null}
+                                <DropdownMenuItem
+                                  tone="critical"
+                                  onSelect={() => setDeleteTarget(driver)}
+                                >
+                                  <Trash2 aria-hidden="true" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </>
+                            ) : null}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <Badge tone="neutral">{DRIVER_TYPE_LABELS[driver.driver_type]}</Badge>
+                    <Badge tone={licence.tone}>{licence.label}</Badge>
+                    {driver.daily_allowance_minor > 0 ? (
+                      <span className="text-ink-muted">
+                        ·{' '}
+                        {formatMoney(driver.daily_allowance_minor, driver.currency, {
+                          locale: organization.locale,
+                        })}
+                        /day
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <p className="text-ink-subtle text-xs">
+                    <span className="identifier text-ink">
+                      {driver.license_number ?? 'No licence #'}
+                    </span>
+                    {driver.license_expires_on
+                      ? ` · Expires ${formatDate(new Date(`${driver.license_expires_on}T00:00:00Z`), { locale: organization.locale, timeZone: 'UTC' })}`
+                      : ''}
+                    {vehicle ? ` · ${vehicle.registration_plate}` : ''}
+                  </p>
+                </li>
+              )
+            })}
+          </ul>
           <ListPagination
             page={page}
             pageCount={pageCount}

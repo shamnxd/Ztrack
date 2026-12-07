@@ -58,7 +58,7 @@ export function VehicleTable({
 }: VehicleTableProps) {
   return (
     <div className="hidden overflow-x-auto lg:block">
-      <table className="w-full min-w-[920px] border-collapse text-start">
+      <table className="w-full min-w-[740px] border-collapse text-start">
         <thead>
           <tr className="border-line border-b">
             <th scope="col" className="eyebrow w-12 py-2.5 ps-5 pe-2 text-start font-semibold">
@@ -167,7 +167,7 @@ export function VehicleTable({
                       </div>
                     </td>
 
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-3 whitespace-nowrap">
                       <span className="identifier text-ink">{vehicle.registration_plate}</span>
                     </td>
 
@@ -175,16 +175,24 @@ export function VehicleTable({
                       <div className="flex flex-col items-start gap-1">
                         <VehicleStatusBadge status={vehicle.effective_status} />
                         {context ? (
-                          <span className="text-ink-subtle text-[0.6875rem]">{context}</span>
+                          <span className="text-ink-subtle text-xs whitespace-nowrap">
+                            {context}
+                          </span>
                         ) : null}
                       </div>
                     </td>
 
-                    <td data-numeric="" className="text-ink px-3 py-3 text-end text-[0.8125rem]">
+                    <td
+                      data-numeric=""
+                      className="text-ink px-3 py-3 text-end text-[0.8125rem] whitespace-nowrap"
+                    >
                       {formatOdometer(vehicle.odometer, locale, distanceUnit)}
                     </td>
 
-                    <td data-numeric="" className="text-ink px-3 py-3 text-end text-[0.8125rem]">
+                    <td
+                      data-numeric=""
+                      className="text-ink px-3 py-3 text-end text-[0.8125rem] whitespace-nowrap"
+                    >
                       {formatMoney(vehicle.daily_rate_minor, vehicle.currency, { locale })}
                     </td>
 

@@ -6,7 +6,7 @@ import type { RentalScheduleEntry, VehicleFleetEntry } from '@/types/database'
 
 import { dayOperations } from '../schedule'
 import { buildTimeGrid, placeInterval } from '../time-grid'
-import { DayOperationsList, DayOperationsStrip } from './DayOperations'
+import { DayOperationsList, DayOperationsStrip, RangeAgendaList } from './DayOperations'
 import { RentalBlock } from './RentalBlock'
 import { SlotSelectionDialog } from './SlotSelectionDialog'
 import { NowIndicator, TimelineHeader } from './TimelineFrame'
@@ -287,7 +287,27 @@ describe('the day panel', () => {
       <DayOperationsList operations={operations} locale="en" timeZone={PARIS} onOpen={onOpen} />,
     )
 
-    await userEvent.click(screen.getByText('Late Customer'))
+    await userEvent.click(screen.getAllByText('Late Customer')[0]!)
+    expect(onOpen).toHaveBeenCalledOnce()
+  })
+
+  it('renders a day-by-day agenda for a multi-day range on phones', async () => {
+    const onOpen = vi.fn()
+    render(
+      <RangeAgendaList
+        days={grid.days}
+        rentals={[makeRental({ id: 'week-r1', customer_name: 'Karim Benali' })]}
+        locale="en"
+        timeZone={PARIS}
+        now={at('2030-06-05T12:00:00Z')}
+        onOpen={onOpen}
+      />,
+    )
+
+    expect(screen.getByText('Today')).toBeInTheDocument()
+    const entries = screen.getAllByText('Karim Benali')
+    expect(entries.length).toBeGreaterThan(0)
+    await userEvent.click(entries[0]!)
     expect(onOpen).toHaveBeenCalledOnce()
   })
 })

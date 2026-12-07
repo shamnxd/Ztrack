@@ -9,10 +9,12 @@ import {
   WorkspaceContext,
   type WorkspaceContextValue,
 } from '@/features/workspace/workspace-context'
+import { AppError } from '@/lib/supabase/errors'
 import type { Organization, OrganizationMember, RentalBoardEntry } from '@/types/database'
 
 import * as rentalQueries from '../queries'
 import { quoteFromLines, type QuoteLine } from '../pricing'
+import { HandoverDialog } from './HandoverDialog'
 import { PaymentDialog } from './PaymentDialog'
 import { PaymentsPanel } from './PaymentsPanel'
 import { QuoteSummary } from './QuoteSummary'
@@ -337,5 +339,47 @@ describe('the payment dialog advance selection', () => {
     expect(screen.getByText(/250\.00/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Refund overpayment' }))
     expect(onRefundCharge).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('dialog inline server errors and single toast', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('shows server odometer error inline next to the field and emits only one toast', async () => {
+    vi.spyOn(rentalQueries, 'useCheckOutRental').mockReturnValue({
+      isPending: false,
+      mutateAsync: vi
+        .fn()
+        .mockRejectedValue(
+          new AppError('validation', 'Odometer reading is below recorded mileage.'),
+        ),
+    } as unknown as ReturnType<typeof rentalQueries.useCheckOutRental>)
+    vi.spyOn(rentalQueries, 'useCheckInRental').mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn(),
+    } as unknown as ReturnType<typeof rentalQueries.useCheckInRental>)
+
+    renderWithWorkspace(
+      <HandoverDialog
+        open
+        onOpenChange={vi.fn()}
+        rentalId="rental-1"
+        phase="pickup"
+        timeZone="Asia/Kolkata"
+        distanceUnit="km"
+        currentOdometer={null}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText(/Odometer/i), { target: { value: '100' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Hand over' }))
+
+    const matches = await screen.findAllByText('Odometer reading is below recorded mileage.')
+    // Shown once inline under the Odometer field and once inside the single toast alert.
+    expect(matches).toHaveLength(2)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
   })
 })

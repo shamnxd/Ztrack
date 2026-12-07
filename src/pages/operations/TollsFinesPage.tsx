@@ -1,4 +1,13 @@
-import { AlertTriangle, Banknote, CheckCircle2, Pencil, Plus, Receipt, Trash2 } from 'lucide-react'
+import {
+  AlertTriangle,
+  Banknote,
+  CheckCircle2,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Receipt,
+  Trash2,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 
@@ -11,6 +20,11 @@ import {
   Card,
   CardBody,
   ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   Field,
   ListPagination,
@@ -241,7 +255,7 @@ export function TollsFinesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Tolls & traffic fines"
-        description="Log highway tolls and traffic citations, auto-match them by timestamp, and pass them through to rental contracts."
+        description="Log highway tolls and fines and pass them to rentals."
         actions={
           canCreate ? (
             <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newTollHref}>
@@ -362,30 +376,36 @@ export function TollsFinesPage() {
           </CardBody>
         </Card>
       ) : (
-        <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[60rem] text-[0.8125rem]">
+        <Card className="overflow-hidden">
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full text-[0.8125rem]">
               <thead>
-                <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
-                  <th scope="col" className="w-12 py-2.5 ps-4 pe-2 text-start font-medium">
+                <tr className="border-line text-ink-subtle border-b text-xs tracking-wide uppercase">
+                  <th
+                    scope="col"
+                    className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
+                  >
                     #
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
-                    Vehicle & date
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
+                    Vehicle &amp; date
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Details
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th
+                    scope="col"
+                    className="hidden px-3 py-2.5 text-start font-medium whitespace-nowrap xl:table-cell"
+                  >
                     Matched rental
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     Amount
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-start font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     Status
                   </th>
-                  <th scope="col" className="px-4 py-2.5 text-end font-medium">
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -402,17 +422,27 @@ export function TollsFinesPage() {
                           record.occurred_at,
                         )
                       : null
+                  const showBill =
+                    canBill && record.status === 'unbilled' && !record.rental_line_item_id
+                  const showLogExpense =
+                    hasExpenses &&
+                    canRecordExpense &&
+                    record.status === 'paid_by_agency' &&
+                    !expenseLinks?.tollFineIds.has(record.id)
 
                   return (
                     <tr key={record.id} className="hover:bg-surface-muted/50">
-                      <td data-numeric="" className="text-ink-subtle py-2.5 ps-4 pe-2 tabular-nums">
+                      <td
+                        data-numeric=""
+                        className="text-ink-subtle py-2.5 ps-4 pe-2 whitespace-nowrap tabular-nums"
+                      >
                         {serialStart + index}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         {vehicle ? (
                           <Link
                             to={vehicleDetailPath(vehicle.id)}
-                            className="text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
+                            className="identifier text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
                           >
                             {vehicle.registration_plate}
                           </Link>
@@ -426,20 +456,31 @@ export function TollsFinesPage() {
                           })}
                         </p>
                       </td>
-                      <td className="px-4 py-2.5">
-                        <p className="text-ink font-medium">{record.description}</p>
-                        <p className="text-ink-subtle text-xs">
+                      <td className="max-w-[16rem] px-3 py-2.5">
+                        <p className="text-ink truncate font-medium">{record.description}</p>
+                        <p className="text-ink-subtle truncate text-xs">
                           {TOLL_KIND_LABELS[record.kind]}
                           {record.authority_or_plaza ? ` · ${record.authority_or_plaza}` : ''}
                           {record.reference_number ? ` · #${record.reference_number}` : ''}
                         </p>
+                        {rental ? (
+                          <p className="text-ink-subtle truncate text-xs xl:hidden">
+                            <Link
+                              to={rentalDetailPath(rental.id)}
+                              className="identifier text-brand-700 hover:underline"
+                            >
+                              {rental.reference}
+                            </Link>{' '}
+                            · {rental.customer_name}
+                          </p>
+                        ) : null}
                       </td>
-                      <td className="px-4 py-2.5 text-xs">
+                      <td className="hidden px-3 py-2.5 text-xs whitespace-nowrap xl:table-cell">
                         {rental ? (
                           <>
                             <Link
                               to={rentalDetailPath(rental.id)}
-                              className="text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
+                              className="identifier text-ink hover:text-brand-700 font-medium underline-offset-2 hover:underline"
                             >
                               {rental.reference}
                             </Link>
@@ -456,12 +497,12 @@ export function TollsFinesPage() {
                           <span className="text-ink-subtle">Unlinked</span>
                         )}
                       </td>
-                      <td className="numeric px-4 py-2.5 text-end font-medium">
+                      <td className="numeric px-3 py-2.5 text-end font-medium whitespace-nowrap">
                         {formatMoney(record.amount_minor, record.currency, {
                           locale: organization.locale,
                         })}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <div className="flex flex-wrap items-center gap-1">
                           <Badge tone={TOLL_STATUS_TONES[record.status]}>
                             {TOLL_STATUS_LABELS[record.status]}
@@ -471,11 +512,9 @@ export function TollsFinesPage() {
                           ) : null}
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 text-end">
+                      <td className="px-3 py-2.5 text-end whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1">
-                          {canBill &&
-                          record.status === 'unbilled' &&
-                          !record.rental_line_item_id ? (
+                          {showBill ? (
                             <Button
                               size="sm"
                               variant="secondary"
@@ -484,11 +523,7 @@ export function TollsFinesPage() {
                             >
                               Bill to rental
                             </Button>
-                          ) : null}
-                          {hasExpenses &&
-                          canRecordExpense &&
-                          record.status === 'paid_by_agency' &&
-                          !expenseLinks?.tollFineIds.has(record.id) ? (
+                          ) : showLogExpense ? (
                             <Button
                               size="sm"
                               variant="secondary"
@@ -499,25 +534,41 @@ export function TollsFinesPage() {
                               Log expense
                             </Button>
                           ) : null}
-                          {canUpdate ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              aria-label={`Edit ${record.description}`}
-                              onClick={() => void navigate(tollFineEditPath(record.id))}
-                            >
-                              <Pencil className="size-3.5" aria-hidden="true" />
-                            </Button>
-                          ) : null}
-                          {canDelete ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              aria-label={`Delete ${record.description}`}
-                              onClick={() => setDeleting(record)}
-                            >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
-                            </Button>
+                          {canUpdate || canDelete ? (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={`Actions for ${record.description}`}
+                                  className="size-8 p-0"
+                                >
+                                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                {canUpdate ? (
+                                  <DropdownMenuItem
+                                    onSelect={() => void navigate(tollFineEditPath(record.id))}
+                                  >
+                                    <Pencil aria-hidden="true" />
+                                    Edit
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {canDelete ? (
+                                  <>
+                                    {canUpdate ? <DropdownMenuSeparator /> : null}
+                                    <DropdownMenuItem
+                                      tone="critical"
+                                      onSelect={() => setDeleting(record)}
+                                    >
+                                      <Trash2 aria-hidden="true" />
+                                      Delete
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : null}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           ) : null}
                         </div>
                       </td>
@@ -527,6 +578,134 @@ export function TollsFinesPage() {
               </tbody>
             </table>
           </div>
+
+          <ul className="divide-line divide-y md:hidden">
+            {rows.map((record) => {
+              const vehicle = vehicleMap.get(record.vehicle_id)
+              const rental = record.rental_id ? rentalMap.get(record.rental_id) : undefined
+              const suggested =
+                !rental && record.status === 'unbilled'
+                  ? findMatchingRentalForTimestamp(rentals, record.vehicle_id, record.occurred_at)
+                  : null
+              const showBill =
+                canBill && record.status === 'unbilled' && !record.rental_line_item_id
+              const showLogExpense =
+                hasExpenses &&
+                canRecordExpense &&
+                record.status === 'paid_by_agency' &&
+                !expenseLinks?.tollFineIds.has(record.id)
+
+              return (
+                <li key={record.id} className="space-y-2.5 px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-ink truncate text-[0.875rem] font-semibold">
+                        {record.description}
+                      </p>
+                      <p className="text-ink-subtle text-xs">
+                        {vehicle ? (
+                          <Link
+                            to={vehicleDetailPath(vehicle.id)}
+                            className="identifier text-ink hover:underline"
+                          >
+                            {vehicle.registration_plate}
+                          </Link>
+                        ) : (
+                          'Unknown'
+                        )}{' '}
+                        ·{' '}
+                        {formatDate(new Date(record.occurred_at), {
+                          locale: organization.locale,
+                          timeZone: organization.time_zone,
+                        })}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        data-numeric=""
+                        className="text-ink text-[0.9375rem] font-semibold whitespace-nowrap"
+                      >
+                        {formatMoney(record.amount_minor, record.currency, {
+                          locale: organization.locale,
+                        })}
+                      </span>
+                      <Badge tone={TOLL_STATUS_TONES[record.status]}>
+                        {TOLL_STATUS_LABELS[record.status]}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <p className="text-ink-subtle text-xs">
+                    {TOLL_KIND_LABELS[record.kind]}
+                    {record.authority_or_plaza ? ` · ${record.authority_or_plaza}` : ''}
+                    {rental ? ` · ${rental.reference} (${rental.customer_name})` : ''}
+                    {!rental && suggested ? ` · Suggested: ${suggested.reference}` : ''}
+                  </p>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div>
+                      {showBill ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          isLoading={billToRental.isPending}
+                          onClick={() => void handleBill(record)}
+                        >
+                          Bill to rental
+                        </Button>
+                      ) : showLogExpense ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          isLoading={busyTollId === record.id}
+                          onClick={() => void logTollExpense(record)}
+                        >
+                          <Banknote className="size-3.5" aria-hidden="true" />
+                          Log expense
+                        </Button>
+                      ) : null}
+                    </div>
+                    {canUpdate || canDelete ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Actions for ${record.description}`}
+                            className="size-8 p-0"
+                          >
+                            <MoreHorizontal className="size-4" aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {canUpdate ? (
+                            <DropdownMenuItem
+                              onSelect={() => void navigate(tollFineEditPath(record.id))}
+                            >
+                              <Pencil aria-hidden="true" />
+                              Edit
+                            </DropdownMenuItem>
+                          ) : null}
+                          {canDelete ? (
+                            <>
+                              {canUpdate ? <DropdownMenuSeparator /> : null}
+                              <DropdownMenuItem
+                                tone="critical"
+                                onSelect={() => setDeleting(record)}
+                              >
+                                <Trash2 aria-hidden="true" />
+                                Delete
+                              </DropdownMenuItem>
+                            </>
+                          ) : null}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
           <ListPagination
             page={page}
             pageCount={pageCount}

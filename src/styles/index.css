@@ -44,8 +44,8 @@
 
   /* ---- Text ------------------------------------------------------------- */
   --color-ink: #1c1c1e;
-  --color-ink-muted: #636366;
-  --color-ink-subtle: #86868b;
+  --color-ink-muted: #525257;
+  --color-ink-subtle: #6b6b70;
   --color-ink-inverse: #ffffff;
   --color-ink-on-brand: #ffffff;
 
@@ -108,7 +108,7 @@
     ui-monospace, SFMono-Regular, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono',
     monospace;
 
-  --text-2xs: 0.6875rem;
+  --text-2xs: 0.75rem;
   --text-2xs--line-height: 1rem;
 
   /* ---- Shape -------------------------------------------------------------- */
@@ -146,7 +146,7 @@
 
     --color-ink: #f5f5f7;
     --color-ink-muted: #aeaeb2;
-    --color-ink-subtle: #8e8e93;
+    --color-ink-subtle: #98989d;
     --color-ink-inverse: #ffffff;
     --color-ink-on-brand: #ffffff;
 
@@ -211,8 +211,8 @@
     --color-line-strong: #cdd6e5;
 
     --color-ink: #111827;
-    --color-ink-muted: #5b6474;
-    --color-ink-subtle: #7c8596;
+    --color-ink-muted: #4e5666;
+    --color-ink-subtle: #5d6677;
     --color-ink-on-brand: #ffffff;
 
     --color-brand-50: #eff5ff;
@@ -260,7 +260,7 @@
 
     --color-ink: #f3f6fc;
     --color-ink-muted: #9aa5ba;
-    --color-ink-subtle: #78849b;
+    --color-ink-subtle: #8e9ab0;
     --color-ink-on-brand: #ffffff;
 
     --color-brand-50: #111e38;
@@ -292,8 +292,8 @@
     --color-line-strong: #c2c6b8;
 
     --color-ink: #111317;
-    --color-ink-muted: #525866;
-    --color-ink-subtle: #6e7585;
+    --color-ink-muted: #4b515e;
+    --color-ink-subtle: #5c6373;
     --color-ink-on-brand: #0b0c0e;
 
     --color-brand-50: #f6fcd6;
@@ -339,7 +339,7 @@
 
     --color-ink: #f4f5f7;
     --color-ink-muted: #989faa;
-    --color-ink-subtle: #787f8c;
+    --color-ink-subtle: #9098a6;
     --color-ink-on-brand: #0b0c0e;
 
     --color-brand-50: #21260c;
@@ -381,8 +381,8 @@
     --color-line-strong: #d4d4d8;
 
     --color-ink: #111113;
-    --color-ink-muted: #6e6e77;
-    --color-ink-subtle: #8b8d94;
+    --color-ink-muted: #57575f;
+    --color-ink-subtle: #63656c;
     --color-ink-on-brand: #ffffff;
 
     --color-brand-50: #f4f4f5;
@@ -436,7 +436,7 @@
 
     --color-ink: #f4f4f5;
     --color-ink-muted: #a1a1aa;
-    --color-ink-subtle: #71717a;
+    --color-ink-subtle: #92929c;
     --color-ink-on-brand: #09090b;
 
     --color-brand-50: #1f1f23;
@@ -620,8 +620,8 @@
   --color-line: #e5e5ea;
   --color-line-strong: #d1d1d6;
   --color-ink: #1c1c1e;
-  --color-ink-muted: #636366;
-  --color-ink-subtle: #86868b;
+  --color-ink-muted: #525257;
+  --color-ink-subtle: #6b6b70;
   --color-ink-inverse: #ffffff;
   --color-ink-on-brand: #ffffff;
   --color-brand-50: #eef5ff;

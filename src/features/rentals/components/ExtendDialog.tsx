@@ -53,6 +53,8 @@ export function ExtendDialog({
   const [charge, setCharge] = useState('')
   const [hasTouchedCharge, setHasTouchedCharge] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [chargeError, setChargeError] = useState<string | null>(null)
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const newEndsAt = useMemo(
     () => fromDateTimeLocalValue(newEndsAtLocal, timeZone),
@@ -91,11 +93,13 @@ export function ExtendDialog({
 
     const chargeMinor = parseMoneyToMinor(charge || '0', currency)
     if (chargeMinor === null || chargeMinor < 0) {
-      setError('Enter the extension charge as a number.')
+      setChargeError('Enter the extension charge as a number.')
       return
     }
 
     setError(null)
+    setChargeError(null)
+    setSubmitError(null)
 
     try {
       await extend.mutateAsync({
@@ -113,7 +117,15 @@ export function ExtendDialog({
       )
       onOpenChange(false)
     } catch (failure) {
-      toast.error('Could not extend this rental', toErrorMessage(failure))
+      const message = toErrorMessage(failure)
+      if (/charge|amount/i.test(message)) {
+        setChargeError(message)
+      } else if (/date|return|overlap|conflict/i.test(message)) {
+        setError(message)
+      } else {
+        setSubmitError(message)
+      }
+      toast.error('Could not extend this rental', message)
     }
   }
 
@@ -140,6 +152,8 @@ export function ExtendDialog({
         }
       >
         <div className="space-y-4">
+          {submitError ? <Alert tone="critical">{submitError}</Alert> : null}
+
           <Field label="New return" required {...(error ? { error } : {})}>
             <Input
               type="datetime-local"
@@ -150,6 +164,7 @@ export function ExtendDialog({
 
           <Field
             label="Extra charge"
+            {...(chargeError ? { error: chargeError } : {})}
             hint={
               suggested > 0
                 ? `${additionalDays} more ${additionalDays === 1 ? 'day' : 'days'} at ${formatMoney(dailyRateMinor, currency, { locale })} suggests ${formatMoney(suggested, currency, { locale })}.`

@@ -39,10 +39,10 @@ export function ExpenseTable({
 }: ExpenseTableProps) {
   return (
     <div className="hidden overflow-x-auto lg:block">
-      <table className="w-full min-w-[1020px] border-collapse text-start">
+      <table className="w-full min-w-[740px] border-collapse text-start">
         <thead>
           <tr className="border-line border-b">
-            <th scope="col" className="eyebrow w-12 py-2.5 ps-5 pe-2 text-start font-semibold">
+            <th scope="col" className="eyebrow w-10 py-2.5 ps-4 pe-2 text-start font-semibold">
               #
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
@@ -57,13 +57,16 @@ export function ExpenseTable({
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
               Belongs to
             </th>
-            <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
+            <th
+              scope="col"
+              className="eyebrow hidden px-3 py-2.5 text-start font-semibold xl:table-cell"
+            >
               Supplier
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-end font-semibold">
               Amount
             </th>
-            <th scope="col" className="w-10 px-3 py-2.5">
+            <th scope="col" className="w-9 px-2.5 py-2.5">
               <span className="sr-only">Open</span>
             </th>
           </tr>
@@ -124,17 +127,17 @@ export function ExpenseTable({
                   {/* `relative` scopes the stretched link to this cell, so the
                       description is clickable across it without nesting
                       interactive elements. */}
-                  <td className="relative px-3 py-3">
+                  <td className="relative max-w-[18rem] px-3 py-3">
                     <Link
                       to={expenseDetailPath(expense.id)}
-                      className="text-ink block max-w-[22rem] truncate text-[0.875rem] leading-5 font-medium hover:underline"
+                      className="text-ink block truncate text-[0.875rem] leading-5 font-medium hover:underline"
                     >
                       {expense.description ?? 'Untitled cost'}
                       <span className="absolute inset-0" aria-hidden="true" />
                     </Link>
-                    <span className="mt-0.5 flex items-center gap-2">
+                    <span className="mt-0.5 flex flex-wrap items-center gap-2">
                       {expense.reference ? (
-                        <span className="identifier text-ink-subtle text-[0.6875rem]">
+                        <span className="identifier text-ink-subtle text-xs whitespace-nowrap">
                           {expense.reference}
                         </span>
                       ) : null}
@@ -151,18 +154,18 @@ export function ExpenseTable({
                     <AllocationCell expense={expense} />
                   </td>
 
-                  <td className="px-3 py-3">
+                  <td className="hidden px-3 py-3 xl:table-cell">
                     <span className="text-ink-muted block max-w-[10rem] truncate text-[0.8125rem]">
                       {expense.vendor_name ?? '—'}
                     </span>
                     {expense.payment_method ? (
-                      <span className="text-ink-subtle text-[0.6875rem]">
+                      <span className="text-ink-subtle text-xs">
                         {PAYMENT_METHOD_LABELS[expense.payment_method]}
                       </span>
                     ) : null}
                   </td>
 
-                  <td className="px-3 py-3 text-end">
+                  <td className="px-3 py-3 text-end whitespace-nowrap">
                     <span
                       data-numeric=""
                       className={cn(
@@ -173,7 +176,7 @@ export function ExpenseTable({
                       {formatMoney(expense.amount_minor, expense.currency, { locale })}
                     </span>
                     {expense.tax_amount_minor > 0 ? (
-                      <span className="text-ink-subtle block text-[0.6875rem]">
+                      <span className="text-ink-subtle block text-xs whitespace-nowrap">
                         incl. {formatMoney(expense.tax_amount_minor, expense.currency, { locale })}{' '}
                         {expense.tax_label ?? 'tax'}
                       </span>

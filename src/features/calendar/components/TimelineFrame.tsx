@@ -81,11 +81,10 @@ export function TimelineHeader({ grid, locale }: TimelineHeaderProps) {
             day.isToday && 'bg-brand-50/70',
           )}
         >
-          <div className={cn('flex items-baseline', isCompactScale ? 'gap-1' : 'gap-1.5')}>
+          <div className={cn('flex items-baseline', isCompactScale ? 'gap-1' : 'gap-1')}>
             <span
               className={cn(
-                'font-medium tracking-wide uppercase',
-                isCompactScale ? 'text-[0.625rem]' : 'text-[0.6875rem]',
+                'text-xs font-medium tracking-wide uppercase',
                 day.isToday ? 'text-brand-700' : 'text-ink-subtle',
               )}
             >
@@ -95,7 +94,7 @@ export function TimelineHeader({ grid, locale }: TimelineHeaderProps) {
               data-numeric=""
               className={cn(
                 'leading-4',
-                isCompactScale ? 'text-[0.75rem]' : 'text-[0.8125rem]',
+                isCompactScale ? 'text-xs' : 'text-[0.8125rem]',
                 day.isToday ? 'text-brand-700 font-semibold' : 'text-ink font-medium',
               )}
             >
@@ -105,14 +104,14 @@ export function TimelineHeader({ grid, locale }: TimelineHeaderProps) {
                 over, so a window spanning two months never leaves the reader
                 guessing which one they are looking at. */}
             {showsMonth && (index === 0 || dayNumber(day, grid.timeZone) === 1) ? (
-              <span className="text-ink-subtle text-[0.6875rem]">
+              <span className="text-ink-subtle text-xs">
                 {monthLabel(day, grid.timeZone, locale)}
               </span>
             ) : null}
           </div>
 
           {grid.hourStep > 0 ? (
-            <div className="text-ink-subtle relative mt-0.5 h-3 text-[0.625rem] tabular-nums">
+            <div className="text-ink-subtle relative mt-0.5 h-3.5 text-xs tabular-nums">
               {hourMarks(day, grid.hourStep, grid.timeZone).map((mark) => (
                 <span
                   key={mark.hour}

@@ -148,7 +148,7 @@ export function CalendarToolbar({
               className="ps-9"
             />
             {search !== '' && matchCount !== null ? (
-              <span className="text-ink-subtle absolute end-3 top-1/2 -translate-y-1/2 text-[0.6875rem]">
+              <span className="text-ink-subtle absolute end-3 top-1/2 -translate-y-1/2 text-xs">
                 {matchCount}
               </span>
             ) : null}
@@ -227,7 +227,7 @@ export function CalendarToolbar({
                 )
               })}
             </div>
-            <p className="text-ink-subtle mt-1.5 text-[0.6875rem]">
+            <p className="text-ink-subtle mt-1.5 text-xs">
               Drafts hold no vehicle, so they are off by default and drawn as outlines when shown.
             </p>
           </fieldset>

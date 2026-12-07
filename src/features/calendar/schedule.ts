@@ -200,12 +200,16 @@ export function dayOperations(
       .sort(byTime('ends_at')),
 
     out: rentals
-      .filter(
-        (rental) =>
-          rental.status === 'active' &&
-          Date.parse(rental.starts_at) < to &&
-          Date.parse(rental.ends_at) > from,
-      )
+      .filter((rental) => {
+        if (rental.status !== 'active' || rental.returned_at !== null) return false
+        const isToday = from <= now.getTime() && now.getTime() < to
+        if (isToday) return true
+        const effectiveStart =
+          rental.picked_up_at !== null
+            ? Math.min(Date.parse(rental.starts_at), Date.parse(rental.picked_up_at))
+            : Date.parse(rental.starts_at)
+        return effectiveStart < to && Date.parse(rental.ends_at) > from
+      })
       .sort(byTime('ends_at')),
 
     overdue: rentals.filter((rental) => isOverdue(rental, now)).sort(byTime('ends_at')),

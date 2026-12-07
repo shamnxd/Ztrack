@@ -94,7 +94,7 @@ export function ListToolbar({
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                 Filters
                 {activeFilterCount > 0 && (
-                  <Badge tone="brand" className="ms-1 px-1.5 py-0 text-[11px]">
+                  <Badge tone="brand" className="ms-1 px-1.5 py-0 text-xs">
                     {activeFilterCount}
                   </Badge>
                 )}

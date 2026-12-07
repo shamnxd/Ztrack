@@ -96,13 +96,13 @@ export function VehiclePicker({
                   {vehicle.make} {vehicle.model}
                   {vehicle.model_year ? ` ${vehicle.model_year}` : ''}
                 </span>
-                <span className="identifier text-ink-subtle block truncate text-[0.6875rem]">
+                <span className="identifier text-ink-subtle block truncate text-xs">
                   {vehicle.registration_plate}
                 </span>
               </span>
               <span data-numeric="" className="text-ink shrink-0 text-[0.8125rem]">
                 {formatMoney(vehicle.daily_rate_minor, vehicle.currency, { locale })}
-                <span className="text-ink-subtle text-[0.6875rem]">/day</span>
+                <span className="text-ink-subtle text-xs">/day</span>
               </span>
               {isSelected ? (
                 <Check className="text-brand-600 size-4 shrink-0" aria-hidden="true" />

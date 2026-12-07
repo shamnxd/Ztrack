@@ -47,6 +47,24 @@ export function getBrowserTimeZone(): string {
   }
 }
 
+/** Legacy IANA zone aliases mapped to their modern canonical identifiers. */
+const LEGACY_TIMEZONE_ALIASES: Readonly<Record<string, string>> = {
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Europe/Kiev': 'Europe/Kyiv',
+}
+
+/**
+ * Returns a human-friendly canonical zone label (e.g. `Asia/Calcutta` -> `Asia/Kolkata`)
+ * with underscores replaced by spaces.
+ */
+export function formatTimeZoneLabel(timeZone: string): string {
+  const canonical = LEGACY_TIMEZONE_ALIASES[timeZone] ?? timeZone
+  return canonical.replace(/_/g, ' ')
+}
+
 /** Every IANA zone the platform knows, for settings pickers. */
 export function listTimeZones(): string[] {
   const supported = Intl.supportedValuesOf?.('timeZone')

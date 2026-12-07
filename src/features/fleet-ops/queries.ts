@@ -82,6 +82,7 @@ export function useUpdateMaintenanceRecord() {
     mutationFn: ({ recordId, input }: { recordId: string; input: SaveMaintenanceInput }) =>
       updateMaintenanceRecord(recordId, input),
     onSuccess: () => invalidateMaintenance(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -92,6 +93,7 @@ export function useDeleteMaintenanceRecord() {
   return useMutation({
     mutationFn: (recordId: string) => deleteMaintenanceRecord(recordId),
     onSuccess: () => invalidateMaintenance(client, organization.id),
+    meta: { silent: true },
   })
 }
 
@@ -120,6 +122,7 @@ export function useRenewVehicleDocument() {
         document_number: input.documentNumber,
         issuer: input.issuer,
       }),
+    meta: { silent: true },
     onSuccess: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: fleetOpsKeys.complianceDocs(organization.id) }),

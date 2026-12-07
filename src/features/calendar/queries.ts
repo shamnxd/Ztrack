@@ -111,6 +111,7 @@ export function useRescheduleRental() {
 
   return useMutation({
     mutationFn: (input: RescheduleInput) => rescheduleRental(input),
+    meta: { silent: true },
     onSuccess: async () => {
       await Promise.all([
         client.invalidateQueries({ queryKey: calendarKeys.all(organization.id) }),

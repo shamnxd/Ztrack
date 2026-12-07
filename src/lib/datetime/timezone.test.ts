@@ -4,6 +4,7 @@ import {
   addDaysInTimeZone,
   addMonthsInTimeZone,
   countDaysInTimeZone,
+  formatTimeZoneLabel,
   fromDateTimeLocalValue,
   getTimeZoneOffsetMs,
   getZonedParts,
@@ -274,5 +275,12 @@ describe('clock changes', () => {
         expect(hours).toBeLessThanOrEqual(26)
       }
     }
+  })
+})
+
+describe('formatTimeZoneLabel', () => {
+  it('canonicalizes legacy zone aliases such as Asia/Calcutta', () => {
+    expect(formatTimeZoneLabel('Asia/Calcutta')).toBe('Asia/Kolkata')
+    expect(formatTimeZoneLabel('America/New_York')).toBe('America/New York')
   })
 })

@@ -555,6 +555,43 @@ describe('the day panel', () => {
     const operations = dayOperations([late, early], dayStart, dayEnd, now)
     expect(operations.pickups.map((entry) => entry.id)).toEqual(['early', 'late'])
   })
+
+  it('counts an active unreturned hire as out today even when checked out before starts_at', () => {
+    const operations = dayOperations(
+      [
+        makeRental({
+          id: 'early-checkout',
+          status: 'active',
+          starts_at: '2028-06-12T08:00:00Z',
+          ends_at: '2028-06-15T08:00:00Z',
+          picked_up_at: '2028-06-08T10:00:00Z',
+          returned_at: null,
+        }),
+      ],
+      dayStart,
+      dayEnd,
+      now,
+    )
+    expect(operations.out.map((entry) => entry.id)).toEqual(['early-checkout'])
+  })
+
+  it('does not count a returned active hire as still out', () => {
+    const operations = dayOperations(
+      [
+        makeRental({
+          id: 'returned',
+          status: 'active',
+          starts_at: '2028-06-06T08:00:00Z',
+          ends_at: '2028-06-09T08:00:00Z',
+          returned_at: '2028-06-08T09:00:00Z',
+        }),
+      ],
+      dayStart,
+      dayEnd,
+      now,
+    )
+    expect(operations.out).toHaveLength(0)
+  })
 })
 
 describe('search on the board', () => {
