@@ -159,6 +159,11 @@ const CONSTRAINT_MESSAGES: ReadonlyArray<readonly [RegExp, string, AppErrorKind]
     'validation',
   ],
   [
+    /subscription has expired/i,
+    'Your agency subscription has expired or payment stopped. Renew your plan on Billing to resume.',
+    'permission',
+  ],
+  [
     /not a member of this organization/i,
     'You no longer have access to this agency. Sign out and back in, or ask an administrator.',
     'permission',
