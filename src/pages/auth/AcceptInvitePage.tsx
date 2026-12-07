@@ -124,6 +124,7 @@ export function AcceptInvitePage() {
       <AuthLayout
         title="This link is incomplete"
         description="An invitation link carries a code that is missing here."
+        fullScreenOnMobile
         footer={
           <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
             Go to sign in
@@ -147,6 +148,7 @@ export function AcceptInvitePage() {
       <AuthLayout
         title="This invitation is not valid"
         description="It may have been withdrawn, already used, or replaced by a newer one."
+        fullScreenOnMobile
         footer={
           <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
             Go to sign in
@@ -194,6 +196,7 @@ export function AcceptInvitePage() {
     return (
       <AuthLayout
         title="This invitation is no longer open"
+        fullScreenOnMobile
         description={
           invitation.state === 'accepted'
             ? 'It has already been used.'
@@ -234,6 +237,7 @@ export function AcceptInvitePage() {
       <AuthLayout
         title="Join this agency"
         description="Your account keeps everything it already has."
+        fullScreenOnMobile
         footer={
           <button
             type="button"
@@ -254,7 +258,14 @@ export function AcceptInvitePage() {
             is not the address this invitation was sent to, sign in as somebody else first.
           </p>
 
-          <Button variant="primary" size="lg" fullWidth isLoading={accept.isPending} onClick={join}>
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            isLoading={accept.isPending}
+            onClick={join}
+            className="rounded-full font-semibold"
+          >
             Join {invitation.organizationName}
           </Button>
         </div>
@@ -268,6 +279,7 @@ export function AcceptInvitePage() {
       <AuthLayout
         title="Confirm your email"
         description="One step before you can join."
+        fullScreenOnMobile
         footer={
           <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
             Go to sign in
@@ -336,6 +348,7 @@ export function AcceptInvitePage() {
     <AuthLayout
       title={mode === 'sign-in' ? 'Sign in to join' : 'Create your account'}
       description={`You have been invited to ${invitation.organizationName}.`}
+      fullScreenOnMobile
       footer={
         mode === 'sign-in' ? (
           <>
@@ -397,6 +410,7 @@ export function AcceptInvitePage() {
               size="lg"
               fullWidth
               isLoading={signInForm.formState.isSubmitting}
+              className="rounded-full font-semibold"
             >
               Sign in and join
             </Button>
@@ -445,6 +459,7 @@ export function AcceptInvitePage() {
               size="lg"
               fullWidth
               isLoading={signUpForm.formState.isSubmitting}
+              className="rounded-full font-semibold"
             >
               Create account
             </Button>

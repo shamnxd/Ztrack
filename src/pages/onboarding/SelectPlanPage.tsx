@@ -151,7 +151,10 @@ export function SelectPlanPage() {
   return (
     <div className="marketing-landing flex min-h-dvh flex-col bg-white">
       <header className="border-line-strong border-b border-dashed bg-white">
-        <LandingRail className="flex items-center justify-between gap-4 px-4 py-4 sm:px-8">
+        <LandingRail
+          flushBelow="sm"
+          className="flex items-center justify-between gap-4 px-5 py-3.5 sm:px-8 sm:py-4"
+        >
           <Wordmark size="lg" />
           <button
             type="button"
@@ -166,7 +169,8 @@ export function SelectPlanPage() {
       <main className="flex flex-1 flex-col">
         <LandingRail
           fillHeight
-          className="flex flex-col justify-between px-4 py-8 sm:px-8 sm:py-12"
+          flushBelow="sm"
+          className="flex flex-col justify-between px-5 pt-6 pb-0 sm:px-8 sm:py-12"
         >
           <div className="mx-auto w-full max-w-[1120px] flex-1">
             <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
@@ -174,17 +178,19 @@ export function SelectPlanPage() {
                 <p className="text-brand-700 text-[0.75rem] font-semibold tracking-[0.08em] uppercase">
                   Step 3 of 3 · Required
                 </p>
-                <h1 className="text-ink mt-1.5 text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2.25rem]">
+                <h1 className="text-ink mt-1.5 text-[1.5rem] leading-tight font-semibold tracking-tight sm:text-[2.25rem]">
                   Choose a plan for {organization.name}
                 </h1>
-                <p className="text-ink-muted mt-2 max-w-[600px] text-sm/6 font-light">
+                <p className="text-ink-muted mt-2 max-w-[600px] text-[0.8125rem] leading-5 font-light sm:text-sm/6">
                   Select a subscription plan to complete your sign-up and unlock your agency
                   workspace. You can upgrade or change plans anytime in Billing.
                 </p>
               </div>
 
               {hasMonthlyPaid || hasYearlyPaid ? (
-                <BillingCycleToggle value={billingCycle} onChange={setBillingCycleOverride} />
+                <div className="flex w-full justify-start sm:w-auto">
+                  <BillingCycleToggle value={billingCycle} onChange={setBillingCycleOverride} />
+                </div>
               ) : null}
             </div>
 
@@ -229,6 +235,10 @@ export function SelectPlanPage() {
                     const isFree = plan.amount_minor === 0
                     const isSelected = selectedPlan?.id === plan.id
                     const features = buildPlanFeatures(plan)
+                    const perMonthMinor =
+                      plan.billing_interval === 'year'
+                        ? Math.round(plan.amount_minor / 12)
+                        : plan.amount_minor
 
                     return (
                       <button
@@ -242,12 +252,13 @@ export function SelectPlanPage() {
                           setExplicitPlanId(plan.id)
                         }}
                         className={cn(
-                          'bg-surface flex flex-col justify-between rounded-xl border p-5 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 sm:p-6',
+                          'flex flex-col justify-between text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2',
+                          '-mx-5 border-b border-dashed px-5 py-5 first:border-t sm:mx-0 sm:rounded-xl sm:border sm:border-solid sm:p-6',
                           isSelected
-                            ? 'border-brand-700 ring-brand-700 bg-brand-50/30 shadow-raised ring-2'
+                            ? 'border-line-strong border-l-brand-700 bg-brand-50/40 border-l-4 sm:border-brand-700 sm:ring-brand-700 sm:bg-brand-50/30 sm:shadow-raised sm:border-l sm:ring-2'
                             : plan.is_highlighted
-                              ? 'border-brand-700/50 hover:border-brand-700'
-                              : 'border-line-strong hover:border-brand-500/70',
+                              ? 'border-line-strong sm:border-brand-700/50 sm:hover:border-brand-700 bg-white sm:bg-surface'
+                              : 'border-line-strong sm:hover:border-brand-500/70 bg-white sm:bg-surface',
                         )}
                       >
                         <div className="w-full">
@@ -284,22 +295,21 @@ export function SelectPlanPage() {
                           <div className="border-line-strong mt-4 border-y border-dashed py-3.5">
                             <div className="flex items-baseline gap-1.5">
                               <span className="text-ink text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-                                {isFree
-                                  ? 'Free'
-                                  : formatPlanPrice(plan.amount_minor, plan.currency)}
+                                {isFree ? 'Free' : formatPlanPrice(perMonthMinor, plan.currency)}
                               </span>
-                              {!isFree ? (
-                                <span className="text-ink-subtle text-xs sm:text-sm">
-                                  / {plan.billing_interval}
-                                </span>
-                              ) : null}
+                              <span className="text-ink-subtle text-xs sm:text-sm">
+                                {isFree ? 'forever' : '/ month'}
+                              </span>
                             </div>
                             <p className="text-ink-subtle mt-1 text-[0.75rem]">
                               {isFree
                                 ? 'No credit card required'
-                                : plan.trial_days > 0
-                                  ? `${plan.trial_days}-day free trial, then billed per ${plan.billing_interval}`
-                                  : `Billed ${plan.billing_interval}ly per agency`}
+                                : plan.billing_interval === 'year'
+                                  ? `Billed ${formatPlanPrice(plan.amount_minor, plan.currency)} yearly per agency`
+                                  : 'Billed monthly per agency'}
+                              {!isFree && plan.trial_days > 0
+                                ? ` · ${plan.trial_days}-day trial included`
+                                : ''}
                             </p>
                           </div>
 
@@ -343,7 +353,7 @@ export function SelectPlanPage() {
               )}
             </div>
 
-            <div className="border-line-strong mt-10 flex flex-col items-center justify-between gap-4 border-t border-dashed pt-6 sm:flex-row">
+            <div className="border-line-strong sticky bottom-0 z-10 -mx-5 mt-8 flex flex-col items-center justify-between gap-3 border-t border-dashed bg-white/95 px-5 py-4 backdrop-blur-sm sm:static sm:mx-0 sm:mt-10 sm:flex-row sm:gap-4 sm:bg-transparent sm:px-0 sm:py-0 sm:pt-6 sm:backdrop-blur-none">
               <p className="text-ink-subtle flex items-center gap-2 text-[0.8125rem]">
                 <ShieldCheck className="text-brand-600 size-4 shrink-0" aria-hidden="true" />
                 <span>
@@ -367,7 +377,7 @@ export function SelectPlanPage() {
             </div>
           </div>
 
-          <p className="text-ink-subtle mx-auto mt-8 w-full max-w-[1120px] text-center text-[0.75rem]">
+          <p className="text-ink-subtle mx-auto mt-6 w-full max-w-[1120px] pb-6 text-center text-[0.75rem] sm:mt-8 sm:pb-0">
             {PRODUCT_BRAND.fullName} · {PRODUCT_BRAND.attribution}
           </p>
         </LandingRail>

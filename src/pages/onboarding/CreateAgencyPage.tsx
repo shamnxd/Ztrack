@@ -82,6 +82,7 @@ export function CreateAgencyPage() {
     <AuthLayout
       title="Set up your agency"
       description="Step 2 of 3 · Add your workspace name and regional defaults. Next you will choose a plan."
+      fullScreenOnMobile
       footer={
         <div className="space-y-2">
           <p className="text-ink-subtle text-[0.75rem]">

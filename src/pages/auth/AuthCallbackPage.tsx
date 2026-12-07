@@ -31,6 +31,7 @@ export function AuthCallbackPage() {
     <AuthLayout
       title="This link did not work"
       description="Confirmation links expire and can only be used once."
+      fullScreenOnMobile
       footer={
         <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
           Back to sign in
@@ -45,7 +46,7 @@ export function AuthCallbackPage() {
         variant="primary"
         size="lg"
         fullWidth
-        className="mt-4"
+        className="mt-4 rounded-full font-semibold"
         onClick={() => void navigate(paths.signIn)}
       >
         Go to sign in
