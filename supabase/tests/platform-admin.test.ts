@@ -866,6 +866,32 @@ describe('agency subscriptions through Razorpay', () => {
         /subscription has expired|choose an active plan/i,
       ),
     )
+
+    // Even while Free is hidden, Step 2 onboarding (public.create_organization) must still succeed
+    // so the new user can reach Step 3 (Select a plan), while vehicle writes stay blocked until paid.
+    const onboardingUser = await signUp(db, {
+      email: 'onboarding-hidden-free@platform.test',
+      fullName: 'New Founder',
+    })
+    expect(onboardingUser.organizationId).toBeNull()
+    const [createdOrg] = await db.asUser(onboardingUser.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select id from public.create_organization('Zkqy Hidden Free Test', 'IN', 'INR', 'Asia/Kolkata', 'en')`,
+      ),
+    )
+    expect(createdOrg?.id).toBeTruthy()
+    await db.asUser(onboardingUser.userId, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(
+            `insert into public.vehicles (organization_id, make, model, registration_plate, currency)
+             values ($1, 'Honda', 'Amaze', 'BLK-002', 'INR')`,
+            [createdOrg!.id],
+          ),
+        /subscription has expired|choose an active plan/i,
+      ),
+    )
+
     await db.asUser(cast.admin, (session) =>
       session.sql(`select public.platform_set_plan_active($1, true)`, [freePlanId]),
     )
