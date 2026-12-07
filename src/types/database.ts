@@ -290,6 +290,7 @@ type OrganizationSettingsRow = {
   /** Bumped by a trigger whenever any of the wording above changes. */
   terms_version: number
   /** Basis points. 20% is 2000. No jurisdiction is assumed. */
+  tax_enabled?: boolean
   tax_rate_bps: number
   tax_label: string | null
   invoice_preset?: InvoicePresetId
@@ -1720,6 +1721,7 @@ type ApBillRow = {
   vehicle_id: string | null
   category_id: string | null
   maintenance_record_id: string | null
+  toll_fine_id?: string | null
   payee_name: string
   bill_number: string | null
   description: string

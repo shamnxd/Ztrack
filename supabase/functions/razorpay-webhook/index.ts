@@ -62,6 +62,7 @@ interface WebhookPayload {
   payload?: {
     subscription?: { entity?: Entity }
     payment?: { entity?: Entity }
+    invoice?: { entity?: Entity }
   }
 }
 
@@ -161,7 +162,9 @@ async function apply(
 ): Promise<void> {
   const subscription = event.payload?.subscription?.entity
   const payment = event.payload?.payment?.entity
-  const subscriptionId = str(subscription?.id) ?? str(payment?.subscription_id)
+  const invoice = event.payload?.invoice?.entity
+  const subscriptionId =
+    str(subscription?.id) ?? str(payment?.subscription_id) ?? str(invoice?.subscription_id)
 
   if (payment && str(payment.id)) {
     const status = mapPaymentStatus(str(payment.status) ?? '')

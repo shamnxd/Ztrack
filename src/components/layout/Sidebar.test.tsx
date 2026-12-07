@@ -144,4 +144,35 @@ describe('Agency Sidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: /Clear search/i }))
     expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument()
   })
+
+  it('renders an inline close button when opened inside the mobile drawer without bell overlap', () => {
+    const onClose = vi.fn()
+    const value: WorkspaceContextValue = {
+      status: 'ready',
+      memberships: [
+        { organization: TEST_ORG, membership: TEST_MEMBER, planSelected: true, planLimits: {} },
+      ],
+      organization: TEST_ORG,
+      membership: TEST_MEMBER,
+      role: 'owner',
+      planSelected: true,
+      planLimits: {},
+      error: null,
+      switchOrganization: () => {},
+      refresh: () => Promise.resolve(),
+    }
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/']}>
+          <WorkspaceContext.Provider value={value}>
+            <Sidebar isCollapsed={false} onClose={onClose} />
+          </WorkspaceContext.Provider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 })

@@ -37,7 +37,9 @@ export function CardHeader({ title, description, actions, className, ...props }:
           with a search box and a filter into a horizontally scrolling page on a
           390px screen; wrapping costs a line and fixes it everywhere. */}
       {actions ? (
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">{actions}</div>
+        <div className="flex min-w-0 flex-wrap items-center justify-start gap-2 sm:justify-end">
+          {actions}
+        </div>
       ) : null}
     </div>
   )

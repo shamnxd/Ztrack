@@ -18,8 +18,10 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
+import { resolveExpenseCategoryId } from '@/features/expenses/allocation'
 import { useDrivers } from '@/features/drivers/queries'
-import { useVehicleOptions } from '@/features/expenses/queries'
+import { useExpenseCategories, useVehicleOptions } from '@/features/expenses/queries'
+import { useApBills, useCreateApBill } from '@/features/finance/queries'
 import { useRentalList } from '@/features/rentals/queries'
 import {
   TOLL_KIND_OPTIONS,
@@ -27,11 +29,18 @@ import {
   findMatchingRentalForTimestamp,
 } from '@/features/tolls/domain'
 import { useCreateTollOrFine, useTollOrFine, useUpdateTollOrFine } from '@/features/tolls/queries'
-import { useOrganization } from '@/features/workspace/workspace-context'
-import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
+import {
+  fromDateTimeLocalValue,
+  toDateTimeLocalValue,
+  toIsoDateInTimeZone,
+} from '@/lib/datetime/timezone'
 import { minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import { useNow } from '@/lib/utils/useNow'
 import type { TollAndFine, TollFineKind, TollFineStatus } from '@/types/database'
 
 interface TollFormValues {
@@ -95,16 +104,17 @@ function TollFineFormBody({
   const organization = useOrganization()
   const navigate = useNavigate()
   const toast = useToast()
-  const nowMs = useNow()
-  const nowLocal = useMemo(
-    () => toDateTimeLocalValue(new Date(nowMs), organization.time_zone),
-    [nowMs, organization.time_zone],
-  )
+  const hasPayables = usePlanFeature('accounts_payable')
+  const canCreatePayable = usePermission('payables.create') && hasPayables
+  const canViewPayables = usePermission('payables.view') && hasPayables
   const vehiclesQuery = useVehicleOptions(true)
   const driversQuery = useDrivers(false)
   const rentalsQuery = useRentalList({ status: 'all', pageSize: 100, sort: 'starting_desc' })
+  const categoriesQuery = useExpenseCategories()
+  const apBillsQuery = useApBills(canViewPayables)
   const createToll = useCreateTollOrFine()
   const updateToll = useUpdateTollOrFine()
+  const createApBill = useCreateApBill()
 
   const currency = existing?.currency ?? organization.default_currency
 
@@ -112,18 +122,29 @@ function TollFineFormBody({
     existing
       ? tollToForm(existing, organization.time_zone)
       : {
-          ...emptyTollForm(nowLocal),
+          ...emptyTollForm(toDateTimeLocalValue(new Date(), organization.time_zone)),
           vehicleId: initialVehicleId ?? '',
           rentalId: initialRentalId ?? '',
         },
   )
+  const existingPayable = useMemo(
+    () =>
+      existing
+        ? ((apBillsQuery.data ?? []).find(
+            (bill) => bill.toll_fine_id === existing.id && bill.status !== 'voided',
+          ) ?? null)
+        : null,
+    [apBillsQuery.data, existing],
+  )
+  const [recordAsPayable, setRecordAsPayable] = useState<boolean>(() => !existing)
   const [matchedHint, setMatchedHint] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const vehicles = vehiclesQuery.data ?? []
   const drivers = driversQuery.data ?? []
   const rentals = useMemo(() => rentalsQuery.data?.rows ?? [], [rentalsQuery.data])
-  const isSaving = createToll.isPending || updateToll.isPending
+  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data])
+  const isSaving = createToll.isPending || updateToll.isPending || createApBill.isPending
 
   const runAutoMatch = (vehicleId: string, occurredAtLocal: string) => {
     const instant = fromDateTimeLocalValue(occurredAtLocal, organization.time_zone)
@@ -180,13 +201,49 @@ function TollFineFormBody({
       notes: form.notes.trim() || null,
     }
 
+    const isAgencyUnpaid = form.status !== 'paid_by_agency' && form.status !== 'waived'
+    const shouldQueuePayable =
+      canCreatePayable && isAgencyUnpaid && !existingPayable && recordAsPayable
+    const issuedOn = toIsoDateInTimeZone(instant, organization.time_zone)
+    if (shouldQueuePayable && form.dueOn && form.dueOn < issuedOn) {
+      setError('Due date must be on or after the incident date.')
+      return
+    }
+
     try {
-      if (existing) {
-        await updateToll.mutateAsync({ recordId: existing.id, input })
-        toast.success('Entry updated', description)
+      const saved = existing
+        ? await updateToll.mutateAsync({ recordId: existing.id, input })
+        : await createToll.mutateAsync(input)
+
+      if (shouldQueuePayable) {
+        const preferredKeys =
+          form.kind === 'toll'
+            ? ['tolls', 'parking', 'other']
+            : form.kind === 'parking_fine'
+              ? ['fines', 'parking']
+              : ['fines', 'tolls']
+        const categoryId = resolveExpenseCategoryId(categories, preferredKeys)
+        await createApBill.mutateAsync({
+          vendorId: null,
+          driverId: form.driverId || null,
+          vehicleId: form.vehicleId,
+          categoryId,
+          tollFineId: saved.id,
+          payeeName: form.authorityOrPlaza.trim() || 'Traffic / Toll Authority',
+          billNumber: form.referenceNumber.trim() || null,
+          description,
+          currency,
+          issuedOn,
+          dueOn: form.dueOn || issuedOn,
+          totalMinor: amountMinor,
+          notes: form.notes.trim() || null,
+        })
+        toast.success(
+          existing ? 'Updated & added to Payables' : 'Logged & added to Accounts Payable',
+          `${description} is queued in Accounts Payable as unpaid.`,
+        )
       } else {
-        await createToll.mutateAsync(input)
-        toast.success('Toll / fine logged', description)
+        toast.success(existing ? 'Entry updated' : 'Toll / fine logged', description)
       }
       void navigate(paths.tollsFines, { replace: true })
     } catch (cause) {
@@ -341,6 +398,36 @@ function TollFineFormBody({
               />
             </Field>
           </div>
+
+          {canCreatePayable && form.status !== 'paid_by_agency' && form.status !== 'waived' ? (
+            existingPayable ? (
+              <p className="bg-surface-muted border-line text-ink-muted rounded-md border px-3 py-2 text-xs">
+                Already tracked as an unpaid bill in{' '}
+                <Link to={paths.payables} className="text-brand-700 font-medium hover:underline">
+                  Accounts Payable
+                </Link>
+                .
+              </p>
+            ) : (
+              <label className="bg-surface-muted border-line flex items-start gap-2.5 rounded-md border p-3 text-[0.8125rem]">
+                <input
+                  type="checkbox"
+                  checked={recordAsPayable}
+                  onChange={(e) => setRecordAsPayable(e.target.checked)}
+                  className="accent-brand-600 mt-0.5 size-4 rounded"
+                />
+                <span>
+                  <span className="text-ink block font-medium">
+                    Unpaid — show in Accounts Payable
+                  </span>
+                  <span className="text-ink-subtle text-xs">
+                    Creates an open payable bill for the authority so unpaid fines and tolls remain
+                    visible until paid.
+                  </span>
+                </span>
+              </label>
+            )
+          ) : null}
         </CardBody>
       </Card>
 

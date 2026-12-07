@@ -119,12 +119,20 @@ export function SelectPlanPage() {
             return
           }
 
-          await verifyPayment({
-            organizationId: organization.id,
-            paymentId: outcome.response.razorpay_payment_id,
-            subscriptionId: outcome.response.razorpay_subscription_id,
-            signature: outcome.response.razorpay_signature,
-          })
+          try {
+            await verifyPayment({
+              organizationId: organization.id,
+              paymentId: outcome.response.razorpay_payment_id,
+              subscriptionId: outcome.response.razorpay_subscription_id,
+              signature: outcome.response.razorpay_signature,
+            })
+          } catch (verifyError) {
+            const rawMessage = verifyError instanceof Error ? verifyError.message : ''
+            const message = `${rawMessage} ${toErrorMessage(verifyError)}`
+            if (!/already been verified/i.test(message)) {
+              throw verifyError
+            }
+          }
         }
       }
 
@@ -134,6 +142,7 @@ export function SelectPlanPage() {
       toast.success(`Welcome to ${selectedPlan.name}`, 'Your agency workspace is ready.')
       void navigate(paths.overview, { replace: true })
     } catch (cause) {
+      await refresh().catch(() => {})
       setError(toErrorMessage(cause))
     } finally {
       setIsSubmitting(false)

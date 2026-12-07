@@ -5,14 +5,25 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { expenseDetailPath, paths } from '@/app/routes/paths'
 import { Button, ButtonLink, PageHeader, useToast } from '@/components/ui'
 import { ExpenseForm } from '@/features/expenses/components/ExpenseForm'
-import { useCreateExpense, useExpenseCategories } from '@/features/expenses/queries'
+import {
+  useCreateExpense,
+  useExpenseCategories,
+  useExpenseVendors,
+} from '@/features/expenses/queries'
 import {
   buildExpenseSchema,
   emptyExpenseForm,
   type ExpenseFormInput,
 } from '@/features/expenses/schemas'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import { useCreateApBill } from '@/features/finance/queries'
+import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { isAgencyTaxEnabled } from '@/lib/money/tax'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { ExpenseAllocation } from '@/types/database'
 
@@ -30,9 +41,14 @@ export function ExpenseNewPage() {
   const toast = useToast()
   const [searchParams] = useSearchParams()
   const createExpense = useCreateExpense()
+  const createApBill = useCreateApBill()
   const categoriesQuery = useExpenseCategories()
+  const vendorsQuery = useExpenseVendors()
+  const settingsQuery = useOrganizationSettings()
 
   const canManageVendors = usePermission('expenseVendors.manage')
+  const hasPayables = usePlanFeature('accounts_payable')
+  const canCreatePayable = usePermission('payables.create') && hasPayables
 
   const prefill = useMemo(() => {
     const vehicleId = searchParams.get('vehicle')
@@ -56,12 +72,18 @@ export function ExpenseNewPage() {
       rentalId: prefill.rentalId ?? '',
     }
   })
+  const [paymentStatus, setPaymentStatus] = useState<'paid' | 'unpaid'>('paid')
+  const [payableDueOn, setPayableDueOn] = useState(() =>
+    toIsoDateInTimeZone(new Date(), organization.time_zone),
+  )
+  const [payablePayeeName, setPayablePayeeName] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
 
   // Deliberately not pre-selected. A category chosen for somebody is a
   // category nobody read, and every cost in the agency would drift towards
   // whichever one happened to sort first.
   const categories = categoriesQuery.data ?? []
+  const vendors = vendorsQuery.data ?? []
 
   const submit = async () => {
     const schema = buildExpenseSchema(values.currency || organization.default_currency)
@@ -74,6 +96,41 @@ export function ExpenseNewPage() {
         next[key] ??= issue.message
       }
       setErrors(next)
+      return
+    }
+
+    if (paymentStatus === 'unpaid' && canCreatePayable) {
+      const dueOn = payableDueOn.trim() || parsed.data.incurredOn
+      if (dueOn < parsed.data.incurredOn) {
+        setErrors({ dueOn: 'Due date must be on or after the date incurred.' })
+        return
+      }
+      const matchedVendor = parsed.data.vendorId
+        ? vendors.find((v) => v.id === parsed.data.vendorId)
+        : undefined
+      const payeeName = payablePayeeName.trim() || matchedVendor?.name || 'Supplier'
+
+      setErrors({})
+      try {
+        await createApBill.mutateAsync({
+          vendorId: parsed.data.vendorId,
+          driverId: null,
+          vehicleId: parsed.data.allocation === 'vehicle' ? parsed.data.vehicleId : null,
+          categoryId: parsed.data.categoryId,
+          payeeName,
+          billNumber: parsed.data.reference,
+          description: parsed.data.description,
+          currency: parsed.data.currency,
+          issuedOn: parsed.data.incurredOn,
+          dueOn,
+          totalMinor: parsed.data.amount,
+          notes: parsed.data.notes,
+        })
+        toast.success('Added to Accounts Payable', `${parsed.data.description} queued as unpaid.`)
+        void navigate(paths.payables)
+      } catch (failure) {
+        setErrors({ form: toErrorMessage(failure) })
+      }
       return
     }
 
@@ -113,6 +170,23 @@ export function ExpenseNewPage() {
           categories={categories}
           canManageVendors={canManageVendors}
           locale={organization.locale}
+          countryCode={organization.country_code}
+          taxEnabled={isAgencyTaxEnabled(settingsQuery.data)}
+          defaultTaxLabel={settingsQuery.data?.tax_label ?? null}
+          {...(canCreatePayable
+            ? {
+                payable: {
+                  status: paymentStatus,
+                  dueOn: payableDueOn,
+                  payeeName: payablePayeeName,
+                  onChange: (patch) => {
+                    if (patch.status !== undefined) setPaymentStatus(patch.status)
+                    if (patch.dueOn !== undefined) setPayableDueOn(patch.dueOn)
+                    if (patch.payeeName !== undefined) setPayablePayeeName(patch.payeeName)
+                  },
+                },
+              }
+            : {})}
           {...(prefill ? { lockedRelation: prefill.allocation as 'vehicle' | 'rental' } : {})}
         />
 
@@ -124,14 +198,16 @@ export function ExpenseNewPage() {
             variant="primary"
             leadingIcon={<Check />}
             onClick={() => void submit()}
-            isLoading={createExpense.isPending}
+            isLoading={createExpense.isPending || createApBill.isPending}
           >
-            Record cost
+            {paymentStatus === 'unpaid' && canCreatePayable ? 'Add to Payables' : 'Record cost'}
           </Button>
         </div>
 
         <p className="text-ink-subtle text-[0.75rem]">
-          Receipts are attached on the next screen, once the cost exists to attach them to.
+          {paymentStatus === 'unpaid' && canCreatePayable
+            ? 'Unpaid bills appear under Finance → Payables until a payment is recorded.'
+            : 'Receipts are attached on the next screen, once the cost exists to attach them to.'}
         </p>
       </div>
     </div>

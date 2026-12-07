@@ -35,10 +35,11 @@ import {
   PAYMENT_METHOD_LABELS,
   type ExpenseFormInput,
 } from '@/features/expenses/schemas'
-import { formatTaxRate } from '@/features/expenses/money'
+import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate, formatDateTime } from '@/lib/datetime/format'
 import { formatMoney, minorToDecimalString } from '@/lib/money/money'
+import { computeTaxBreakdown, isAgencyTaxEnabled } from '@/lib/money/tax'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 /**
@@ -59,6 +60,7 @@ export function ExpenseDetailPage() {
   const canManageVendors = usePermission('expenseVendors.manage')
 
   const expenseQuery = useExpense(expenseId)
+  const settingsQuery = useOrganizationSettings()
   const categoriesQuery = useExpenseCategories(true)
   const changesQuery = useExpenseChanges(expenseId)
   const updateExpense = useUpdateExpense(expenseId ?? '')
@@ -250,6 +252,9 @@ export function ExpenseDetailPage() {
             categories={categoriesQuery.data ?? []}
             canManageVendors={canManageVendors}
             locale={locale}
+            countryCode={organization.country_code}
+            taxEnabled={isAgencyTaxEnabled(settingsQuery.data) || expense.tax_amount_minor > 0}
+            defaultTaxLabel={settingsQuery.data?.tax_label ?? null}
             editingExpenseId={expense.id}
           />
           <Alert tone="caution" title="This changes financial reporting" className="mt-4">
@@ -277,10 +282,20 @@ export function ExpenseDetailPage() {
                   </Detail>
                   {expense.tax_amount_minor > 0 ? (
                     <>
-                      <Detail label={expense.tax_label ?? 'Tax included'}>
-                        {money(expense.tax_amount_minor)}
-                        {expense.tax_rate_bps ? ` · ${formatTaxRate(expense.tax_rate_bps)}` : ''}
-                      </Detail>
+                      {computeTaxBreakdown({
+                        taxMinor: expense.tax_amount_minor,
+                        taxRateBps: expense.tax_rate_bps ?? 0,
+                        taxLabel: expense.tax_label ?? 'Tax included',
+                        countryCode: organization.country_code,
+                      }).map((line) => (
+                        <Detail
+                          key={line.label}
+                          label={expense.tax_label ? line.label : 'Tax included'}
+                        >
+                          {money(line.amountMinor)}
+                          {line.rateBps > 0 ? ` · ${line.rateText}` : ''}
+                        </Detail>
+                      ))}
                       <Detail label="Before tax">{money(expense.net_amount_minor)}</Detail>
                     </>
                   ) : null}

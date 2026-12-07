@@ -84,13 +84,29 @@ export function subscribeToPlan(organizationId: string, planId: string): Promise
   })
 }
 
+export interface VerifyPaymentResult {
+  ok: true
+  state: string
+  alreadyVerified?: boolean
+  unchanged?: boolean
+}
+
 export async function verifyPayment(input: {
   organizationId: string
   paymentId: string
   subscriptionId: string
   signature: string
-}): Promise<void> {
-  await invokeEdgeFunction(FUNCTION, { action: 'verify', ...input })
+}): Promise<VerifyPaymentResult> {
+  return invokeEdgeFunction<VerifyPaymentResult>(FUNCTION, { action: 'verify', ...input })
+}
+
+export async function syncSubscriptionPayments(
+  organizationId: string,
+): Promise<{ ok: true; synced: number }> {
+  return invokeEdgeFunction<{ ok: true; synced: number }>(FUNCTION, {
+    action: 'sync-payments',
+    organizationId,
+  })
 }
 
 export interface CancelSubscriptionResult {

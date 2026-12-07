@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { type FormEvent, useMemo, useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
@@ -33,7 +33,6 @@ import { useOrganization, usePermission } from '@/features/workspace/workspace-c
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import { useNow } from '@/lib/utils/useNow'
 import type { MaintenanceRecord, MaintenanceServiceType, MaintenanceStatus } from '@/types/database'
 
 interface MaintenanceFormValues {
@@ -119,11 +118,6 @@ function MaintenanceFormBody({
   const organization = useOrganization()
   const navigate = useNavigate()
   const toast = useToast()
-  const nowMs = useNow()
-  const today = useMemo(
-    () => toIsoDateInTimeZone(new Date(nowMs), organization.time_zone),
-    [nowMs, organization.time_zone],
-  )
   const canCreateVendor = usePermission('expenses.create')
   const vehiclesQuery = useVehicleOptions(true)
   const vendorsQuery = useExpenseVendors()
@@ -135,7 +129,10 @@ function MaintenanceFormBody({
   const [form, setForm] = useState<MaintenanceFormValues>(() =>
     existing
       ? recordToForm(existing)
-      : { ...emptyMaintenanceForm(today), vehicleId: initialVehicleId ?? '' },
+      : {
+          ...emptyMaintenanceForm(toIsoDateInTimeZone(new Date(), organization.time_zone)),
+          vehicleId: initialVehicleId ?? '',
+        },
   )
   const [error, setError] = useState<string | null>(null)
 
@@ -205,7 +202,9 @@ function MaintenanceFormBody({
     }
 
     const completedOn =
-      form.status === 'completed' ? form.completedOn || today : form.completedOn || null
+      form.status === 'completed'
+        ? form.completedOn || toIsoDateInTimeZone(new Date(), organization.time_zone)
+        : form.completedOn || null
 
     const input = {
       vehicleId: form.vehicleId,

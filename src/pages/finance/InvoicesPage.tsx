@@ -68,6 +68,7 @@ import { useOrganizationSettings } from '@/features/workspace/useOrganizationSet
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate, parseIsoDate } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
+import { computeTaxBreakdown } from '@/lib/money/tax'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type {
   InvoiceDocumentType,
@@ -576,10 +577,19 @@ export function InvoicesPage() {
                         </p>
                         {inv.tax_minor > 0 ? (
                           <p className="text-ink-subtle text-xs">
-                            Tax{' '}
-                            {formatMoney(inv.tax_minor, inv.currency, {
-                              locale: organization.locale,
-                            })}
+                            {computeTaxBreakdown({
+                              taxMinor: inv.tax_minor,
+                              taxRateBps: inv.tax_rate_bps,
+                              taxLabel: inv.tax_label,
+                              countryCode: organization.country_code,
+                            })
+                              .map(
+                                (line) =>
+                                  `${line.label} ${formatMoney(line.amountMinor, inv.currency, {
+                                    locale: organization.locale,
+                                  })}`,
+                              )
+                              .join(' · ')}
                           </p>
                         ) : null}
                         {inv.document_type === 'tax_invoice' &&

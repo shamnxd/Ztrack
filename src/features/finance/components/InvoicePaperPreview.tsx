@@ -2,6 +2,7 @@ import type { InvoicePdfData } from '@/features/finance/invoice-data'
 import { INVOICE_STATUS_LABELS } from '@/features/finance/invoices'
 import { formatDate, formatDateTime, parseIsoDate } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
+import { computeTaxBreakdown } from '@/lib/money/tax'
 import { cn } from '@/lib/utils/cn'
 
 export interface InvoicePaperPreviewProps {
@@ -281,12 +282,21 @@ export function InvoicePaperPreview({ data, className }: InvoicePaperPreviewProp
             <span className="text-slate-600">Subtotal</span>
             <span className="numeric text-slate-900">{cash(data.subtotalMinor)}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-slate-600">
-              {data.taxLabel || 'Tax'} ({(data.taxRateBps / 100).toFixed(2)}%)
-            </span>
-            <span className="numeric text-slate-900">{cash(data.taxMinor)}</span>
-          </div>
+          {data.taxRateBps > 0 || data.taxMinor > 0
+            ? computeTaxBreakdown({
+                taxMinor: data.taxMinor,
+                taxRateBps: data.taxRateBps,
+                taxLabel: data.taxLabel,
+                countryCode: data.agency.countryCode,
+              }).map((line) => (
+                <div key={line.label} className="flex justify-between">
+                  <span className="text-slate-600">
+                    {line.label} ({line.rateText})
+                  </span>
+                  <span className="numeric text-slate-900">{cash(line.amountMinor)}</span>
+                </div>
+              ))
+            : null}
           <div
             className={cn(
               'flex justify-between pt-2 text-sm font-bold text-slate-900',

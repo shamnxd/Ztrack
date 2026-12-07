@@ -48,6 +48,30 @@ describe('toAppError — Auth', () => {
     expect(error.message).toBe('That email and password combination is not recognised.')
   })
 
+  it('turns weak and complexity password errors into clear validation messages', () => {
+    const complexity = toAppError(
+      authError(
+        422,
+        'weak_password',
+        'Password should contain at least one character of each: abcdefghijklmnopqrstuvwxyz, ABCDEFGHIJKLMNOPQRSTUVWXYZ, 0123456789.',
+      ),
+    )
+    expect(complexity.kind).toBe('auth')
+    expect(complexity.message).toMatch(/uppercase, lowercase, a number/i)
+
+    const pwned = toAppError(
+      Object.assign(authError(422, 'weak_password', 'Password is known to be weak'), {
+        reasons: ['pwned'],
+      }),
+    )
+    expect(pwned.kind).toBe('auth')
+    expect(pwned.message).toMatch(/too common|data breach/i)
+
+    const codeOnly = toAppError(authError(422, 'weak_password', 'Rejected password'))
+    expect(codeOnly.kind).toBe('auth')
+    expect(codeOnly.message).toMatch(/stronger password/i)
+  })
+
   it('still falls back to a generic message for anything unrecognised', () => {
     const error = toAppError(authError(400, 'something_new', 'Something internal happened'))
     expect(error.kind).toBe('unknown')

@@ -242,4 +242,16 @@ describe('invoice PDF generator', () => {
     expect(data.paymentDetails).toBe('Wire to Chase #9981')
     expect(invoiceFileName(data)).toBe('INV-2026-009.pdf')
   })
+
+  it('splits India GST into CGST and SGST rows inside the invoice PDF', async () => {
+    const sample = makeSampleData()
+    const element = await invoiceElement({
+      ...sample,
+      agency: { ...sample.agency, countryCode: 'IN' },
+    })
+    const pdf = await renderToBuffer(element)
+    const text = extractText(pdf)
+    expect(text).toContain('CGST')
+    expect(text).toContain('SGST')
+  }, 30_000)
 })

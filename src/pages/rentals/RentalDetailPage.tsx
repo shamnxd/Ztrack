@@ -451,6 +451,7 @@ export function RentalDetailPage() {
                 locale={locale}
                 depositMinor={rental.deposit_minor}
                 taxLabel={rental.tax_label}
+                countryCode={organization.country_code}
                 {...(canUpdate && rental.status !== 'completed' && rental.status !== 'cancelled'
                   ? {
                       onRemoveLine: (index: number) => {

@@ -2,14 +2,16 @@ import { Trash2 } from 'lucide-react'
 
 import { Button } from '@/components/ui'
 import { formatMoney } from '@/lib/money/money'
+import { computeTaxBreakdown } from '@/lib/money/tax'
 
-import { CHARGE_KIND_LABELS, formatTaxRate, type Quote } from '../pricing'
+import { CHARGE_KIND_LABELS, type Quote } from '../pricing'
 
 export interface QuoteSummaryProps {
   quote: Quote
   locale: string
   depositMinor: number
   taxLabel: string | null
+  countryCode?: string | null
   /** Optional advance paid towards rent at booking time. */
   advanceMinor?: number
   /** Omitted where the lines are not editable — a signed contract, for one. */
@@ -30,11 +32,21 @@ export function QuoteSummary({
   locale,
   depositMinor,
   taxLabel,
+  countryCode,
   advanceMinor = 0,
   onRemoveLine,
   isRemovable,
 }: QuoteSummaryProps) {
   const cash = (minor: number) => formatMoney(minor, quote.currency, { locale })
+  const taxLines =
+    quote.taxRateBps > 0 || quote.taxMinor > 0
+      ? computeTaxBreakdown({
+          taxMinor: quote.taxMinor,
+          taxRateBps: quote.taxRateBps,
+          taxLabel,
+          countryCode,
+        })
+      : []
 
   return (
     <div className="space-y-3">
@@ -94,16 +106,16 @@ export function QuoteSummary({
             </dd>
           </div>
         ) : null}
-        {quote.taxRateBps > 0 ? (
-          <div className="flex justify-between gap-3">
+        {taxLines.map((line) => (
+          <div key={line.label} className="flex justify-between gap-3">
             <dt className="text-ink-muted text-[0.8125rem]">
-              {taxLabel || 'Tax'} ({formatTaxRate(quote.taxRateBps)})
+              {line.label} ({line.rateText})
             </dt>
             <dd data-numeric="" className="text-ink text-[0.8125rem]">
-              {cash(quote.taxMinor)}
+              {cash(line.amountMinor)}
             </dd>
           </div>
-        ) : null}
+        ))}
 
         <div className="border-line mt-2 flex justify-between gap-3 border-t pt-2">
           <dt className="text-ink text-[0.9375rem] font-semibold">Total</dt>

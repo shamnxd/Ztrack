@@ -21,6 +21,7 @@ import { openRazorpayCheckout } from './razorpay-checkout'
 
 vi.mock('@/features/workspace/workspace-context', () => ({
   useOrganization: () => ({ id: 'org-1', default_currency: 'INR', time_zone: 'UTC', locale: 'en' }),
+  useWorkspace: () => ({ refresh: () => Promise.resolve() }),
 }))
 
 const overview: AgencyPlanOverviewRow = {
@@ -85,6 +86,7 @@ vi.mock('./api', () => ({
   fetchAvailablePlans: vi.fn(() => Promise.resolve(plans)),
   fetchPaymentHistory: vi.fn(() => Promise.resolve(payments)),
   subscribeToPlan: vi.fn(),
+  syncSubscriptionPayments: vi.fn(() => Promise.resolve({ ok: true, synced: 0 })),
   verifyPayment: vi.fn(() => Promise.resolve()),
   cancelSubscription: vi.fn(() => Promise.resolve({ ok: true, state: 'cancel_scheduled' })),
   dismissPendingCheckout: vi.fn(() => Promise.resolve()),

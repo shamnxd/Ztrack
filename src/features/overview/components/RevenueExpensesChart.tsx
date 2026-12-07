@@ -11,6 +11,7 @@ import type { SeriesGranularity } from '../period'
 
 const HEIGHT = 224
 const PADDING = { top: 12, right: 8, bottom: 28, left: 64 }
+const MOBILE_LEFT_PADDING = 46
 const BAR_GAP = 2
 const CORNER_RADIUS = 4
 
@@ -117,7 +118,8 @@ export function RevenueExpensesChart({
     )
   }
 
-  const innerWidth = Math.max(0, width - PADDING.left - PADDING.right)
+  const leftPadding = width > 0 && width < 440 ? MOBILE_LEFT_PADDING : PADDING.left
+  const innerWidth = Math.max(0, width - leftPadding - PADDING.right)
   const innerHeight = HEIGHT - PADDING.top - PADDING.bottom
   const axisMax = niceCeiling(maxValue)
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((fraction) => fraction * axisMax)
@@ -136,8 +138,8 @@ export function RevenueExpensesChart({
   const hovered = hoveredIndex === null ? null : buckets[hoveredIndex]
 
   return (
-    <div className="p-5">
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+    <div className="p-3.5 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-center gap-4 sm:mb-4">
         <LegendSwatch color="var(--color-chart-revenue)" label="Revenue" />
         <LegendSwatch color="var(--color-chart-expenses)" label="Expenses" />
       </div>
@@ -147,6 +149,7 @@ export function RevenueExpensesChart({
           <svg
             width={width}
             height={HEIGHT}
+            className="block max-w-full"
             role="img"
             aria-label={`Revenue and expenses per ${granularity}, in ${currency}`}
             onMouseLeave={() => setHoveredIndex(null)}
@@ -157,15 +160,15 @@ export function RevenueExpensesChart({
               return (
                 <g key={tick}>
                   <line
-                    x1={PADDING.left}
-                    x2={PADDING.left + innerWidth}
+                    x1={leftPadding}
+                    x2={leftPadding + innerWidth}
                     y1={y}
                     y2={y}
                     stroke="var(--color-chart-grid)"
                     strokeWidth={1}
                   />
                   <text
-                    x={PADDING.left - 10}
+                    x={leftPadding - 8}
                     y={y}
                     textAnchor="end"
                     dominantBaseline="middle"
@@ -178,7 +181,7 @@ export function RevenueExpensesChart({
             })}
 
             {buckets.map((bucket, index) => {
-              const groupStart = PADDING.left + index * bucketWidth + (bucketWidth - groupWidth) / 2
+              const groupStart = leftPadding + index * bucketWidth + (bucketWidth - groupWidth) / 2
               const revenueHeight = scaleY(bucket.revenue)
               const expensesHeight = scaleY(bucket.expenses)
               const baseline = PADDING.top + innerHeight
@@ -187,7 +190,7 @@ export function RevenueExpensesChart({
                 <g key={bucket.date.toISOString()}>
                   {hoveredIndex === index ? (
                     <rect
-                      x={PADDING.left + index * bucketWidth}
+                      x={leftPadding + index * bucketWidth}
                       y={PADDING.top}
                       width={bucketWidth}
                       height={innerHeight}
@@ -211,7 +214,7 @@ export function RevenueExpensesChart({
 
                   {index % labelStride === 0 ? (
                     <text
-                      x={PADDING.left + index * bucketWidth + bucketWidth / 2}
+                      x={leftPadding + index * bucketWidth + bucketWidth / 2}
                       y={HEIGHT - 8}
                       textAnchor="middle"
                       className="fill-[var(--color-ink-subtle)] text-[0.6875rem]"
@@ -220,22 +223,23 @@ export function RevenueExpensesChart({
                     </text>
                   ) : null}
 
-                  {/* Hit target spans the whole bucket, not just the bars. */}
+                  {/* Hit target spans the whole bucket, supporting hover and mobile tap. */}
                   <rect
-                    x={PADDING.left + index * bucketWidth}
+                    x={leftPadding + index * bucketWidth}
                     y={PADDING.top}
                     width={bucketWidth}
                     height={innerHeight}
                     fill="transparent"
                     onMouseEnter={() => setHoveredIndex(index)}
+                    onClick={() => setHoveredIndex((prev) => (prev === index ? null : index))}
                   />
                 </g>
               )
             })}
 
             <line
-              x1={PADDING.left}
-              x2={PADDING.left + innerWidth}
+              x1={leftPadding}
+              x2={leftPadding + innerWidth}
               y1={PADDING.top + innerHeight}
               y2={PADDING.top + innerHeight}
               stroke="var(--color-line-strong)"
@@ -252,7 +256,7 @@ export function RevenueExpensesChart({
             className="bg-surface border-line pointer-events-none absolute top-2 z-10 w-44 rounded-md border p-2.5 shadow-overlay"
             style={{
               left: Math.min(
-                Math.max(PADDING.left + hoveredIndex * bucketWidth + bucketWidth / 2 - 88, 0),
+                Math.max(leftPadding + hoveredIndex * bucketWidth + bucketWidth / 2 - 88, 0),
                 Math.max(width - 176, 0),
               ),
             }}

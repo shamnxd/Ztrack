@@ -35,6 +35,7 @@ import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { isAgencyTaxEnabled, resolveDefaultTaxLabel } from '@/lib/money/tax'
 import { queryKeys } from '@/lib/query/keys'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
@@ -151,8 +152,11 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
   )
 
   const sampleBaseData = useMemo(() => {
-    const taxRateBps = settings?.tax_rate_bps ?? 0
-    const taxLabel = settings?.tax_label ?? (taxRateBps > 0 ? 'Tax' : null)
+    const taxEnabled = isAgencyTaxEnabled(settings)
+    const taxRateBps = taxEnabled ? (settings?.tax_rate_bps ?? 0) : 0
+    const taxLabel = taxEnabled
+      ? resolveDefaultTaxLabel(organization.country_code, settings?.tax_label)
+      : null
     const subtotalMinor = 150_000
     const taxMinor = Math.round((subtotalMinor * taxRateBps) / 10_000)
     const today = toIsoDateInTimeZone(new Date(nowMs), organization.time_zone)

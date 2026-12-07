@@ -25,7 +25,9 @@ export function PageHeader({ title, description, eyebrow, actions, className }: 
           actions is 495px wide on a phone, and `shrink-0` turned that into a
           horizontally scrolling page instead of a second line of buttons. */}
       {actions ? (
-        <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>
+        <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end">
+          {actions}
+        </div>
       ) : null}
     </header>
   )

@@ -50,6 +50,7 @@ import {
   fromDateTimeLocalValue,
   toDateTimeLocalValue,
 } from '@/lib/datetime/timezone'
+import { isAgencyTaxEnabled, resolveDefaultTaxLabel, shouldSplitIndiaGst } from '@/lib/money/tax'
 import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
@@ -173,15 +174,16 @@ export function RentalNewPage() {
   const periodIsValid = Boolean(startsAt && endsAt && endsAt > startsAt)
 
   const settings = settingsQuery.data
+  const taxEnabled = isAgencyTaxEnabled(settings)
 
   // Agency defaults fill the fields until somebody types over them. Following
   // the source afterwards would overwrite a deliberate figure.
   if (settings && !hasTouchedDeposit && deposit === '' && settings.default_deposit_minor > 0) {
     setDeposit(minorToDecimalString(settings.default_deposit_minor, currency))
   }
-  if (settings && !hasTouchedTax && taxPercent === '' && settings.tax_rate_bps > 0) {
+  if (settings && !hasTouchedTax && taxPercent === '' && taxEnabled && settings.tax_rate_bps > 0) {
     setTaxPercent(String(settings.tax_rate_bps / 100))
-    if (settings.tax_label) setTaxLabel(settings.tax_label)
+    setTaxLabel(resolveDefaultTaxLabel(organization.country_code, settings.tax_label))
   }
   if (vehicle && !hasTouchedRate && dailyRate === '') {
     setDailyRate(minorToDecimalString(vehicle.daily_rate_minor, currency))
@@ -190,7 +192,7 @@ export function RentalNewPage() {
   const days = periodIsValid && startsAt && endsAt ? billableDays(startsAt, endsAt) : 0
   const dailyRateMinor = parseMoneyToMinor(dailyRate || '0', currency) ?? 0
   const depositMinor = parseMoneyToMinor(deposit || '0', currency) ?? 0
-  const taxRateBps = parseTaxRatePercent(taxPercent) ?? 0
+  const taxRateBps = taxEnabled || hasTouchedTax ? (parseTaxRatePercent(taxPercent) ?? 0) : 0
 
   const lines = useMemo<QuoteLine[]>(
     () =>
@@ -594,26 +596,40 @@ export function RentalNewPage() {
                       }}
                     />
                   </Field>
-                  <Field label="Tax rate" hint={`Applied as ${formatTaxRate(taxRateBps)}.`}>
-                    <Input
-                      value={taxPercent}
-                      inputMode="decimal"
-                      placeholder="0"
-                      onChange={(event) => {
-                        setHasTouchedTax(true)
-                        setTaxPercent(event.target.value)
-                      }}
-                    />
-                  </Field>
+                  {taxEnabled ? (
+                    <Field label="Tax rate" hint={`Applied as ${formatTaxRate(taxRateBps)}.`}>
+                      <Input
+                        value={taxPercent}
+                        inputMode="decimal"
+                        placeholder="0"
+                        onChange={(event) => {
+                          setHasTouchedTax(true)
+                          setTaxPercent(event.target.value)
+                        }}
+                      />
+                    </Field>
+                  ) : null}
                 </div>
 
-                <Field label="What the tax is called" hint="Printed on the contract, e.g. VAT.">
-                  <Input
-                    value={taxLabel}
-                    onChange={(event) => setTaxLabel(event.target.value)}
-                    maxLength={40}
-                  />
-                </Field>
+                {taxEnabled ? (
+                  <Field
+                    label="What the tax is called"
+                    hint={
+                      shouldSplitIndiaGst({
+                        countryCode: organization.country_code,
+                        taxLabel: taxLabel || settings?.tax_label || 'GST',
+                      })
+                        ? 'Splits automatically into CGST and SGST on the quote and contract.'
+                        : 'Printed on the contract, e.g. VAT or GST.'
+                    }
+                  >
+                    <Input
+                      value={taxLabel}
+                      onChange={(event) => setTaxLabel(event.target.value)}
+                      maxLength={40}
+                    />
+                  </Field>
+                ) : null}
 
                 <AddChargeForm
                   currency={currency}
@@ -812,6 +828,7 @@ export function RentalNewPage() {
                   depositMinor={depositMinor}
                   advanceMinor={advanceMinor}
                   taxLabel={taxLabel || settings?.tax_label || null}
+                  countryCode={organization.country_code}
                   onRemoveLine={(index) =>
                     setExtraLines((current) =>
                       current.filter((_, position) => position !== index - 1),

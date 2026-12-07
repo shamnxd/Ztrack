@@ -8,16 +8,18 @@ import { Alert, Button, Field, Input } from '@/components/ui'
 import { signIn } from '@/features/auth/api'
 import { useAuth } from '@/features/auth/auth-context'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
+import { rememberPendingConfirmEmail } from '@/features/auth/confirm-email'
 import { type SignInInput, signInSchema } from '@/features/auth/schemas'
 import { setSignInGate } from '@/features/auth/sign-in-gate'
 import { resolvePlatformOperator } from '@/features/platform/api'
-import { toErrorMessage } from '@/lib/supabase/errors'
+import { AppError, toAppError } from '@/lib/supabase/errors'
 
 export function SignInPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const { signOut } = useAuth()
   const [formError, setFormError] = useState<string | null>(null)
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null)
 
   const {
     register,
@@ -30,6 +32,7 @@ export function SignInPage() {
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
+    setUnconfirmedEmail(null)
     setSignInGate('agency')
     let sessionStarted = false
     try {
@@ -45,7 +48,12 @@ export function SignInPage() {
       void navigate(state?.from ?? paths.overview, { replace: true })
     } catch (error) {
       if (sessionStarted) await signOut()
-      setFormError(toErrorMessage(error))
+      const appError = error instanceof AppError ? error : toAppError(error)
+      if (/confirm your email/i.test(appError.message)) {
+        rememberPendingConfirmEmail(values.email)
+        setUnconfirmedEmail(values.email)
+      }
+      setFormError(appError.message)
     } finally {
       setSignInGate(null)
     }
@@ -66,7 +74,22 @@ export function SignInPage() {
       }
     >
       <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
-        {formError ? <Alert tone="critical">{formError}</Alert> : null}
+        {formError ? (
+          <Alert tone="critical">
+            <div className="space-y-2">
+              <p>{formError}</p>
+              {unconfirmedEmail ? (
+                <Link
+                  to={`${paths.confirmEmail}?email=${encodeURIComponent(unconfirmedEmail)}`}
+                  state={{ email: unconfirmedEmail }}
+                  className="inline-block font-medium underline"
+                >
+                  Resend confirmation email
+                </Link>
+              ) : null}
+            </div>
+          </Alert>
+        ) : null}
 
         <Field label="Email" error={errors.email?.message} required>
           <Input

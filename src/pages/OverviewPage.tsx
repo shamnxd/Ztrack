@@ -128,8 +128,8 @@ export function OverviewPage() {
         title="Overview"
         description={`How ${organization.name} is running right now.`}
         actions={
-          <>
-            <div className="w-44">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+            <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
               <Select
                 aria-label="Reporting period"
                 options={PERIOD_OPTIONS.map((option) => ({
@@ -144,11 +144,16 @@ export function OverviewPage() {
               />
             </div>
             {canCreateRentals ? (
-              <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.rentalNew}>
+              <ButtonLink
+                variant="primary"
+                leadingIcon={<Plus />}
+                to={paths.rentalNew}
+                className="shrink-0"
+              >
                 New rental
               </ButtonLink>
             ) : null}
-          </>
+          </div>
         }
       />
 
@@ -192,7 +197,7 @@ export function OverviewPage() {
        * agency's own tax position are all outside it. Calling that "profit"
        * would be a figure an owner could take a decision on and be wrong. */}
       <section aria-label="Financial summary" className="space-y-2">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
           <MetricTile
             label="Revenue"
             value={money(overview?.revenue_minor ?? 0)}
@@ -285,7 +290,7 @@ export function OverviewPage() {
         {/* Side by side rather than stacked: two tiles in a column made the
             fleet card twice the height of its own content, and the strip ended
             up floating in the middle of an empty card. */}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <MetricTile
             label="Active contracts"
             value={overview?.rentals_active ?? 0}
@@ -344,7 +349,7 @@ export function OverviewPage() {
           result above is unchanged by anything a lender is owed. */}
       <FinancingObligationsCard locale={locale} enabled={canViewFinancing && hasFinancing} />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <MetricTile
           label="Customers"
           value={overview?.customers_total ?? 0}
@@ -388,7 +393,7 @@ export function OverviewPage() {
         (canCreateExpenses && hasExpenses)) &&
       isSetupComplete ? (
         <section aria-label="Quick actions" className="flex flex-wrap items-center gap-2">
-          <span className="eyebrow me-1">Start something</span>
+          <span className="eyebrow w-full sm:me-1 sm:w-auto">Start something</span>
           {canCreateRentals ? (
             <ButtonLink size="sm" leadingIcon={<Plus />} to={paths.rentalNew}>
               New rental

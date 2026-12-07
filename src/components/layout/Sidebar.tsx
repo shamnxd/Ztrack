@@ -36,6 +36,8 @@ export interface SidebarProps {
   onToggleCollapsed?: () => void
   /** Called after a navigation link is followed, so the mobile drawer can close. */
   onNavigate?: () => void
+  /** Mobile drawer close handler rendered inline in the header so it never overlaps controls. */
+  onClose?: () => void
   className?: string
 }
 
@@ -44,7 +46,13 @@ function isRouteActive(pathname: string, to: string): boolean {
   return pathname === to || pathname.startsWith(`${to}/`)
 }
 
-export function Sidebar({ isCollapsed, onToggleCollapsed, onNavigate, className }: SidebarProps) {
+export function Sidebar({
+  isCollapsed,
+  onToggleCollapsed,
+  onNavigate,
+  onClose,
+  className,
+}: SidebarProps) {
   const { pathname } = useLocation()
   const themeStyle = useThemeStyle()
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
@@ -183,14 +191,23 @@ export function Sidebar({ isCollapsed, onToggleCollapsed, onNavigate, className 
 
         {/*
           The bell sits between the agency identity and the collapse control,
-          in the row that already exists. The desktop layout has no top header
-          and does not grow one for this: a full-width bar for a single icon
-          would cost every page a strip of vertical space.
+          in the row that already exists. Inside the mobile drawer (`onClose`),
+          Notifications already live in the top bar, leaving the close button
+          unobstructed on the right edge.
         */}
-        {organization && !isCollapsed ? <NotificationBell /> : null}
+        {organization && !isCollapsed && !onClose ? <NotificationBell /> : null}
         {!isCollapsed ? <ThemeToggle variant="icon" className="hidden lg:inline-flex" /> : null}
 
-        {onToggleCollapsed && !isCollapsed ? (
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-ink-muted hover:bg-surface-inset hover:text-ink shrink-0 rounded-md p-1.5 transition-colors"
+            aria-label="Close navigation"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        ) : onToggleCollapsed && !isCollapsed ? (
           <button
             type="button"
             onClick={onToggleCollapsed}

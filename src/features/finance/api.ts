@@ -206,6 +206,7 @@ export interface SaveApBillInput {
   readonly totalMinor: number
   readonly notes: string | null
   readonly maintenanceRecordId?: string | null
+  readonly tollFineId?: string | null
 }
 
 export interface RecordApPaymentInput {
@@ -323,6 +324,7 @@ export async function createApBill(
     ...(input.maintenanceRecordId !== undefined
       ? { maintenance_record_id: input.maintenanceRecordId }
       : {}),
+    ...(input.tollFineId !== undefined ? { toll_fine_id: input.tollFineId } : {}),
   }
 
   const { data, error } = await getSupabaseClient()
@@ -352,6 +354,7 @@ export async function updateApBill(billId: string, input: SaveApBillInput): Prom
     ...(input.maintenanceRecordId !== undefined
       ? { maintenance_record_id: input.maintenanceRecordId }
       : {}),
+    ...(input.tollFineId !== undefined ? { toll_fine_id: input.tollFineId } : {}),
   }
 
   const { data, error } = await getSupabaseClient()

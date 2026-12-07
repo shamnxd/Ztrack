@@ -11,6 +11,7 @@ import {
   Plug,
   Settings,
   Users,
+  X,
 } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
 
@@ -41,6 +42,7 @@ export interface AdminSidebarProps {
   isCollapsed: boolean
   onToggleCollapsed?: () => void
   onNavigate?: () => void
+  onClose?: () => void
   className?: string
 }
 
@@ -54,6 +56,7 @@ export function AdminSidebar({
   isCollapsed,
   onToggleCollapsed,
   onNavigate,
+  onClose,
   className,
 }: AdminSidebarProps) {
   const { user, signOut } = useAuth()
@@ -95,7 +98,16 @@ export function AdminSidebar({
             </span>
           ) : null}
         </div>
-        {onToggleCollapsed && !isCollapsed ? (
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-ink-muted hover:bg-surface-inset hover:text-ink shrink-0 rounded-md p-1.5 transition-colors"
+            aria-label="Close navigation"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        ) : onToggleCollapsed && !isCollapsed ? (
           <button
             type="button"
             onClick={onToggleCollapsed}
