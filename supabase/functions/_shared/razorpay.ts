@@ -47,6 +47,7 @@ export function mapSubscriptionStatus(
     case 'pending':
       return 'past_due'
     case 'halted':
+    case 'paused':
       return 'unpaid'
     case 'cancelled':
     case 'completed':
@@ -182,6 +183,14 @@ export interface RazorpaySubscription {
  * Resolves the platform subscription status and period/trial end timestamp
  * from a Razorpay subscription payload.
  */
+export function notesTrialDays(notes: Record<string, unknown> | null | undefined): number {
+  const raw =
+    typeof notes?.trial_days === 'string' || typeof notes?.trial_days === 'number'
+      ? Number(notes.trial_days)
+      : 0
+  return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0
+}
+
 export function resolveSubscriptionState(
   subscription: RazorpaySubscription,
   trialDays = 0,

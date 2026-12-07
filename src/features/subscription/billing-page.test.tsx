@@ -13,8 +13,10 @@ import {
   cancelSubscription,
   dismissPendingCheckout,
   fetchAvailablePlans,
+  fetchPaymentHistory,
   fetchPlanOverview,
   subscribeToPlan,
+  syncSubscriptionPayments,
   verifyPayment,
 } from './api'
 import { openRazorpayCheckout } from './razorpay-checkout'
@@ -113,6 +115,8 @@ describe('BillingPage', () => {
   beforeEach(() => {
     vi.mocked(fetchPlanOverview).mockResolvedValue(overview)
     vi.mocked(fetchAvailablePlans).mockResolvedValue(plans)
+    vi.mocked(fetchPaymentHistory).mockResolvedValue(payments)
+    vi.mocked(syncSubscriptionPayments).mockClear()
     vi.mocked(subscribeToPlan).mockReset()
     vi.mocked(verifyPayment).mockClear()
     vi.mocked(cancelSubscription).mockClear()
@@ -342,5 +346,40 @@ describe('BillingPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Continue to payment' }))
     await waitFor(() => expect(subscribeToPlan).toHaveBeenCalledWith('org-1', 'starter'))
+  })
+
+  it('reconciles overdue Razorpay trial or active subscriptions even when prior payments exist', async () => {
+    vi.mocked(fetchPlanOverview).mockResolvedValue({
+      ...overview,
+      plan_id: 'growth',
+      plan_name: 'Growth',
+      amount_minor: 99900,
+      status: 'trialing',
+      provider: 'razorpay',
+      current_period_end: '2026-12-01T00:00:00Z',
+      trial_used: true,
+    })
+    vi.mocked(fetchPaymentHistory).mockResolvedValue([
+      {
+        id: 'pay-row-1',
+        plan_name: 'Growth',
+        amount_minor: 500,
+        currency: 'INR',
+        status: 'authorized',
+        razorpay_payment_id: 'pay_auth_1',
+        paid_at: null,
+        created_at: '2026-11-24T00:00:00Z',
+        failure_reason: null,
+      },
+    ])
+    vi.mocked(syncSubscriptionPayments).mockResolvedValueOnce({
+      ok: true,
+      synced: 1,
+      updated: true,
+    })
+
+    renderPage()
+
+    await waitFor(() => expect(syncSubscriptionPayments).toHaveBeenCalledWith('org-1'))
   })
 })

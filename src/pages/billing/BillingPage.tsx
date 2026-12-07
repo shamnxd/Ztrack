@@ -438,23 +438,37 @@ export function BillingPage() {
   }
 
   useEffect(() => {
-    if (
-      overview.data?.provider === 'razorpay' &&
-      payments.isSuccess &&
-      payments.data.length === 0 &&
-      syncedMissingPaymentsRef.current !== organization.id
-    ) {
-      syncedMissingPaymentsRef.current = organization.id
-      void syncSubscriptionPayments(organization.id)
-        .then((res) => {
-          if (res.synced > 0) {
-            return client.invalidateQueries({ queryKey: subscriptionKeys.all(organization.id) })
-          }
-          return undefined
-        })
-        .catch(() => {})
-    }
-  }, [client, organization.id, overview.data?.provider, payments.data?.length, payments.isSuccess])
+    const data = overview.data
+    if (!data || data.provider !== 'razorpay' || !payments.isSuccess) return
+    if (syncedMissingPaymentsRef.current === organization.id) return
+
+    const paymentCount = payments.data.length
+    const periodEndMs = data.current_period_end ? Date.parse(data.current_period_end) : NaN
+    const isOverdueTrialOrActive =
+      (data.status === 'trialing' || data.status === 'active') &&
+      !Number.isNaN(periodEndMs) &&
+      periodEndMs < Date.now()
+    const shouldReconcile =
+      paymentCount === 0 ||
+      Boolean(data.pending_razorpay_subscription_id) ||
+      data.status === 'past_due' ||
+      isOverdueTrialOrActive
+
+    if (!shouldReconcile) return
+
+    syncedMissingPaymentsRef.current = organization.id
+    void syncSubscriptionPayments(organization.id)
+      .then((res) => {
+        if (res.synced > 0 || res.updated) {
+          return Promise.all([
+            client.invalidateQueries({ queryKey: subscriptionKeys.all(organization.id) }),
+            refreshWorkspace(),
+          ])
+        }
+        return undefined
+      })
+      .catch(() => {})
+  }, [client, organization.id, overview.data, payments.data, payments.isSuccess, refreshWorkspace])
 
   const choose = async (plan: AgencyPlanRow) => {
     setBusyPlan(plan.id)
