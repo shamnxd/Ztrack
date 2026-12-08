@@ -6,6 +6,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { paths } from '@/app/routes/paths'
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary'
 import { AdminNotificationBell } from '@/features/platform/components/AdminNotificationBell'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 
 import { AdminSidebar } from './AdminSidebar'
 import { ThemeToggle } from './ThemeToggle'
@@ -49,6 +50,7 @@ export function AdminShell() {
   const [isCollapsed, setIsCollapsed] = useState(readCollapsedPreference)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const { pathname } = useLocation()
+  useDocumentSeo({ title: `Admin · ${sectionTitle(pathname)}`, noIndex: true })
 
   const toggleCollapsed = useCallback(() => {
     setIsCollapsed((current) => {

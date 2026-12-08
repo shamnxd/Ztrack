@@ -1,0 +1,38 @@
+User-agent: *
+Allow: /
+Allow: /pricing
+
+# Auth, onboarding, admin, and authenticated agency workspace routes
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /forgot-password
+Disallow: /auth/
+Disallow: /confirm-email
+Disallow: /accept-invite
+Disallow: /welcome
+Disallow: /select-plan
+Disallow: /admin-login
+Disallow: /admin
+Disallow: /rentals
+Disallow: /calendar
+Disallow: /customers
+Disallow: /drivers
+Disallow: /tolls-fines
+Disallow: /vehicles
+Disallow: /maintenance
+Disallow: /compliance
+Disallow: /gps-tracking
+Disallow: /expenses
+Disallow: /receivables
+Disallow: /payables
+Disallow: /invoices
+Disallow: /deposits
+Disallow: /financing
+Disallow: /reports
+Disallow: /notifications
+Disallow: /team
+Disallow: /billing
+Disallow: /support
+Disallow: /settings
+
+Sitemap: https://ztrack.zkqy.in/sitemap.xml

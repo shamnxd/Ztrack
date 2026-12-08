@@ -10,9 +10,11 @@ import { requestPasswordReset } from '@/features/auth/api'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { type ForgotPasswordInput, forgotPasswordSchema } from '@/features/auth/schemas'
 import { useResendCooldown } from '@/features/auth/use-resend-cooldown'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 export function ForgotPasswordPage() {
+  useDocumentSeo({ title: 'Reset password', noIndex: true })
   const toast = useToast()
   const [formError, setFormError] = useState<string | null>(null)
   const [resendError, setResendError] = useState<string | null>(null)

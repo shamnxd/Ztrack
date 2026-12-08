@@ -1,4 +1,6 @@
 /// <reference types="vitest/config" />
+import fs from 'node:fs'
+import path from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 import packageJson from './package.json' with { type: 'json' }
@@ -8,20 +10,134 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 
 import { PRODUCT_BRAND } from './src/lib/config/brand.ts'
+import {
+  buildNoscriptFallbackHtml,
+  buildStructuredDataGraph,
+  getPublicSeoConfig,
+  normalizeSiteUrl,
+  type PublicSeoRouteId,
+} from './src/lib/seo/metadata.ts'
+
+function escapeHtmlAttr(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+}
+
+function renderJsonLdScript(routeId: PublicSeoRouteId, appName: string, siteUrl: string): string {
+  const payload = JSON.stringify(
+    buildStructuredDataGraph(routeId, { appName, siteUrl }),
+  ).replaceAll('</script>', '<\\/script>')
+  return `<script type="application/ld+json" data-ztrack-seo="jsonld">${payload}</script>`
+}
+
+function buildSitemapXml(appName: string, siteUrl: string): string {
+  const today = new Date().toISOString().slice(0, 10)
+  const pages = (['home', 'pricing'] as const).map((id) =>
+    getPublicSeoConfig(id, { appName, siteUrl }),
+  )
+  const urls = pages
+    .map((page) => {
+      const loc = page.path === '/' ? `${siteUrl}/` : `${siteUrl}${page.path}`
+      return [
+        '  <url>',
+        `    <loc>${escapeHtmlAttr(loc)}</loc>`,
+        `    <lastmod>${today}</lastmod>`,
+        `    <changefreq>${page.changefreq}</changefreq>`,
+        `    <priority>${page.priority}</priority>`,
+        '  </url>',
+      ].join('\n')
+    })
+    .join('\n')
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`
+}
+
+function rewriteHtmlForRoute(
+  homeHtml: string,
+  routeId: PublicSeoRouteId,
+  appName: string,
+  siteUrl: string,
+): string {
+  if (routeId === 'home') return homeHtml
+
+  const home = getPublicSeoConfig('home', { appName, siteUrl })
+  const target = getPublicSeoConfig(routeId, { appName, siteUrl })
+  const targetCanonical = target.path === '/' ? `${siteUrl}/` : `${siteUrl}${target.path}`
+  const homeCanonical = `${siteUrl}/`
+
+  return homeHtml
+    .replace(`<title>${home.title}</title>`, `<title>${target.title}</title>`)
+    .replaceAll(
+      `content="${escapeHtmlAttr(home.title)}"`,
+      `content="${escapeHtmlAttr(target.title)}"`,
+    )
+    .replaceAll(
+      `content="${escapeHtmlAttr(home.description)}"`,
+      `content="${escapeHtmlAttr(target.description)}"`,
+    )
+    .replace(
+      `content="${escapeHtmlAttr(home.keywords.join(', '))}"`,
+      `content="${escapeHtmlAttr(target.keywords.join(', '))}"`,
+    )
+    .replace(`href="${escapeHtmlAttr(homeCanonical)}"`, `href="${escapeHtmlAttr(targetCanonical)}"`)
+    .replace(
+      `<meta property="og:url" content="${escapeHtmlAttr(homeCanonical)}"`,
+      `<meta property="og:url" content="${escapeHtmlAttr(targetCanonical)}"`,
+    )
+    .replace(
+      renderJsonLdScript('home', appName, siteUrl),
+      renderJsonLdScript(routeId, appName, siteUrl),
+    )
+    .replace(
+      buildNoscriptFallbackHtml('home', { appName }),
+      buildNoscriptFallbackHtml(routeId, { appName }),
+    )
+}
 
 /**
- * Fills `%VITE_APP_NAME%` in `index.html` (title, meta description) with the
- * same value the running app uses — `VITE_APP_NAME` if a deployment set one,
- * `PRODUCT_BRAND.name` otherwise. Vite's built-in `%ENV_VAR%` HTML replacement
- * leaves the placeholder text in place when the variable is unset, which would
- * put a literal "%VITE_APP_NAME%" in the browser tab; this plugin applies the
- * same fallback `getAppName()` already uses in src/lib/config/env.ts instead.
+ * Fills build-time brand/SEO metadata in `index.html`, generates static
+ * route-specific HTML (`pricing.html`) for crawlers & link-preview bots, and
+ * emits `sitemap.xml` (and updates `robots.txt` if `VITE_SITE_URL` is custom).
  */
-function htmlAppNamePlugin(appName: string): Plugin {
+function ztrackSeoPlugin(appName: string, siteUrl: string): Plugin {
   return {
-    name: 'ztrack-html-app-name',
-    transformIndexHtml(html) {
-      return html.replaceAll('%VITE_APP_NAME%', appName)
+    name: 'ztrack-seo-html',
+    enforce: 'pre',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        return html
+          .replaceAll('%VITE_APP_NAME%', appName)
+          .replaceAll('%VITE_SITE_URL%', siteUrl)
+          .replaceAll('%ZTRACK_SEO_JSONLD%', renderJsonLdScript('home', appName, siteUrl))
+          .replaceAll('%ZTRACK_SEO_NOSCRIPT%', buildNoscriptFallbackHtml('home', { appName }))
+      },
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sitemap.xml',
+        source: buildSitemapXml(appName, siteUrl),
+      })
+    },
+    writeBundle(outputOptions) {
+      const outDir = outputOptions.dir ?? path.resolve(process.cwd(), 'dist')
+      const indexPath = path.join(outDir, 'index.html')
+      if (fs.existsSync(indexPath)) {
+        const homeHtml = fs.readFileSync(indexPath, 'utf8')
+        const pricingHtml = rewriteHtmlForRoute(homeHtml, 'pricing', appName, siteUrl)
+        fs.writeFileSync(path.join(outDir, 'pricing.html'), pricingHtml, 'utf8')
+      }
+
+      const robotsPath = path.join(outDir, 'robots.txt')
+      if (fs.existsSync(robotsPath)) {
+        const robots = fs
+          .readFileSync(robotsPath, 'utf8')
+          .replace(
+            /Sitemap:\s*https:\/\/ztrack\.zkqy\.in\/sitemap\.xml/i,
+            `Sitemap: ${siteUrl}/sitemap.xml`,
+          )
+        fs.writeFileSync(robotsPath, robots, 'utf8')
+      }
     },
   }
 }
@@ -29,9 +145,10 @@ function htmlAppNamePlugin(appName: string): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   const appName = env.VITE_APP_NAME || PRODUCT_BRAND.name
+  const siteUrl = normalizeSiteUrl(env.VITE_SITE_URL)
 
   return {
-    plugins: [react(), tailwindcss(), htmlAppNamePlugin(appName)],
+    plugins: [react(), tailwindcss(), ztrackSeoPlugin(appName, siteUrl)],
     /*
      * The version the About panel shows, taken from package.json at build time.
      *

@@ -12,6 +12,7 @@ import { type SignInInput, signInSchema } from '@/features/auth/schemas'
 import { useAuth } from '@/features/auth/auth-context'
 import { finishAdminSignIn } from '@/features/platform/api'
 import { usePlatformOperator } from '@/features/platform/queries'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 /**
@@ -21,6 +22,7 @@ import { toErrorMessage } from '@/lib/supabase/errors'
  * password is refused and the session is ended.
  */
 export function AdminLoginPage() {
+  useDocumentSeo({ title: 'Admin sign in', noIndex: true })
   const navigate = useNavigate()
   const client = useQueryClient()
   const { status, user, signOut } = useAuth()

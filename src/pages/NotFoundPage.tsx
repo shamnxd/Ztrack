@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
 import { Card, EmptyState } from '@/components/ui'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 
 export function NotFoundPage() {
+  useDocumentSeo({ title: 'Page not found', noIndex: true })
   return (
     <Card className="mx-auto max-w-lg">
       <EmptyState

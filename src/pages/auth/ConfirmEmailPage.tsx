@@ -10,6 +10,7 @@ import {
 } from '@/features/auth/confirm-email'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { useResendCooldown } from '@/features/auth/use-resend-cooldown'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { MailCheck } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
@@ -23,6 +24,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
  * a session (even when completed in another browser tab).
  */
 export function ConfirmEmailPage() {
+  useDocumentSeo({ title: 'Confirm email', noIndex: true })
   const { status } = useAuth()
   const location = useLocation()
   const [searchParams] = useSearchParams()

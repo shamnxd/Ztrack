@@ -7,6 +7,7 @@ import { Alert, Button } from '@/components/ui'
 import { useAuth } from '@/features/auth/auth-context'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { clearPendingConfirmEmail } from '@/features/auth/confirm-email'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
@@ -42,6 +43,7 @@ function readCallbackParams(
  * their workspace.
  */
 export function AuthCallbackPage() {
+  useDocumentSeo({ title: 'Completing sign in', noIndex: true })
   const { status } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()

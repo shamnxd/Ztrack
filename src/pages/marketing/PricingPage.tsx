@@ -1,44 +1,20 @@
 import '@fontsource-variable/geist'
 import '@fontsource-variable/urbanist'
 
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { useForceLightTheme } from '@/lib/theme/theme'
 
 import { DynamicPricingSection } from './components/DynamicPricingSection'
-import { FaqAccordion, type FaqAccordionItem } from './components/FaqAccordion'
+import { FaqAccordion } from './components/FaqAccordion'
 import { FinalCta } from './components/FinalCta'
 import { LandingRail } from './components/LandingFrame'
 import { MarketingFooter } from './components/MarketingFooter'
 import { MarketingHeader } from './components/MarketingHeader'
-
-const PRICING_FAQS: readonly FaqAccordionItem[] = [
-  {
-    id: 'free-start',
-    question: 'Can we start on the Free plan without a card?',
-    answer:
-      'Yes. New agencies start on the Starter plan right away, and paid plans include configured free trials with automatic recurring billing once your trial concludes.',
-  },
-  {
-    id: 'switch-plans',
-    question: 'Can we switch plans or return to Free later?',
-    answer:
-      'Yes. Owners can upgrade, change between monthly and annual cycles, or move back to the Starter plan at any time from the Billing page inside their workspace.',
-  },
-  {
-    id: 'per-contract-fees',
-    question: 'Are there per-contract or per-driver fees?',
-    answer:
-      'No. You never pay extra per booking, signed PDF contract, or recorded payment. Plans scale cleanly by your fleet and team size.',
-  },
-  {
-    id: 'multi-agency-billing',
-    question: 'How does multi-agency billing work?',
-    answer:
-      'Each agency workspace carries its own subscription, currency settings, and isolated customer records, managed independently by its owner.',
-  },
-]
+import { PRICING_FAQS } from './faq-data'
 
 export function PricingPage() {
   useForceLightTheme()
+  useDocumentSeo({ publicRoute: 'pricing' })
 
   return (
     <div className="marketing-landing bg-canvas min-h-dvh">

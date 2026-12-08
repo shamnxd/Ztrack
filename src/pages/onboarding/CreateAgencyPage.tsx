@@ -18,6 +18,7 @@ import {
   listCountries,
   listCurrencies,
 } from '@/lib/i18n/regions'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 /**
@@ -26,6 +27,7 @@ import { toErrorMessage } from '@/lib/supabase/errors'
  * visitor's browser region and time zone.
  */
 export function CreateAgencyPage() {
+  useDocumentSeo({ title: 'Set up your agency', noIndex: true })
   const navigate = useNavigate()
   const { refresh } = useWorkspace()
   const { signOut } = useAuth()
