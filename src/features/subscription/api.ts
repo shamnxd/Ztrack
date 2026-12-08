@@ -102,8 +102,8 @@ export async function verifyPayment(input: {
 
 export async function syncSubscriptionPayments(
   organizationId: string,
-): Promise<{ ok: true; synced: number }> {
-  return invokeEdgeFunction<{ ok: true; synced: number }>(FUNCTION, {
+): Promise<{ ok: true; synced: number; updated?: boolean }> {
+  return invokeEdgeFunction<{ ok: true; synced: number; updated?: boolean }>(FUNCTION, {
     action: 'sync-payments',
     organizationId,
   })

@@ -1,6 +1,10 @@
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
-import type { FinancialSeriesRow, OrganizationOverviewRow } from '@/types/database'
+import type {
+  FinancialSeriesRow,
+  OrganizationOverviewRow,
+  OverviewTaxSummaryRow,
+} from '@/types/database'
 
 import type { SeriesGranularity } from './period'
 
@@ -42,6 +46,21 @@ export async function fetchFinancialSeries(
     p_from: from,
     p_to: to,
     p_granularity: granularity,
+  })
+
+  if (error) throw toAppError(error)
+  return data ?? []
+}
+
+export async function fetchOverviewTaxSummary(
+  organizationId: string,
+  from: Date,
+  to: Date,
+): Promise<OverviewTaxSummaryRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('organization_overview_tax_summary', {
+    p_organization_id: organizationId,
+    p_from: from.toISOString(),
+    p_to: to.toISOString(),
   })
 
   if (error) throw toAppError(error)

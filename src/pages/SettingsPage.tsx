@@ -33,7 +33,12 @@ import {
 } from '@/features/workspace/workspace-context'
 import { ROLE_LABELS } from '@/lib/authz/permissions'
 import { listTimeZones } from '@/lib/datetime/timezone'
-import { SUPPORTED_LOCALES, listCountries, listCurrencies } from '@/lib/i18n/regions'
+import {
+  SUPPORTED_LOCALES,
+  formatTimeZoneLabel,
+  listCountries,
+  listCurrencies,
+} from '@/lib/i18n/regions'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { getAppName } from '@/lib/config/env'
 
@@ -96,7 +101,7 @@ export function SettingsPage() {
   const countries = useMemo(() => listCountries(organization.locale), [organization.locale])
   const currencies = useMemo(() => listCurrencies(organization.locale), [organization.locale])
   const timeZones = useMemo(
-    () => listTimeZones().map((zone) => ({ value: zone, label: zone.replace(/_/g, ' ') })),
+    () => listTimeZones().map((zone) => ({ value: zone, label: formatTimeZoneLabel(zone) })),
     [],
   )
 

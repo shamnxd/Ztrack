@@ -170,6 +170,7 @@ export function ExpenseNewPage() {
           categories={categories}
           canManageVendors={canManageVendors}
           locale={organization.locale}
+          agencyCurrency={organization.default_currency}
           countryCode={organization.country_code}
           taxEnabled={isAgencyTaxEnabled(settingsQuery.data)}
           defaultTaxLabel={settingsQuery.data?.tax_label ?? null}

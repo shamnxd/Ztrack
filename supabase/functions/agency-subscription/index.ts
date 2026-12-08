@@ -22,11 +22,13 @@ import {
   mapPaymentStatus,
   maskRazorpayKeyId,
   modeOfKey,
+  notesTrialDays,
   readRazorpayConfig,
   resolveSubscriptionState,
   verifyCheckoutSignature,
   type RazorpayClient,
   type RazorpayConfig,
+  type RazorpaySubscription,
 } from '../_shared/razorpay.ts'
 import { sanitizeRpcMessage } from '../_shared/safe-error.ts'
 
@@ -474,6 +476,19 @@ async function subscribe(context: Context, body: Record<string, unknown>): Promi
   })
 }
 
+function effectiveTrialDaysFor(
+  subscription: RazorpaySubscription,
+  planTrialDays: number,
+  current: SubscriptionRow | null,
+  isExistingSubscription: boolean,
+): number {
+  const fromNotes = notesTrialDays(subscription.notes)
+  if (fromNotes > 0) return fromNotes
+  if (isExistingSubscription && current?.status === 'trialing') return planTrialDays
+  if (current?.trial_used_at) return 0
+  return planTrialDays
+}
+
 async function verify(context: Context, body: Record<string, unknown>): Promise<Response> {
   const organizationId = organizationIdOf(body)
   const paymentId = typeof body.paymentId === 'string' ? body.paymentId : ''
@@ -536,25 +551,38 @@ async function verify(context: Context, body: Record<string, unknown>): Promise<
 
   const targetPlanId = (isPending ? current?.pending_plan_id : current?.plan_id) ?? null
   const plan = targetPlanId ? await readPlan(context, targetPlanId) : null
-  const { status: mapped, currentPeriodEnd } = resolveSubscriptionState(
+  const effectiveTrialDays = effectiveTrialDaysFor(
     subscription,
     plan?.trial_days ?? 0,
+    current,
+    isCurrent && !isPending,
+  )
+  const { status: mapped, currentPeriodEnd } = resolveSubscriptionState(
+    subscription,
+    effectiveTrialDays,
   )
   // An unknown Razorpay status is treated as no change rather than assuming active.
   if (mapped === null) {
     return json({ ok: true, state: current?.status ?? 'incomplete', unchanged: true })
   }
+  const isPaymentConfirmed = paymentStatus === 'authorized' || paymentStatus === 'captured'
   const status =
-    mapped === 'incomplete' && (paymentStatus === 'authorized' || paymentStatus === 'captured')
-      ? 'active'
+    mapped === 'incomplete' && isPaymentConfirmed
+      ? effectiveTrialDays > 0
+        ? 'trialing'
+        : 'active'
       : mapped
+  const resolvedPeriodEnd =
+    status === 'trialing' && !currentPeriodEnd && effectiveTrialDays > 0
+      ? new Date(Date.now() + effectiveTrialDays * 86_400_000).toISOString()
+      : currentPeriodEnd
 
   const superseded = await recordSubscription(context, {
     organizationId: null,
     planId: null,
     subscriptionId,
     status,
-    currentPeriodEnd,
+    currentPeriodEnd: resolvedPeriodEnd,
   })
   if (superseded) await cancelQuietly(context.razorpay, superseded)
 
@@ -562,15 +590,15 @@ async function verify(context: Context, body: Record<string, unknown>): Promise<
 }
 
 /**
- * Reconciles missing payment records (and any confirmed pending subscription)
- * from Razorpay's own API when webhooks were delayed or absent.
+ * Reconciles missing payment records and refreshes both pending and active
+ * Razorpay subscription states from Razorpay's API when webhooks were delayed or absent.
  */
 async function syncPayments(context: Context, body: Record<string, unknown>): Promise<Response> {
   const organizationId = organizationIdOf(body)
   if (!organizationId) return failure('malformed_request', 'Choose an agency.')
   const refused = await assertOwner(context, organizationId)
   if (refused) return refused
-  if (!context.razorpay) return json({ ok: true, synced: 0 })
+  if (!context.razorpay) return json({ ok: true, synced: 0, updated: false })
 
   const current = await readSubscription(context, organizationId)
   const subIds = [
@@ -579,6 +607,7 @@ async function syncPayments(context: Context, body: Record<string, unknown>): Pr
   ].filter((id): id is string => typeof id === 'string' && id.length > 0)
 
   let synced = 0
+  let updated = false
   for (const subId of new Set(subIds)) {
     const invoicesRes = await context.razorpay.fetchSubscriptionInvoices(subId).catch(() => null)
     for (const inv of invoicesRes?.items ?? []) {
@@ -601,26 +630,42 @@ async function syncPayments(context: Context, body: Record<string, unknown>): Pr
       if (!error) synced += 1
     }
 
-    if (current?.pending_razorpay_subscription_id === subId) {
-      const remote = await context.razorpay.fetchSubscription(subId).catch(() => null)
-      if (remote) {
-        const plan = current.pending_plan_id ? await readPlan(context, current.pending_plan_id) : null
-        const { status, currentPeriodEnd } = resolveSubscriptionState(remote, plan?.trial_days ?? 0)
-        if (status && status !== 'incomplete') {
-          const superseded = await recordSubscription(context, {
-            organizationId: null,
-            planId: null,
-            subscriptionId: subId,
-            status,
-            currentPeriodEnd,
-          })
-          if (superseded) await cancelQuietly(context.razorpay, superseded)
-        }
-      }
-    }
+    const isPending = current?.pending_razorpay_subscription_id === subId
+    const isCurrent = current?.razorpay_subscription_id === subId && current.provider === 'razorpay'
+    if (!isPending && !isCurrent) continue
+
+    const remote = await context.razorpay.fetchSubscription(subId).catch(() => null)
+    if (!remote) continue
+
+    const planId = isPending ? current?.pending_plan_id : current?.plan_id
+    const plan = planId ? await readPlan(context, planId) : null
+    const effectiveTrialDays = effectiveTrialDaysFor(
+      remote,
+      plan?.trial_days ?? 0,
+      current,
+      !isPending,
+    )
+    const { status, currentPeriodEnd } = resolveSubscriptionState(remote, effectiveTrialDays)
+    if (!status || status === 'incomplete') continue
+
+    const hasChanged =
+      isPending ||
+      status !== current.status ||
+      (currentPeriodEnd !== null && currentPeriodEnd !== current.current_period_end)
+    if (!hasChanged) continue
+
+    const superseded = await recordSubscription(context, {
+      organizationId: null,
+      planId: null,
+      subscriptionId: subId,
+      status,
+      currentPeriodEnd,
+    })
+    updated = true
+    if (superseded) await cancelQuietly(context.razorpay, superseded)
   }
 
-  return json({ ok: true, synced })
+  return json({ ok: true, synced, updated })
 }
 
 async function dismissPending(context: Context, body: Record<string, unknown>): Promise<Response> {

@@ -45,13 +45,14 @@ function optionalPhone(label: string) {
     .transform((value) => (value === '' ? null : value))
     .nullable()
     .refine(
-      (value) => value === null || (value.length >= 4 && value.length <= 32),
-      `${label} must be between 4 and 32 characters, or left blank.`,
+      (value) => value === null || /^[\d\s+().-]+$/.test(value),
+      `${label} may only use digits, spaces, +, ( ) or -.`,
     )
-    .refine(
-      (value) => value === null || /[0-9]/.test(value),
-      `${label} must contain at least one digit.`,
-    )
+    .refine((value) => {
+      if (value === null) return true
+      const digits = value.replace(/\D/g, '')
+      return digits.length >= 6 && value.length >= 6 && value.length <= 32
+    }, `${label} must include at least 6 digits (up to 32 characters), or be left blank.`)
 }
 
 const optionalCountry = z
@@ -143,6 +144,21 @@ export const customerSchema = z
         path: ['dateOfBirth'],
         message: 'Enter a date of birth after 1900.',
       })
+    }
+
+    if (values.dateOfBirth) {
+      const dob = new Date(`${values.dateOfBirth}T00:00:00Z`)
+      const now = new Date()
+      const minBirth = new Date(
+        Date.UTC(now.getUTCFullYear() - 18, now.getUTCMonth(), now.getUTCDate()),
+      )
+      if (!Number.isNaN(dob.getTime()) && dob > minBirth) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['dateOfBirth'],
+          message: 'Customer must be at least 18 years old.',
+        })
+      }
     }
   })
 

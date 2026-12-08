@@ -73,7 +73,7 @@ import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useNow } from '@/lib/utils/useNow'
-import type { ApBill, ApBillStatus, PaymentMethod } from '@/types/database'
+import type { ApBill, ApBillPayment, ApBillStatus, PaymentMethod } from '@/types/database'
 
 function ApBillPaymentsDialog({
   bill,
@@ -114,6 +114,9 @@ function ApBillPaymentsDialog({
   const [alsoLogExpense, setAlsoLogExpense] = useState(true)
   const [expenseCategoryId, setExpenseCategoryId] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [voidingPayment, setVoidingPayment] = useState<ApBillPayment | null>(null)
+  const [voidReason, setVoidReason] = useState('')
+  const [voidError, setVoidError] = useState<string | null>(null)
 
   const resolvedCategoryId =
     expenseCategoryId ||
@@ -350,10 +353,13 @@ function ApBillPaymentsDialog({
                           timeZone: 'UTC',
                         })}
                       </p>
-                      {expenseLinks?.apBillPaymentIds.has(payment.id) ? (
+                      {expenseLinks?.apBillPaymentIds.has(payment.id) && !payment.voided_at ? (
                         <div className="mt-1">
                           <Badge tone="info">In Expenses</Badge>
                         </div>
+                      ) : null}
+                      {payment.voided_at && payment.void_reason ? (
+                        <p className="text-ink-subtle mt-0.5">{payment.void_reason}</p>
                       ) : null}
                     </div>
                     {payment.voided_at ? (
@@ -362,11 +368,11 @@ function ApBillPaymentsDialog({
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() =>
-                          void voidPayment
-                            .mutateAsync(payment.id)
-                            .then(() => toast.success('Payment voided'))
-                        }
+                        onClick={() => {
+                          setVoidingPayment(payment)
+                          setVoidReason('')
+                          setVoidError(null)
+                        }}
                       >
                         Void
                       </Button>
@@ -377,6 +383,55 @@ function ApBillPaymentsDialog({
             )}
           </div>
         </div>
+
+        <ConfirmDialog
+          open={voidingPayment !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setVoidingPayment(null)
+              setVoidReason('')
+              setVoidError(null)
+            }
+          }}
+          title="Void this payout?"
+          description={
+            voidingPayment && expenseLinks?.apBillPaymentIds.has(voidingPayment.id)
+              ? 'Reverses the bill payment and automatically voids the linked Fleet Expense entry.'
+              : 'Reverses this payout and restores the remaining balance on the bill.'
+          }
+          confirmLabel="Void payout"
+          tone="danger"
+          isPending={voidPayment.isPending}
+          onConfirm={() => {
+            if (!voidingPayment) return
+            const reason = voidReason.trim()
+            if (!reason) {
+              setVoidError('Enter a reason before voiding this payout.')
+              return
+            }
+            setVoidError(null)
+            void voidPayment
+              .mutateAsync({ paymentId: voidingPayment.id, reason })
+              .then(() => {
+                toast.success('Payment voided')
+                setVoidingPayment(null)
+                setVoidReason('')
+              })
+              .catch((cause) => setVoidError(toErrorMessage(cause)))
+          }}
+        >
+          <Field label="Reason" required {...(voidError ? { error: voidError } : {})}>
+            <Input
+              id="ap-payment-void-reason"
+              value={voidReason}
+              onChange={(e) => {
+                setVoidReason(e.target.value)
+                if (voidError) setVoidError(null)
+              }}
+              placeholder="e.g. Duplicate entry or bounced transfer"
+            />
+          </Field>
+        </ConfirmDialog>
       </DialogContent>
     </Dialog>
   )
@@ -451,14 +506,16 @@ export function PayablesPage() {
     const overdue = open.filter((b) => apBillDueTiming(b, organization.time_zone, now).isOverdue)
     const dueSoon = open.filter((b) => apBillDueTiming(b, organization.time_zone, now).isDueSoon)
     const settled = bills.filter((b) => b.status === 'paid')
+    const paidBills = bills.filter((b) => b.status !== 'voided' && b.amount_paid_minor > 0)
 
     return {
       openTotal: sumByCurrency(open, (b) => b.balance_due_minor),
       overdueTotal: sumByCurrency(overdue, (b) => b.balance_due_minor),
       dueSoonTotal: sumByCurrency(dueSoon, (b) => b.balance_due_minor),
-      paidTotal: sumByCurrency(settled, (b) => b.amount_paid_minor),
+      paidTotal: sumByCurrency(paidBills, (b) => b.amount_paid_minor),
       openCount: open.length,
       overdueCount: overdue.length,
+      settledCount: settled.length,
     }
   }, [bills, organization.time_zone, now])
 
@@ -507,8 +564,9 @@ export function PayablesPage() {
             icon: CalendarClock,
           },
           {
-            label: 'Paid bills total',
+            label: 'Total paid to date',
             value: formatMultiCurrency(kpis.paidTotal),
+            hint: `${kpis.settledCount} ${kpis.settledCount === 1 ? 'bill' : 'bills'} settled in full`,
             tone: 'positive',
             icon: CheckCircle2,
           },

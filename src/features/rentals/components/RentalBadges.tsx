@@ -20,7 +20,20 @@ const STATUS_TONES: Record<RentalStatus, BadgeTone> = {
   cancelled: 'neutral',
 }
 
-export function RentalStatusBadge({ status }: { status: RentalStatus }) {
+export function RentalStatusBadge({
+  status,
+  returnedAt,
+}: {
+  status: RentalStatus
+  returnedAt?: string | null
+}) {
+  if (status === 'active' && returnedAt) {
+    return (
+      <Badge tone="info" withDot>
+        Returned
+      </Badge>
+    )
+  }
   return (
     <Badge tone={STATUS_TONES[status]} withDot>
       {RENTAL_STATUS_LABELS[status]}

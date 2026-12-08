@@ -513,11 +513,14 @@ export async function deleteAgreement(agreementId: string): Promise<void> {
 // Payments
 // -----------------------------------------------------------------------------
 
+export type FinancingExcessMode = 'cascade' | 'principal' | 'none'
+
 export async function recordPayment(
   agreementId: string,
   values: FinancingPaymentFormValues,
+  excessMode: FinancingExcessMode = 'none',
 ): Promise<FinancingPayment> {
-  const { data, error } = await getSupabaseClient().rpc('financing_record_payment', {
+  const { data, error } = await getSupabaseClient().rpc('financing_apply_payment', {
     p_agreement_id: agreementId,
     p_paid_on: values.paidOn,
     p_amount_minor: values.amount,
@@ -529,6 +532,7 @@ export async function recordPayment(
     p_method: values.method as never,
     p_reference: values.reference,
     p_notes: values.notes,
+    p_excess_mode: excessMode,
   })
 
   if (error) throw toAppError(error)

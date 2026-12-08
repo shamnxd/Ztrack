@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CheckCircle2,
   Download,
@@ -60,7 +60,12 @@ import {
   useInvoicesPage,
   useUpdateInvoice,
 } from '@/features/finance/queries'
-import { fetchRental, fetchRentalLineItems, removeCharge } from '@/features/rentals/api'
+import {
+  fetchRental,
+  fetchRentalBoardEntriesByIds,
+  fetchRentalLineItems,
+  removeCharge,
+} from '@/features/rentals/api'
 import { PaymentDialog } from '@/features/rentals/components/PaymentDialog'
 import { invalidateRentals, useRentalList } from '@/features/rentals/queries'
 import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
@@ -148,7 +153,29 @@ export function InvoicesPage() {
   }
 
   const customerMap = useMemo(() => new Map(customers.map((c) => [c.customer_id, c])), [customers])
-  const rentalMap = useMemo(() => new Map(rentals.map((r) => [r.id, r])), [rentals])
+  const baseRentalMap = useMemo(() => new Map(rentals.map((r) => [r.id, r])), [rentals])
+  const missingRentalIds = useMemo(() => {
+    if (!rentalsQuery.isSuccess) return [] as string[]
+    const ids = new Set<string>()
+    for (const inv of invoices) {
+      if (inv.rental_id && !baseRentalMap.has(inv.rental_id)) ids.add(inv.rental_id)
+    }
+    return [...ids]
+  }, [invoices, baseRentalMap, rentalsQuery.isSuccess])
+
+  const extraRentalsQuery = useQuery({
+    queryKey: ['invoices-missing-rentals', organization.id, missingRentalIds],
+    queryFn: () => fetchRentalBoardEntriesByIds(missingRentalIds),
+    enabled: missingRentalIds.length > 0,
+  })
+
+  const rentalMap = useMemo(() => {
+    const map = new Map(baseRentalMap)
+    for (const row of extraRentalsQuery.data ?? []) {
+      map.set(row.id, row)
+    }
+    return map
+  }, [baseRentalMap, extraRentalsQuery.data])
 
   const formatMultiCurrency = (map: ReadonlyMap<string, number>) => {
     if (map.size === 0) {
@@ -239,11 +266,25 @@ export function InvoicesPage() {
     if (!inv.rental_id) return
     setSyncingId(inv.id)
     try {
-      const fullRental = await fetchRental(inv.rental_id)
+      const [fullRental, lineItems] = await Promise.all([
+        fetchRental(inv.rental_id),
+        fetchRentalLineItems(inv.rental_id).catch(() => []),
+      ])
       const nextStatus: InvoiceStatus =
         inv.status === 'issued' && fullRental.balance_due_minor <= 0 && fullRental.total_minor > 0
           ? 'paid'
           : inv.status
+      const mappedLineItems =
+        lineItems.length > 0
+          ? lineItems.map((item) => ({
+              description: item.description,
+              sacCode: inv.sac_code ?? null,
+              quantity: item.quantity,
+              unitAmountMinor: item.unit_amount_minor,
+              amountMinor: item.amount_minor,
+              taxable: item.is_taxable,
+            }))
+          : undefined
       await updateInvoice.mutateAsync({
         invoiceId: inv.id,
         input: {
@@ -254,6 +295,7 @@ export function InvoicesPage() {
           totalMinor: fullRental.total_minor,
           taxLabel: fullRental.tax_label,
           status: nextStatus,
+          ...(mappedLineItems ? { lineItems: mappedLineItems } : {}),
         },
       })
       toast.success(
@@ -582,6 +624,7 @@ export function InvoicesPage() {
                               taxRateBps: inv.tax_rate_bps,
                               taxLabel: inv.tax_label,
                               countryCode: organization.country_code,
+                              gstMode: inv.gst_mode,
                             })
                               .map(
                                 (line) =>
@@ -648,7 +691,10 @@ export function InvoicesPage() {
                             >
                               Issue
                             </Button>
-                          ) : canUpdate && inv.status === 'issued' ? (
+                          ) : canUpdate &&
+                            inv.status === 'issued' &&
+                            inv.document_type === 'tax_invoice' &&
+                            (!inv.rental_id || (rental && rental.balance_due_minor <= 0)) ? (
                             <Button
                               size="sm"
                               variant="secondary"
@@ -702,7 +748,11 @@ export function InvoicesPage() {
                                   Issue document
                                 </DropdownMenuItem>
                               ) : null}
-                              {canUpdate && inv.status === 'issued' && (canCollect || canSync) ? (
+                              {canUpdate &&
+                              inv.status === 'issued' &&
+                              inv.document_type === 'tax_invoice' &&
+                              (!inv.rental_id || (rental && rental.balance_due_minor <= 0)) &&
+                              (canCollect || canSync) ? (
                                 <DropdownMenuItem onSelect={() => void quickStatus(inv, 'paid')}>
                                   <CheckCircle2 aria-hidden="true" />
                                   Mark paid
@@ -847,7 +897,10 @@ export function InvoicesPage() {
                         >
                           Issue
                         </Button>
-                      ) : canUpdate && inv.status === 'issued' ? (
+                      ) : canUpdate &&
+                        inv.status === 'issued' &&
+                        inv.document_type === 'tax_invoice' &&
+                        (!inv.rental_id || (rental && rental.balance_due_minor <= 0)) ? (
                         <Button
                           size="sm"
                           variant="secondary"
@@ -892,7 +945,11 @@ export function InvoicesPage() {
                             Sync with contract
                           </DropdownMenuItem>
                         ) : null}
-                        {canUpdate && inv.status === 'issued' && (canCollect || canSync) ? (
+                        {canUpdate &&
+                        inv.status === 'issued' &&
+                        inv.document_type === 'tax_invoice' &&
+                        (!inv.rental_id || (rental && rental.balance_due_minor <= 0)) &&
+                        (canCollect || canSync) ? (
                           <DropdownMenuItem onSelect={() => void quickStatus(inv, 'paid')}>
                             <CheckCircle2 aria-hidden="true" />
                             Mark paid

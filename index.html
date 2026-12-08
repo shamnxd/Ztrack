@@ -25,23 +25,56 @@
     </style>
     <meta
       name="description"
-      content="%VITE_APP_NAME% — Vehicle Rental Management SaaS: vehicles, contracts, customers, payments and reporting for vehicle rental agencies."
+      content="%VITE_APP_NAME% helps car and vehicle rental agencies manage bookings without double-booking, signed rental contracts, deposits, GST invoices, expenses, financing, and live GPS tracking."
+    />
+    <meta
+      name="keywords"
+      content="vehicle rental management software, car rental management system, fleet rental software, car hire software, rental contract and billing software, fleet compliance and gps tracking, %VITE_APP_NAME%"
     />
     <!-- The publisher, not the agency using it: this names who wrote the software. -->
     <meta name="author" content="ZKQY Technologies" />
     <!--
-      `/` is a public marketing page for a signed-out visitor now, so this
-      origin is indexable. Everything behind sign-in still requires a session
-      regardless of what a crawler does — Row Level Security is the actual
-      boundary, not this tag.
+      `/` and `/pricing` are public marketing pages for a signed-out visitor,
+      so they are indexable. Auth/app routes set noindex dynamically in React,
+      and Row Level Security remains the actual boundary behind sign-in.
     -->
     <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="%VITE_SITE_URL%/" />
+
+    <!-- Open Graph -->
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="%VITE_APP_NAME% · Vehicle Rental Management SaaS" />
+    <meta property="og:site_name" content="%VITE_APP_NAME%" />
+    <meta property="og:locale" content="en_US" />
+    <meta
+      property="og:title"
+      content="%VITE_APP_NAME% — Vehicle Rental & Fleet Management Software"
+    />
     <meta
       property="og:description"
-      content="%VITE_APP_NAME% — Vehicle Rental Management SaaS: vehicles, contracts, customers, payments and reporting for vehicle rental agencies."
+      content="%VITE_APP_NAME% helps car and vehicle rental agencies manage bookings without double-booking, signed rental contracts, deposits, GST invoices, expenses, financing, and live GPS tracking."
     />
+    <meta property="og:url" content="%VITE_SITE_URL%/" />
+    <meta property="og:image" content="%VITE_SITE_URL%/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="%VITE_APP_NAME% — Vehicle Rental & Fleet Management Software"
+    />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="%VITE_APP_NAME% — Vehicle Rental & Fleet Management Software"
+    />
+    <meta
+      name="twitter:description"
+      content="%VITE_APP_NAME% helps car and vehicle rental agencies manage bookings without double-booking, signed rental contracts, deposits, GST invoices, expenses, financing, and live GPS tracking."
+    />
+    <meta name="twitter:image" content="%VITE_SITE_URL%/og-image.jpg" />
+
     <!--
       No Referer, ever.
 
@@ -52,11 +85,13 @@
       contract, customer and vehicle id all appear in this product's URLs.
     -->
     <meta name="referrer" content="no-referrer" />
-    <title>%VITE_APP_NAME% · Vehicle Rental Management SaaS</title>
+    <title>%VITE_APP_NAME% — Vehicle Rental & Fleet Management Software</title>
+    %ZTRACK_SEO_JSONLD%
   </head>
   <body>
     <a href="#main" class="skip-link">Skip to main content</a>
     <div id="root"></div>
+    %ZTRACK_SEO_NOSCRIPT%
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

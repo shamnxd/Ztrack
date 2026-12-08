@@ -12,11 +12,13 @@ import { type CreateOrganizationInput, createOrganizationSchema } from '@/featur
 import { useWorkspace } from '@/features/workspace/workspace-context'
 import { listTimeZones } from '@/lib/datetime/timezone'
 import {
+  formatTimeZoneLabel,
   getCurrencyForCountry,
   guessRegionalDefaults,
   listCountries,
   listCurrencies,
 } from '@/lib/i18n/regions'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 /**
@@ -25,6 +27,7 @@ import { toErrorMessage } from '@/lib/supabase/errors'
  * visitor's browser region and time zone.
  */
 export function CreateAgencyPage() {
+  useDocumentSeo({ title: 'Set up your agency', noIndex: true })
   const navigate = useNavigate()
   const { refresh } = useWorkspace()
   const { signOut } = useAuth()
@@ -34,7 +37,7 @@ export function CreateAgencyPage() {
   const currencies = useMemo(() => listCurrencies(), [])
   const rawTimeZones = useMemo(() => listTimeZones(), [])
   const timeZones = useMemo(
-    () => rawTimeZones.map((zone) => ({ value: zone, label: zone.replace(/_/g, ' ') })),
+    () => rawTimeZones.map((zone) => ({ value: zone, label: formatTimeZoneLabel(zone) })),
     [rawTimeZones],
   )
   const defaults = useMemo(

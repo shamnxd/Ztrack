@@ -147,14 +147,16 @@ function CurrentPlan({
             <p className="text-[1.25rem] font-semibold">{overview.plan_name ?? 'No plan'}</p>
             <p className="text-ink-muted text-[0.8125rem]">
               {priceLabel(overview.amount_minor, overview.currency, overview.billing_interval)}
-              {isPaid && overview.current_period_end && !isExpired
-                ? cancelAtPeriodEnd
-                  ? ` · access ends ${shortDate(overview.current_period_end)}`
-                  : isTrial
-                    ? ` · trial ends ${shortDate(overview.current_period_end)}`
-                    : overview.provider === 'manual'
-                      ? ` · expires ${shortDate(overview.current_period_end)}`
-                      : ` · next charge ${shortDate(overview.current_period_end)}`
+              {isPaid && overview.current_period_end
+                ? isExpired
+                  ? ` · expired ${shortDate(overview.current_period_end)}`
+                  : cancelAtPeriodEnd
+                    ? ` · access ends ${shortDate(overview.current_period_end)}`
+                    : isTrial
+                      ? ` · trial ends ${shortDate(overview.current_period_end)}`
+                      : overview.provider === 'manual'
+                        ? ` · expires ${shortDate(overview.current_period_end)}`
+                        : ` · next charge ${shortDate(overview.current_period_end)}`
                 : ''}
             </p>
           </div>
@@ -238,7 +240,7 @@ function CurrentPlan({
           </Alert>
         </CardBody>
       ) : null}
-      {overview.pending_plan_name ? (
+      {overview.pending_plan_name && !isExpired && !isTrial ? (
         <CardBody className="pt-0">
           <div className="border-line bg-surface-muted/40 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
             <p className="text-ink-subtle text-[0.8125rem]">
@@ -438,23 +440,37 @@ export function BillingPage() {
   }
 
   useEffect(() => {
-    if (
-      overview.data?.provider === 'razorpay' &&
-      payments.isSuccess &&
-      payments.data.length === 0 &&
-      syncedMissingPaymentsRef.current !== organization.id
-    ) {
-      syncedMissingPaymentsRef.current = organization.id
-      void syncSubscriptionPayments(organization.id)
-        .then((res) => {
-          if (res.synced > 0) {
-            return client.invalidateQueries({ queryKey: subscriptionKeys.all(organization.id) })
-          }
-          return undefined
-        })
-        .catch(() => {})
-    }
-  }, [client, organization.id, overview.data?.provider, payments.data?.length, payments.isSuccess])
+    const data = overview.data
+    if (!data || data.provider !== 'razorpay' || !payments.isSuccess) return
+    if (syncedMissingPaymentsRef.current === organization.id) return
+
+    const paymentCount = payments.data.length
+    const periodEndMs = data.current_period_end ? Date.parse(data.current_period_end) : NaN
+    const isOverdueTrialOrActive =
+      (data.status === 'trialing' || data.status === 'active') &&
+      !Number.isNaN(periodEndMs) &&
+      periodEndMs < Date.now()
+    const shouldReconcile =
+      paymentCount === 0 ||
+      Boolean(data.pending_razorpay_subscription_id) ||
+      data.status === 'past_due' ||
+      isOverdueTrialOrActive
+
+    if (!shouldReconcile) return
+
+    syncedMissingPaymentsRef.current = organization.id
+    void syncSubscriptionPayments(organization.id)
+      .then((res) => {
+        if (res.synced > 0 || res.updated) {
+          return Promise.all([
+            client.invalidateQueries({ queryKey: subscriptionKeys.all(organization.id) }),
+            refreshWorkspace(),
+          ])
+        }
+        return undefined
+      })
+      .catch(() => {})
+  }, [client, organization.id, overview.data, payments.data, payments.isSuccess, refreshWorkspace])
 
   const choose = async (plan: AgencyPlanRow) => {
     setBusyPlan(plan.id)
@@ -473,7 +489,10 @@ export function BillingPage() {
         planName: result.planName,
         prefill: result.prefill,
       })
-      if (outcome.kind === 'dismissed') return
+      if (outcome.kind === 'dismissed') {
+        await dismissPendingCheckout(organization.id).catch(() => {})
+        return
+      }
       if (outcome.kind === 'failed') {
         setError(outcome.message)
         return

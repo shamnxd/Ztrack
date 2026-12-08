@@ -1,7 +1,8 @@
-import { CarFront, Check } from 'lucide-react'
+import { CarFront, Check, TriangleAlert } from 'lucide-react'
 
-import { Alert, Skeleton } from '@/components/ui'
+import { Alert, Badge, Skeleton } from '@/components/ui'
 import { useVehicleList } from '@/features/vehicles/queries'
+import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type { VehicleFleetEntry } from '@/types/database'
@@ -77,6 +78,18 @@ export function VehiclePicker({
     <ul className="grid gap-2 sm:grid-cols-2">
       {vehicles.map((vehicle) => {
         const isSelected = vehicle.vehicle_id === selectedId
+        const todayIso = toIsoDateInTimeZone(new Date(), 'UTC')
+        const expiredDocs = [
+          vehicle.insurance_expires_on && vehicle.insurance_expires_on < todayIso
+            ? 'Insurance'
+            : null,
+          vehicle.inspection_expires_on && vehicle.inspection_expires_on < todayIso
+            ? 'Inspection'
+            : null,
+          vehicle.registration_expires_on && vehicle.registration_expires_on < todayIso
+            ? 'Registration'
+            : null,
+        ].filter((v): v is string => v !== null)
 
         return (
           <li key={vehicle.vehicle_id}>
@@ -92,9 +105,17 @@ export function VehiclePicker({
             >
               <CarFront className="text-ink-subtle size-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1">
-                <span className="text-ink block truncate text-[0.8125rem] font-medium">
-                  {vehicle.make} {vehicle.model}
-                  {vehicle.model_year ? ` ${vehicle.model_year}` : ''}
+                <span className="text-ink flex flex-wrap items-center gap-1.5 text-[0.8125rem] font-medium">
+                  <span className="truncate">
+                    {vehicle.make} {vehicle.model}
+                    {vehicle.model_year ? ` ${vehicle.model_year}` : ''}
+                  </span>
+                  {expiredDocs.length > 0 ? (
+                    <Badge tone="critical" className="gap-1 px-1.5 py-0 text-[0.6875rem]">
+                      <TriangleAlert className="size-3" aria-hidden="true" />
+                      {expiredDocs[0]} expired
+                    </Badge>
+                  ) : null}
                 </span>
                 <span className="identifier text-ink-subtle block truncate text-xs">
                   {vehicle.registration_plate}

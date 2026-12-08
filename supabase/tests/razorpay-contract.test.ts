@@ -22,6 +22,7 @@ import {
   mapPaymentStatus,
   mapSubscriptionStatus,
   maskRazorpayKeyId,
+  notesTrialDays,
   readRazorpayConfig,
   resolveSubscriptionState,
   timingSafeEqual,
@@ -108,6 +109,7 @@ describe('status mapping', () => {
     expect(mapSubscriptionStatus('active')).toBe('active')
     expect(mapSubscriptionStatus('pending')).toBe('past_due')
     expect(mapSubscriptionStatus('halted')).toBe('unpaid')
+    expect(mapSubscriptionStatus('paused')).toBe('unpaid')
     expect(mapSubscriptionStatus('cancelled')).toBe('canceled')
     expect(mapSubscriptionStatus('completed')).toBe('canceled')
     expect(mapSubscriptionStatus('something_new')).toBeNull()
@@ -360,5 +362,36 @@ describe('Edge Function hardening contracts', () => {
     expect(src).toContain('current?.trial_used_at ? 0')
     expect(src).toContain("action === 'dismiss-pending'")
     expect(src).toContain('cancelAtCycleEnd: true')
+    expect(src).toContain('effectiveTrialDaysFor')
+    expect(src).toContain('const isCurrent =')
+
+    const webhookSrc = readFileSync(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), '../functions/razorpay-webhook/index.ts'),
+      'utf8',
+    )
+    expect(webhookSrc).toContain("'subscription.paused'")
+    expect(webhookSrc).toContain("'subscription.resumed'")
+    expect(webhookSrc).toContain("'subscription.completed'")
+    expect(webhookSrc).toContain('notesTrialDays')
+  })
+
+  it('parses trial_days notes safely and ignores trial flags once Razorpay subscription becomes active', () => {
+    expect(notesTrialDays({ trial_days: '7' })).toBe(7)
+    expect(notesTrialDays({ trial_days: 14 })).toBe(14)
+    expect(notesTrialDays({ trial_days: '0' })).toBe(0)
+    expect(notesTrialDays(null)).toBe(0)
+
+    const resolvedActive = resolveSubscriptionState(
+      {
+        id: 'sub_after_trial',
+        plan_id: 'plan_1',
+        status: 'active',
+        current_end: 1_802_678_400,
+        notes: { trial_days: '7' },
+      },
+      7,
+    )
+    expect(resolvedActive.status).toBe('active')
+    expect(resolvedActive.currentPeriodEnd).toBe(new Date(1_802_678_400 * 1000).toISOString())
   })
 })

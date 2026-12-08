@@ -5,11 +5,41 @@
  * across settings, rental quotes, contracts, invoices, previews, PDFs, and expenses.
  */
 
+export type InvoiceGstMode = 'auto' | 'cgst_sgst' | 'igst' | 'none'
+
 export interface TaxBreakdownLine {
   readonly label: string
   readonly rateBps: number
   readonly rateText: string
   readonly amountMinor: number
+}
+
+export interface InvoiceTaxableLine {
+  readonly amountMinor: number
+  readonly taxable?: boolean
+}
+
+export function computeLineItemsTaxSummary(
+  lines: readonly InvoiceTaxableLine[],
+  taxRateBps: number,
+  gstMode: InvoiceGstMode = 'auto',
+): { subtotalMinor: number; taxableSubtotalMinor: number; taxMinor: number; totalMinor: number } {
+  let subtotalMinor = 0
+  let taxableSubtotalMinor = 0
+  for (const line of lines) {
+    subtotalMinor += line.amountMinor
+    if (line.taxable !== false) {
+      taxableSubtotalMinor += line.amountMinor
+    }
+  }
+  const effectiveRate = gstMode === 'none' ? 0 : Math.max(0, taxRateBps)
+  const taxMinor = Math.round((taxableSubtotalMinor * effectiveRate) / 10_000)
+  return {
+    subtotalMinor,
+    taxableSubtotalMinor,
+    taxMinor,
+    totalMinor: subtotalMinor + taxMinor,
+  }
 }
 
 /** Formats basis points cleanly as a percentage (e.g. 1800 -> "18%", 900 -> "9%", 750 -> "7.50%"). */
@@ -64,16 +94,24 @@ export function shouldSplitIndiaGst(options: {
 
 /**
  * Produces display-ready tax lines. For India GST agencies (`countryCode === 'IN'`),
- * splits `taxMinor` and `taxRateBps` into `CGST` and `SGST` while guaranteeing
- * that the split minor amounts sum strictly to `taxMinor`.
+ * splits `taxMinor` and `taxRateBps` into `CGST` and `SGST` (or `IGST` when
+ * `gstMode === 'igst'`) while guaranteeing the split sums strictly to `taxMinor`.
  */
 export function computeTaxBreakdown(input: {
   readonly taxMinor: number
   readonly taxRateBps: number
   readonly taxLabel?: string | null
   readonly countryCode?: string | null
+  readonly gstMode?: InvoiceGstMode | null
 }): readonly TaxBreakdownLine[] {
-  if (shouldSplitIndiaGst({ countryCode: input.countryCode, taxLabel: input.taxLabel })) {
+  if (input.gstMode === 'none') return []
+
+  const splitCgstSgst =
+    input.gstMode === 'cgst_sgst' ||
+    (input.gstMode !== 'igst' &&
+      shouldSplitIndiaGst({ countryCode: input.countryCode, taxLabel: input.taxLabel }))
+
+  if (splitCgstSgst) {
     const cgstMinor = Math.floor(input.taxMinor / 2)
     const sgstMinor = input.taxMinor - cgstMinor
     const halfBps = input.taxRateBps / 2
@@ -86,7 +124,7 @@ export function computeTaxBreakdown(input: {
 
   return [
     {
-      label: input.taxLabel?.trim() || 'Tax',
+      label: input.gstMode === 'igst' ? 'IGST' : input.taxLabel?.trim() || 'Tax',
       rateBps: input.taxRateBps,
       rateText: formatTaxPercent(input.taxRateBps),
       amountMinor: input.taxMinor,

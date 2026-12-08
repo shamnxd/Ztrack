@@ -124,10 +124,10 @@ export function DriversPage() {
     let dueSoon = 0
     let expired = 0
     for (const d of allActiveDrivers) {
-      if (d.status === 'active') available += 1
       const badge = driverLicenseBadge(d, organization.time_zone)
       if (badge.state === 'due-soon') dueSoon += 1
       if (badge.state === 'expired') expired += 1
+      if (d.status === 'active' && badge.state !== 'expired') available += 1
     }
     return { total: allActiveDrivers.length, available, dueSoon, expired }
   }, [allActiveDrivers, organization.time_zone])
@@ -368,9 +368,15 @@ export function DriversPage() {
                           : '—'}
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
-                        <Badge tone={DRIVER_STATUS_TONES[driver.status]} withDot>
-                          {DRIVER_STATUS_LABELS[driver.status]}
-                        </Badge>
+                        {driver.status === 'active' && licence.state === 'expired' ? (
+                          <Badge tone="critical" withDot>
+                            Licence expired
+                          </Badge>
+                        ) : (
+                          <Badge tone={DRIVER_STATUS_TONES[driver.status]} withDot>
+                            {DRIVER_STATUS_LABELS[driver.status]}
+                          </Badge>
+                        )}
                       </td>
                       <td className="px-3 py-2.5 text-end whitespace-nowrap">
                         {canUpdate || canDelete ? (
@@ -466,9 +472,15 @@ export function DriversPage() {
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <Badge tone={DRIVER_STATUS_TONES[driver.status]} withDot>
-                        {DRIVER_STATUS_LABELS[driver.status]}
-                      </Badge>
+                      {driver.status === 'active' && licence.state === 'expired' ? (
+                        <Badge tone="critical" withDot>
+                          Licence expired
+                        </Badge>
+                      ) : (
+                        <Badge tone={DRIVER_STATUS_TONES[driver.status]} withDot>
+                          {DRIVER_STATUS_LABELS[driver.status]}
+                        </Badge>
+                      )}
                       {canUpdate || canDelete ? (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>

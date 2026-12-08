@@ -468,6 +468,9 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
   const renderCustomerDetails = () => (
     <View>
       <Text style={styles.partyName}>{customer.displayName}</Text>
+      {customer.taxIdentifier ? (
+        <Text style={styles.taxIdLine}>GSTIN / Tax ID: {customer.taxIdentifier}</Text>
+      ) : null}
       {customer.addressLines.map((line, i) => (
         <Text key={`cu-${i}`} style={styles.bodyLine}>
           {line}
@@ -475,6 +478,9 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
       ))}
       {customer.email ? <Text style={styles.bodyLine}>{customer.email}</Text> : null}
       {customer.phone ? <Text style={styles.bodyLine}>{customer.phone}</Text> : null}
+      {data.placeOfSupply ? (
+        <Text style={styles.bodyLine}>Place of supply: {data.placeOfSupply}</Text>
+      ) : null}
     </View>
   )
 
@@ -750,10 +756,15 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
               ) : null}
               <View style={styles.colDesc}>
                 <Text style={styles.cellDescTitle}>{line.description}</Text>
-                {line.kindLabel ? (
+                {line.kindLabel || line.sacCode || !line.isTaxable ? (
                   <Text style={styles.cellDescSub}>
-                    {line.kindLabel}
-                    {line.isTaxable ? '' : ' · Non-taxable'}
+                    {[
+                      line.kindLabel,
+                      line.sacCode ? `SAC ${line.sacCode}` : null,
+                      line.isTaxable ? null : 'Non-taxable',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </Text>
                 ) : null}
               </View>
@@ -792,6 +803,7 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
                   taxRateBps: data.taxRateBps,
                   taxLabel: data.taxLabel,
                   countryCode: data.agency.countryCode,
+                  gstMode: data.gstMode,
                 }).map((line) => (
                   <View key={line.label} style={styles.totRow}>
                     <Text style={styles.totLabel}>

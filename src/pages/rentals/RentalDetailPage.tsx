@@ -135,11 +135,12 @@ export function RentalDetailPage() {
 
   const [handover, setHandover] = useState<'pickup' | 'return' | null>(null)
   const [payment, setPayment] = useState<
-    'charge' | 'deposit' | 'refund-deposit' | 'refund-charge' | null
+    'charge' | 'deposit' | 'refund-deposit' | 'refund-charge' | 'retain-deposit' | null
   >(null)
   const [isExtending, setIsExtending] = useState(false)
   const [isSubstituting, setIsSubstituting] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
+  const [isCompletingConfirm, setIsCompletingConfirm] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
 
@@ -195,6 +196,18 @@ export function RentalDetailPage() {
   const state = (action: RentalAction) => actionState(action, snapshot)
   const next = primaryAction(snapshot)
 
+  const hasMissingAgreedDeposit = rental.deposit_minor > 0 && rental.deposit_held_minor === 0
+
+  const executeComplete = async () => {
+    try {
+      await completeRental.mutateAsync()
+      setIsCompletingConfirm(false)
+      toast.success('Rental completed', 'The vehicle is back in the fleet.')
+    } catch (error) {
+      toast.error('Could not do that', toErrorMessage(error))
+    }
+  }
+
   const runPrimary = async () => {
     try {
       if (next === 'confirm') {
@@ -205,8 +218,11 @@ export function RentalDetailPage() {
       } else if (next === 'check-in') {
         setHandover('return')
       } else if (next === 'complete') {
-        await completeRental.mutateAsync()
-        toast.success('Rental completed', 'The vehicle is back in the fleet.')
+        if (rental.balance_due_minor > 0 || hasMissingAgreedDeposit) {
+          setIsCompletingConfirm(true)
+          return
+        }
+        await executeComplete()
       }
     } catch (error) {
       toast.error('Could not do that', toErrorMessage(error))
@@ -348,7 +364,7 @@ export function RentalDetailPage() {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <RentalStatusBadge status={rental.status} />
+        <RentalStatusBadge status={rental.status} returnedAt={rental.returned_at} />
         <PaymentStatusBadge status={rental.payment_status} />
         <OverdueBadge isOverdue={board?.is_overdue ?? false} />
         {rental.extension_count > 0 ? (
@@ -465,6 +481,11 @@ export function RentalDetailPage() {
               {canUpdate && rental.status !== 'completed' && rental.status !== 'cancelled' ? (
                 <AddChargeForm
                   currency={rental.currency}
+                  locale={locale}
+                  maxDiscountMinor={Math.max(
+                    quote.subtotalMinor + quote.extrasMinor - quote.discountMinor,
+                    0,
+                  )}
                   isPending={addCharge.isPending}
                   onAdd={(line) =>
                     void addCharge.mutateAsync({
@@ -488,10 +509,12 @@ export function RentalDetailPage() {
             locale={locale}
             timeZone={timeZone}
             canRecord={canRecordPayment && rental.status !== 'cancelled'}
+            canTakeDeposit={rental.status !== 'completed' && rental.status !== 'cancelled'}
             canVoid={canVoidPayment}
             onRecordCharge={() => setPayment('charge')}
             onTakeDeposit={() => setPayment('deposit')}
             onRefundDeposit={() => setPayment('refund-deposit')}
+            onRetainDeposit={() => setPayment('retain-deposit')}
             onRefundCharge={() => setPayment('refund-charge')}
             depositHeldMinor={rental.deposit_held_minor}
             depositAgreedMinor={rental.deposit_minor}
@@ -717,7 +740,27 @@ export function RentalDetailPage() {
           phase={handover}
           timeZone={timeZone}
           distanceUnit={distanceUnit}
-          currentOdometer={handover === 'pickup' ? null : rental.pickup_odometer}
+          currentOdometer={
+            handover === 'pickup' ? (board?.vehicle_odometer ?? null) : rental.pickup_odometer
+          }
+          endsAt={rental.ends_at}
+          dailyRateMinor={rental.daily_rate_minor}
+          currency={rental.currency}
+          locale={locale}
+          pickupFuelPercent={rental.pickup_fuel_percent}
+          onAddReturnLines={async (extraLines) => {
+            for (const [offset, line] of extraLines.entries()) {
+              await addCharge.mutateAsync({
+                kind: line.kind,
+                description: line.description,
+                quantity: line.quantity,
+                unitAmountMinor: line.unitAmountMinor,
+                amountMinor: line.amountMinor,
+                isTaxable: line.isTaxable,
+                sortOrder: lines.length + offset,
+              })
+            }
+          }}
         />
       ) : null}
 
@@ -795,6 +838,30 @@ export function RentalDetailPage() {
         onConfirm={() => void confirmDelete()}
       />
 
+      <ConfirmDialog
+        open={isCompletingConfirm}
+        onOpenChange={setIsCompletingConfirm}
+        title="Complete rental with unsettled items?"
+        description="The vehicle will be marked returned and closed even though balances remain open below."
+        confirmLabel="Complete anyway"
+        isPending={completeRental.isPending}
+        onConfirm={() => void executeComplete()}
+      >
+        <ul className="text-ink-muted list-disc space-y-1 ps-4 text-[0.8125rem]">
+          {rental.balance_due_minor > 0 ? (
+            <li>
+              Still owed: {formatMoney(rental.balance_due_minor, rental.currency, { locale })}
+            </li>
+          ) : null}
+          {hasMissingAgreedDeposit ? (
+            <li>
+              Agreed deposit of {formatMoney(rental.deposit_minor, rental.currency, { locale })} was
+              not collected or retained.
+            </li>
+          ) : null}
+        </ul>
+      </ConfirmDialog>
+
       {showStickyMobileBar ? (
         <div className="border-line bg-surface/95 sticky bottom-0 z-30 -mx-4 flex items-center justify-between gap-2 border-t px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:-mx-6 sm:px-6 lg:hidden">
           <div className="min-w-0 flex-1">
@@ -830,7 +897,7 @@ export function RentalDetailPage() {
               <span className="text-ink-subtle text-xs">
                 {rental.balance_due_minor > 0
                   ? `${formatMoney(rental.balance_due_minor, rental.currency, { locale })} owed`
-                  : RENTAL_STATUS_DESCRIPTIONS[rental.status]}
+                  : statusDescription}
               </span>
             )}
           </div>

@@ -27,7 +27,10 @@ const RECOMMENDED_WEBHOOK_EVENTS = [
   'subscription.charged',
   'subscription.pending',
   'subscription.halted',
+  'subscription.paused',
+  'subscription.resumed',
   'subscription.cancelled',
+  'subscription.completed',
   'payment.failed',
 ] as const
 

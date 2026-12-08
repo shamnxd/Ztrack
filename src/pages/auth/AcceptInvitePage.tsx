@@ -16,6 +16,7 @@ import { previewInvitation } from '@/features/team/api'
 import { useAcceptInvitation } from '@/features/team/queries'
 import { rememberWorkspaceSelection } from '@/features/workspace/workspace-selection'
 import { ROLE_LABELS } from '@/lib/authz/permissions'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 /**
@@ -84,6 +85,7 @@ function useInvitationToken(): string | null {
 }
 
 export function AcceptInvitePage() {
+  useDocumentSeo({ title: 'Accept invitation', noIndex: true })
   const token = useInvitationToken()
   const { status, user, signOut } = useAuth()
   const navigate = useNavigate()

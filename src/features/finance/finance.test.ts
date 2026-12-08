@@ -136,6 +136,7 @@ describe('invoice and credit note reconciliation', () => {
     )
     expect(paidMismatch.paidMismatchOnContract).toBe(true)
     expect(paidMismatch.livePaidMinor).toBe(40_000)
+    expect(paidMismatch.liveDueMinor).toBe(60_000)
   })
 })
 

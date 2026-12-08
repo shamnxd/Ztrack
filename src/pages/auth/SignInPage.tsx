@@ -12,9 +12,11 @@ import { rememberPendingConfirmEmail } from '@/features/auth/confirm-email'
 import { type SignInInput, signInSchema } from '@/features/auth/schemas'
 import { setSignInGate } from '@/features/auth/sign-in-gate'
 import { resolvePlatformOperator } from '@/features/platform/api'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { AppError, toAppError } from '@/lib/supabase/errors'
 
 export function SignInPage() {
+  useDocumentSeo({ title: 'Sign in', noIndex: true })
   const navigate = useNavigate()
   const location = useLocation()
   const { signOut } = useAuth()

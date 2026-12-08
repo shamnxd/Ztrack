@@ -233,8 +233,15 @@ export function useVoidApBillPayment(billId: string) {
   const client = useQueryClient()
 
   return useMutation({
-    mutationFn: (paymentId: string) => voidApBillPayment(paymentId),
-    onSuccess: () => invalidatePayables(client, organization.id, billId),
+    mutationFn: ({ paymentId, reason }: { paymentId: string; reason: string | null }) =>
+      voidApBillPayment(paymentId, reason),
+    onSuccess: () =>
+      Promise.all([
+        invalidatePayables(client, organization.id, billId),
+        client.invalidateQueries({ queryKey: ['organization', organization.id, 'expenses'] }),
+        client.invalidateQueries({ queryKey: ['organization', organization.id, 'overview'] }),
+        client.invalidateQueries({ queryKey: ['organization', organization.id, 'reports'] }),
+      ]).then(() => {}),
   })
 }
 

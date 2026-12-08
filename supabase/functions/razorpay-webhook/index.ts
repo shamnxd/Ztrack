@@ -20,6 +20,7 @@ import {
   hmacSha256Hex,
   mapPaymentStatus,
   modeOfKey,
+  notesTrialDays,
   readRazorpayConfig,
   resolveSubscriptionState,
   verifyWebhookSignature,
@@ -33,6 +34,8 @@ const SUBSCRIPTION_EVENTS = new Set([
   'subscription.charged',
   'subscription.pending',
   'subscription.halted',
+  'subscription.paused',
+  'subscription.resumed',
   'subscription.cancelled',
   'subscription.completed',
 ])
@@ -188,14 +191,23 @@ async function apply(
     typeof (subscription as { start_at?: unknown }).start_at === 'number'
       ? ((subscription as { start_at?: number }).start_at as number)
       : null
-  const { status, currentPeriodEnd } = resolveSubscriptionState({
-    id: subscriptionId,
-    plan_id: '',
-    status: str(subscription.status) ?? '',
-    start_at: startAt,
-    current_end: typeof subscription.current_end === 'number' ? subscription.current_end : null,
-    charge_at: typeof subscription.charge_at === 'number' ? subscription.charge_at : null,
-  } as RazorpaySubscription)
+  const rawNotes = (subscription as { notes?: unknown }).notes
+  const notes =
+    rawNotes && typeof rawNotes === 'object' && !Array.isArray(rawNotes)
+      ? (rawNotes as Record<string, string>)
+      : null
+  const { status, currentPeriodEnd } = resolveSubscriptionState(
+    {
+      id: subscriptionId,
+      plan_id: '',
+      status: str(subscription.status) ?? '',
+      start_at: startAt,
+      current_end: typeof subscription.current_end === 'number' ? subscription.current_end : null,
+      charge_at: typeof subscription.charge_at === 'number' ? subscription.charge_at : null,
+      notes,
+    } as RazorpaySubscription,
+    notesTrialDays(notes),
+  )
   if (!status) return
 
   const { data, error } = await asService.rpc('platform_service_record_subscription', {

@@ -17,7 +17,7 @@ import { toErrorMessage } from '@/lib/supabase/errors'
 import type { PaymentMethod, PaymentPurpose } from '@/types/database'
 
 import { PAYMENT_METHOD_OPTIONS } from '../schemas'
-import { useRecordPayment } from '../queries'
+import { useRecordPayment, useRetainDeposit } from '../queries'
 
 export interface PaymentDialogProps {
   open: boolean
@@ -30,7 +30,7 @@ export interface PaymentDialogProps {
   depositHeldMinor: number
   depositAgreedMinor: number
   /** Opens straight into the case the desk asked for. */
-  intent: 'charge' | 'deposit' | 'refund-deposit' | 'refund-charge'
+  intent: 'charge' | 'deposit' | 'refund-deposit' | 'refund-charge' | 'retain-deposit'
 }
 
 const METHODS = PAYMENT_METHOD_OPTIONS
@@ -57,7 +57,9 @@ export function PaymentDialog({
 }: PaymentDialogProps) {
   const toast = useToast()
   const recordPayment = useRecordPayment(rentalId)
+  const retainDeposit = useRetainDeposit(rentalId)
 
+  const isRetain = intent === 'retain-deposit'
   const isRefund = intent === 'refund-deposit' || intent === 'refund-charge'
   const purpose: PaymentPurpose =
     intent === 'charge' || intent === 'refund-charge' ? 'rental_charge' : 'deposit'
@@ -70,7 +72,11 @@ export function PaymentDialog({
         ? overpaidMinor
         : intent === 'deposit'
           ? Math.max(depositAgreedMinor - depositHeldMinor, 0)
-          : depositHeldMinor
+          : intent === 'retain-deposit'
+            ? balanceDueMinor > 0
+              ? Math.min(depositHeldMinor, balanceDueMinor)
+              : depositHeldMinor
+            : depositHeldMinor
 
   const [amount, setAmount] = useState(() =>
     suggested > 0 ? minorToDecimalString(suggested, currency) : '',
@@ -80,11 +86,27 @@ export function PaymentDialog({
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
   const [chargeKind, setChargeKind] = useState<'full' | 'advance'>('full')
+  const [confirmExcess, setConfirmExcess] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [dateError, setDateError] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
+
+  const parsedAmountMinor = parseMoneyToMinor(amount, currency)
+  const remainingAgreedDeposit = Math.max(depositAgreedMinor - depositHeldMinor, 0)
+  const isLargeOverpayment =
+    intent === 'charge' &&
+    parsedAmountMinor !== null &&
+    parsedAmountMinor > Math.max(balanceDueMinor, 0)
+  const exceedsAgreedDeposit =
+    intent === 'deposit' &&
+    depositAgreedMinor > 0 &&
+    parsedAmountMinor !== null &&
+    parsedAmountMinor > remainingAgreedDeposit
+  const needsExcessConfirmation = isLargeOverpayment || exceedsAgreedDeposit
 
   const selectChargeKind = (kind: 'full' | 'advance') => {
     setChargeKind(kind)
+    setConfirmExcess(false)
     if (kind === 'advance') {
       const fullStr = suggested > 0 ? minorToDecimalString(suggested, currency) : ''
       if (amount === fullStr) setAmount('')
@@ -101,18 +123,32 @@ export function PaymentDialog({
       setError('Enter an amount above zero.')
       return
     }
-    if (intent === 'refund-deposit' && minor > depositHeldMinor) {
+    if ((intent === 'refund-deposit' || isRetain) && minor > depositHeldMinor) {
       setError(`Only ${formatMoney(depositHeldMinor, currency, { locale })} is being held.`)
       return
     }
 
     const instant = fromDateTimeLocalValue(paidAt, timeZone)
     if (!instant) {
-      setError('Choose a valid date and time.')
+      setDateError('Choose a valid date and time.')
+      return
+    }
+    if (instant.getTime() > Date.now() + 5 * 60_000) {
+      setDateError('Payment date and time cannot be in the future.')
+      return
+    }
+
+    if (needsExcessConfirmation && !confirmExcess) {
+      setError(
+        isLargeOverpayment
+          ? 'Tick the overpayment confirmation box below to save an amount larger than the balance due.'
+          : 'Tick the confirmation box below to take more than the agreed deposit.',
+      )
       return
     }
 
     setError(null)
+    setDateError(null)
     setSubmitError(null)
 
     const effectiveNotes =
@@ -121,32 +157,45 @@ export function PaymentDialog({
         ? 'Advance payment'
         : intent === 'refund-charge' && overpaidMinor > 0
           ? 'Overpayment refund'
-          : null)
+          : isRetain
+            ? 'Deposit retained against contract charges'
+            : null)
 
     try {
-      await recordPayment.mutateAsync({
-        amountMinor: minor,
-        direction: isRefund ? 'outbound' : 'inbound',
-        purpose,
-        method,
-        paidAt: instant.toISOString(),
-        reference: reference.trim() || null,
-        notes: effectiveNotes,
-      })
-      toast.success(
-        intent === 'refund-deposit'
-          ? 'Deposit returned'
-          : intent === 'refund-charge'
-            ? 'Refund recorded'
-            : purpose === 'deposit'
-              ? 'Deposit taken'
-              : 'Payment recorded',
-        formatMoney(minor, currency, { locale }),
-      )
+      if (isRetain) {
+        await retainDeposit.mutateAsync({
+          amountMinor: minor,
+          notes: effectiveNotes,
+          occurredAt: instant.toISOString(),
+        })
+        toast.success('Deposit applied to balance', formatMoney(minor, currency, { locale }))
+      } else {
+        await recordPayment.mutateAsync({
+          amountMinor: minor,
+          direction: isRefund ? 'outbound' : 'inbound',
+          purpose,
+          method,
+          paidAt: instant.toISOString(),
+          reference: reference.trim() || null,
+          notes: effectiveNotes,
+        })
+        toast.success(
+          intent === 'refund-deposit'
+            ? 'Deposit returned'
+            : intent === 'refund-charge'
+              ? 'Refund recorded'
+              : purpose === 'deposit'
+                ? 'Deposit taken'
+                : 'Payment recorded',
+          formatMoney(minor, currency, { locale }),
+        )
+      }
       onOpenChange(false)
     } catch (failure) {
       const message = toErrorMessage(failure)
-      if (/amount|deposit|balance|refund|zero|exceed/i.test(message)) {
+      if (/date|time|future/i.test(message)) {
+        setDateError(message)
+      } else if (/amount|deposit|balance|refund|zero|exceed/i.test(message)) {
         setError(message)
       } else {
         setSubmitError(message)
@@ -155,8 +204,10 @@ export function PaymentDialog({
     }
   }
 
-  const title =
-    intent === 'refund-deposit'
+  const isPending = recordPayment.isPending || retainDeposit.isPending
+  const title = isRetain
+    ? 'Apply deposit to charges'
+    : intent === 'refund-deposit'
       ? 'Return the deposit'
       : intent === 'refund-charge'
         ? 'Refund overpayment'
@@ -172,18 +223,10 @@ export function PaymentDialog({
         size="md"
         footer={
           <>
-            <Button
-              variant="ghost"
-              onClick={() => onOpenChange(false)}
-              disabled={recordPayment.isPending}
-            >
+            <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isPending}>
               Cancel
             </Button>
-            <Button
-              variant="primary"
-              onClick={() => void submit()}
-              isLoading={recordPayment.isPending}
-            >
+            <Button variant="primary" onClick={() => void submit()} isLoading={isPending}>
               {title}
             </Button>
           </>
@@ -192,7 +235,12 @@ export function PaymentDialog({
         <div className="space-y-4">
           {submitError ? <Alert tone="critical">{submitError}</Alert> : null}
 
-          {purpose === 'deposit' && !isRefund ? (
+          {isRetain ? (
+            <Alert tone="info" title="Applies retained deposit to charges">
+              Reduces the held deposit of {formatMoney(depositHeldMinor, currency, { locale })} and
+              credits the contract balance for damage, late fees, or unpaid hire charges.
+            </Alert>
+          ) : purpose === 'deposit' && !isRefund ? (
             <Alert tone="info" title="A deposit is not payment for the hire">
               It is held against damage and returned at the end. It will not reduce what the
               customer still owes, and it is never counted as revenue.
@@ -245,34 +293,78 @@ export function PaymentDialog({
               <Input
                 value={amount}
                 inputMode="decimal"
-                onChange={(event) => setAmount(event.target.value)}
+                onChange={(event) => {
+                  setError(null)
+                  setConfirmExcess(false)
+                  setAmount(event.target.value)
+                }}
               />
             </Field>
 
-            <Field label="Method" required>
-              <Select
-                value={method}
-                onChange={(event) => setMethod(event.target.value as PaymentMethod)}
-                options={METHODS}
-              />
-            </Field>
+            {!isRetain ? (
+              <Field label="Method" required>
+                <Select
+                  value={method}
+                  onChange={(event) => setMethod(event.target.value as PaymentMethod)}
+                  options={METHODS}
+                />
+              </Field>
+            ) : null}
           </div>
 
-          <Field label={isRefund ? 'Returned at' : 'Received at'} required>
+          {needsExcessConfirmation && parsedAmountMinor !== null ? (
+            <div className="border-caution-300 bg-caution-50 space-y-2 rounded-md border p-3">
+              <p className="text-caution-900 text-[0.8125rem] font-medium">
+                {isLargeOverpayment
+                  ? `This exceeds the open balance (${formatMoney(Math.max(balanceDueMinor, 0), currency, { locale })}) by ${formatMoney(parsedAmountMinor - Math.max(balanceDueMinor, 0), currency, { locale })} and will create customer credit.`
+                  : `This exceeds the remaining agreed deposit (${formatMoney(remainingAgreedDeposit, currency, { locale })}).`}
+              </p>
+              <label className="text-ink flex items-center gap-2 text-[0.8125rem]">
+                <input
+                  type="checkbox"
+                  checked={confirmExcess}
+                  onChange={(event) => {
+                    setConfirmExcess(event.target.checked)
+                    setError(null)
+                  }}
+                  className="accent-brand-600 size-4 rounded"
+                />
+                <span>
+                  {isLargeOverpayment
+                    ? 'Confirm recording this overpayment'
+                    : 'Confirm taking a larger deposit than agreed on the contract'}
+                </span>
+              </label>
+            </div>
+          ) : null}
+
+          <Field
+            label={isRetain ? 'Applied at' : isRefund ? 'Returned at' : 'Received at'}
+            required
+            {...(dateError ? { error: dateError } : {})}
+          >
             <Input
               type="datetime-local"
               value={paidAt}
-              onChange={(event) => setPaidAt(event.target.value)}
+              onChange={(event) => {
+                setDateError(null)
+                setPaidAt(event.target.value)
+              }}
             />
           </Field>
 
-          <Field label="Reference" hint="Receipt number, transaction id, anything you file it by.">
-            <Input
-              value={reference}
-              maxLength={80}
-              onChange={(event) => setReference(event.target.value)}
-            />
-          </Field>
+          {!isRetain ? (
+            <Field
+              label="Reference"
+              hint="Receipt number, transaction id, anything you file it by."
+            >
+              <Input
+                value={reference}
+                maxLength={80}
+                onChange={(event) => setReference(event.target.value)}
+              />
+            </Field>
+          ) : null}
 
           <Field label="Notes">
             <Textarea

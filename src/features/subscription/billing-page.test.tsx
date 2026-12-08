@@ -13,8 +13,10 @@ import {
   cancelSubscription,
   dismissPendingCheckout,
   fetchAvailablePlans,
+  fetchPaymentHistory,
   fetchPlanOverview,
   subscribeToPlan,
+  syncSubscriptionPayments,
   verifyPayment,
 } from './api'
 import { openRazorpayCheckout } from './razorpay-checkout'
@@ -113,6 +115,8 @@ describe('BillingPage', () => {
   beforeEach(() => {
     vi.mocked(fetchPlanOverview).mockResolvedValue(overview)
     vi.mocked(fetchAvailablePlans).mockResolvedValue(plans)
+    vi.mocked(fetchPaymentHistory).mockResolvedValue(payments)
+    vi.mocked(syncSubscriptionPayments).mockClear()
     vi.mocked(subscribeToPlan).mockReset()
     vi.mocked(verifyPayment).mockClear()
     vi.mocked(cancelSubscription).mockClear()
@@ -342,5 +346,74 @@ describe('BillingPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Continue to payment' }))
     await waitFor(() => expect(subscribeToPlan).toHaveBeenCalledWith('org-1', 'starter'))
+  })
+
+  it('reconciles overdue Razorpay trial or active subscriptions even when prior payments exist', async () => {
+    vi.mocked(fetchPlanOverview).mockResolvedValue({
+      ...overview,
+      plan_id: 'growth',
+      plan_name: 'Growth',
+      amount_minor: 99900,
+      status: 'trialing',
+      provider: 'razorpay',
+      current_period_end: '2026-12-01T00:00:00Z',
+      trial_used: true,
+    })
+    vi.mocked(fetchPaymentHistory).mockResolvedValue([
+      {
+        id: 'pay-row-1',
+        plan_name: 'Growth',
+        amount_minor: 500,
+        currency: 'INR',
+        status: 'authorized',
+        razorpay_payment_id: 'pay_auth_1',
+        paid_at: null,
+        created_at: '2026-11-24T00:00:00Z',
+        failure_reason: null,
+      },
+    ])
+    vi.mocked(syncSubscriptionPayments).mockResolvedValueOnce({
+      ok: true,
+      synced: 1,
+      updated: true,
+    })
+
+    renderPage()
+
+    await waitFor(() => expect(syncSubscriptionPayments).toHaveBeenCalledWith('org-1'))
+  })
+
+  it('hides stale pending checkout banner when canceled and clears pending checkout on modal dismiss', async () => {
+    vi.mocked(fetchPlanOverview).mockResolvedValue({
+      ...overview,
+      plan_id: 'starter',
+      plan_name: 'Starter',
+      amount_minor: 29900,
+      status: 'canceled',
+      provider: 'razorpay',
+      current_period_end: '2026-12-14T00:00:00Z',
+      pending_plan_id: 'growth',
+      pending_plan_name: 'Growth',
+      pending_razorpay_subscription_id: 'sub_stale_1',
+    })
+    vi.mocked(fetchAvailablePlans).mockResolvedValue(plans)
+    vi.mocked(subscribeToPlan).mockResolvedValueOnce({
+      ok: true,
+      state: 'checkout',
+      subscriptionId: 'sub_new_1',
+      keyId: 'rzp_test_1',
+      planName: 'Growth',
+      prefill: { email: null, name: null },
+    })
+    vi.mocked(openRazorpayCheckout).mockResolvedValueOnce({ kind: 'dismissed' })
+
+    renderPage()
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('Your subscription has expired')).toBeInTheDocument()
+    expect(screen.queryByText(/Waiting for payment for Growth/i)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Buy' }))
+    await waitFor(() => expect(dismissPendingCheckout).toHaveBeenCalledWith('org-1'))
   })
 })

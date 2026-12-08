@@ -92,7 +92,16 @@ const STATE_PRIORITY: Readonly<Record<ComplianceState, number>> = {
 
 export function buildUnifiedComplianceItems(input: {
   vehicleDocuments: readonly VehicleDocument[]
-  vehicles: readonly { id: string; make: string; model: string; registration_plate: string }[]
+  vehicles: readonly {
+    id: string
+    make: string
+    model: string
+    registration_plate: string
+    archived_at?: string | null
+    insurance_expires_on?: string | null
+    inspection_expires_on?: string | null
+    registration_expires_on?: string | null
+  }[]
   drivers: readonly Driver[]
   timeZone: string
   leadDays?: number
@@ -108,10 +117,14 @@ export function buildUnifiedComplianceItems(input: {
   } = input
 
   const vehicleById = new Map(vehicles.map((v) => [v.id, v]))
+  const existingDocKeys = new Set<string>()
   const items: ComplianceItem[] = []
 
   for (const doc of vehicleDocuments) {
     const vehicle = vehicleById.get(doc.vehicle_id)
+    if (doc.expires_on) {
+      existingDocKeys.add(`${doc.vehicle_id}:${doc.document_type}:${doc.expires_on}`)
+    }
     const status = evaluateCompliance(doc.expires_on, { timeZone, leadDays, now })
     items.push({
       id: `vdoc-${doc.id}`,
@@ -127,6 +140,47 @@ export function buildUnifiedComplianceItems(input: {
       daysRemaining: status.daysRemaining,
       rawVehicleDocument: doc,
     })
+  }
+
+  const vehicleRecordFields: ReadonlyArray<{
+    type: 'insurance' | 'technical_inspection' | 'registration'
+    label: string
+    pick: (v: (typeof vehicles)[number]) => string | null | undefined
+  }> = [
+    { type: 'insurance', label: VEHICLE_DOC_LABELS.insurance, pick: (v) => v.insurance_expires_on },
+    {
+      type: 'technical_inspection',
+      label: VEHICLE_DOC_LABELS.technical_inspection,
+      pick: (v) => v.inspection_expires_on,
+    },
+    {
+      type: 'registration',
+      label: VEHICLE_DOC_LABELS.registration,
+      pick: (v) => v.registration_expires_on,
+    },
+  ]
+
+  for (const vehicle of vehicles) {
+    if (vehicle.archived_at) continue
+    for (const field of vehicleRecordFields) {
+      const expiresOn = field.pick(vehicle) ?? null
+      if (!expiresOn) continue
+      if (existingDocKeys.has(`${vehicle.id}:${field.type}:${expiresOn}`)) continue
+      const status = evaluateCompliance(expiresOn, { timeZone, leadDays, now })
+      items.push({
+        id: `veh-${field.type}-${vehicle.id}`,
+        scope: 'vehicle',
+        entityId: vehicle.id,
+        entityLabel: `${vehicle.make} ${vehicle.model}`,
+        subLabel: vehicle.registration_plate,
+        documentLabel: field.label,
+        documentNumber: null,
+        issuer: null,
+        expiresOn,
+        state: status.state,
+        daysRemaining: status.daysRemaining,
+      })
+    }
   }
 
   for (const driver of drivers) {

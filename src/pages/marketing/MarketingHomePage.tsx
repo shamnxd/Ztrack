@@ -3,6 +3,7 @@ import '@fontsource-variable/urbanist'
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { useForceLightTheme } from '@/lib/theme/theme'
 
 import { Differentiation } from './components/Differentiation'
@@ -27,6 +28,7 @@ import { MarketingHeader } from './components/MarketingHeader'
  */
 export function MarketingHomePage() {
   useForceLightTheme()
+  useDocumentSeo({ publicRoute: 'home' })
   const { hash } = useLocation()
 
   useEffect(() => {

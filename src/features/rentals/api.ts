@@ -307,6 +307,19 @@ export async function fetchRentalBoardEntry(rentalId: string): Promise<RentalBoa
   return data
 }
 
+export async function fetchRentalBoardEntriesByIds(
+  rentalIds: readonly string[],
+): Promise<RentalBoardEntry[]> {
+  if (rentalIds.length === 0) return []
+  const { data, error } = await getSupabaseClient()
+    .from('rental_board')
+    .select('*')
+    .in('id', [...rentalIds])
+
+  if (error) throw toAppError(error)
+  return data ?? []
+}
+
 export async function fetchRentalLineItems(rentalId: string): Promise<RentalLineItem[]> {
   const { data, error } = await getSupabaseClient()
     .from('rental_line_items')
@@ -455,85 +468,44 @@ export interface CreateRentalInput {
 }
 
 /**
- * Creates a rental with its drivers and charges.
+ * Creates a rental with its drivers and charges atomically in one transaction.
  *
- * PostgREST has no multi-table transaction, so the parts are written in
- * dependency order and the rental is removed again if a later part fails. That
- * leaves no half-built contract behind — and because a draft holds no vehicle,
- * a failure here never blocks anyone else's booking in the meantime.
+ * Because sequence assignment, driver linking, line-item insertion, and optional
+ * confirmation run inside `public.rental_create`, any validation or overlap
+ * rejection rolls back the entire transaction cleanly with no skipped contract numbers.
  */
 export async function createRental(input: CreateRentalInput): Promise<Rental> {
-  const supabase = getSupabaseClient()
-
-  const { data: rental, error } = await supabase
-    .from('rentals')
-    .insert({
-      organization_id: input.organizationId,
-      vehicle_id: input.vehicleId,
-      customer_id: input.customerId,
-      starts_at: input.startsAt,
-      ends_at: input.endsAt,
-      pickup_location: input.pickupLocation,
-      return_location: input.returnLocation,
-      currency: input.currency,
-      daily_rate_minor: input.dailyRateMinor,
-      billable_days: input.billableDays,
-      deposit_minor: input.depositMinor,
-      tax_rate_bps: input.taxRateBps,
-      tax_label: input.taxLabel,
-      notes: input.notes,
-      status: 'draft',
-    })
-    .select()
-    .single()
+  const { data, error } = await getSupabaseClient().rpc('rental_create', {
+    p_organization_id: input.organizationId,
+    p_vehicle_id: input.vehicleId,
+    p_customer_id: input.customerId,
+    p_primary_driver_id: input.primaryDriverId,
+    p_additional_driver_ids: input.additionalDriverIds.filter((id) => id !== input.primaryDriverId),
+    p_starts_at: input.startsAt,
+    p_ends_at: input.endsAt,
+    p_pickup_location: input.pickupLocation,
+    p_return_location: input.returnLocation,
+    p_currency: input.currency,
+    p_daily_rate_minor: input.dailyRateMinor,
+    p_billable_days: input.billableDays,
+    p_deposit_minor: input.depositMinor,
+    p_tax_rate_bps: input.taxRateBps,
+    p_tax_label: input.taxLabel,
+    p_notes: input.notes,
+    p_lines: input.lines.map((line, index) => ({
+      kind: line.kind,
+      description: line.description,
+      quantity: line.quantity,
+      unit_amount_minor: line.unitAmountMinor,
+      amount_minor: line.amountMinor,
+      is_taxable: line.isTaxable,
+      sort_order: index,
+    })),
+    p_confirm: input.confirm,
+  })
 
   if (error) throw toAppError(error)
-
-  try {
-    const drivers = [
-      { customer_id: input.primaryDriverId, driver_role: 'primary' as const },
-      ...input.additionalDriverIds
-        .filter((id) => id !== input.primaryDriverId)
-        .map((id) => ({ customer_id: id, driver_role: 'additional' as const })),
-    ]
-
-    const { error: driverError } = await supabase.from('rental_drivers').insert(
-      drivers.map((driver) => ({
-        organization_id: input.organizationId,
-        rental_id: rental.id,
-        customer_id: driver.customer_id,
-        driver_role: driver.driver_role,
-      })),
-    )
-    if (driverError) throw toAppError(driverError)
-
-    if (input.lines.length > 0) {
-      const { error: lineError } = await supabase.from('rental_line_items').insert(
-        input.lines.map((line, index) => ({
-          organization_id: input.organizationId,
-          rental_id: rental.id,
-          kind: line.kind,
-          description: line.description,
-          quantity: line.quantity,
-          unit_amount_minor: line.unitAmountMinor,
-          amount_minor: line.amountMinor,
-          is_taxable: line.isTaxable,
-          sort_order: index,
-        })),
-      )
-      if (lineError) throw toAppError(lineError)
-    }
-
-    if (input.confirm) {
-      return await confirmRental(rental.id)
-    }
-
-    return rental
-  } catch (failure) {
-    // A draft with nothing attached is noise, not history.
-    await supabase.from('rentals').delete().eq('id', rental.id)
-    throw toAppError(failure)
-  }
+  return firstRow(data)
 }
 
 export interface UpdateRentalInput {
@@ -748,6 +720,24 @@ export async function voidPayment(paymentId: string, reason: string | null): Pro
   const { data, error } = await getSupabaseClient().rpc('rental_void_payment', {
     p_payment_id: paymentId,
     p_reason: reason,
+  })
+  if (error) throw toAppError(error)
+  return firstRow(data)
+}
+
+export interface RetainDepositInput {
+  readonly rentalId: string
+  readonly amountMinor: number
+  readonly notes: string | null
+  readonly occurredAt: string
+}
+
+export async function retainDeposit(input: RetainDepositInput): Promise<Payment> {
+  const { data, error } = await getSupabaseClient().rpc('rental_retain_deposit', {
+    p_rental_id: input.rentalId,
+    p_amount_minor: input.amountMinor,
+    p_notes: input.notes,
+    p_occurred_at: input.occurredAt,
   })
   if (error) throw toAppError(error)
   return firstRow(data)

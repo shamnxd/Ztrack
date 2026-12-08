@@ -10,6 +10,7 @@ import { rememberPendingConfirmEmail } from '@/features/auth/confirm-email'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { type SignUpInput, signUpSchema } from '@/features/auth/schemas'
 import { rememberPreferredPlan } from '@/features/subscription/preferred-plan'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toAppError } from '@/lib/supabase/errors'
 
 /**
@@ -19,6 +20,7 @@ import { toAppError } from '@/lib/supabase/errors'
  * sign-up on `/welcome`, followed by mandatory plan selection on `/select-plan`.
  */
 export function SignUpPage() {
+  useDocumentSeo({ title: 'Create account', noIndex: true })
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [formError, setFormError] = useState<string | null>(null)

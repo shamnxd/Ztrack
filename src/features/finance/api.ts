@@ -411,10 +411,13 @@ export async function recordApBillPayment(input: RecordApPaymentInput): Promise<
   return data
 }
 
-export async function voidApBillPayment(paymentId: string): Promise<void> {
+export async function voidApBillPayment(paymentId: string, reason: string | null): Promise<void> {
   const { error } = await getSupabaseClient()
     .from('ap_bill_payments')
-    .update({ voided_at: new Date().toISOString() })
+    .update({
+      voided_at: new Date().toISOString(),
+      void_reason: reason?.trim() || null,
+    })
     .eq('id', paymentId)
 
   if (error) throw toAppError(error)

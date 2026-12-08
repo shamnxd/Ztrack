@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
-import { type FormEvent, useMemo, useState } from 'react'
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
+import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
@@ -19,11 +19,13 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
+import { fetchCustomerTaxIdentifier } from '@/features/customers/api'
 import { useCustomerList } from '@/features/customers/queries'
 import { useResolvedInvoiceTemplatePrefs } from '@/features/finance/invoice-presets'
 import {
   INVOICE_TYPE_LABELS,
   type InvoiceNumberOptions,
+  type InvoiceStructuredLineItem,
   computeInvoiceTaxAndTotal,
   suggestNextInvoiceNumber,
 } from '@/features/finance/invoices'
@@ -33,13 +35,20 @@ import {
   useInvoices,
   useUpdateInvoice,
 } from '@/features/finance/queries'
-import { addCharge, fetchRental, removeCharge } from '@/features/rentals/api'
-import { invalidateRentals, useRental, useRentalList } from '@/features/rentals/queries'
+import { addCharge, fetchRental, fetchRentalLineItems, removeCharge } from '@/features/rentals/api'
+import {
+  invalidateRentals,
+  useRental,
+  useRentalLineItems,
+  useRentalList,
+} from '@/features/rentals/queries'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { addDaysInTimeZone, toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import {
+  type InvoiceGstMode,
+  computeLineItemsTaxSummary,
   computeTaxBreakdown,
   isAgencyTaxEnabled,
   resolveDefaultTaxLabel,
@@ -54,7 +63,17 @@ import type {
   OrganizationSettings,
   Rental,
   RentalBoardEntry,
+  RentalLineItem,
 } from '@/types/database'
+
+interface FormLineItem {
+  id: string
+  description: string
+  sacCode: string
+  quantity: string
+  unitAmount: string
+  taxable: boolean
+}
 
 interface InvoiceFormValues {
   documentType: InvoiceDocumentType
@@ -67,8 +86,38 @@ interface InvoiceFormValues {
   subtotal: string
   taxRatePercent: string
   taxLabel: string
+  sacCode: string
+  placeOfSupply: string
+  gstMode: InvoiceGstMode
+  sellerGstin: string
+  customerGstin: string
   lineSummary: string
   notes: string
+}
+
+const GST_MODE_OPTIONS: ReadonlyArray<{ value: InvoiceGstMode; label: string }> = [
+  { value: 'auto', label: 'Auto (CGST+SGST in India)' },
+  { value: 'cgst_sgst', label: 'Intra-state (CGST + SGST)' },
+  { value: 'igst', label: 'Inter-state (IGST)' },
+  { value: 'none', label: 'No tax / Exempt' },
+]
+
+function rentalLinesToFormLines(
+  lines: readonly RentalLineItem[],
+  currency: string,
+  defaultSacCode: string,
+): FormLineItem[] {
+  return lines
+    .slice()
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((item, idx) => ({
+      id: item.id || `line-${idx}`,
+      description: item.description,
+      sacCode: defaultSacCode,
+      quantity: String(item.quantity > 0 ? item.quantity : 1),
+      unitAmount: minorToDecimalString(item.unit_amount_minor, currency),
+      taxable: item.is_taxable !== false,
+    }))
 }
 
 function emptyInvoiceForm(
@@ -77,8 +126,10 @@ function emptyInvoiceForm(
   suggestedNumber: string,
   settings: OrganizationSettings | null,
   countryCode: string | null,
+  sellerGstinDefault: string | null,
 ): InvoiceFormValues {
   const taxEnabled = isAgencyTaxEnabled(settings)
+  const isIndia = countryCode?.trim().toUpperCase() === 'IN'
   return {
     documentType: 'tax_invoice',
     invoiceNumber: suggestedNumber,
@@ -90,12 +141,20 @@ function emptyInvoiceForm(
     subtotal: '',
     taxRatePercent: taxEnabled && settings ? String(settings.tax_rate_bps / 100) : '0',
     taxLabel: resolveDefaultTaxLabel(countryCode, settings?.tax_label),
+    sacCode: isIndia ? '996601' : '',
+    placeOfSupply: '',
+    gstMode: 'auto',
+    sellerGstin: sellerGstinDefault?.trim() ?? '',
+    customerGstin: '',
     lineSummary: '',
     notes: '',
   }
 }
 
-function invoiceToForm(record: InvoiceRecord): InvoiceFormValues {
+function invoiceToForm(
+  record: InvoiceRecord,
+  sellerGstinFallback: string | null,
+): InvoiceFormValues {
   return {
     documentType: record.document_type,
     invoiceNumber: record.invoice_number,
@@ -107,9 +166,39 @@ function invoiceToForm(record: InvoiceRecord): InvoiceFormValues {
     subtotal: minorToDecimalString(record.subtotal_minor, record.currency),
     taxRatePercent: String(record.tax_rate_bps / 100),
     taxLabel: record.tax_label ?? 'Tax / VAT',
+    sacCode: record.sac_code ?? '',
+    placeOfSupply: record.place_of_supply ?? '',
+    gstMode: record.gst_mode ?? 'auto',
+    sellerGstin: record.seller_gstin ?? sellerGstinFallback ?? '',
+    customerGstin: record.customer_gstin ?? '',
     lineSummary: record.line_summary,
     notes: record.notes ?? '',
   }
+}
+
+function recordLineItemsToFormLines(record: InvoiceRecord | null): FormLineItem[] {
+  if (!record || !Array.isArray(record.line_items)) return []
+  const result: FormLineItem[] = []
+  record.line_items.forEach((raw, idx) => {
+    if (!raw || typeof raw !== 'object') return
+    const item = raw as Record<string, unknown>
+    const qty = typeof item.quantity === 'number' && item.quantity > 0 ? item.quantity : 1
+    const unitMinor =
+      typeof item.unitAmountMinor === 'number'
+        ? item.unitAmountMinor
+        : typeof item.amountMinor === 'number'
+          ? Math.round(item.amountMinor / qty)
+          : 0
+    result.push({
+      id: `saved-${idx}`,
+      description: typeof item.description === 'string' ? item.description : '',
+      sacCode: typeof item.sacCode === 'string' ? item.sacCode : (record.sac_code ?? ''),
+      quantity: String(qty),
+      unitAmount: minorToDecimalString(unitMinor, record.currency),
+      taxable: item.taxable !== false && item.isTaxable !== false,
+    })
+  })
+  return result
 }
 
 function InvoiceFormBody({
@@ -120,6 +209,7 @@ function InvoiceFormBody({
   customers,
   settings,
   initialRental,
+  initialRentalLineItems,
   initialRentalId,
   initialCustomerId,
 }: {
@@ -130,6 +220,7 @@ function InvoiceFormBody({
   customers: readonly CustomerDirectoryEntry[]
   settings: OrganizationSettings | null
   initialRental: Rental | null
+  initialRentalLineItems: readonly RentalLineItem[]
   initialRentalId?: string
   initialCustomerId?: string
 }) {
@@ -142,8 +233,10 @@ function InvoiceFormBody({
   const createInvoice = useCreateInvoice()
   const updateInvoice = useUpdateInvoice()
 
+  const defaultSacCode = organization.country_code?.trim().toUpperCase() === 'IN' ? '996601' : ''
+
   const [form, setForm] = useState<InvoiceFormValues>(() => {
-    if (existing) return invoiceToForm(existing)
+    if (existing) return invoiceToForm(existing, organization.tax_identifier)
     const now = new Date()
     const today = toIsoDateInTimeZone(now, organization.time_zone)
     const defaultDue = toIsoDateInTimeZone(
@@ -156,13 +249,12 @@ function InvoiceFormBody({
       suggestNextInvoiceNumber(existingInvoices, 'tax_invoice', numberingOptions),
       settings,
       organization.country_code,
+      organization.tax_identifier,
     )
     if (initialRentalId) {
       const matched = rentals.find((r) => r.id === initialRentalId)
       if (matched) {
-        const useTax = Boolean(
-          initialRental && isAgencyTaxEnabled(settings) && initialRental.tax_rate_bps > 0,
-        )
+        const useTax = Boolean(initialRental && initialRental.tax_rate_bps > 0)
         const netMinor = initialRental
           ? initialRental.subtotal_minor + initialRental.extras_minor - initialRental.discount_minor
           : matched.total_minor
@@ -170,6 +262,7 @@ function InvoiceFormBody({
           ...base,
           rentalId: matched.id,
           customerId: matched.customer_id,
+          placeOfSupply: organization.region ?? '',
           taxRatePercent:
             useTax && initialRental
               ? String(initialRental.tax_rate_bps / 100)
@@ -190,11 +283,37 @@ function InvoiceFormBody({
       ...base,
       rentalId: initialRentalId ?? '',
       customerId: initialCustomerId ?? '',
+      placeOfSupply: organization.region ?? '',
     }
   })
+
+  const [formLines, setFormLines] = useState<FormLineItem[]>(() => {
+    if (existing) return recordLineItemsToFormLines(existing)
+    if (initialRentalId && initialRental && initialRentalLineItems.length > 0) {
+      return rentalLinesToFormLines(initialRentalLineItems, initialRental.currency, defaultSacCode)
+    }
+    return []
+  })
+
   const [applyCreditToRental, setApplyCreditToRental] = useState<boolean>(() => !existing)
   const [error, setError] = useState<string | null>(null)
   const isSaving = createInvoice.isPending || updateInvoice.isPending
+
+  useEffect(() => {
+    if (!form.customerId || existing?.customer_gstin) return
+    let cancelled = false
+    void fetchCustomerTaxIdentifier(form.customerId).then((taxId) => {
+      if (cancelled || !taxId) return
+      setForm((prev) =>
+        prev.customerId === form.customerId && !prev.customerGstin.trim()
+          ? { ...prev, customerGstin: taxId }
+          : prev,
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [form.customerId, existing?.customer_gstin])
 
   const matchedRental = useMemo(
     () => (form.rentalId ? rentals.find((r) => r.id === form.rentalId) : undefined),
@@ -203,39 +322,106 @@ function InvoiceFormBody({
   const currency = matchedRental?.currency ?? existing?.currency ?? organization.default_currency
 
   const agencyTaxEnabled = isAgencyTaxEnabled(settings)
+  const parsedRateInput = Math.max(
+    0,
+    Math.round((Number.parseFloat(form.taxRatePercent || '0') || 0) * 100),
+  )
   const showTaxControls =
-    agencyTaxEnabled || Boolean(existing && (existing.tax_rate_bps > 0 || existing.tax_minor > 0))
-  const parsedSubtotalMinor = parseMoneyToMinor(form.subtotal, currency) ?? 0
-  const parsedRateBps = showTaxControls
-    ? Math.max(0, Math.round((Number.parseFloat(form.taxRatePercent || '0') || 0) * 100))
-    : 0
-  const totals = computeInvoiceTaxAndTotal(parsedSubtotalMinor, parsedRateBps)
+    agencyTaxEnabled ||
+    parsedRateInput > 0 ||
+    Boolean(existing && (existing.tax_rate_bps > 0 || existing.tax_minor > 0))
+  const parsedRateBps = form.gstMode === 'none' ? 0 : showTaxControls ? parsedRateInput : 0
+
+  const parsedStructuredLines: InvoiceStructuredLineItem[] = useMemo(() => {
+    if (formLines.length === 0) return []
+    return formLines.map((line) => {
+      const qtyRaw = Number.parseFloat(line.quantity || '1')
+      const quantity = Number.isFinite(qtyRaw) && qtyRaw > 0 ? qtyRaw : 1
+      const unitAmountMinor = parseMoneyToMinor(line.unitAmount, currency) ?? 0
+      const amountMinor = Math.round(unitAmountMinor * quantity)
+      return {
+        description: line.description.trim(),
+        sacCode: line.sacCode.trim() || form.sacCode.trim() || null,
+        quantity,
+        unitAmountMinor,
+        amountMinor,
+        taxable: line.taxable,
+      }
+    })
+  }, [formLines, currency, form.sacCode])
+
+  const hasStructuredLines = parsedStructuredLines.length > 0
+  const parsedSubtotalMinor = hasStructuredLines
+    ? parsedStructuredLines.reduce((sum, l) => sum + l.amountMinor, 0)
+    : (parseMoneyToMinor(form.subtotal, currency) ?? 0)
+
+  const totals = hasStructuredLines
+    ? computeLineItemsTaxSummary(parsedStructuredLines, parsedRateBps, form.gstMode)
+    : computeInvoiceTaxAndTotal(parsedSubtotalMinor, parsedRateBps)
+
   const taxBreakdown =
-    parsedRateBps > 0 || totals.taxMinor > 0
+    totals.taxMinor > 0 || parsedRateBps > 0
       ? computeTaxBreakdown({
           taxMinor: totals.taxMinor,
           taxRateBps: parsedRateBps,
           taxLabel: form.taxLabel,
           countryCode: organization.country_code,
+          gstMode: form.gstMode,
         })
       : []
 
+  const allowPaidStatus =
+    form.documentType === 'tax_invoice' &&
+    (existing?.status === 'paid' ||
+      (Boolean(existing) &&
+        (!form.rentalId || (matchedRental && matchedRental.balance_due_minor <= 0))))
+
+  const statusOptions: ReadonlyArray<{ value: InvoiceStatus; label: string }> = useMemo(() => {
+    const opts: Array<{ value: InvoiceStatus; label: string }> = [
+      { value: 'draft', label: 'Draft' },
+      { value: 'issued', label: 'Issued' },
+    ]
+    if (allowPaidStatus) {
+      opts.push({ value: 'paid', label: 'Paid' })
+    }
+    if (existing) {
+      opts.push({ value: 'voided', label: 'Voided' })
+    }
+    return opts
+  }, [allowPaidStatus, existing])
+
   const onTypeChange = (documentType: InvoiceDocumentType) => {
+    setError(null)
     setForm((prev) => ({
       ...prev,
       documentType,
+      status: documentType === 'credit_note' && prev.status === 'paid' ? 'issued' : prev.status,
       invoiceNumber: existing
         ? prev.invoiceNumber
         : suggestNextInvoiceNumber(existingInvoices, documentType, numberingOptions),
     }))
+    if (documentType === 'credit_note') {
+      setFormLines([])
+    }
   }
 
   const onRentalChange = (rentalId: string) => {
+    setError(null)
     const rental = rentals.find((r) => r.id === rentalId)
     if (!rental) {
-      setForm((prev) => ({ ...prev, rentalId: '' }))
+      setForm((prev) => ({
+        ...prev,
+        rentalId: '',
+        subtotal: '',
+        lineSummary: '',
+        customerGstin: '',
+        taxRatePercent: agencyTaxEnabled && settings ? String(settings.tax_rate_bps / 100) : '0',
+        taxLabel: resolveDefaultTaxLabel(organization.country_code, settings?.tax_label),
+      }))
+      setFormLines([])
       return
     }
+    const defaultLabel = resolveDefaultTaxLabel(organization.country_code, settings?.tax_label)
     setForm((prev) => ({
       ...prev,
       rentalId,
@@ -243,36 +429,53 @@ function InvoiceFormBody({
       subtotal:
         prev.documentType === 'tax_invoice' && rental.total_minor > 0
           ? minorToDecimalString(rental.total_minor, rental.currency)
-          : prev.subtotal,
-      lineSummary:
-        prev.lineSummary.trim() ||
-        `Rental ${rental.reference} (${rental.vehicle_plate}) — ${rental.customer_name}`,
+          : '',
+      lineSummary: `Rental ${rental.reference} (${rental.vehicle_plate}) — ${rental.customer_name}`,
+      taxLabel: defaultLabel,
+      status: prev.status === 'paid' && rental.balance_due_minor > 0 ? 'issued' : prev.status,
     }))
+    setFormLines([])
 
-    void fetchRental(rentalId)
-      .then((fullRental) => {
-        const useRentalTax = isAgencyTaxEnabled(settings) && fullRental.tax_rate_bps > 0
+    void Promise.all([
+      fetchRental(rentalId),
+      fetchRentalLineItems(rentalId).catch(() => []),
+      fetchCustomerTaxIdentifier(rental.customer_id),
+    ])
+      .then(([fullRental, lineItems, custTaxId]) => {
         const netMinor =
           fullRental.subtotal_minor + fullRental.extras_minor - fullRental.discount_minor
         setForm((prev) => {
           if (prev.rentalId !== rentalId) return prev
+          const useRentalTax = fullRental.tax_rate_bps > 0
           return {
             ...prev,
             subtotal:
               prev.documentType === 'tax_invoice' && netMinor > 0
                 ? minorToDecimalString(netMinor, fullRental.currency)
                 : prev.subtotal,
-            ...(useRentalTax
-              ? {
-                  taxRatePercent: String(fullRental.tax_rate_bps / 100),
-                  taxLabel: resolveDefaultTaxLabel(
-                    organization.country_code,
-                    fullRental.tax_label ?? settings?.tax_label,
-                  ),
-                }
-              : {}),
+            customerGstin: custTaxId ?? prev.customerGstin,
+            taxRatePercent: String(fullRental.tax_rate_bps / 100),
+            taxLabel: useRentalTax
+              ? resolveDefaultTaxLabel(
+                  organization.country_code,
+                  fullRental.tax_label ?? settings?.tax_label,
+                )
+              : resolveDefaultTaxLabel(organization.country_code, settings?.tax_label),
+            gstMode: fullRental.tax_label?.toUpperCase().includes('IGST') ? 'igst' : prev.gstMode,
           }
         })
+        if (lineItems.length > 0) {
+          setFormLines((currentLines) => {
+            void currentLines
+            return form.documentType === 'tax_invoice'
+              ? rentalLinesToFormLines(
+                  lineItems,
+                  fullRental.currency,
+                  form.sacCode || defaultSacCode,
+                )
+              : []
+          })
+        }
       })
       .catch(() => {})
   }
@@ -295,8 +498,17 @@ function InvoiceFormBody({
       setError('Enter the line-item summary shown on the document.')
       return
     }
-    const subtotalMinor = parseMoneyToMinor(form.subtotal, currency)
-    if (subtotalMinor === null || subtotalMinor <= 0) {
+
+    if (hasStructuredLines) {
+      const invalidLine = parsedStructuredLines.find((l) => !l.description || l.amountMinor === 0)
+      if (invalidLine) {
+        setError('Each itemized line needs a description and a non-zero amount.')
+        return
+      }
+    }
+
+    const subtotalMinor = parsedSubtotalMinor
+    if (subtotalMinor <= 0) {
       setError('Enter a subtotal greater than zero.')
       return
     }
@@ -309,7 +521,39 @@ function InvoiceFormBody({
       return
     }
 
-    const { taxMinor, totalMinor } = computeInvoiceTaxAndTotal(subtotalMinor, parsedRateBps)
+    const { taxMinor, totalMinor } = totals
+
+    if (form.documentType === 'credit_note' && form.rentalId && form.status !== 'voided') {
+      const otherCreditsMinor = existingInvoices
+        .filter(
+          (i) =>
+            i.id !== existing?.id &&
+            i.rental_id === form.rentalId &&
+            i.document_type === 'credit_note' &&
+            i.status !== 'voided',
+        )
+        .reduce((sum, i) => sum + i.total_minor, 0)
+      const invoicedTotalMinor = existingInvoices
+        .filter(
+          (i) =>
+            i.rental_id === form.rentalId &&
+            i.document_type === 'tax_invoice' &&
+            i.status !== 'voided',
+        )
+        .reduce((sum, i) => sum + i.total_minor, 0)
+      const capMinor = Math.max(matchedRental?.total_minor ?? 0, invoicedTotalMinor)
+      if (capMinor > 0 && otherCreditsMinor + totalMinor > capMinor) {
+        const remainingMinor = Math.max(capMinor - otherCreditsMinor, 0)
+        setError(
+          `Credit notes for this contract cannot exceed ${formatMoney(capMinor, currency, {
+            locale: organization.locale,
+          })}. Remaining allowable credit: ${formatMoney(remainingMinor, currency, {
+            locale: organization.locale,
+          })}.`,
+        )
+        return
+      }
+    }
 
     const shouldApplyDiscount =
       canUpdateRental &&
@@ -355,9 +599,15 @@ function InvoiceFormBody({
       taxRateBps: parsedRateBps,
       taxMinor,
       totalMinor,
-      taxLabel: form.taxLabel.trim() || null,
+      taxLabel: form.gstMode === 'none' ? null : form.taxLabel.trim() || null,
       lineSummary,
       notes: form.notes.trim() || null,
+      sacCode: form.sacCode.trim() || null,
+      placeOfSupply: form.placeOfSupply.trim() || null,
+      gstMode: form.gstMode,
+      sellerGstin: form.sellerGstin.trim() || null,
+      customerGstin: form.customerGstin.trim() || null,
+      lineItems: hasStructuredLines ? parsedStructuredLines : [],
       ...(createdLineItemId ? { rentalLineItemId: createdLineItemId } : {}),
     }
 
@@ -421,21 +671,31 @@ function InvoiceFormBody({
                   <Input
                     maxLength={40}
                     value={form.invoiceNumber}
-                    onChange={(e) => setForm((f) => ({ ...f, invoiceNumber: e.target.value }))}
+                    onChange={(e) => {
+                      setError(null)
+                      setForm((f) => ({ ...f, invoiceNumber: e.target.value }))
+                    }}
                   />
                 </Field>
-                <Field label="Status" required>
+                <Field
+                  label="Status"
+                  required
+                  hint={
+                    form.rentalId &&
+                    matchedRental &&
+                    matchedRental.balance_due_minor > 0 &&
+                    !allowPaidStatus
+                      ? 'Collect payment on the contract before marking Paid.'
+                      : undefined
+                  }
+                >
                   <Select
                     value={form.status}
-                    options={[
-                      { value: 'draft', label: 'Draft' },
-                      { value: 'issued', label: 'Issued' },
-                      { value: 'paid', label: 'Paid' },
-                      { value: 'voided', label: 'Voided' },
-                    ]}
-                    onChange={(e) =>
+                    options={statusOptions}
+                    onChange={(e) => {
+                      setError(null)
                       setForm((f) => ({ ...f, status: e.target.value as InvoiceStatus }))
-                    }
+                    }}
                   />
                 </Field>
               </div>
@@ -464,7 +724,11 @@ function InvoiceFormBody({
                         label: c.display_name,
                       })),
                     ]}
-                    onChange={(e) => setForm((f) => ({ ...f, customerId: e.target.value }))}
+                    onChange={(e) => {
+                      const nextId = e.target.value
+                      setError(null)
+                      setForm((f) => ({ ...f, customerId: nextId, customerGstin: '' }))
+                    }}
                   />
                 </Field>
               </div>
@@ -473,8 +737,8 @@ function InvoiceFormBody({
 
           <Card>
             <CardHeader
-              title="Amounts, tax & dates"
-              description="Taxes calculate live based on the entered subtotal and percentage."
+              title="Amounts, tax & GST compliance"
+              description="Taxes calculate live on taxable amounts, or itemize individual lines below."
             />
             <CardBody className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -482,47 +746,97 @@ function InvoiceFormBody({
                   <Input
                     type="date"
                     value={form.issuedOn}
-                    onChange={(e) => setForm((f) => ({ ...f, issuedOn: e.target.value }))}
+                    onChange={(e) => {
+                      setError(null)
+                      setForm((f) => ({ ...f, issuedOn: e.target.value }))
+                    }}
                   />
                 </Field>
                 <Field label="Due on">
                   <Input
                     type="date"
                     value={form.dueOn}
-                    onChange={(e) => setForm((f) => ({ ...f, dueOn: e.target.value }))}
+                    onChange={(e) => {
+                      setError(null)
+                      setForm((f) => ({ ...f, dueOn: e.target.value }))
+                    }}
                   />
                 </Field>
-                <Field label={`Subtotal (${currency})`} required>
+                <Field
+                  label={`Subtotal (${currency})`}
+                  required
+                  hint={hasStructuredLines ? 'Sum of itemized lines below.' : undefined}
+                >
                   <Input
                     inputMode="decimal"
-                    value={form.subtotal}
-                    onChange={(e) => setForm((f) => ({ ...f, subtotal: e.target.value }))}
+                    disabled={hasStructuredLines}
+                    value={
+                      hasStructuredLines
+                        ? minorToDecimalString(parsedSubtotalMinor, currency)
+                        : form.subtotal
+                    }
+                    onChange={(e) => {
+                      setError(null)
+                      setForm((f) => ({ ...f, subtotal: e.target.value }))
+                    }}
                     placeholder="0.00"
                   />
                 </Field>
-                {showTaxControls ? (
+                {showTaxControls && form.gstMode !== 'none' ? (
                   <Field label="Tax rate (%)">
                     <Input
                       inputMode="decimal"
                       value={form.taxRatePercent}
-                      onChange={(e) => setForm((f) => ({ ...f, taxRatePercent: e.target.value }))}
+                      onChange={(e) => {
+                        setError(null)
+                        setForm((f) => ({ ...f, taxRatePercent: e.target.value }))
+                      }}
                       placeholder="0"
                     />
                   </Field>
                 ) : null}
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
-                {showTaxControls ? (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Field label="GST / Tax mode">
+                  <Select
+                    value={form.gstMode}
+                    options={GST_MODE_OPTIONS}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, gstMode: e.target.value as InvoiceGstMode }))
+                    }
+                  />
+                </Field>
+                <Field label="SAC / HSN code" hint="996601 for vehicle rental">
+                  <Input
+                    maxLength={16}
+                    value={form.sacCode}
+                    onChange={(e) => setForm((f) => ({ ...f, sacCode: e.target.value }))}
+                    placeholder="996601"
+                  />
+                </Field>
+                <Field label="Place of supply">
+                  <Input
+                    maxLength={80}
+                    value={form.placeOfSupply}
+                    onChange={(e) => setForm((f) => ({ ...f, placeOfSupply: e.target.value }))}
+                    placeholder="State / Region"
+                  />
+                </Field>
+                {showTaxControls && form.gstMode !== 'none' ? (
                   <Field
                     label="Tax label"
                     hint={
-                      shouldSplitIndiaGst({
-                        countryCode: organization.country_code,
-                        taxLabel: form.taxLabel,
-                      })
-                        ? 'Splits dynamically into CGST + SGST.'
-                        : undefined
+                      form.gstMode === 'cgst_sgst' ||
+                      (form.gstMode === 'auto' &&
+                        shouldSplitIndiaGst({
+                          countryCode: organization.country_code,
+                          taxLabel: form.taxLabel,
+                        }))
+                        ? 'Splits into CGST + SGST.'
+                        : form.gstMode === 'igst'
+                          ? 'Billed as single IGST.'
+                          : undefined
                     }
                   >
                     <Input
@@ -535,19 +849,176 @@ function InvoiceFormBody({
                     />
                   </Field>
                 ) : null}
-                <Field
-                  label="Line summary"
-                  required
-                  className={showTaxControls ? 'sm:col-span-2' : 'sm:col-span-3'}
-                >
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Seller GSTIN / Tax ID">
                   <Input
-                    maxLength={500}
-                    value={form.lineSummary}
-                    onChange={(e) => setForm((f) => ({ ...f, lineSummary: e.target.value }))}
-                    placeholder="Vehicle hire charges & ancillary items"
+                    maxLength={32}
+                    value={form.sellerGstin}
+                    onChange={(e) => setForm((f) => ({ ...f, sellerGstin: e.target.value }))}
+                    placeholder="e.g. 27AAACA1234A1Z5"
+                  />
+                </Field>
+                <Field label="Customer GSTIN / Tax ID">
+                  <Input
+                    maxLength={32}
+                    value={form.customerGstin}
+                    onChange={(e) => setForm((f) => ({ ...f, customerGstin: e.target.value }))}
+                    placeholder="Optional B2B customer GSTIN"
                   />
                 </Field>
               </div>
+
+              {form.documentType === 'tax_invoice' ? (
+                <div className="border-line bg-surface-muted/40 space-y-3 rounded-md border p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-ink text-[0.8125rem] font-semibold">
+                        Itemized schedule ({formLines.length})
+                      </p>
+                      <p className="text-ink-subtle text-xs">
+                        Separates taxable rental fees from non-taxable adjustments or passes.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        setFormLines((prev) => [
+                          ...prev,
+                          {
+                            id: `custom-${Date.now()}`,
+                            description: '',
+                            sacCode: form.sacCode || defaultSacCode,
+                            quantity: '1',
+                            unitAmount: prev.length === 0 ? form.subtotal : '',
+                            taxable: true,
+                          },
+                        ])
+                      }
+                    >
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      Add line item
+                    </Button>
+                  </div>
+
+                  {formLines.length > 0 ? (
+                    <div className="space-y-2">
+                      {formLines.map((line, index) => (
+                        <div
+                          key={line.id}
+                          className="border-line bg-surface grid gap-2 rounded-md border p-2.5 sm:grid-cols-[minmax(0,2fr)_6rem_4.5rem_7rem_auto_auto] sm:items-end"
+                        >
+                          <Field label="Description" hideLabel={index > 0}>
+                            <Input
+                              value={line.description}
+                              placeholder="Charge description"
+                              onChange={(e) =>
+                                setFormLines((prev) =>
+                                  prev.map((item) =>
+                                    item.id === line.id
+                                      ? { ...item, description: e.target.value }
+                                      : item,
+                                  ),
+                                )
+                              }
+                            />
+                          </Field>
+                          <Field label="SAC" hideLabel={index > 0}>
+                            <Input
+                              value={line.sacCode}
+                              placeholder="SAC"
+                              maxLength={12}
+                              onChange={(e) =>
+                                setFormLines((prev) =>
+                                  prev.map((item) =>
+                                    item.id === line.id
+                                      ? { ...item, sacCode: e.target.value }
+                                      : item,
+                                  ),
+                                )
+                              }
+                            />
+                          </Field>
+                          <Field label="Qty" hideLabel={index > 0}>
+                            <Input
+                              inputMode="decimal"
+                              value={line.quantity}
+                              onChange={(e) =>
+                                setFormLines((prev) =>
+                                  prev.map((item) =>
+                                    item.id === line.id
+                                      ? { ...item, quantity: e.target.value }
+                                      : item,
+                                  ),
+                                )
+                              }
+                            />
+                          </Field>
+                          <Field label="Rate" hideLabel={index > 0}>
+                            <Input
+                              inputMode="decimal"
+                              value={line.unitAmount}
+                              placeholder="0.00"
+                              onChange={(e) =>
+                                setFormLines((prev) =>
+                                  prev.map((item) =>
+                                    item.id === line.id
+                                      ? { ...item, unitAmount: e.target.value }
+                                      : item,
+                                  ),
+                                )
+                              }
+                            />
+                          </Field>
+                          <label className="flex items-center gap-1.5 pb-2 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={line.taxable}
+                              onChange={(e) =>
+                                setFormLines((prev) =>
+                                  prev.map((item) =>
+                                    item.id === line.id
+                                      ? { ...item, taxable: e.target.checked }
+                                      : item,
+                                  ),
+                                )
+                              }
+                              className="accent-brand-600 size-3.5 rounded"
+                            />
+                            Taxable
+                          </label>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            aria-label="Remove line item"
+                            onClick={() =>
+                              setFormLines((prev) => prev.filter((item) => item.id !== line.id))
+                            }
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <Field label="Line summary" required>
+                <Input
+                  maxLength={500}
+                  value={form.lineSummary}
+                  onChange={(e) => {
+                    setError(null)
+                    setForm((f) => ({ ...f, lineSummary: e.target.value }))
+                  }}
+                  placeholder="Vehicle hire charges & ancillary items"
+                />
+              </Field>
 
               <Field label="Payment & tax notes">
                 <Textarea
@@ -669,6 +1140,7 @@ export function InvoiceFormPage() {
   const invoicesQuery = useInvoices()
   const rentalsQuery = useRentalList({ status: 'all', pageSize: 100, sort: 'starting_desc' })
   const initialRentalQuery = useRental(initialRentalId)
+  const initialRentalLinesQuery = useRentalLineItems(initialRentalId)
   const customersQuery = useCustomerList({ pageSize: 100, sort: 'name' })
   const settingsQuery = useOrganizationSettings()
   const templatePrefs = useResolvedInvoiceTemplatePrefs(settingsQuery.data, organization.id)
@@ -678,7 +1150,8 @@ export function InvoiceFormPage() {
     customersQuery.isPending ||
     invoicesQuery.isPending ||
     settingsQuery.isPending ||
-    (Boolean(initialRentalId) && initialRentalQuery.isPending)
+    (Boolean(initialRentalId) &&
+      (initialRentalQuery.isPending || initialRentalLinesQuery.isPending))
 
   if ((isEdit && invoiceQuery.isPending) || loadingLookups) {
     return (
@@ -755,6 +1228,7 @@ export function InvoiceFormPage() {
         customers={customers}
         settings={settingsQuery.data ?? null}
         initialRental={initialRentalQuery.data ?? null}
+        initialRentalLineItems={initialRentalLinesQuery.data ?? []}
         initialRentalId={initialRentalId}
         initialCustomerId={initialCustomerId}
       />

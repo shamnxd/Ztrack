@@ -279,6 +279,7 @@ type OrganizationSettingsRow = {
   rental_reference_next: number
   rental_reference_include_year: boolean
   compliance_reminder_lead_days: number
+  minimum_driver_age?: number
   /** Agency-authored contract wording. The product ships no legal text. */
   contract_terms: string | null
   fuel_policy: string | null
@@ -383,6 +384,7 @@ type CustomerRow = {
   region: string | null
   postal_code: string | null
   country_code: string | null
+  tax_identifier?: string | null
   notes: string | null
   created_by: string | null
   created_at: string
@@ -800,6 +802,7 @@ type RentalBoardRow = {
   contract_status: ContractStatus | null
   contract_pdf_path: string | null
   contract_signed_at: string | null
+  vehicle_odometer?: number | null
 }
 
 /**
@@ -964,6 +967,7 @@ type PaymentRow = {
   voided_at: string | null
   voided_by: string | null
   void_reason: string | null
+  retention_group_id?: string | null
   created_at: string
   updated_at: string
 }
@@ -1164,6 +1168,7 @@ type ExpenseChangeEventRow = {
   kind: ExpenseChangeKind
   changes: Record<string, { from: unknown; to: unknown }>
   changed_by: string | null
+  changed_by_name?: string | null
   changed_at: string
   reason: string | null
 }
@@ -1311,6 +1316,7 @@ type FinancingChangeEventRow = {
   changes: Record<string, { from: unknown; to: unknown }>
   reason: string | null
   changed_by: string | null
+  changed_by_name?: string | null
   changed_at: string
 }
 
@@ -1694,6 +1700,7 @@ type DriverRow = {
   full_name: string
   phone: string | null
   email: string | null
+  date_of_birth?: string | null
   driver_type: DriverType
   status: DriverStatus
   default_vehicle_id: string | null
@@ -1751,6 +1758,8 @@ type ApBillPaymentRow = {
   reference: string | null
   notes: string | null
   voided_at: string | null
+  void_reason?: string | null
+  voided_by?: string | null
   created_by: string | null
   created_at: string
   updated_at: string
@@ -1821,6 +1830,12 @@ type InvoiceRow = {
   tax_label: string | null
   line_summary: string
   notes: string | null
+  sac_code?: string | null
+  place_of_supply?: string | null
+  gst_mode?: 'auto' | 'cgst_sgst' | 'igst' | 'none'
+  seller_gstin?: string | null
+  customer_gstin?: string | null
+  line_items?: unknown[]
   voided_at: string | null
   created_by: string | null
   created_at: string
@@ -3243,6 +3258,23 @@ export interface Database {
         }
         Returns: FinancingPaymentRow
       }
+      financing_apply_payment: {
+        Args: {
+          p_agreement_id: string
+          p_paid_on: string
+          p_amount_minor: number
+          p_installment_id?: string | null
+          p_principal_minor?: number | null
+          p_interest_minor?: number | null
+          p_fees_minor?: number | null
+          p_purpose?: FinancingPaymentPurpose
+          p_method?: PaymentMethod | null
+          p_reference?: string | null
+          p_notes?: string | null
+          p_excess_mode?: 'cascade' | 'principal' | 'none'
+        }
+        Returns: FinancingPaymentRow
+      }
       financing_void_payment: {
         Args: { p_payment_id: string; p_reason?: string | null }
         Returns: FinancingPaymentRow
@@ -3816,6 +3848,50 @@ export interface Database {
         Args: { p_payment_id: string; p_reason?: string | null }
         Returns: PaymentRow
       }
+      rental_retain_deposit: {
+        Args: {
+          p_rental_id: string
+          p_amount_minor: number
+          p_notes?: string | null
+          p_occurred_at?: string | null
+        }
+        Returns: PaymentRow
+      }
+      rental_create: {
+        Args: {
+          p_organization_id: string
+          p_vehicle_id: string
+          p_customer_id: string
+          p_primary_driver_id: string
+          p_additional_driver_ids: string[]
+          p_starts_at: string
+          p_ends_at: string
+          p_pickup_location: string | null
+          p_return_location: string | null
+          p_currency: string
+          p_daily_rate_minor: number
+          p_billable_days: number
+          p_deposit_minor: number
+          p_tax_rate_bps: number
+          p_tax_label: string | null
+          p_notes: string | null
+          p_lines: unknown
+          p_confirm?: boolean
+        }
+        Returns: RentalRow
+      }
+      report_tax_summary: {
+        Args: { p_organization_id: string; p_from: string; p_to: string }
+        Returns: ReportTaxSummaryRow[]
+      }
+      organization_overview_tax_summary: {
+        Args: { p_organization_id: string; p_from: string; p_to: string }
+        Returns: OverviewTaxSummaryRow[]
+      }
+      expense_change_events_with_actor: {
+        Args: { p_expense_id: string }
+        Returns: Array<ExpenseChangeEventRow & { changed_by_name: string | null }>
+      }
       rental_issue_contract: {
         Args: { p_rental_id: string; p_reason?: string | null }
         Returns: RentalContractRow
@@ -3933,4 +4009,19 @@ export type ApBill = Tables<'ap_bills'>
 export type ApBillPayment = Tables<'ap_bill_payments'>
 export type MaintenanceRecord = Tables<'maintenance_records'>
 export type TollAndFine = Tables<'tolls_and_fines'>
+export type ReportTaxSummaryRow = {
+  currency: string
+  is_default_currency: boolean
+  gross_collected_minor: number
+  output_tax_minor: number
+  net_revenue_minor: number
+  input_tax_minor: number
+  net_tax_payable_minor: number
+}
+export type OverviewTaxSummaryRow = {
+  currency: string
+  gross_collected_minor: number
+  output_tax_minor: number
+  net_revenue_minor: number
+}
 export type InvoiceRecord = Tables<'invoices'>

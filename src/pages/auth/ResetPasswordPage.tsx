@@ -10,6 +10,7 @@ import { updatePassword } from '@/features/auth/api'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { useAuth } from '@/features/auth/auth-context'
 import { type ResetPasswordInput, resetPasswordSchema } from '@/features/auth/schemas'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 /**
@@ -22,6 +23,7 @@ import { toErrorMessage } from '@/lib/supabase/errors'
  * that browser's storage.
  */
 export function ResetPasswordPage() {
+  useDocumentSeo({ title: 'Set new password', noIndex: true })
   const { status, isRecoverySession } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()

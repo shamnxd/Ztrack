@@ -432,6 +432,9 @@ export interface VehicleOption {
   readonly make: string
   readonly model: string
   readonly archived_at: string | null
+  readonly insurance_expires_on?: string | null
+  readonly inspection_expires_on?: string | null
+  readonly registration_expires_on?: string | null
 }
 
 export const VEHICLE_OPTION_LIMIT = 2000
@@ -439,7 +442,9 @@ export const VEHICLE_OPTION_LIMIT = 2000
 export async function fetchVehicleOptions(organizationId: string): Promise<VehicleOption[]> {
   const { data, error } = await getSupabaseClient()
     .from('vehicles')
-    .select('id, registration_plate, make, model, archived_at')
+    .select(
+      'id, registration_plate, make, model, archived_at, insurance_expires_on, inspection_expires_on, registration_expires_on',
+    )
     .eq('organization_id', organizationId)
     .order('registration_plate', { ascending: true })
     .limit(VEHICLE_OPTION_LIMIT)
@@ -620,11 +625,9 @@ export async function findDuplicateExpenses(probe: DuplicateProbe): Promise<Dupl
  * so this is the only way the application touches it at all.
  */
 export async function fetchChangeEvents(expenseId: string): Promise<ExpenseChangeEvent[]> {
-  const { data, error } = await getSupabaseClient()
-    .from('expense_change_events')
-    .select('*')
-    .eq('expense_id', expenseId)
-    .order('changed_at', { ascending: false })
+  const { data, error } = await getSupabaseClient().rpc('expense_change_events_with_actor', {
+    p_expense_id: expenseId,
+  })
 
   if (error) throw toAppError(error)
   return data ?? []

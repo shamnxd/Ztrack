@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { isValidCurrencyCode, parseMoneyToMinor } from '@/lib/money/money'
 
-import { isPlausibleVin, modelYearRange, normalisePlate, normaliseVin } from './normalise'
+import { modelYearRange, normalisePlate, normaliseVin } from './normalise'
 
 /**
  * Vehicle validation.
@@ -35,13 +35,14 @@ const optionalDate = z
     return !Number.isNaN(parsed.getTime()) && value === parsed.toISOString().slice(0, 10)
   }, 'Enter a valid date, or leave it blank.')
 
-const optionalWholeNumber = (max: number, label: string) =>
+const optionalWholeNumber = (min: number, max: number, label: string) =>
   z
     .string()
     .trim()
     .transform((value) => (value === '' ? null : value))
     .nullable()
-    .refine((value) => value === null || /^\d+$/.test(value), `${label} must be a whole number.`)
+    .refine((value) => value === null || /^-?\d+$/.test(value), `${label} must be a whole number.`)
+    .refine((value) => value === null || Number(value) >= min, `${label} must be ${min} or more.`)
     .refine((value) => value === null || Number(value) <= max, `${label} looks too large.`)
     .transform((value) => (value === null ? null : Number(value)))
 
@@ -124,8 +125,12 @@ export function buildVehicleSchema(currency: string, now: Date = new Date()) {
         .transform((value) => (value === '' ? null : normaliseVin(value)))
         .nullable()
         .refine(
-          (value) => value === null || isPlausibleVin(value),
+          (value) => value === null || /^[A-HJ-NPR-Z0-9]+$/.test(value),
           'A VIN uses letters and digits only, and never the letters I, O or Q.',
+        )
+        .refine(
+          (value) => value === null || (value.length >= 5 && value.length <= 32),
+          'VIN must be 5 to 32 characters (17 for a standard VIN).',
         ),
 
       color: optionalText(40),
@@ -134,7 +139,7 @@ export function buildVehicleSchema(currency: string, now: Date = new Date()) {
         .enum(['petrol', 'diesel', 'hybrid', 'plug_in_hybrid', 'electric', 'lpg', 'cng', 'other'])
         .nullable(),
       transmission: z.enum(['manual', 'automatic']).nullable(),
-      seats: optionalWholeNumber(99, 'Seats'),
+      seats: optionalWholeNumber(1, 99, 'Seats'),
 
       odometer: z
         .string()

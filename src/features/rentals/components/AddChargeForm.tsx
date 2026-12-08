@@ -9,19 +9,19 @@ import { ADDABLE_CHARGE_KINDS, CHARGE_KIND_LABELS, type QuoteLine } from '../pri
 
 export interface AddChargeFormProps {
   currency: string
+  locale?: string
+  maxDiscountMinor?: number
   onAdd: (line: QuoteLine) => void
   isPending?: boolean
 }
 
-/**
- * Adding one charge to a contract.
- *
- * A discount is entered as a normal positive amount and stored negative, so
- * nobody has to know that the column is signed. "Charge tax on this" is asked
- * rather than assumed: what is taxable differs by country, and a fixed rule
- * would be wrong somewhere.
- */
-export function AddChargeForm({ currency, onAdd, isPending = false }: AddChargeFormProps) {
+export function AddChargeForm({
+  currency,
+  locale,
+  maxDiscountMinor,
+  onAdd,
+  isPending = false,
+}: AddChargeFormProps) {
   const [kind, setKind] = useState<RentalChargeKind | 'discount'>('other')
   const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
@@ -40,6 +40,11 @@ export function AddChargeForm({ currency, onAdd, isPending = false }: AddChargeF
       setError('Enter an amount above zero.')
       return
     }
+    if (kind === 'discount' && maxDiscountMinor !== undefined && minor > maxDiscountMinor) {
+      setError('Discount cannot exceed total charges.')
+      return
+    }
+    void locale
 
     setError(null)
     onAdd({
@@ -75,7 +80,10 @@ export function AddChargeForm({ currency, onAdd, isPending = false }: AddChargeF
         <Field label="Description">
           <Input
             value={description}
-            onChange={(event) => setDescription(event.target.value)}
+            onChange={(event) => {
+              if (error) setError(null)
+              setDescription(event.target.value)
+            }}
             placeholder={kind === 'discount' ? 'Returning customer' : 'Child seat'}
             maxLength={200}
           />
@@ -84,7 +92,10 @@ export function AddChargeForm({ currency, onAdd, isPending = false }: AddChargeF
         <Field label="Amount">
           <Input
             value={amount}
-            onChange={(event) => setAmount(event.target.value)}
+            onChange={(event) => {
+              if (error) setError(null)
+              setAmount(event.target.value)
+            }}
             inputMode="decimal"
             placeholder="0.00"
           />

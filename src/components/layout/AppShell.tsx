@@ -9,10 +9,30 @@ import { Alert } from '@/components/ui'
 import { useWorkspace } from '@/features/workspace/workspace-context'
 
 import { NotificationBell } from '@/features/notifications/components/NotificationBell'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 
+import { navigationGroups } from './navigation'
 import { OrganizationAvatar } from './OrganizationAvatar'
 import { Sidebar } from './Sidebar'
 import { ThemeToggle } from './ThemeToggle'
+
+function resolveWorkspaceSectionTitle(pathname: string): string {
+  for (const group of navigationGroups) {
+    for (const item of group.items) {
+      if (item.to === paths.overview && pathname === paths.overview) return item.label
+      if (
+        item.to !== paths.overview &&
+        (pathname === item.to || pathname.startsWith(`${item.to}/`))
+      ) {
+        return item.label
+      }
+    }
+  }
+  if (pathname === paths.notifications || pathname.startsWith(`${paths.notifications}/`)) {
+    return 'Notifications'
+  }
+  return 'Workspace'
+}
 
 const COLLAPSE_STORAGE_KEY = 'ztrack.sidebar.collapsed'
 
@@ -35,6 +55,11 @@ function readCollapsedPreference(): boolean {
 export function AppShell() {
   const { organization, role, isSubscriptionExpired, isSubscriptionPastDue } = useWorkspace()
   const { pathname } = useLocation()
+  const sectionTitle = resolveWorkspaceSectionTitle(pathname)
+  useDocumentSeo({
+    title: organization?.name ? `${sectionTitle} — ${organization.name}` : sectionTitle,
+    noIndex: true,
+  })
   const [isCollapsed, setIsCollapsed] = useState(readCollapsedPreference)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 

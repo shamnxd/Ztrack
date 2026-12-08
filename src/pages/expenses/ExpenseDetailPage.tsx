@@ -252,6 +252,7 @@ export function ExpenseDetailPage() {
             categories={categoriesQuery.data ?? []}
             canManageVendors={canManageVendors}
             locale={locale}
+            agencyCurrency={organization.default_currency}
             countryCode={organization.country_code}
             taxEnabled={isAgencyTaxEnabled(settingsQuery.data) || expense.tax_amount_minor > 0}
             defaultTaxLabel={settingsQuery.data?.tax_label ?? null}

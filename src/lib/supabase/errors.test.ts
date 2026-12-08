@@ -82,4 +82,20 @@ describe('toAppError — Auth', () => {
     const error = toAppError({ code: '42501', message: 'permission denied for table vehicles' })
     expect(error.kind).toBe('permission')
   })
+
+  it('maps duplicate invoice numbers and malformed UUID syntax cleanly', () => {
+    const dupInv = toAppError({
+      code: '23505',
+      message: 'duplicate key value violates unique constraint "invoices_number_unique"',
+    })
+    expect(dupInv.kind).toBe('conflict')
+    expect(dupInv.message).toMatch(/invoice or credit note with that number/i)
+
+    const badUuid = toAppError({
+      code: '22P02',
+      message: 'invalid input syntax for type uuid: "bad-id"',
+    })
+    expect(badUuid.kind).toBe('validation')
+    expect(badUuid.message).toMatch(/identifiers or links/i)
+  })
 })

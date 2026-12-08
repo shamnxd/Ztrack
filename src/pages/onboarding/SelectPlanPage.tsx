@@ -21,6 +21,7 @@ import { useOrganization, useWorkspace } from '@/features/workspace/workspace-co
 import { PRODUCT_BRAND } from '@/lib/config/brand'
 import { getAppName } from '@/lib/config/env'
 import { formatMoney } from '@/lib/money/money'
+import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useForceLightTheme } from '@/lib/theme/theme'
 import { cn } from '@/lib/utils/cn'
@@ -41,6 +42,7 @@ function buildPlanFeatures(plan: AgencyPlanRow): string[] {
  */
 export function SelectPlanPage() {
   useForceLightTheme()
+  useDocumentSeo({ title: 'Choose a plan', noIndex: true })
 
   const navigate = useNavigate()
   const toast = useToast()

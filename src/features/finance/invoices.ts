@@ -1,4 +1,5 @@
 import type { BadgeTone } from '@/components/ui'
+import type { InvoiceGstMode } from '@/lib/money/tax'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
 import {
@@ -107,6 +108,16 @@ export function suggestNextInvoiceNumber(
   return `${prefix}${String(nextSeq).padStart(4, '0')}`
 }
 
+export interface InvoiceStructuredLineItem {
+  readonly description: string
+  readonly kindLabel?: string | null
+  readonly sacCode?: string | null
+  readonly quantity: number
+  readonly unitAmountMinor: number
+  readonly amountMinor: number
+  readonly taxable: boolean
+}
+
 export interface SaveInvoiceInput {
   readonly rentalId: string | null
   readonly customerId: string
@@ -123,6 +134,12 @@ export interface SaveInvoiceInput {
   readonly taxLabel: string | null
   readonly lineSummary: string
   readonly notes: string | null
+  readonly sacCode?: string | null
+  readonly placeOfSupply?: string | null
+  readonly gstMode?: InvoiceGstMode
+  readonly sellerGstin?: string | null
+  readonly customerGstin?: string | null
+  readonly lineItems?: readonly InvoiceStructuredLineItem[]
   readonly rentalLineItemId?: string | null
 }
 
@@ -240,9 +257,12 @@ export async function createInvoice(
     tax_label: input.taxLabel,
     line_summary: input.lineSummary,
     notes: input.notes,
-    ...(input.rentalLineItemId !== undefined
-      ? { rental_line_item_id: input.rentalLineItemId }
-      : {}),
+    ...(input.sacCode !== undefined ? { sac_code: input.sacCode } : {}),
+    ...(input.placeOfSupply !== undefined ? { place_of_supply: input.placeOfSupply } : {}),
+    ...(input.gstMode !== undefined ? { gst_mode: input.gstMode } : {}),
+    ...(input.sellerGstin !== undefined ? { seller_gstin: input.sellerGstin } : {}),
+    ...(input.customerGstin !== undefined ? { customer_gstin: input.customerGstin } : {}),
+    ...(input.lineItems !== undefined ? { line_items: input.lineItems as unknown[] } : {}),
     ...(input.rentalLineItemId !== undefined
       ? { rental_line_item_id: input.rentalLineItemId }
       : {}),
@@ -278,10 +298,13 @@ export async function updateInvoice(
     ...(input.taxLabel !== undefined ? { tax_label: input.taxLabel } : {}),
     ...(input.lineSummary !== undefined ? { line_summary: input.lineSummary } : {}),
     ...(input.notes !== undefined ? { notes: input.notes } : {}),
+    ...(input.sacCode !== undefined ? { sac_code: input.sacCode } : {}),
+    ...(input.placeOfSupply !== undefined ? { place_of_supply: input.placeOfSupply } : {}),
+    ...(input.gstMode !== undefined ? { gst_mode: input.gstMode } : {}),
+    ...(input.sellerGstin !== undefined ? { seller_gstin: input.sellerGstin } : {}),
+    ...(input.customerGstin !== undefined ? { customer_gstin: input.customerGstin } : {}),
+    ...(input.lineItems !== undefined ? { line_items: input.lineItems as unknown[] } : {}),
     ...(input.voidedAt !== undefined ? { voided_at: input.voidedAt } : {}),
-    ...(input.rentalLineItemId !== undefined
-      ? { rental_line_item_id: input.rentalLineItemId }
-      : {}),
     ...(input.rentalLineItemId !== undefined
       ? { rental_line_item_id: input.rentalLineItemId }
       : {}),
