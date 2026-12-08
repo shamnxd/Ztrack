@@ -2,6 +2,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react
 import { type ReactNode, useEffect, useState } from 'react'
 
 import { OfflineBanner } from '@/components/feedback/OfflineBanner'
+import { PwaUpdateBanner } from '@/components/feedback/PwaUpdateBanner'
 import { ToastProvider } from '@/components/ui/toast/ToastProvider'
 import { useToast } from '@/components/ui/toast/toast-context'
 import { AuthProvider } from '@/features/auth/AuthProvider'
@@ -66,6 +67,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <ToastProvider>
       <QueryProviderWithToasts>
         <OfflineBanner />
+        <PwaUpdateBanner />
         <AuthProvider>{children}</AuthProvider>
       </QueryProviderWithToasts>
     </ToastProvider>

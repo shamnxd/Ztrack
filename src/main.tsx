@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 
 import { App } from './App'
+import { registerServiceWorker } from './lib/pwa/pwa'
 import './styles/index.css'
 
 const PRELOAD_RELOAD_KEY = 'ztrack.preload-reload-attempted'
@@ -29,6 +30,8 @@ createRoot(container).render(
     <App />
   </StrictMode>,
 )
+
+registerServiceWorker()
 
 window.setTimeout(() => {
   try {

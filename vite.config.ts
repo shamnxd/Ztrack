@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
@@ -142,13 +143,105 @@ function ztrackSeoPlugin(appName: string, siteUrl: string): Plugin {
   }
 }
 
+/**
+ * Replaces `%VITE_APP_NAME%` in `index.html` and `manifest.webmanifest`, and injects
+ * the built app-shell precache list + deterministic version into `dist/sw.js` so
+ * the PWA installs cleanly and invalidates stale caches across deploys.
+ */
+function pwaAssetsPlugin(appName: string, version: string): Plugin {
+  const entryAssets = new Set<string>([
+    '/',
+    '/index.html',
+    '/manifest.webmanifest',
+    '/theme-init.js',
+    '/favicon.svg',
+    '/apple-touch-icon.png',
+    '/icons/icon-192.png',
+    '/icons/icon-512.png',
+  ])
+  let resolvedOutDir = 'dist'
+  let resolvedRoot = process.cwd()
+  let builtOrderedAssets: string[] = []
+  let builtCacheVersion = `ztrack-pwa-v${version}`
+
+  return {
+    name: 'ztrack-pwa-assets',
+    configResolved(config) {
+      resolvedRoot = config.root
+      resolvedOutDir = path.resolve(config.root, config.build.outDir)
+    },
+    transformIndexHtml(html) {
+      return html.replaceAll('%VITE_APP_NAME%', appName)
+    },
+    configureServer(server) {
+      server.middlewares.use('/manifest.webmanifest', (_req, res, next) => {
+        try {
+          const raw = fs.readFileSync(
+            path.resolve(resolvedRoot, 'public/manifest.webmanifest'),
+            'utf8',
+          )
+          res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8')
+          res.end(raw.replaceAll('%VITE_APP_NAME%', appName))
+        } catch {
+          next()
+        }
+      })
+    },
+    generateBundle(_options, bundle) {
+      const precache = new Set(entryAssets)
+      for (const [fileName, chunk] of Object.entries(bundle)) {
+        if (chunk.type === 'chunk' && (chunk.isEntry || fileName.endsWith('.css'))) {
+          precache.add(`/${fileName}`)
+        } else if (
+          chunk.type === 'asset' &&
+          fileName.startsWith('assets/') &&
+          (fileName.endsWith('.css') || fileName.endsWith('.webp'))
+        ) {
+          precache.add(`/${fileName}`)
+        }
+      }
+
+      builtOrderedAssets = Array.from(precache).sort()
+      const digest = createHash('sha256')
+        .update(`${version}:${builtOrderedAssets.join(',')}`)
+        .digest('hex')
+        .slice(0, 10)
+      builtCacheVersion = `ztrack-pwa-v${version}-${digest}`
+    },
+    closeBundle() {
+      if (builtOrderedAssets.length === 0) return
+
+      const manifestRaw = fs.readFileSync(
+        path.resolve(resolvedRoot, 'public/manifest.webmanifest'),
+        'utf8',
+      )
+      fs.writeFileSync(
+        path.resolve(resolvedOutDir, 'manifest.webmanifest'),
+        manifestRaw.replaceAll('%VITE_APP_NAME%', appName),
+        'utf8',
+      )
+
+      const swRaw = fs.readFileSync(path.resolve(resolvedRoot, 'public/sw.js'), 'utf8')
+      const swBuilt = swRaw
+        .replace("'__ZTRACK_SW_VERSION__'", JSON.stringify(builtCacheVersion))
+        .replace("['__ZTRACK_PRECACHE_URLS__']", JSON.stringify(builtOrderedAssets))
+      fs.writeFileSync(path.resolve(resolvedOutDir, 'sw.js'), swBuilt, 'utf8')
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   const appName = env.VITE_APP_NAME || PRODUCT_BRAND.name
   const siteUrl = normalizeSiteUrl(env.VITE_SITE_URL)
 
   return {
-    plugins: [react(), tailwindcss(), ztrackSeoPlugin(appName, siteUrl)],
+    plugins: [
+      react(),
+      tailwindcss(),
+      ztrackSeoPlugin(appName, siteUrl),
+      pwaAssetsPlugin(appName, packageJson.version),
+    ],
     /*
      * The version the About panel shows, taken from package.json at build time.
      *
