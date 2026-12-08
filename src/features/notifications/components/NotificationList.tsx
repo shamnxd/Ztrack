@@ -1,4 +1,5 @@
 import { CheckCheck } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { EmptyState, Skeleton } from '@/components/ui'
@@ -29,6 +30,7 @@ export interface NotificationListProps {
   onMarkRead: (fingerprint: string) => void
   onDismiss: (fingerprint: string) => void
   onSnooze: (fingerprint: string, until: Date) => void
+  leadingNotice?: ReactNode
 }
 
 export function NotificationList({
@@ -45,13 +47,14 @@ export function NotificationList({
   onMarkRead,
   onDismiss,
   onSnooze,
+  leadingNotice,
 }: NotificationListProps) {
-  if (error) {
+  if (error && !leadingNotice) {
     // Said plainly, with a way to try again. Never "you're all caught up".
     return <ErrorState error={error} title="Notifications could not be loaded" onRetry={onRetry} />
   }
 
-  if (isLoading) {
+  if (isLoading && !leadingNotice) {
     return (
       <div className="space-y-2 p-4">
         {Array.from({ length: 4 }).map((_, index) => (
@@ -61,12 +64,18 @@ export function NotificationList({
     )
   }
 
-  if (notifications.length === 0) {
+  if (notifications.length === 0 && !leadingNotice) {
     return <EmptyState icon={CheckCheck} title={emptyTitle} description={emptyDescription} />
   }
 
   return (
     <ul className="divide-line divide-y">
+      {leadingNotice}
+      {error ? (
+        <li>
+          <ErrorState error={error} title="Notifications could not be loaded" onRetry={onRetry} />
+        </li>
+      ) : null}
       {notifications.map((notification) => (
         <NotificationItem
           key={notification.fingerprint}

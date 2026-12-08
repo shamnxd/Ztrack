@@ -163,7 +163,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
     const allowanceMinor =
       form.dailyAllowance.trim() === '' ? 0 : parseMoneyToMinor(form.dailyAllowance, currency)
     if (allowanceMinor === null || allowanceMinor < 0) {
-      nextErrors.dailyAllowance = 'Enter a valid non-negative daily allowance.'
+      nextErrors.dailyAllowance = 'Enter a valid non-negative daily driver rate.'
     }
 
     if (
@@ -391,11 +391,15 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
       </Card>
 
       <Card>
-        <CardHeader title="Allowance & notes" />
+        <CardHeader
+          title="Daily driver charge & notes"
+          description="Set the daily staff rate billed when this driver is assigned to a rental contract."
+        />
         <CardBody className="space-y-4">
-          <div className="sm:max-w-xs">
+          <div className="sm:max-w-sm">
             <Field
-              label={`Daily trip allowance (${currency})`}
+              label={`Daily driver rate (${currency})`}
+              hint="Per-day charge calculated automatically on rentals when this driver is selected."
               {...(fieldErrors.dailyAllowance ? { error: fieldErrors.dailyAllowance } : {})}
             >
               <Input

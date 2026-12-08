@@ -20,6 +20,7 @@ export default tseslint.config(
       // `supabase/tests/team-email.test.ts`.
       'supabase/functions/gps-provider/**',
       'supabase/functions/team-invitations/**',
+      'supabase/functions/auth-signup/**',
       'supabase/functions/agency-subscription/**',
       'supabase/functions/platform-admins/**',
       'supabase/functions/razorpay-webhook/**',

@@ -51,6 +51,7 @@ export function describeDayRounding(startsAt: Date, endsAt: Date): string {
 export const CHARGE_KIND_LABELS: Readonly<Record<RentalChargeKind, string>> = {
   base_rental: 'Rental',
   additional_driver: 'Additional driver',
+  driver_charge: 'Driver charge',
   delivery: 'Delivery',
   collection: 'Collection',
   child_seat: 'Child seat',
@@ -66,6 +67,7 @@ export const CHARGE_KIND_LABELS: Readonly<Record<RentalChargeKind, string>> = {
 
 /** Kinds a person can add by hand. `base_rental` comes from the period and rate. */
 export const ADDABLE_CHARGE_KINDS: readonly RentalChargeKind[] = [
+  'driver_charge',
   'additional_driver',
   'delivery',
   'collection',
@@ -152,6 +154,24 @@ export function baseRentalLine(days: number, dailyRateMinor: number, isTaxable =
   return {
     kind: 'base_rental',
     description: `${days} ${plural} of hire`,
+    quantity: days,
+    unitAmountMinor: dailyRateMinor,
+    amountMinor: days * dailyRateMinor,
+    isTaxable,
+  }
+}
+
+/** Daily driver fee billed when an agency driver is assigned to the contract. */
+export function driverChargeLine(
+  days: number,
+  dailyRateMinor: number,
+  driverName: string,
+  isTaxable = true,
+): QuoteLine {
+  const plural = days === 1 ? 'day' : 'days'
+  return {
+    kind: 'driver_charge',
+    description: `Driver · ${driverName} (${days} ${plural})`,
     quantity: days,
     unitAmountMinor: dailyRateMinor,
     amountMinor: days * dailyRateMinor,

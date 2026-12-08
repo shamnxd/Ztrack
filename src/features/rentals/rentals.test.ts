@@ -7,6 +7,7 @@ import {
   baseRentalLine,
   billableDays,
   describeDayRounding,
+  driverChargeLine,
   formatTaxRate,
   parseTaxRatePercent,
   quoteFromLines,
@@ -142,6 +143,19 @@ describe('quotes', () => {
     const quote = quoteFromLines([], 'EUR', 2000)
     expect(quote.totalMinor).toBe(0)
     expect(quote.taxMinor).toBe(0)
+  })
+
+  it('calculates assigned driver daily charge across billable days', () => {
+    const lineItem = driverChargeLine(3, 50000, 'Rajesh Kumar')
+    expect(lineItem.kind).toBe('driver_charge')
+    expect(lineItem.quantity).toBe(3)
+    expect(lineItem.unitAmountMinor).toBe(50000)
+    expect(lineItem.amountMinor).toBe(150000)
+
+    const quote = quoteFromLines([baseRentalLine(3, 200000), lineItem], 'INR', 0)
+    expect(quote.subtotalMinor).toBe(600000)
+    expect(quote.extrasMinor).toBe(150000)
+    expect(quote.totalMinor).toBe(750000)
   })
 })
 

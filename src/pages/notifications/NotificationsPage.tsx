@@ -1,6 +1,11 @@
 import { useState } from 'react'
 
 import { Button, Card, CardBody, CardHeader, PageHeader } from '@/components/ui'
+import { useEmailVerificationStatus } from '@/features/auth/verification-queries'
+import {
+  EmailVerificationNotificationItem,
+  VerifyEmailDialog,
+} from '@/features/notifications/components/EmailVerificationNotice'
 import { NotificationList } from '@/features/notifications/components/NotificationList'
 import {
   NOTIFICATIONS_PAGE_SIZE,
@@ -58,16 +63,22 @@ export function NotificationsPage() {
   const organization = useOrganization()
   const [scope, setScope] = useState<NotificationScope>('active')
   const [page, setPage] = useState(0)
+  const [verifyDialogOpen, setVerifyDialogOpen] = useState(false)
 
   const feed = useNotifications(scope, page)
   const unread = useUnreadCount()
+  const emailVerification = useEmailVerificationStatus()
   const markRead = useMarkNotificationRead()
   const markAllRead = useMarkAllNotificationsRead()
   const dismiss = useDismissNotification()
   const snooze = useSnoozeNotification()
 
+  const showEmailNotice =
+    emailVerification.needsVerification &&
+    (scope === 'active' || scope === 'unread' || scope === 'attention')
+
   const rows = feed.data ?? []
-  const total = rows[0]?.total_count ?? 0
+  const total = (rows[0]?.total_count ?? 0) + (showEmailNotice ? 1 : 0)
   const tab = TABS.find((entry) => entry.scope === scope) ?? TABS[0]!
   const count = unread.data ?? 0
 
@@ -144,6 +155,14 @@ export function NotificationsPage() {
             emptyTitle={tab.empty[0]}
             emptyDescription={tab.empty[1]}
             busyFingerprint={typeof busy === 'string' ? busy : null}
+            leadingNotice={
+              showEmailNotice && page === 0 ? (
+                <EmailVerificationNotificationItem
+                  email={emailVerification.email}
+                  onVerifyClick={() => setVerifyDialogOpen(true)}
+                />
+              ) : undefined
+            }
             onMarkRead={(fingerprint) => markRead.mutate(fingerprint)}
             onDismiss={(fingerprint) => dismiss.mutate(fingerprint)}
             onSnooze={(fingerprint, until) => snooze.mutate({ fingerprint, until })}
@@ -177,6 +196,13 @@ export function NotificationsPage() {
           ) : null}
         </CardBody>
       </Card>
+
+      <VerifyEmailDialog
+        open={verifyDialogOpen}
+        onOpenChange={setVerifyDialogOpen}
+        email={emailVerification.email}
+        onVerified={emailVerification.refresh}
+      />
     </div>
   )
 }

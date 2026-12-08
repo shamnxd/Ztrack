@@ -465,6 +465,8 @@ export interface CreateRentalInput {
   readonly lines: readonly QuoteLine[]
   /** Confirm immediately, which is what a booked reservation means. */
   readonly confirm: boolean
+  readonly assignedDriverId?: string | null
+  readonly assignedDriverDailyMinor?: number
 }
 
 /**
@@ -502,6 +504,8 @@ export async function createRental(input: CreateRentalInput): Promise<Rental> {
       sort_order: index,
     })),
     p_confirm: input.confirm,
+    p_assigned_driver_id: input.assignedDriverId ?? null,
+    p_assigned_driver_daily_minor: input.assignedDriverDailyMinor ?? 0,
   })
 
   if (error) throw toAppError(error)

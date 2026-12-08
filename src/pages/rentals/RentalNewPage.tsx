@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Check, TriangleAlert, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Plus, TriangleAlert, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { paths, rentalDetailPath } from '@/app/routes/paths'
 import {
   Alert,
+  Badge,
   Button,
   ButtonLink,
   Card,
@@ -18,16 +19,21 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
-import { DriverLicenceBadge } from '@/features/customers/components/CustomerBadges'
+import { DRIVER_TYPE_LABELS, driverLicenseBadge } from '@/features/drivers/domain'
+import { useDriverConflicts } from '@/features/drivers/queries'
 import { recordPayment } from '@/features/rentals/api'
 import { AddChargeForm } from '@/features/rentals/components/AddChargeForm'
 import { CustomerPicker } from '@/features/rentals/components/CustomerPicker'
+import { DriverPicker } from '@/features/rentals/components/DriverPicker'
+import { QuickCustomerDialog } from '@/features/rentals/components/QuickCustomerDialog'
+import { QuickDriverDialog } from '@/features/rentals/components/QuickDriverDialog'
 import { QuoteSummary } from '@/features/rentals/components/QuoteSummary'
 import { VehiclePicker } from '@/features/rentals/components/VehiclePicker'
 import {
   baseRentalLine,
   billableDays,
   describeDayRounding,
+  driverChargeLine,
   formatTaxRate,
   parseTaxRatePercent,
   quoteFromLines,
@@ -54,7 +60,12 @@ import { isAgencyTaxEnabled, resolveDefaultTaxLabel, shouldSplitIndiaGst } from 
 import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
-import type { CustomerDirectoryEntry, PaymentMethod, VehicleFleetEntry } from '@/types/database'
+import type {
+  CustomerDirectoryEntry,
+  Driver,
+  PaymentMethod,
+  VehicleFleetEntry,
+} from '@/types/database'
 
 /**
  * Writing a new rental.
@@ -112,6 +123,8 @@ const STEPS: ReadonlyArray<{ key: Step; label: string; hint: string }> = [
 export function RentalNewPage() {
   const organization = useOrganization()
   const canRecordPayment = usePermission('payments.create')
+  const canCreateCustomer = usePermission('customers.create')
+  const canCreateDriver = usePermission('drivers.create')
   const queryClient = useQueryClient()
   const compliance = useComplianceOptions()
   const settingsQuery = useOrganizationSettings()
@@ -151,8 +164,10 @@ export function RentalNewPage() {
 
   const [vehicle, setVehicle] = useState<VehicleFleetEntry | null>(null)
   const [renter, setRenter] = useState<CustomerDirectoryEntry | null>(null)
-  const [primaryDriver, setPrimaryDriver] = useState<CustomerDirectoryEntry | null>(null)
-  const [additionalDrivers, setAdditionalDrivers] = useState<CustomerDirectoryEntry[]>([])
+  const [assignedDriver, setAssignedDriver] = useState<Driver | null>(null)
+  const [driverDailyRate, setDriverDailyRate] = useState('')
+  const [quickCustomerOpen, setQuickCustomerOpen] = useState(false)
+  const [quickDriverOpen, setQuickDriverOpen] = useState(false)
 
   const [dailyRate, setDailyRate] = useState('')
   const [deposit, setDeposit] = useState('')
@@ -192,16 +207,38 @@ export function RentalNewPage() {
 
   const days = periodIsValid && startsAt && endsAt ? billableDays(startsAt, endsAt) : 0
   const dailyRateMinor = parseMoneyToMinor(dailyRate || '0', currency) ?? 0
+  const driverDailyRateMinor = assignedDriver
+    ? (parseMoneyToMinor(driverDailyRate || '0', currency) ?? 0)
+    : 0
   const depositMinor = parseMoneyToMinor(deposit || '0', currency) ?? 0
   const taxRateBps = taxEnabled || hasTouchedTax ? (parseTaxRatePercent(taxPercent) ?? 0) : 0
 
-  const lines = useMemo<QuoteLine[]>(
-    () =>
-      days > 0 && dailyRateMinor > 0
-        ? [baseRentalLine(days, dailyRateMinor), ...extraLines]
-        : [...extraLines],
-    [days, dailyRateMinor, extraLines],
-  )
+  const hasBaseLine = days > 0 && dailyRateMinor > 0
+  const hasDriverLine = Boolean(assignedDriver && days > 0 && driverDailyRateMinor > 0)
+  const lockedPrefixCount = (hasBaseLine ? 1 : 0) + (hasDriverLine ? 1 : 0)
+
+  const lines = useMemo<QuoteLine[]>(() => {
+    const base = days > 0 && dailyRateMinor > 0 ? [baseRentalLine(days, dailyRateMinor)] : []
+    const driverLine =
+      assignedDriver && days > 0 && driverDailyRateMinor > 0
+        ? [driverChargeLine(days, driverDailyRateMinor, assignedDriver.full_name)]
+        : []
+    return [...base, ...driverLine, ...extraLines]
+  }, [days, dailyRateMinor, assignedDriver, driverDailyRateMinor, extraLines])
+
+  const selectAssignedDriver = (driver: Driver) => {
+    setAssignedDriver(driver)
+    setDriverDailyRate(
+      driver.daily_allowance_minor > 0
+        ? minorToDecimalString(driver.daily_allowance_minor, currency)
+        : '',
+    )
+  }
+
+  const clearAssignedDriver = () => {
+    setAssignedDriver(null)
+    setDriverDailyRate('')
+  }
 
   const quote = useMemo(
     () => quoteFromLines(lines, currency, taxRateBps),
@@ -276,6 +313,15 @@ export function RentalNewPage() {
       ].filter((item): item is string => item !== null)
     : []
 
+  const driverConflictsQuery = useDriverConflicts(
+    startsAt?.toISOString() ?? null,
+    endsAt?.toISOString() ?? null,
+  )
+  const assignedDriverConflict = assignedDriver
+    ? ((driverConflictsQuery.data ?? []).find((entry) => entry.driver_id === assignedDriver.id) ??
+      null)
+    : null
+
   const minDriverAge = settings?.minimum_driver_age ?? 18
   const driverAge = (dob: string | null | undefined): number | null => {
     if (!dob) return null
@@ -290,22 +336,21 @@ export function RentalNewPage() {
     return age
   }
   const renterAge = driverAge(renter?.date_of_birth)
-  const primaryDriverAge = driverAge(primaryDriver?.date_of_birth)
+  const assignedDriverAge = driverAge(assignedDriver?.date_of_birth)
   const underageIssues = [
     renterAge !== null && renterAge < minDriverAge
-      ? `${renter?.display_name ?? 'Renter'} is ${renterAge} years old (minimum required age is ${minDriverAge}).`
+      ? `${renter?.display_name ?? 'Customer'} is ${renterAge} years old (minimum required age is ${minDriverAge}).`
       : null,
-    primaryDriverAge !== null &&
-    primaryDriverAge < minDriverAge &&
-    primaryDriver?.customer_id !== renter?.customer_id
-      ? `${primaryDriver?.display_name ?? 'Primary driver'} is ${primaryDriverAge} years old (minimum required age is ${minDriverAge}).`
+    assignedDriverAge !== null && assignedDriverAge < minDriverAge
+      ? `${assignedDriver?.full_name ?? 'Driver'} is ${assignedDriverAge} years old (minimum required age is ${minDriverAge}).`
       : null,
   ].filter((item): item is string => item !== null)
 
   const canLeavePeriod = periodIsValid
   const canLeaveVehicle =
     vehicle !== null && (vehicleExpiredAlerts.length === 0 || ackExpiredVehicle)
-  const canLeavePeople = renter !== null && primaryDriver !== null && underageIssues.length === 0
+  const canLeavePeople =
+    renter !== null && underageIssues.length === 0 && assignedDriverConflict === null
   const canLeavePricing = quote.totalMinor >= 0 && days > 0 && advanceError === null
 
   const stepIndex = STEPS.findIndex((entry) => entry.key === step)
@@ -320,7 +365,7 @@ export function RentalNewPage() {
   }
 
   const submit = async (confirm: boolean) => {
-    if (!startsAt || !endsAt || !vehicle || !renter || !primaryDriver || advanceError !== null) {
+    if (!startsAt || !endsAt || !vehicle || !renter || advanceError !== null) {
       return
     }
 
@@ -329,8 +374,10 @@ export function RentalNewPage() {
       const rental = await createRental.mutateAsync({
         vehicleId: vehicle.vehicle_id,
         customerId: renter.customer_id,
-        primaryDriverId: primaryDriver.customer_id,
-        additionalDriverIds: additionalDrivers.map((driver) => driver.customer_id),
+        primaryDriverId: renter.customer_id,
+        additionalDriverIds: [],
+        assignedDriverId: assignedDriver?.id ?? null,
+        assignedDriverDailyMinor: driverDailyRateMinor,
         startsAt: startsAt.toISOString(),
         endsAt: endsAt.toISOString(),
         pickupLocation: pickupLocation.trim() || null,
@@ -553,85 +600,90 @@ export function RentalNewPage() {
           {step === 'people' ? (
             <div className="space-y-4">
               <Card>
-                <CardHeader title="Renter" description="Contract holder and payer." />
+                <CardHeader
+                  title="Customer"
+                  description="Contract holder and payer."
+                  actions={
+                    canCreateCustomer && !renter ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={<Plus className="size-3.5" aria-hidden="true" />}
+                        onClick={() => setQuickCustomerOpen(true)}
+                      >
+                        Add new customer
+                      </Button>
+                    ) : undefined
+                  }
+                />
                 <CardBody className="space-y-3">
                   {renter ? (
-                    <SelectedPerson
-                      customer={renter}
-                      onClear={() => setRenter(null)}
-                      compliance={compliance}
-                    />
+                    <SelectedPerson customer={renter} onClear={() => setRenter(null)} />
                   ) : (
                     <CustomerPicker
                       selectedIds={[]}
                       compliance={compliance}
-                      onSelect={(customer) => {
-                        setRenter(customer)
-                        // Most of the time the renter drives. Offering that as
-                        // the default saves a search and stays overridable.
-                        if (!primaryDriver) setPrimaryDriver(customer)
-                      }}
+                      onSelect={setRenter}
+                      {...(canCreateCustomer
+                        ? { onAddCustomer: () => setQuickCustomerOpen(true) }
+                        : {})}
                     />
                   )}
                 </CardBody>
               </Card>
 
               <Card>
-                <CardHeader title="Primary driver" description="Driver taking the keys." />
+                <CardHeader
+                  title="Driver"
+                  description="Optional — assign an available agency driver (calculated into the contract total) or leave blank for self-drive."
+                  actions={
+                    canCreateDriver && !assignedDriver ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={<Plus className="size-3.5" aria-hidden="true" />}
+                        onClick={() => setQuickDriverOpen(true)}
+                      >
+                        Add new driver
+                      </Button>
+                    ) : undefined
+                  }
+                />
                 <CardBody className="space-y-3">
-                  {primaryDriver ? (
-                    <SelectedPerson
-                      customer={primaryDriver}
-                      onClear={() => setPrimaryDriver(null)}
-                      compliance={compliance}
-                      showLicence
-                    />
+                  {assignedDriver ? (
+                    <>
+                      <SelectedDriver
+                        driver={assignedDriver}
+                        days={days}
+                        dailyRateMinor={driverDailyRateMinor}
+                        currency={currency}
+                        locale={locale}
+                        timeZone={zone}
+                        onClear={clearAssignedDriver}
+                      />
+                      {assignedDriverConflict ? (
+                        <Alert tone="critical" title="Driver occupied for these dates">
+                          {assignedDriver.full_name} is already assigned to{' '}
+                          {assignedDriverConflict.reference}
+                          {assignedDriverConflict.vehicle_plate
+                            ? ` (${assignedDriverConflict.vehicle_plate})`
+                            : ''}
+                          . Choose another driver or remove driver assignment.
+                        </Alert>
+                      ) : null}
+                    </>
                   ) : (
-                    <CustomerPicker
-                      selectedIds={[]}
-                      compliance={compliance}
-                      showLicence
-                      onSelect={setPrimaryDriver}
+                    <DriverPicker
+                      from={startsAt?.toISOString() ?? null}
+                      to={endsAt?.toISOString() ?? null}
+                      selectedId={null}
+                      onSelect={selectAssignedDriver}
+                      timeZone={zone}
+                      locale={locale}
                     />
                   )}
-                </CardBody>
-              </Card>
-
-              <Card>
-                <CardHeader title="Additional drivers" description="Other authorised drivers." />
-                <CardBody className="space-y-3">
-                  {additionalDrivers.length > 0 ? (
-                    <ul className="space-y-2">
-                      {additionalDrivers.map((driver) => (
-                        <li key={driver.customer_id}>
-                          <SelectedPerson
-                            customer={driver}
-                            compliance={compliance}
-                            showLicence
-                            onClear={() =>
-                              setAdditionalDrivers((current) =>
-                                current.filter((entry) => entry.customer_id !== driver.customer_id),
-                              )
-                            }
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-
-                  <CustomerPicker
-                    selectedIds={additionalDrivers.map((driver) => driver.customer_id)}
-                    compliance={compliance}
-                    showLicence
-                    onSelect={(customer) =>
-                      setAdditionalDrivers((current) =>
-                        current.some((entry) => entry.customer_id === customer.customer_id) ||
-                        customer.customer_id === primaryDriver?.customer_id
-                          ? current
-                          : [...current, customer],
-                      )
-                    }
-                  />
                 </CardBody>
               </Card>
 
@@ -649,9 +701,17 @@ export function RentalNewPage() {
 
           {step === 'pricing' ? (
             <Card>
-              <CardHeader title="Pricing" description="Daily rate, deposit, tax, and extras." />
+              <CardHeader
+                title="Pricing"
+                description="Daily rate, driver charge, deposit, tax, and extras."
+              />
               <CardBody className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div
+                  className={cn(
+                    'grid gap-4',
+                    assignedDriver ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3',
+                  )}
+                >
                   <Field label="Daily rate" required>
                     <Input
                       value={dailyRate}
@@ -662,6 +722,23 @@ export function RentalNewPage() {
                       }}
                     />
                   </Field>
+                  {assignedDriver ? (
+                    <Field
+                      label={`Driver charge (${currency}/day)`}
+                      hint={
+                        days > 0 && driverDailyRateMinor > 0
+                          ? `${days} ${days === 1 ? 'day' : 'days'} = ${formatMoney(days * driverDailyRateMinor, currency, { locale })}`
+                          : `For ${assignedDriver.full_name}`
+                      }
+                    >
+                      <Input
+                        value={driverDailyRate}
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        onChange={(event) => setDriverDailyRate(event.target.value)}
+                      />
+                    </Field>
+                  ) : null}
                   <Field label="Deposit" hint="Held, then returned. Never counted as revenue.">
                     <Input
                       value={deposit}
@@ -824,13 +901,12 @@ export function RentalNewPage() {
                       : '—'}
                   </Detail>
                   <Detail label="Days charged">{days}</Detail>
-                  <Detail label="Renter">{renter?.display_name ?? '—'}</Detail>
-                  <Detail label="Primary driver">{primaryDriver?.display_name ?? '—'}</Detail>
-                  {additionalDrivers.length > 0 ? (
-                    <Detail label="Also driving">
-                      {additionalDrivers.map((driver) => driver.display_name).join(', ')}
-                    </Detail>
-                  ) : null}
+                  <Detail label="Customer">{renter?.display_name ?? '—'}</Detail>
+                  <Detail label="Driver">
+                    {assignedDriver
+                      ? `${assignedDriver.full_name}${driverDailyRateMinor > 0 ? ` · ${formatMoney(driverDailyRateMinor, currency, { locale })} / day` : ''}`
+                      : 'Self-drive (no agency driver)'}
+                  </Detail>
                   {advanceMinor > 0 ? (
                     <Detail label="Advance paid now">
                       {formatMoney(advanceMinor, currency, { locale })} via {advanceMethodLabel}
@@ -919,13 +995,11 @@ export function RentalNewPage() {
                   countryCode={organization.country_code}
                   onRemoveLine={(index) =>
                     setExtraLines((current) =>
-                      current.filter((_, position) => position !== index - 1),
+                      current.filter((_, position) => position !== index - lockedPrefixCount),
                     )
                   }
-                  // The hire itself is derived from the period and the rate;
-                  // removing it by hand would leave a contract that charges for
-                  // extras and nothing for the car.
-                  isRemovable={(index) => index > 0}
+                  // Base rental and assigned driver lines stay synced from period/rates.
+                  isRemovable={(index) => index >= lockedPrefixCount}
                 />
               ) : (
                 <p className="text-ink-subtle text-[0.8125rem]">
@@ -953,19 +1027,26 @@ export function RentalNewPage() {
             </Card>
           ) : null}
 
-          {primaryDriver ? (
+          {assignedDriver ? (
             <Card>
-              <CardHeader title="Driving" />
+              <CardHeader title="Assigned driver" />
               <CardBody className="space-y-2">
-                <p className="text-ink text-[0.875rem] font-medium">{primaryDriver.display_name}</p>
-                <DriverLicenceBadge customer={primaryDriver} compliance={compliance} />
-                {!primaryDriver.has_driver_license ? (
-                  <p className="text-ink-muted flex items-start gap-1.5 text-[0.75rem]">
-                    <TriangleAlert
-                      className="text-caution-600 mt-0.5 size-3 shrink-0"
-                      aria-hidden="true"
-                    />
-                    You can still book this, but record a licence before handing over the keys.
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-ink text-[0.875rem] font-medium">{assignedDriver.full_name}</p>
+                  <Badge tone="neutral">{DRIVER_TYPE_LABELS[assignedDriver.driver_type]}</Badge>
+                </div>
+                {driverDailyRateMinor > 0 ? (
+                  <p className="text-ink-muted text-[0.75rem]">
+                    {formatMoney(driverDailyRateMinor, currency, { locale })} / day
+                    {days > 0
+                      ? ` · ${formatMoney(days * driverDailyRateMinor, currency, { locale })} total (${days} ${days === 1 ? 'day' : 'days'})`
+                      : ''}
+                  </p>
+                ) : null}
+                {driverLicenseBadge(assignedDriver, zone).state === 'expired' ? (
+                  <p className="text-critical-700 flex items-start gap-1.5 text-[0.75rem]">
+                    <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
+                    Driver licence has expired — renew before dispatch.
                   </p>
                 ) : null}
               </CardBody>
@@ -973,6 +1054,18 @@ export function RentalNewPage() {
           ) : null}
         </aside>
       </div>
+
+      <QuickCustomerDialog
+        open={quickCustomerOpen}
+        onOpenChange={setQuickCustomerOpen}
+        onCreated={(customer) => setRenter(customer)}
+      />
+
+      <QuickDriverDialog
+        open={quickDriverOpen}
+        onOpenChange={setQuickDriverOpen}
+        onCreated={selectAssignedDriver}
+      />
 
       <div className="border-line bg-surface/95 sticky bottom-0 z-30 -mx-4 flex items-center justify-between gap-2 border-t px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:-mx-6 sm:px-6 lg:hidden">
         <Button
@@ -1036,25 +1129,60 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 function SelectedPerson({
   customer,
   onClear,
-  compliance,
-  showLicence = false,
 }: {
   customer: CustomerDirectoryEntry
   onClear: () => void
-  compliance: ReturnType<typeof useComplianceOptions>
-  showLicence?: boolean
 }) {
   return (
     <div className="border-line flex items-center gap-3 rounded-md border px-3 py-2.5">
       <div className="min-w-0 flex-1">
         <p className="text-ink truncate text-[0.8125rem] font-medium">{customer.display_name}</p>
         <p className="text-ink-subtle truncate text-[0.75rem]">
-          {[customer.city, customer.country_code].filter(Boolean).join(', ') ||
-            'No address on file'}
+          {[customer.phone, customer.city, customer.country_code].filter(Boolean).join(' · ') ||
+            'No contact or address on file'}
         </p>
       </div>
-      {showLicence ? <DriverLicenceBadge customer={customer} compliance={compliance} /> : null}
       <Button variant="ghost" size="sm" onClick={onClear} aria-label="Choose someone else">
+        <X className="size-3.5" aria-hidden="true" />
+      </Button>
+    </div>
+  )
+}
+
+function SelectedDriver({
+  driver,
+  days,
+  dailyRateMinor,
+  currency,
+  locale,
+  timeZone,
+  onClear,
+}: {
+  driver: Driver
+  days: number
+  dailyRateMinor: number
+  currency: string
+  locale: string
+  timeZone: string
+  onClear: () => void
+}) {
+  const badge = driverLicenseBadge(driver, timeZone)
+  return (
+    <div className="border-line flex items-center gap-3 rounded-md border px-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-ink truncate text-[0.8125rem] font-medium">{driver.full_name}</p>
+          <Badge tone="neutral">{DRIVER_TYPE_LABELS[driver.driver_type]}</Badge>
+          {badge.state === 'expired' ? <Badge tone={badge.tone}>{badge.label}</Badge> : null}
+        </div>
+        <p className="text-ink-subtle mt-0.5 truncate text-[0.75rem]">
+          {dailyRateMinor > 0
+            ? `${formatMoney(dailyRateMinor, currency, { locale })} / day${days > 0 ? ` · ${formatMoney(days * dailyRateMinor, currency, { locale })} (${days} ${days === 1 ? 'day' : 'days'})` : ''}`
+            : 'No daily driver fee'}
+          {driver.phone ? ` · ${driver.phone}` : ''}
+        </p>
+      </div>
+      <Button variant="ghost" size="sm" onClick={onClear} aria-label="Remove driver">
         <X className="size-3.5" aria-hidden="true" />
       </Button>
     </div>

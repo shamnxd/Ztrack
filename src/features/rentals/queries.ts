@@ -103,6 +103,7 @@ export async function invalidateRentals(
     client.invalidateQueries({ queryKey: rentalKeys.all(organizationId) }),
     // A rental holds a vehicle, so occupancy and the overview move with it.
     client.invalidateQueries({ queryKey: ['organization', organizationId, 'vehicles'] }),
+    client.invalidateQueries({ queryKey: ['organization', organizationId, 'drivers'] }),
     client.invalidateQueries({ queryKey: ['organization', organizationId, 'overview'] }),
     client.invalidateQueries({ queryKey: ['organization', organizationId, 'customers'] }),
     // And the scheduling board draws the same contracts. Without this, checking

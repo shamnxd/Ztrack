@@ -15,6 +15,7 @@ import {
   createDriver,
   deleteDriver,
   fetchDriver,
+  fetchDriverConflicts,
   fetchDrivers,
   fetchDriversPage,
   setDriverArchived,
@@ -29,6 +30,16 @@ export const driverKeys = {
     ['organization', organizationId, 'drivers', 'detail', driverId] as const,
   paged: (organizationId: string, query: Omit<DriversPageQuery, 'organizationId'>) =>
     ['organization', organizationId, 'drivers', 'paged', query] as const,
+  conflicts: (organizationId: string, from: string, to: string, excludeRentalId?: string) =>
+    [
+      'organization',
+      organizationId,
+      'drivers',
+      'conflicts',
+      from,
+      to,
+      excludeRentalId ?? null,
+    ] as const,
 }
 
 function invalidateDrivers(client: QueryClient, organizationId: string): Promise<void> {
@@ -41,6 +52,20 @@ export function useDrivers(includeArchived = false) {
     queryKey: driverKeys.list(organization.id, includeArchived),
     queryFn: () => fetchDrivers(organization.id, includeArchived),
     staleTime: 30_000,
+  })
+}
+
+export function useDriverConflicts(
+  from: string | null,
+  to: string | null,
+  excludeRentalId?: string,
+) {
+  const organization = useOrganization()
+  return useQuery({
+    queryKey: driverKeys.conflicts(organization.id, from ?? '', to ?? '', excludeRentalId),
+    queryFn: () => fetchDriverConflicts(organization.id, from!, to!, excludeRentalId),
+    enabled: Boolean(from && to && new Date(to) > new Date(from)),
+    staleTime: 15_000,
   })
 }
 

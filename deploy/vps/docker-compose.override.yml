@@ -81,6 +81,7 @@ services:
     volumes:
       - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/_shared:/home/deno/functions/_shared:ro,Z
       - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/agency-subscription:/home/deno/functions/agency-subscription:ro,Z
+      - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/auth-signup:/home/deno/functions/auth-signup:ro,Z
       - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/gps-provider:/home/deno/functions/gps-provider:ro,Z
       - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/platform-admins:/home/deno/functions/platform-admins:ro,Z
       - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/razorpay-webhook:/home/deno/functions/razorpay-webhook:ro,Z

@@ -1405,4 +1405,87 @@ describe('permissions and isolation', () => {
       /future/i,
     )
   })
+
+  it('assigns agency drivers, calculates driver charge, prevents double-booking, and reports conflicts', async () => {
+    const [agencyDriver] = await db.sql<{ id: string }>(
+      `insert into public.drivers (organization_id, full_name, currency, daily_allowance_minor, status)
+       values ($1, 'Karim Chauffeur', 'EUR', 3500, 'active') returning id`,
+      [organizationId],
+    )
+    const period = nextPeriod(3)
+
+    // Book Vehicle 1 with the driver via rental_create (3 days × 35.00 EUR driver charge).
+    const [first] = await db.sql<{ id: string; assigned_driver_id: string; total_minor: number }>(
+      `select id, assigned_driver_id, total_minor from public.rental_create(
+         $1, $2, $3, $3, array[]::uuid[], $4::timestamptz, $5::timestamptz,
+         null, null, 'EUR', 5000, 3, 0, 0, null, null,
+         jsonb_build_array(
+           jsonb_build_object('kind', 'base_rental', 'description', '3 days of hire', 'quantity', 3, 'unit_amount_minor', 5000, 'amount_minor', 15000, 'is_taxable', true),
+           jsonb_build_object('kind', 'driver_charge', 'description', 'Driver · Karim Chauffeur (3 days)', 'quantity', 3, 'unit_amount_minor', 3500, 'amount_minor', 10500, 'is_taxable', true)
+         ),
+         true, $6, 3500
+       )`,
+      [organizationId, vehicleId, customerId, period.startsAt, period.endsAt, agencyDriver!.id],
+    )
+    expect(first?.assigned_driver_id).toBe(agencyDriver!.id)
+    expect(Number(first?.total_minor)).toBe(25500)
+
+    // driver_conflicts_between flags the occupied driver on overlapping dates across any vehicle.
+    const conflicts = await db.asUser(ownerId, (session) =>
+      session.sql<{ driver_id: string; vehicle_plate: string }>(
+        `select driver_id, vehicle_plate from public.driver_conflicts_between($1, $2::timestamptz, $3::timestamptz)`,
+        [organizationId, period.startsAt, period.endsAt],
+      ),
+    )
+    expect(conflicts).toHaveLength(1)
+    expect(conflicts[0]).toMatchObject({
+      driver_id: agencyDriver!.id,
+      vehicle_plate: 'RNT-001',
+    })
+
+    // Booking a DIFFERENT vehicle (secondVehicleId) on overlapping dates with the same occupied driver fails.
+    await db.expectRejection(
+      () =>
+        db.sql(
+          `select * from public.rental_create(
+             $1, $2, $3, $3, array[]::uuid[], $4::timestamptz, $5::timestamptz,
+             null, null, 'EUR', 4000, 2, 0, 0, null, null,
+             jsonb_build_array(
+               jsonb_build_object('kind', 'base_rental', 'description', '2 days of hire', 'quantity', 2, 'unit_amount_minor', 4000, 'amount_minor', 8000, 'is_taxable', true)
+             ),
+             true, $6, 3500
+           )`,
+          [
+            organizationId,
+            secondVehicleId,
+            customerId,
+            new Date(Date.parse(period.startsAt) + DAY).toISOString(),
+            new Date(Date.parse(period.endsAt) + DAY).toISOString(),
+            agencyDriver!.id,
+          ],
+        ),
+      /rentals_no_driver_overlap|conflicting key/i,
+    )
+
+    // Back-to-back assignment immediately after the previous return succeeds.
+    const [backToBack] = await db.sql<{ id: string }>(
+      `select id from public.rental_create(
+         $1, $2, $3, $3, array[]::uuid[], $4::timestamptz, $5::timestamptz,
+         null, null, 'EUR', 4000, 1, 0, 0, null, null,
+         jsonb_build_array(
+           jsonb_build_object('kind', 'base_rental', 'description', '1 day of hire', 'quantity', 1, 'unit_amount_minor', 4000, 'amount_minor', 4000, 'is_taxable', true)
+         ),
+         true, $6, 3500
+       )`,
+      [
+        organizationId,
+        secondVehicleId,
+        customerId,
+        period.endsAt,
+        new Date(Date.parse(period.endsAt) + DAY).toISOString(),
+        agencyDriver!.id,
+      ],
+    )
+    expect(backToBack?.id).toBeTruthy()
+  })
 })

@@ -2,10 +2,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Copy, CreditCard, Mail, Plug, Radio, Unplug } from 'lucide-react'
 import { useState } from 'react'
 
+import { paths } from '@/app/routes/paths'
 import {
   Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardBody,
   CardHeader,
@@ -320,11 +322,31 @@ export function AdminIntegrationsPage() {
               </span>
             }
             description="Sign-up verification, password resets, and team invitations send through your mail server."
-            actions={<Badge tone="positive">Configured</Badge>}
+            actions={
+              <Badge
+                tone={
+                  settings.data && !settings.data.require_email_verification
+                    ? 'caution'
+                    : 'positive'
+                }
+              >
+                {settings.data && !settings.data.require_email_verification
+                  ? 'Sign-up verification disabled'
+                  : 'Sign-up verification active'}
+              </Badge>
+            }
           />
-          <CardBody className="text-ink-muted text-[0.8125rem]">
-            Managed at the server environment level (<code className="text-ink">mail.zkqy.in</code>
-            ). Every agency workspace shares reliable transactional delivery.
+          <CardBody className="space-y-3 text-[0.8125rem]">
+            <p className="text-ink-muted">
+              Managed at the server environment level (
+              <code className="text-ink">mail.zkqy.in</code>
+              ). Every agency workspace shares reliable transactional delivery.
+            </p>
+            <div>
+              <ButtonLink to={paths.adminSettings} size="sm" variant="secondary">
+                Configure sign-up verification in Settings
+              </ButtonLink>
+            </div>
           </CardBody>
         </Card>
 

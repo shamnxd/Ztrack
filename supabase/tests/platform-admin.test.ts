@@ -980,4 +980,126 @@ describe('agency subscriptions through Razorpay', () => {
     )
     expect(restoredState?.is_expired).toBe(false)
   })
+
+  it('controls signup email verification policy in platform_settings and protects email_verified_at', async () => {
+    // Defaults to required.
+    const [initialPolicy] = await db.asAnon((session) =>
+      session.sql<{ require_email_verification: boolean }>(
+        `select * from public.auth_signup_policy()`,
+      ),
+    )
+    expect(initialPolicy?.require_email_verification).toBe(true)
+
+    // Non-admins cannot change the setting.
+    await db.asUser(cast.owner, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(
+            `select public.platform_update_settings('Ztrack Ltd', 'help@ztrack.test', false)`,
+          ),
+        /admin/i,
+      ),
+    )
+
+    // Admin can disable email verification on signup, and the public policy reflects it immediately.
+    await db.asUser(cast.admin, (session) =>
+      session.sql(
+        `select public.platform_update_settings('Ztrack Ltd', 'help@ztrack.test', false)`,
+      ),
+    )
+    const [disabledPolicy] = await db.asAnon((session) =>
+      session.sql<{ require_email_verification: boolean }>(
+        `select * from public.auth_signup_policy()`,
+      ),
+    )
+    expect(disabledPolicy?.require_email_verification).toBe(false)
+
+    // Subsequent settings update without the 3rd param preserves require_email_verification = false.
+    await db.asUser(cast.admin, (session) =>
+      session.sql(`select public.platform_update_settings('Ztrack Ltd', 'support@ztrack.test')`),
+    )
+    const [preserved] = await db.asUser(cast.admin, (session) =>
+      session.sql<{ require_email_verification: boolean; support_email: string }>(
+        `select require_email_verification, support_email from public.platform_get_settings()`,
+      ),
+    )
+    expect(preserved).toEqual({
+      require_email_verification: false,
+      support_email: 'support@ztrack.test',
+    })
+
+    // Clients cannot call the service-only unverified helper or forge profiles.email_verified_at.
+    await db.asUser(cast.owner, (session) =>
+      session.expectRejection(
+        () => session.sql(`select public.auth_service_mark_email_unverified($1)`, [cast.owner]),
+        /permission denied/i,
+      ),
+    )
+
+    await db.asServiceRole(cast.owner, (session) =>
+      session.sql(`select public.auth_service_mark_email_unverified($1)`, [cast.owner]),
+    )
+    const [unverified] = await db.asUser(cast.owner, (session) =>
+      session.sql<{ email_verified_at: string | null }>(
+        `select email_verified_at from public.profiles where id = $1`,
+        [cast.owner],
+      ),
+    )
+    expect(unverified?.email_verified_at).toBeNull()
+
+    // Direct profile update cannot forge email_verified_at.
+    await db.asUser(cast.owner, (session) =>
+      session.sql(`update public.profiles set email_verified_at = now() where id = $1`, [
+        cast.owner,
+      ]),
+    )
+    const [stillUnverified] = await db.asUser(cast.owner, (session) =>
+      session.sql<{ email_verified_at: string | null }>(
+        `select email_verified_at from public.profiles where id = $1`,
+        [cast.owner],
+      ),
+    )
+    expect(stillUnverified?.email_verified_at).toBeNull()
+
+    // A password-only JWT cannot bypass verification via complete_my_email_verification().
+    await db.asUser(cast.owner, async (session) => {
+      await session.exec(
+        `set request.jwt.claims = '${JSON.stringify({ sub: cast.owner, amr: [{ method: 'password', timestamp: 1 }] })}'`,
+      )
+      try {
+        await session.expectRejection(
+          () => session.sql(`select public.complete_my_email_verification()`),
+          /confirmation code or link/i,
+        )
+      } finally {
+        await session.exec(`reset request.jwt.claims`)
+      }
+    })
+
+    // An OTP-verified JWT completes verification and stamps email_verified_at.
+    await db.asUser(cast.owner, async (session) => {
+      await session.exec(
+        `set request.jwt.claims = '${JSON.stringify({ sub: cast.owner, amr: [{ method: 'otp', timestamp: 2 }] })}'`,
+      )
+      try {
+        await session.sql(`select public.complete_my_email_verification()`)
+      } finally {
+        await session.exec(`reset request.jwt.claims`)
+      }
+    })
+    const [verified] = await db.asUser(cast.owner, (session) =>
+      session.sql<{ email_verified_at: string | null }>(
+        `select email_verified_at from public.profiles where id = $1`,
+        [cast.owner],
+      ),
+    )
+    expect(verified?.email_verified_at).not.toBeNull()
+
+    // Reset back to enabled for downstream clarity.
+    await db.asUser(cast.admin, (session) =>
+      session.sql(
+        `select public.platform_update_settings('Ztrack Ltd', 'support@ztrack.test', true)`,
+      ),
+    )
+  })
 })

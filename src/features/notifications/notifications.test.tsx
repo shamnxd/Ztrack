@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationRow } from '@/types/database'
 
+import { ToastProvider } from '@/components/ui'
+import {
+  EmailVerificationNotificationItem,
+  VerifyEmailDialog,
+} from './components/EmailVerificationNotice'
 import { NotificationList } from './components/NotificationList'
 import {
   CATEGORY_DESCRIPTIONS,
@@ -315,5 +320,62 @@ describe('a row', () => {
     renderList()
     // Nothing here claims to pay an instalment or bring a car back.
     expect(screen.queryByText(/mark as paid|mark resolved|mark returned/i)).not.toBeInTheDocument()
+  })
+
+  it('shows unverified email notification with Verify action instead of empty state', async () => {
+    const userEventLib = (await import('@testing-library/user-event')).default
+    const user = userEventLib.setup()
+    const onVerifyClick = vi.fn()
+
+    renderList({
+      notifications: [],
+      leadingNotice: (
+        <EmailVerificationNotificationItem
+          email="owner@agency.test"
+          onVerifyClick={onVerifyClick}
+        />
+      ),
+    })
+
+    expect(screen.getByText('Email not verified')).toBeInTheDocument()
+    expect(screen.getByText(/owner@agency\.test is not verified yet/i)).toBeInTheDocument()
+    expect(screen.queryByText('Nothing needs your attention')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Verify email' }))
+    expect(onVerifyClick).toHaveBeenCalledOnce()
+  })
+
+  it('allows sending and verifying an email code inside VerifyEmailDialog', async () => {
+    const userEventLib = (await import('@testing-library/user-event')).default
+    const authApi = await import('@/features/auth/api')
+    const user = userEventLib.setup()
+
+    const sendSpy = vi.spyOn(authApi, 'sendAccountVerificationEmail').mockResolvedValue(undefined)
+    const verifySpy = vi
+      .spyOn(authApi, 'verifyAccountEmailCode')
+      .mockResolvedValue('2026-12-08T10:00:00Z')
+    const onVerified = vi.fn().mockResolvedValue(undefined)
+    const onOpenChange = vi.fn()
+
+    render(
+      <ToastProvider>
+        <VerifyEmailDialog
+          open={true}
+          onOpenChange={onOpenChange}
+          email="owner@agency.test"
+          onVerified={onVerified}
+        />
+      </ToastProvider>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Send verification email' }))
+    expect(sendSpy).toHaveBeenCalledWith('owner@agency.test')
+
+    await user.type(screen.getByLabelText(/Verification code/i), '654321')
+    await user.click(screen.getByRole('button', { name: 'Verify email' }))
+
+    expect(verifySpy).toHaveBeenCalledWith('owner@agency.test', '654321')
+    expect(onVerified).toHaveBeenCalledOnce()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })

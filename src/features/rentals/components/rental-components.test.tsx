@@ -12,11 +12,16 @@ import {
 import { AppError } from '@/lib/supabase/errors'
 import type { Organization, OrganizationMember, RentalBoardEntry } from '@/types/database'
 
+import * as customerQueries from '@/features/customers/queries'
+import * as driverQueries from '@/features/drivers/queries'
 import * as rentalQueries from '../queries'
 import { quoteFromLines, type QuoteLine } from '../pricing'
+import { DriverPicker } from './DriverPicker'
 import { HandoverDialog } from './HandoverDialog'
 import { PaymentDialog } from './PaymentDialog'
 import { PaymentsPanel } from './PaymentsPanel'
+import { QuickCustomerDialog } from './QuickCustomerDialog'
+import { QuickDriverDialog } from './QuickDriverDialog'
 import { QuoteSummary } from './QuoteSummary'
 import { RentalCardList } from './RentalCardList'
 import { RentalTable } from './RentalTable'
@@ -381,5 +386,187 @@ describe('dialog inline server errors and single toast', () => {
     // Shown once inline under the Odometer field and once inside the single toast alert.
     expect(matches).toHaveLength(2)
     expect(screen.getAllByRole('alert')).toHaveLength(1)
+  })
+})
+
+describe('driver picker and inline customer/driver creation', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('disables drivers already occupied on overlapping rentals while letting free drivers be selected', () => {
+    const onSelect = vi.fn()
+    vi.spyOn(driverQueries, 'useDrivers').mockReturnValue({
+      data: [
+        {
+          id: 'drv-free',
+          organization_id: 'org-1',
+          full_name: 'Arjun Free',
+          date_of_birth: null,
+          phone: '+91 90000 11111',
+          email: null,
+          driver_type: 'chauffeur',
+          status: 'active',
+          default_vehicle_id: null,
+          license_number: 'DL-FREE',
+          license_class: null,
+          license_country: 'IN',
+          license_issued_on: null,
+          license_expires_on: null,
+          commercial_permit_number: null,
+          commercial_permit_expires_on: null,
+          currency: 'INR',
+          daily_allowance_minor: 50000,
+          notes: null,
+          archived_at: null,
+          created_by: null,
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        },
+        {
+          id: 'drv-busy',
+          organization_id: 'org-1',
+          full_name: 'Vikram Busy',
+          date_of_birth: null,
+          phone: '+91 90000 22222',
+          email: null,
+          driver_type: 'chauffeur',
+          status: 'active',
+          default_vehicle_id: null,
+          license_number: 'DL-BUSY',
+          license_class: null,
+          license_country: 'IN',
+          license_issued_on: null,
+          license_expires_on: null,
+          commercial_permit_number: null,
+          commercial_permit_expires_on: null,
+          currency: 'INR',
+          daily_allowance_minor: 75000,
+          notes: null,
+          archived_at: null,
+          created_by: null,
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        },
+      ],
+      isPending: false,
+      isError: false,
+    } as unknown as ReturnType<typeof driverQueries.useDrivers>)
+
+    vi.spyOn(driverQueries, 'useDriverConflicts').mockReturnValue({
+      data: [
+        {
+          driver_id: 'drv-busy',
+          rental_id: 'rnt-10',
+          reference: 'RNT-2026-00010',
+          vehicle_plate: 'KA-01-AB-1234',
+          starts_at: '2026-12-10T09:00:00Z',
+          ends_at: '2026-12-12T09:00:00Z',
+        },
+      ],
+    } as unknown as ReturnType<typeof driverQueries.useDriverConflicts>)
+
+    renderWithWorkspace(
+      <DriverPicker
+        from="2026-12-10T09:00:00Z"
+        to="2026-12-12T09:00:00Z"
+        selectedId={null}
+        onSelect={onSelect}
+        timeZone="Asia/Kolkata"
+        locale="en-IN"
+      />,
+    )
+
+    const occupiedButton = screen.getByRole('button', { name: /Vikram Busy/i })
+    expect(occupiedButton).toBeDisabled()
+    expect(screen.getByText(/Occupied · RNT-2026-00010 \(KA-01-AB-1234\)/)).toBeInTheDocument()
+
+    const freeButton = screen.getByRole('button', { name: /Arjun Free/i })
+    expect(freeButton).toBeEnabled()
+    fireEvent.click(freeButton)
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'drv-free' }))
+  })
+
+  it('creates a driver with a daily charge inside QuickDriverDialog', async () => {
+    const onCreated = vi.fn()
+    const mutateAsync = vi.fn().mockResolvedValue({
+      id: 'drv-new',
+      full_name: 'Suresh Driver',
+      daily_allowance_minor: 80000,
+      currency: 'INR',
+      driver_type: 'chauffeur',
+    })
+    vi.spyOn(driverQueries, 'useCreateDriver').mockReturnValue({
+      isPending: false,
+      mutateAsync,
+    } as unknown as ReturnType<typeof driverQueries.useCreateDriver>)
+
+    renderWithWorkspace(<QuickDriverDialog open onOpenChange={vi.fn()} onCreated={onCreated} />)
+
+    fireEvent.change(screen.getByLabelText(/Full name/i), { target: { value: 'Suresh Driver' } })
+    fireEvent.change(screen.getByLabelText(/Daily driver rate/i), { target: { value: '800' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save & select driver/i }))
+
+    await vi.waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce())
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fullName: 'Suresh Driver',
+        dailyAllowanceMinor: 80000,
+        currency: 'INR',
+      }),
+    )
+    expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 'drv-new' }))
+  })
+
+  it('creates a customer inside QuickCustomerDialog and selects it immediately', async () => {
+    const onCreated = vi.fn()
+    const mutateAsync = vi.fn().mockResolvedValue({
+      id: 'cust-new',
+      organization_id: 'org-1',
+      customer_type: 'individual',
+      display_name: 'Meera Nair',
+      first_name: 'Meera',
+      last_name: 'Nair',
+      company_name: null,
+      email: 'meera@example.test',
+      phone: '+91 98765 00000',
+      secondary_phone: null,
+      date_of_birth: null,
+      nationality_country_code: null,
+      country_code: null,
+      city: 'Kochi',
+      region: null,
+      postal_code: null,
+      address_line1: null,
+      address_line2: null,
+      preferred_locale: null,
+      notes: null,
+      created_at: '2026-12-08T00:00:00Z',
+      updated_at: '2026-12-08T00:00:00Z',
+      archived_at: null,
+    })
+    vi.spyOn(customerQueries, 'useCreateCustomer').mockReturnValue({
+      isPending: false,
+      mutateAsync,
+    } as unknown as ReturnType<typeof customerQueries.useCreateCustomer>)
+    vi.spyOn(customerQueries, 'useDuplicateCheck').mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof customerQueries.useDuplicateCheck>)
+
+    renderWithWorkspace(<QuickCustomerDialog open onOpenChange={vi.fn()} onCreated={onCreated} />)
+
+    fireEvent.change(screen.getByLabelText(/First name/i), { target: { value: 'Meera' } })
+    fireEvent.change(screen.getByLabelText(/Last name/i), { target: { value: 'Nair' } })
+    fireEvent.change(screen.getByLabelText(/^Phone/i), { target: { value: '+91 98765 00000' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save & select customer/i }))
+
+    await vi.waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce())
+    expect(onCreated).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customer_id: 'cust-new',
+        display_name: 'Meera Nair',
+      }),
+    )
   })
 })

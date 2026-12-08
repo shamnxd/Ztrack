@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
 import { FullPageLoader } from '@/components/feedback/FullPageLoader'
-import { Alert, Button } from '@/components/ui'
+import { Alert, Button, useToast } from '@/components/ui'
+import { completeEmailVerification } from '@/features/auth/api'
 import { useAuth } from '@/features/auth/auth-context'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { clearPendingConfirmEmail } from '@/features/auth/confirm-email'
+import { emailVerificationKeys } from '@/features/auth/verification-queries'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toErrorMessage } from '@/lib/supabase/errors'
@@ -18,6 +21,7 @@ function readCallbackParams(
   code: string | null
   tokenHash: string | null
   type: string | null
+  verifyEmail: boolean
   errorDescription: string | null
 } {
   const query = new URLSearchParams(search)
@@ -31,6 +35,7 @@ function readCallbackParams(
     code: query.get('code'),
     tokenHash: query.get('token_hash'),
     type: query.get('type'),
+    verifyEmail: query.get('verify_email') === '1',
     errorDescription: rawError ? rawError.replace(/\+/g, ' ') : null,
   }
 }
@@ -44,31 +49,58 @@ function readCallbackParams(
  */
 export function AuthCallbackPage() {
   useDocumentSeo({ title: 'Completing sign in', noIndex: true })
-  const { status } = useAuth()
+  const { status, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const toast = useToast()
+  const queryClient = useQueryClient()
   const params = useMemo(
     () => readCallbackParams(location.search, location.hash),
     [location.search, location.hash],
   )
   const [exchangeError, setExchangeError] = useState<string | null>(null)
   const [settledExchange, setSettledExchange] = useState(false)
+  const verificationCompletedRef = useRef(false)
 
+  const hasVerificationToken = Boolean((params.tokenHash && params.type) || params.code)
   const needsExchange =
-    status === 'unauthenticated' &&
+    (status === 'unauthenticated' || params.verifyEmail) &&
     !params.errorDescription &&
     !settledExchange &&
-    Boolean((params.tokenHash && params.type) || params.code)
+    hasVerificationToken
 
   useEffect(() => {
-    if (status === 'authenticated') {
-      clearPendingConfirmEmail()
+    if (status !== 'authenticated' || needsExchange) return
+    clearPendingConfirmEmail()
+
+    if (!params.verifyEmail) {
       void navigate(paths.overview, { replace: true })
+      return
     }
-  }, [status, navigate])
+    if (verificationCompletedRef.current) return
+    verificationCompletedRef.current = true
+
+    void completeEmailVerification()
+      .then(async () => {
+        await queryClient.invalidateQueries({
+          queryKey: emailVerificationKeys.byUser(user?.id ?? null),
+        })
+        toast.success('Email address verified')
+      })
+      .catch((cause) => {
+        setExchangeError(toErrorMessage(cause))
+      })
+      .finally(() => {
+        void navigate(paths.overview, { replace: true })
+      })
+  }, [status, needsExchange, params.verifyEmail, navigate, queryClient, toast, user?.id])
 
   useEffect(() => {
-    if (status !== 'unauthenticated' || params.errorDescription) return
+    const canExchange =
+      (status === 'unauthenticated' || (status === 'authenticated' && params.verifyEmail)) &&
+      !params.errorDescription &&
+      hasVerificationToken
+    if (!canExchange) return
 
     let cancelled = false
     const supabase = getSupabaseClient()
@@ -110,9 +142,9 @@ export function AuthCallbackPage() {
     return () => {
       cancelled = true
     }
-  }, [status, params])
+  }, [status, params, hasVerificationToken])
 
-  if (status === 'loading' || status === 'authenticated' || needsExchange) {
+  if (status === 'loading' || needsExchange || (status === 'authenticated' && !exchangeError)) {
     return <FullPageLoader label="Confirming your account" />
   }
 

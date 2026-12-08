@@ -466,3 +466,8 @@ verify_jwt = false
 # session itself, then uses the service role only to create the Auth user, set
 # a password, or delete the user. The database still decides who may be an admin.
 
+# Password sign-up helper when platform email verification is disabled by an admin.
+# Runs unauthenticated at gateway and enforces `platform_settings.require_email_verification`.
+[functions.auth-signup]
+verify_jwt = false
+

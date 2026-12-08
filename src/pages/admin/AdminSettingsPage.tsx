@@ -16,6 +16,7 @@ import {
   Input,
   PageHeader,
   Skeleton,
+  Switch,
   useToast,
 } from '@/components/ui'
 import { updatePlatformSettings } from '@/features/platform/api'
@@ -172,13 +173,83 @@ function RazorpayCard({
   )
 }
 
+function SignupVerificationCard({ settings }: { settings: PlatformSettingsRow }) {
+  const client = useQueryClient()
+  const toast = useToast()
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const requireVerification = settings.require_email_verification
+
+  const handleToggle = async (nextRequired: boolean) => {
+    setSaving(true)
+    setError(null)
+    try {
+      await updatePlatformSettings({
+        companyName: settings.company_name,
+        supportEmail: settings.support_email,
+        requireEmailVerification: nextRequired,
+      })
+      await client.invalidateQueries({ queryKey: ['platform', 'settings'] })
+      toast.success(
+        nextRequired
+          ? 'Email verification required for new sign-ups'
+          : 'Email verification disabled for new sign-ups',
+      )
+    } catch (toggleError) {
+      setError(toErrorMessage(toggleError))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Sign-up & authentication"
+        description="Control whether new agency sign-ups must verify their email address before signing in."
+        actions={
+          <Badge tone={requireVerification ? 'positive' : 'caution'}>
+            {requireVerification ? 'Verification required' : 'Verification disabled'}
+          </Badge>
+        }
+      />
+      <CardBody className="space-y-4">
+        <div className="flex items-start justify-between gap-6">
+          <div className="min-w-0 flex-1 space-y-1">
+            <label
+              htmlFor="require-email-verification"
+              className="text-ink text-[0.875rem] font-medium"
+            >
+              Require email verification on sign-up
+            </label>
+            <p className="text-ink-muted text-[0.8125rem] leading-5">
+              When disabled, new users skip email confirmation and enter onboarding immediately.
+              They will still see an in-app notification reminding them to verify their email.
+            </p>
+          </div>
+          <Switch
+            id="require-email-verification"
+            checked={requireVerification}
+            disabled={saving}
+            onChange={(event) => void handleToggle(event.target.checked)}
+          />
+        </div>
+        {error ? <p className="text-critical-700 text-[0.8125rem]">{error}</p> : null}
+      </CardBody>
+    </Card>
+  )
+}
+
 /** Who is selling Ztrack, and whether Razorpay is connected. */
 export function AdminSettingsPage() {
   const settings = usePlatformSettings()
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Settings" description="Your company details and payments." />
+      <PageHeader
+        title="Settings"
+        description="Your company details, sign-up rules, and payments."
+      />
 
       <Card>
         <CardHeader title="Company" />
@@ -197,6 +268,8 @@ export function AdminSettingsPage() {
           />
         ) : null}
       </Card>
+
+      {settings.data ? <SignupVerificationCard settings={settings.data} /> : null}
 
       <RazorpayCard
         lastWebhookAt={settings.data?.last_webhook_at ?? null}

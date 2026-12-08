@@ -1,7 +1,7 @@
-import { Check, Search, UserRound } from 'lucide-react'
+import { Check, Plus, Search, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { Input, Skeleton } from '@/components/ui'
+import { Button, Input, Skeleton } from '@/components/ui'
 import { DriverLicenceBadge } from '@/features/customers/components/CustomerBadges'
 import { useCustomerList } from '@/features/customers/queries'
 import type { ComplianceOptions } from '@/lib/compliance/expiry'
@@ -16,6 +16,7 @@ export interface CustomerPickerProps {
   /** Shows each person's licence state — used wherever the choice is a driver. */
   showLicence?: boolean
   emptyHint?: string
+  onAddCustomer?: () => void
 }
 
 /**
@@ -34,6 +35,7 @@ export function CustomerPicker({
   compliance,
   showLicence = false,
   emptyHint = 'No customer matches that name.',
+  onAddCustomer,
 }: CustomerPickerProps) {
   const [draft, setDraft] = useState('')
   const [search, setSearch] = useState('')
@@ -73,7 +75,20 @@ export function CustomerPicker({
             ))}
           </ul>
         ) : customers.length === 0 ? (
-          <p className="text-ink-subtle px-3 py-6 text-center text-[0.8125rem]">{emptyHint}</p>
+          <div className="space-y-2 px-3 py-5 text-center">
+            <p className="text-ink-subtle text-[0.8125rem]">{emptyHint}</p>
+            {onAddCustomer ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                leadingIcon={<Plus className="size-3.5" aria-hidden="true" />}
+                onClick={onAddCustomer}
+              >
+                Add new customer
+              </Button>
+            ) : null}
+          </div>
         ) : (
           <ul className="divide-line divide-y">
             {customers.map((customer) => {

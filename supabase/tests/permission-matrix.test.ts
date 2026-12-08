@@ -331,8 +331,9 @@ describe('policy coverage', () => {
       order by p.proname
     `)
 
-    // Public marketing demo booking and active pricing catalog are the only anon-callable RPCs.
+    // Public signup policy, marketing demo booking, and active pricing catalog are the only anon-callable RPCs.
     expect(reachable.map((row) => row.proname)).toEqual([
+      'auth_signup_policy',
       'public_pricing_plans',
       'submit_demo_request',
     ])

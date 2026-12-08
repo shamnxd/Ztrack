@@ -13,7 +13,7 @@ import {
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
-import { customerDetailPath, paths, vehicleDetailPath } from '@/app/routes/paths'
+import { customerDetailPath, driverEditPath, paths, vehicleDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
   Alert,
@@ -427,35 +427,44 @@ export function RentalDetailPage() {
           </Card>
 
           <Card>
-            <CardHeader title="People" description="Renter and authorised drivers." />
+            <CardHeader title="People" description="Customer and assigned driver." />
             <CardBody className="space-y-3">
               {board ? (
                 <Person
                   name={board.customer_name}
-                  role="Renter"
+                  role="Customer"
                   to={customerDetailPath(board.customer_id)}
                 />
               ) : null}
 
-              {drivers.map((driver) => (
+              {board?.assigned_driver_id && board.assigned_driver_name ? (
                 <Person
-                  key={driver.id}
-                  name={driver.customer?.display_name ?? 'Unknown'}
-                  role={driver.driver_role === 'primary' ? 'Primary driver' : 'Additional driver'}
-                  to={customerDetailPath(driver.customer_id)}
+                  name={board.assigned_driver_name}
+                  role="Assigned driver"
+                  to={driverEditPath(board.assigned_driver_id)}
                   detail={
-                    driver.license_number
-                      ? `Licence ${driver.license_number}${driver.license_expires_on ? `, expires ${driver.license_expires_on}` : ''}`
+                    (board.assigned_driver_daily_minor ?? 0) > 0
+                      ? `${formatMoney(board.assigned_driver_daily_minor ?? 0, rental.currency, { locale })} / day`
                       : null
                   }
                 />
-              ))}
-
-              {drivers.length === 0 ? (
-                <Alert tone="caution" title="Nobody is named as the driver">
-                  A reservation cannot be confirmed until a primary driver is on the contract.
-                </Alert>
               ) : null}
+
+              {drivers
+                .filter((driver) => !board || driver.customer_id !== board.customer_id)
+                .map((driver) => (
+                  <Person
+                    key={driver.id}
+                    name={driver.customer?.display_name ?? 'Unknown'}
+                    role="Authorised driver"
+                    to={customerDetailPath(driver.customer_id)}
+                    detail={
+                      driver.license_number
+                        ? `Licence ${driver.license_number}${driver.license_expires_on ? `, expires ${driver.license_expires_on}` : ''}`
+                        : null
+                    }
+                  />
+                ))}
             </CardBody>
           </Card>
 

@@ -6,7 +6,14 @@ import {
   escapeForOrFilter,
   resolvePaginationRange,
 } from '@/lib/supabase/pagination'
-import type { Driver, DriverStatus, DriverType, TablesInsert, TablesUpdate } from '@/types/database'
+import type {
+  Driver,
+  DriverConflictRow,
+  DriverStatus,
+  DriverType,
+  TablesInsert,
+  TablesUpdate,
+} from '@/types/database'
 
 export interface CreateDriverInput {
   readonly organizationId: string
@@ -46,6 +53,22 @@ export async function fetchDrivers(
   }
 
   const { data, error } = await request
+  if (error) throw toAppError(error)
+  return data ?? []
+}
+
+export async function fetchDriverConflicts(
+  organizationId: string,
+  from: string,
+  to: string,
+  excludeRentalId?: string,
+): Promise<DriverConflictRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('driver_conflicts_between', {
+    p_organization_id: organizationId,
+    p_from: from,
+    p_to: to,
+    p_exclude_rental_id: excludeRentalId ?? null,
+  })
   if (error) throw toAppError(error)
   return data ?? []
 }

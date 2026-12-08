@@ -151,6 +151,7 @@ export type RentalConditionPhase = 'pickup' | 'return'
 export type RentalChargeKind =
   | 'base_rental'
   | 'additional_driver'
+  | 'driver_charge'
   | 'delivery'
   | 'collection'
   | 'child_seat'
@@ -165,6 +166,7 @@ export type RentalChargeKind =
 export const RENTAL_CHARGE_KINDS: readonly RentalChargeKind[] = [
   'base_rental',
   'additional_driver',
+  'driver_charge',
   'delivery',
   'collection',
   'child_seat',
@@ -225,6 +227,7 @@ type ProfileRow = {
   phone: string | null
   avatar_path: string | null
   locale: string
+  email_verified_at: string | null
   created_at: string
   updated_at: string
 }
@@ -637,6 +640,8 @@ type RentalRow = {
   cancelled_by: string | null
   cancellation_reason: string | null
   completed_at: string | null
+  assigned_driver_id?: string | null
+  assigned_driver_daily_minor?: number
   created_by: string | null
   created_at: string
   updated_at: string
@@ -803,6 +808,18 @@ type RentalBoardRow = {
   contract_pdf_path: string | null
   contract_signed_at: string | null
   vehicle_odometer?: number | null
+  assigned_driver_id?: string | null
+  assigned_driver_name?: string | null
+  assigned_driver_daily_minor?: number
+}
+
+export type DriverConflictRow = {
+  driver_id: string
+  rental_id: string
+  reference: string
+  vehicle_plate: string | null
+  starts_at: string
+  ends_at: string
 }
 
 /**
@@ -2030,6 +2047,7 @@ export type PlatformSettingsRow = {
   support_email: string | null
   last_webhook_at: string | null
   last_webhook_event: string | null
+  require_email_verification: boolean
 }
 
 export type PlatformOperatorRow = {
@@ -3153,6 +3171,15 @@ export interface Database {
         }
         Returns: RentalConflictRow[]
       }
+      driver_conflicts_between: {
+        Args: {
+          p_organization_id: string
+          p_from: string
+          p_to: string
+          p_exclude_rental_id?: string | null
+        }
+        Returns: DriverConflictRow[]
+      }
       organization_expense_summary: {
         Args: { p_organization_id: string; p_from: string; p_to: string }
         Returns: ExpenseSummaryRow[]
@@ -3465,8 +3492,20 @@ export interface Database {
         Returns: PlatformSettingsRow[]
       }
       platform_update_settings: {
-        Args: { p_company_name: string | null; p_support_email: string | null }
+        Args: {
+          p_company_name: string | null
+          p_support_email: string | null
+          p_require_email_verification?: boolean | null
+        }
         Returns: undefined
+      }
+      auth_signup_policy: {
+        Args: Record<string, never>
+        Returns: { require_email_verification: boolean }[]
+      }
+      complete_my_email_verification: {
+        Args: Record<string, never>
+        Returns: string
       }
       platform_list_admins: {
         Args: Record<string, never>
@@ -3877,6 +3916,8 @@ export interface Database {
           p_notes: string | null
           p_lines: unknown
           p_confirm?: boolean
+          p_assigned_driver_id?: string | null
+          p_assigned_driver_daily_minor?: number
         }
         Returns: RentalRow
       }

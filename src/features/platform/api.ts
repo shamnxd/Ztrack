@@ -263,6 +263,7 @@ export async function fetchPlatformSettings(): Promise<PlatformSettingsRow> {
       support_email: null,
       last_webhook_at: null,
       last_webhook_event: null,
+      require_email_verification: true,
     }
   )
 }
@@ -270,10 +271,12 @@ export async function fetchPlatformSettings(): Promise<PlatformSettingsRow> {
 export async function updatePlatformSettings(input: {
   companyName: string | null
   supportEmail: string | null
+  requireEmailVerification?: boolean | null
 }): Promise<void> {
   const { error } = await getSupabaseClient().rpc('platform_update_settings', {
     p_company_name: input.companyName,
     p_support_email: input.supportEmail,
+    p_require_email_verification: input.requireEmailVerification ?? null,
   })
   if (error) throw toAppError(error)
 }

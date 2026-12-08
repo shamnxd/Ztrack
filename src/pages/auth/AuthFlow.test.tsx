@@ -525,4 +525,36 @@ describe('Auth & onboarding pages', () => {
     expect(screen.getByText('₹224.25')).toBeInTheDocument()
     expect(screen.getByText(/Billed ₹2,691 yearly per agency/i)).toBeInTheDocument()
   })
+
+  it('skips ConfirmEmailPage and signs straight into onboarding when email verification is disabled', async () => {
+    const authApi = await import('@/features/auth/api')
+    const user = userEvent.setup()
+
+    const signUpSpy = vi.spyOn(authApi, 'signUp').mockResolvedValue({
+      hasSession: true,
+      email: 'fast@agency.test',
+    })
+
+    render(
+      <AuthContext.Provider value={authValue}>
+        <MemoryRouter initialEntries={[paths.signUp]}>
+          <Routes>
+            <Route path={paths.signUp} element={<SignUpPage />} />
+            <Route path={paths.createAgency} element={<p>Create Agency Step</p>} />
+            <Route path={paths.confirmEmail} element={<p>Confirm Email Step</p>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+
+    await user.type(screen.getByLabelText(/Your name/i), 'Samir Patel')
+    await user.type(screen.getByLabelText(/Work email/i), 'fast@agency.test')
+    await user.type(screen.getByLabelText(/^Password/i), 'StrongPass!1')
+    await user.type(screen.getByLabelText(/Confirm password/i), 'StrongPass!1')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(signUpSpy).toHaveBeenCalledOnce()
+    expect(await screen.findByText('Create Agency Step')).toBeInTheDocument()
+    expect(screen.queryByText('Confirm Email Step')).not.toBeInTheDocument()
+  })
 })
