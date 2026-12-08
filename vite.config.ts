@@ -1,4 +1,7 @@
 /// <reference types="vitest/config" />
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 import packageJson from './package.json' with { type: 'json' }
@@ -10,18 +13,88 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { PRODUCT_BRAND } from './src/lib/config/brand.ts'
 
 /**
- * Fills `%VITE_APP_NAME%` in `index.html` (title, meta description) with the
- * same value the running app uses — `VITE_APP_NAME` if a deployment set one,
- * `PRODUCT_BRAND.name` otherwise. Vite's built-in `%ENV_VAR%` HTML replacement
- * leaves the placeholder text in place when the variable is unset, which would
- * put a literal "%VITE_APP_NAME%" in the browser tab; this plugin applies the
- * same fallback `getAppName()` already uses in src/lib/config/env.ts instead.
+ * Replaces `%VITE_APP_NAME%` in `index.html` and `manifest.webmanifest`, and injects
+ * the built app-shell precache list + deterministic version into `dist/sw.js` so
+ * the PWA installs cleanly and invalidates stale caches across deploys.
  */
-function htmlAppNamePlugin(appName: string): Plugin {
+function pwaAssetsPlugin(appName: string, version: string): Plugin {
+  const entryAssets = new Set<string>([
+    '/',
+    '/index.html',
+    '/manifest.webmanifest',
+    '/theme-init.js',
+    '/favicon.svg',
+    '/apple-touch-icon.png',
+    '/icons/icon-192.png',
+    '/icons/icon-512.png',
+  ])
+  let resolvedOutDir = 'dist'
+  let resolvedRoot = process.cwd()
+  let builtOrderedAssets: string[] = []
+  let builtCacheVersion = `ztrack-pwa-v${version}`
+
   return {
-    name: 'ztrack-html-app-name',
+    name: 'ztrack-pwa-assets',
+    configResolved(config) {
+      resolvedRoot = config.root
+      resolvedOutDir = path.resolve(config.root, config.build.outDir)
+    },
     transformIndexHtml(html) {
       return html.replaceAll('%VITE_APP_NAME%', appName)
+    },
+    configureServer(server) {
+      server.middlewares.use('/manifest.webmanifest', (_req, res, next) => {
+        try {
+          const raw = readFileSync(
+            path.resolve(resolvedRoot, 'public/manifest.webmanifest'),
+            'utf8',
+          )
+          res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8')
+          res.end(raw.replaceAll('%VITE_APP_NAME%', appName))
+        } catch {
+          next()
+        }
+      })
+    },
+    generateBundle(_options, bundle) {
+      const precache = new Set(entryAssets)
+      for (const [fileName, chunk] of Object.entries(bundle)) {
+        if (chunk.type === 'chunk' && (chunk.isEntry || fileName.endsWith('.css'))) {
+          precache.add(`/${fileName}`)
+        } else if (
+          chunk.type === 'asset' &&
+          fileName.startsWith('assets/') &&
+          (fileName.endsWith('.css') || fileName.endsWith('.webp'))
+        ) {
+          precache.add(`/${fileName}`)
+        }
+      }
+
+      builtOrderedAssets = Array.from(precache).sort()
+      const digest = createHash('sha256')
+        .update(`${version}:${builtOrderedAssets.join(',')}`)
+        .digest('hex')
+        .slice(0, 10)
+      builtCacheVersion = `ztrack-pwa-v${version}-${digest}`
+    },
+    closeBundle() {
+      if (builtOrderedAssets.length === 0) return
+
+      const manifestRaw = readFileSync(
+        path.resolve(resolvedRoot, 'public/manifest.webmanifest'),
+        'utf8',
+      )
+      writeFileSync(
+        path.resolve(resolvedOutDir, 'manifest.webmanifest'),
+        manifestRaw.replaceAll('%VITE_APP_NAME%', appName),
+        'utf8',
+      )
+
+      const swRaw = readFileSync(path.resolve(resolvedRoot, 'public/sw.js'), 'utf8')
+      const swBuilt = swRaw
+        .replace("'__ZTRACK_SW_VERSION__'", JSON.stringify(builtCacheVersion))
+        .replace("['__ZTRACK_PRECACHE_URLS__']", JSON.stringify(builtOrderedAssets))
+      writeFileSync(path.resolve(resolvedOutDir, 'sw.js'), swBuilt, 'utf8')
     },
   }
 }
@@ -31,7 +104,7 @@ export default defineConfig(({ mode }) => {
   const appName = env.VITE_APP_NAME || PRODUCT_BRAND.name
 
   return {
-    plugins: [react(), tailwindcss(), htmlAppNamePlugin(appName)],
+    plugins: [react(), tailwindcss(), pwaAssetsPlugin(appName, packageJson.version)],
     /*
      * The version the About panel shows, taken from package.json at build time.
      *

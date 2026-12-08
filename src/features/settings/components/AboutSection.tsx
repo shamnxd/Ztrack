@@ -1,8 +1,9 @@
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, Download, Smartphone } from 'lucide-react'
 
-import { Card, CardBody, CardHeader } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader } from '@/components/ui'
 import { PRODUCT_BRAND } from '@/lib/config/brand'
 import { getAppName } from '@/lib/config/env'
+import { promptPwaInstall, usePwaStatus } from '@/lib/pwa/pwa'
 
 /**
  * What this software is, which build it is, and who wrote it.
@@ -20,6 +21,7 @@ import { getAppName } from '@/lib/config/env'
 export function AboutSection() {
   const appName = getAppName()
   const isRenamed = appName !== PRODUCT_BRAND.name
+  const { isStandalone, canInstall, isIosInstallHint } = usePwaStatus()
 
   return (
     <Card>
@@ -44,6 +46,35 @@ export function AboutSection() {
             <span data-numeric="" className="identifier text-ink">
               {__APP_VERSION__}
             </span>
+          </Row>
+
+          <Row label="App installation">
+            {isStandalone ? (
+              <span className="inline-flex items-center gap-2">
+                <Badge tone="positive">Installed</Badge>
+                <span className="text-ink-subtle">Running in standalone app mode</span>
+              </span>
+            ) : canInstall ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  leadingIcon={<Download />}
+                  onClick={() => void promptPwaInstall()}
+                >
+                  Install {appName} app
+                </Button>
+              </div>
+            ) : isIosInstallHint ? (
+              <span className="text-ink-muted inline-flex items-center gap-1.5">
+                <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
+                In Safari, tap Share then &ldquo;Add to Home Screen&rdquo; to install.
+              </span>
+            ) : (
+              <span className="text-ink-subtle">
+                Installable via your browser&rsquo;s address bar or menu.
+              </span>
+            )}
           </Row>
 
           <Row label="Created by">
