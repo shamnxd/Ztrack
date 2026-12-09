@@ -66,7 +66,7 @@ export function CategoryBreakdown({
           <section key={currency} className="space-y-2">
             {currencies.length > 1 ? <h3 className="eyebrow">{currency}</h3> : null}
 
-            <ul className="space-y-1.5">
+            <ul className="space-y-2.5 sm:space-y-1.5">
               {inCurrency.slice(0, 8).map((row) => {
                 const share = shareOfTotal(row.total_minor, total)
                 const width = largest > 0 ? (row.total_minor / largest) * 100 : 0
@@ -78,13 +78,27 @@ export function CategoryBreakdown({
                       type="button"
                       onClick={() => onSelect(row.category_id)}
                       aria-pressed={isActive}
-                      className="group focus-visible:outline-brand-500 flex w-full items-center gap-3 rounded px-1 py-1 text-start focus-visible:outline-2"
+                      className="group focus-visible:outline-brand-500 flex min-h-11 w-full flex-col justify-center gap-1.5 rounded px-1 py-1.5 text-start focus-visible:outline-2 sm:min-h-0 sm:flex-row sm:items-center sm:gap-3 sm:py-1"
                     >
-                      <span className="text-ink w-32 shrink-0 truncate text-[0.8125rem]">
-                        {row.category_name}
+                      <span className="flex w-full items-center justify-between gap-2 sm:contents">
+                        <span className="text-ink min-w-0 flex-1 truncate text-[0.8125rem] sm:w-36 sm:flex-none sm:shrink-0">
+                          {row.category_name}
+                        </span>
+
+                        <span className="flex shrink-0 items-center gap-2 sm:order-3">
+                          <span
+                            data-numeric=""
+                            className="text-ink text-[0.8125rem] font-medium sm:w-24 sm:text-end sm:font-normal"
+                          >
+                            {formatMoney(row.total_minor, currency, { locale })}
+                          </span>
+                          <span data-numeric="" className="text-ink-subtle w-9 text-end text-xs">
+                            {share === null ? '' : `${share.toFixed(0)}%`}
+                          </span>
+                        </span>
                       </span>
 
-                      <span className="bg-surface-inset relative h-1.5 flex-1 overflow-hidden rounded-full">
+                      <span className="bg-surface-inset relative h-2 w-full overflow-hidden rounded-full sm:order-2 sm:h-1.5 sm:flex-1">
                         <span
                           className={
                             isActive
@@ -94,19 +108,6 @@ export function CategoryBreakdown({
                           style={{ width: `${Math.max(width, 2)}%` }}
                         />
                       </span>
-
-                      <span
-                        data-numeric=""
-                        className="text-ink w-24 shrink-0 text-end text-[0.8125rem]"
-                      >
-                        {formatMoney(row.total_minor, currency, { locale })}
-                      </span>
-                      <span
-                        data-numeric=""
-                        className="text-ink-subtle w-10 shrink-0 text-end text-[0.6875rem]"
-                      >
-                        {share === null ? '' : `${share.toFixed(0)}%`}
-                      </span>
                     </button>
                   </li>
                 )
@@ -114,9 +115,7 @@ export function CategoryBreakdown({
             </ul>
 
             {inCurrency.length > 8 ? (
-              <p className="text-ink-subtle ps-1 text-[0.6875rem]">
-                and {inCurrency.length - 8} more
-              </p>
+              <p className="text-ink-subtle ps-1 text-xs">and {inCurrency.length - 8} more</p>
             ) : null}
           </section>
         )

@@ -28,7 +28,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       className={cn(
         controlBaseClasses,
         controlStateClasses(hasError),
-        'h-9 px-3',
+        'h-11 px-3 sm:h-9',
         numeric && 'text-right tabular-nums',
         prefix && 'ps-9',
         suffix && 'pe-12',
@@ -44,13 +44,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   return (
     <div className="relative">
       {prefix ? (
-        <span className="text-ink-subtle pointer-events-none absolute inset-y-0 start-0 flex w-9 items-center justify-center text-[0.8125rem]">
+        <span className="text-ink-subtle pointer-events-none absolute inset-y-0 start-0 flex w-9 items-center justify-center text-sm sm:text-[0.8125rem]">
           {prefix}
         </span>
       ) : null}
       {input}
       {suffix ? (
-        <span className="text-ink-subtle pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3 text-[0.8125rem]">
+        <span className="text-ink-subtle pointer-events-none absolute inset-y-0 end-0 flex items-center pe-3 text-sm sm:text-[0.8125rem]">
           {suffix}
         </span>
       ) : null}

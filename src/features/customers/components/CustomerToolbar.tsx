@@ -84,7 +84,7 @@ export function CustomerToolbar({
             type="search"
             value={searchDraft}
             onChange={(event) => setSearchDraft(event.target.value)}
-            placeholder="Search name, phone, email or document number"
+            placeholder="Search customers"
             aria-label="Search customers"
             className="ps-9"
           />

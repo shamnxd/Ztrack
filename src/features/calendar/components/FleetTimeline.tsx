@@ -499,12 +499,12 @@ export function FleetTimeline({
                 <span className="min-w-0 flex-1">
                   <Link
                     to={vehicleDetailPath(vehicle.vehicle_id)}
-                    className="text-ink block truncate text-[0.8125rem] leading-4 font-medium hover:underline"
+                    className="identifier text-ink block truncate leading-4 font-semibold hover:underline"
                   >
-                    {vehicle.make} {vehicle.model}
-                  </Link>
-                  <span className="identifier text-ink-subtle block truncate text-xs">
                     {vehicle.registration_plate}
+                  </Link>
+                  <span className="text-ink-subtle block truncate text-xs">
+                    {vehicle.make} {vehicle.model}
                   </span>
                 </span>
 

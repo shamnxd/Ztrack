@@ -1,9 +1,10 @@
-import { Building2, UserRound } from 'lucide-react'
+import { Building2, MessageCircle, Phone, UserRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
 import { Badge, Skeleton } from '@/components/ui'
 import type { ComplianceOptions } from '@/lib/compliance/expiry'
+import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type { CustomerDirectoryEntry } from '@/types/database'
 
@@ -14,7 +15,16 @@ export interface CustomerCardListProps {
   customers: readonly CustomerDirectoryEntry[]
   compliance: ComplianceOptions
   locale: string
+  defaultCurrency?: string
   isLoading?: boolean
+}
+
+function normalizeDialDigits(phone: string): string {
+  return phone.replace(/[^\d+]/g, '')
+}
+
+function normalizeWhatsappDigits(phone: string): string {
+  return phone.replace(/\D/g, '')
 }
 
 /**
@@ -28,6 +38,7 @@ export function CustomerCardList({
   customers,
   compliance,
   locale,
+  defaultCurrency,
   isLoading,
 }: CustomerCardListProps) {
   if (isLoading) {
@@ -51,15 +62,14 @@ export function CustomerCardList({
     <ul className="divide-line divide-y lg:hidden">
       {customers.map((customer) => {
         const Icon = customer.customer_type === 'company' ? Building2 : UserRound
+        const telNumber = customer.phone ? normalizeDialDigits(customer.phone) : ''
+        const waNumber = customer.phone ? normalizeWhatsappDigits(customer.phone) : ''
 
         return (
-          <li key={customer.customer_id}>
+          <li key={customer.customer_id} className={cn(customer.archived_at && 'opacity-60')}>
             <Link
               to={`${paths.customers}/${customer.customer_id}`}
-              className={cn(
-                'hover:bg-surface-muted flex gap-3 px-4 py-3.5 transition-colors',
-                customer.archived_at && 'opacity-60',
-              )}
+              className="hover:bg-surface-muted flex gap-3 px-4 py-3.5 transition-colors"
             >
               <span
                 aria-hidden="true"
@@ -70,15 +80,21 @@ export function CustomerCardList({
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-ink truncate text-[0.8125rem] font-medium">
+                  <p className="text-ink truncate text-[0.875rem] font-medium">
                     {customer.display_name}
                   </p>
                   <span data-numeric="" className="shrink-0 text-[0.8125rem]">
-                    <OutstandingCell customer={customer} locale={locale} />
+                    {customer.outstanding_currency_count === 0 && defaultCurrency ? (
+                      <span className="text-ink-subtle">
+                        {formatMoney(0, defaultCurrency, { locale })}
+                      </span>
+                    ) : (
+                      <OutstandingCell customer={customer} locale={locale} />
+                    )}
                   </span>
                 </div>
 
-                <p className="text-ink-muted mt-0.5 truncate text-[0.75rem]">
+                <p className="text-ink-muted mt-0.5 truncate text-xs">
                   {customer.phone ?? customer.email ?? 'No contact details'}
                 </p>
 
@@ -93,6 +109,29 @@ export function CustomerCardList({
                 </div>
               </div>
             </Link>
+
+            {telNumber ? (
+              <div className="border-line/60 flex items-center gap-2 border-t px-4 py-2 ps-16">
+                <a
+                  href={`tel:${telNumber}`}
+                  className="border-line bg-surface text-ink hover:bg-surface-muted inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
+                >
+                  <Phone className="size-3.5" aria-hidden="true" />
+                  Call
+                </a>
+                {waNumber ? (
+                  <a
+                    href={`https://wa.me/${waNumber}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="border-line bg-surface text-ink hover:bg-surface-muted inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
+                  >
+                    <MessageCircle className="size-3.5" aria-hidden="true" />
+                    WhatsApp
+                  </a>
+                ) : null}
+              </div>
+            ) : null}
           </li>
         )
       })}

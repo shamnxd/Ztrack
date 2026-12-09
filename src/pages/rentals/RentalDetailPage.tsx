@@ -3,6 +3,7 @@ import {
   CalendarClock,
   Check,
   MoreHorizontal,
+  Plus,
   Repeat,
   RotateCcw,
   Trash2,
@@ -19,6 +20,7 @@ import {
   Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardBody,
   CardHeader,
@@ -82,6 +84,16 @@ import {
 import { formatDateTime } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
+import { cn } from '@/lib/utils/cn'
+
+type RentalDetailTab = 'overview' | 'money' | 'photos' | 'documents'
+
+const RENTAL_DETAIL_TABS: ReadonlyArray<{ id: RentalDetailTab; label: string }> = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'money', label: 'Money' },
+  { id: 'photos', label: 'Photos' },
+  { id: 'documents', label: 'Documents' },
+]
 
 /**
  * One rental contract, and everything the desk does to it.
@@ -143,6 +155,8 @@ export function RentalDetailPage() {
   const [isCompletingConfirm, setIsCompletingConfirm] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
+  const [mobileTab, setMobileTab] = useState<RentalDetailTab>('overview')
+  const [showAddCharge, setShowAddCharge] = useState(false)
 
   const rental = rentalQuery.data
   const board = boardQuery.data
@@ -374,6 +388,31 @@ export function RentalDetailPage() {
         ) : null}
       </div>
 
+      <div
+        role="tablist"
+        aria-label="Rental sections"
+        className="border-line bg-surface-inset grid grid-cols-4 gap-1 rounded-lg border p-1 lg:hidden"
+      >
+        {RENTAL_DETAIL_TABS.map((tab) => {
+          const isActive = mobileTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setMobileTab(tab.id)}
+              className={cn(
+                'min-h-11 rounded-md px-2 text-xs font-medium transition-colors',
+                isActive ? 'bg-surface text-ink shadow-raised' : 'text-ink-muted hover:text-ink',
+              )}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+
       {next && !state(next).available ? (
         <Alert tone="caution" title={`Cannot ${ACTION_LABELS[next].toLowerCase()} yet`}>
           {state(next).reason}
@@ -388,356 +427,386 @@ export function RentalDetailPage() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
-          <Card>
-            <CardHeader title="The hire" />
-            <CardBody>
-              <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                <Detail label="Collection">{when(rental.starts_at)}</Detail>
-                <Detail label="Return">
-                  {when(rental.ends_at)}
-                  {rental.original_ends_at && rental.original_ends_at !== rental.ends_at ? (
-                    <span className="text-ink-subtle block text-[0.75rem]">
-                      Originally {when(rental.original_ends_at)}
-                    </span>
-                  ) : null}
-                </Detail>
-                <Detail label="Collected from">{rental.pickup_location ?? '—'}</Detail>
-                <Detail label="Returned to">{rental.return_location ?? '—'}</Detail>
-                <Detail label="Days charged">{rental.billable_days ?? '—'}</Detail>
-                <Detail label="Vehicle">
-                  {board ? (
-                    <Link to={vehicleDetailPath(board.vehicle_id)} className="hover:underline">
-                      {vehicleLabel}
-                    </Link>
-                  ) : (
-                    '—'
-                  )}
-                </Detail>
-              </dl>
-
-              {rental.notes ? (
-                <div className="border-line mt-4 border-t pt-3">
-                  <p className="text-ink-subtle text-[0.75rem]">Notes</p>
-                  <p className="text-ink mt-1 text-[0.8125rem] whitespace-pre-wrap">
-                    {rental.notes}
-                  </p>
-                </div>
-              ) : null}
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader title="People" description="Customer and assigned driver." />
-            <CardBody className="space-y-3">
-              {board ? (
-                <Person
-                  name={board.customer_name}
-                  role="Customer"
-                  to={customerDetailPath(board.customer_id)}
-                />
-              ) : null}
-
-              {board?.assigned_driver_id && board.assigned_driver_name ? (
-                <Person
-                  name={board.assigned_driver_name}
-                  role="Assigned driver"
-                  to={driverEditPath(board.assigned_driver_id)}
-                  detail={
-                    (board.assigned_driver_daily_minor ?? 0) > 0
-                      ? `${formatMoney(board.assigned_driver_daily_minor ?? 0, rental.currency, { locale })} / day`
-                      : null
-                  }
-                />
-              ) : null}
-
-              {drivers
-                .filter((driver) => !board || driver.customer_id !== board.customer_id)
-                .map((driver) => (
-                  <Person
-                    key={driver.id}
-                    name={driver.customer?.display_name ?? 'Unknown'}
-                    role="Authorised driver"
-                    to={customerDetailPath(driver.customer_id)}
-                    detail={
-                      driver.license_number
-                        ? `Licence ${driver.license_number}${driver.license_expires_on ? `, expires ${driver.license_expires_on}` : ''}`
-                        : null
-                    }
-                  />
-                ))}
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader title="Charges" description="Contract line items and totals." />
-            <CardBody className="space-y-4">
-              <QuoteSummary
-                quote={quote}
-                locale={locale}
-                depositMinor={rental.deposit_minor}
-                taxLabel={rental.tax_label}
-                countryCode={organization.country_code}
-                {...(canUpdate && rental.status !== 'completed' && rental.status !== 'cancelled'
-                  ? {
-                      onRemoveLine: (index: number) => {
-                        const line = lines[index]
-                        if (line) void removeCharge.mutateAsync(line.id)
-                      },
-                    }
-                  : {})}
-              />
-
-              {canUpdate && rental.status !== 'completed' && rental.status !== 'cancelled' ? (
-                <AddChargeForm
-                  currency={rental.currency}
-                  locale={locale}
-                  maxDiscountMinor={Math.max(
-                    quote.subtotalMinor + quote.extrasMinor - quote.discountMinor,
-                    0,
-                  )}
-                  isPending={addCharge.isPending}
-                  onAdd={(line) =>
-                    void addCharge.mutateAsync({
-                      kind: line.kind,
-                      description: line.description,
-                      quantity: line.quantity,
-                      unitAmountMinor: line.unitAmountMinor,
-                      amountMinor: line.amountMinor,
-                      isTaxable: line.isTaxable,
-                      sortOrder: lines.length,
-                    })
-                  }
-                />
-              ) : null}
-            </CardBody>
-          </Card>
-
-          <PaymentsPanel
-            rentalId={rentalId}
-            currency={rental.currency}
-            locale={locale}
-            timeZone={timeZone}
-            canRecord={canRecordPayment && rental.status !== 'cancelled'}
-            canTakeDeposit={rental.status !== 'completed' && rental.status !== 'cancelled'}
-            canVoid={canVoidPayment}
-            onRecordCharge={() => setPayment('charge')}
-            onTakeDeposit={() => setPayment('deposit')}
-            onRefundDeposit={() => setPayment('refund-deposit')}
-            onRetainDeposit={() => setPayment('retain-deposit')}
-            onRefundCharge={() => setPayment('refund-charge')}
-            depositHeldMinor={rental.deposit_held_minor}
-            depositAgreedMinor={rental.deposit_minor}
-            balanceDueMinor={rental.balance_due_minor}
-          />
-
-          {/* Below payments, because what the customer owes is settled before
-              what the hire cost the agency is even relevant. */}
-          {canViewExpenses && hasExpenses ? (
-            <RentalCostPanel
-              rentalId={rentalId}
-              locale={locale}
-              canRecord={canRecordExpense && rental.status !== 'cancelled'}
-            />
-          ) : null}
-
-          {(hasInvoices && canViewInvoices) || (hasTolls && canViewTolls) ? (
+          <div className={cn('space-y-6 lg:block', mobileTab !== 'overview' && 'hidden')}>
             <Card>
-              <CardHeader
-                title="Invoices & pass-through tolls"
-                description="Tax invoices, credit notes, and road tolls."
-                actions={
-                  <div className="flex flex-wrap items-center gap-2">
-                    {hasAr && canViewPayments && (board?.balance_due_minor ?? 0) > 0 ? (
-                      <Link
-                        to={paths.receivables}
-                        className="text-brand-700 text-xs font-medium hover:underline"
-                      >
-                        AR ledger
-                      </Link>
+              <CardHeader title="The hire" />
+              <CardBody>
+                <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                  <Detail label="Collection">{when(rental.starts_at)}</Detail>
+                  <Detail label="Return">
+                    {when(rental.ends_at)}
+                    {rental.original_ends_at && rental.original_ends_at !== rental.ends_at ? (
+                      <span className="text-ink-subtle block text-[0.75rem]">
+                        Originally {when(rental.original_ends_at)}
+                      </span>
                     ) : null}
-                    {hasInvoices && canCreateInvoices ? (
-                      <Link
-                        to={`${paths.invoiceNew}?rentalId=${rentalId}`}
-                        className="text-brand-700 text-xs font-medium hover:underline"
-                      >
-                        Create invoice
+                  </Detail>
+                  <Detail label="Collected from">{rental.pickup_location ?? '—'}</Detail>
+                  <Detail label="Returned to">{rental.return_location ?? '—'}</Detail>
+                  <Detail label="Days charged">{rental.billable_days ?? '—'}</Detail>
+                  <Detail label="Vehicle">
+                    {board ? (
+                      <Link to={vehicleDetailPath(board.vehicle_id)} className="hover:underline">
+                        {vehicleLabel}
                       </Link>
-                    ) : null}
-                    {hasTolls && canCreateTolls && rental.status !== 'cancelled' ? (
-                      <Link
-                        to={`${paths.tollsFinesNew}?rentalId=${rentalId}&vehicleId=${rental.vehicle_id}`}
-                        className="text-brand-700 text-xs font-medium hover:underline"
-                      >
-                        Log toll / fine
-                      </Link>
-                    ) : null}
-                  </div>
-                }
-              />
-              <CardBody className="space-y-4">
-                {hasInvoices && canViewInvoices ? (
-                  <div className="space-y-2">
-                    <p className="text-ink-subtle text-xs font-medium uppercase">Invoices</p>
-                    {(() => {
-                      const rentalInvoices = (invoicesQuery.data ?? []).filter(
-                        (i) => i.rental_id === rentalId,
-                      )
-                      if (rentalInvoices.length === 0) {
-                        return (
-                          <p className="text-ink-subtle text-xs">
-                            No tax invoices or credit notes issued for this rental yet.
-                          </p>
-                        )
-                      }
-                      return (
-                        <ul className="divide-line divide-y rounded-md border">
-                          {rentalInvoices.map((inv) => (
-                            <li
-                              key={inv.id}
-                              className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                            >
-                              <Link
-                                to={paths.invoices}
-                                className="text-ink font-medium hover:underline"
-                              >
-                                {inv.invoice_number}
-                              </Link>
-                              <div className="flex items-center gap-2">
-                                <span className="numeric text-ink-muted">
-                                  {formatMoney(inv.total_minor, inv.currency, { locale })}
-                                </span>
-                                <Badge tone={INVOICE_STATUS_TONES[inv.status]}>
-                                  {INVOICE_STATUS_LABELS[inv.status]}
-                                </Badge>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      )
-                    })()}
-                  </div>
-                ) : null}
+                    ) : (
+                      '—'
+                    )}
+                  </Detail>
+                </dl>
 
-                {hasTolls && canViewTolls ? (
-                  <div className="space-y-2">
-                    <p className="text-ink-subtle text-xs font-medium uppercase">
-                      Tolls &amp; fines
+                {rental.notes ? (
+                  <div className="border-line mt-4 border-t pt-3">
+                    <p className="text-ink-subtle text-[0.75rem]">Notes</p>
+                    <p className="text-ink mt-1 text-[0.8125rem] whitespace-pre-wrap">
+                      {rental.notes}
                     </p>
-                    {(() => {
-                      const rentalTolls = (tollsQuery.data ?? []).filter(
-                        (t) => t.rental_id === rentalId,
-                      )
-                      if (rentalTolls.length === 0) {
-                        return (
-                          <p className="text-ink-subtle text-xs">
-                            No tolls or traffic fines linked to this rental.
-                          </p>
-                        )
-                      }
-                      return (
-                        <ul className="divide-line divide-y rounded-md border">
-                          {rentalTolls.map((item) => (
-                            <li
-                              key={item.id}
-                              className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                            >
-                              <Link
-                                to={paths.tollsFines}
-                                className="text-ink truncate font-medium hover:underline"
-                              >
-                                {item.description}
-                              </Link>
-                              <div className="flex shrink-0 items-center gap-2">
-                                <span className="numeric text-ink-muted">
-                                  {formatMoney(item.amount_minor, item.currency, { locale })}
-                                </span>
-                                <Badge tone={TOLL_STATUS_TONES[item.status]}>
-                                  {TOLL_STATUS_LABELS[item.status]}
-                                </Badge>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      )
-                    })()}
                   </div>
                 ) : null}
               </CardBody>
             </Card>
-          ) : null}
 
-          <ConditionPhotos
-            rentalId={rentalId}
-            canUpload={canManagePhotos}
-            canDelete={canRemovePhotos}
-            locale={locale}
-            timeZone={timeZone}
-          />
+            <Card>
+              <CardHeader title="People" description="Customer and assigned driver." />
+              <CardBody className="space-y-3">
+                {board ? (
+                  <Person
+                    name={board.customer_name}
+                    role="Customer"
+                    to={customerDetailPath(board.customer_id)}
+                  />
+                ) : null}
+
+                {board?.assigned_driver_id && board.assigned_driver_name ? (
+                  <Person
+                    name={board.assigned_driver_name}
+                    role="Assigned driver"
+                    to={driverEditPath(board.assigned_driver_id)}
+                    detail={
+                      (board.assigned_driver_daily_minor ?? 0) > 0
+                        ? `${formatMoney(board.assigned_driver_daily_minor ?? 0, rental.currency, { locale })} / day`
+                        : null
+                    }
+                  />
+                ) : null}
+
+                {drivers
+                  .filter((driver) => !board || driver.customer_id !== board.customer_id)
+                  .map((driver) => (
+                    <Person
+                      key={driver.id}
+                      name={driver.customer?.display_name ?? 'Unknown'}
+                      role="Authorised driver"
+                      to={customerDetailPath(driver.customer_id)}
+                      detail={
+                        driver.license_number
+                          ? `Licence ${driver.license_number}${driver.license_expires_on ? `, expires ${driver.license_expires_on}` : ''}`
+                          : null
+                      }
+                    />
+                  ))}
+              </CardBody>
+            </Card>
+          </div>
+
+          <div className={cn('space-y-6 lg:block', mobileTab !== 'money' && 'hidden')}>
+            <Card>
+              <CardHeader
+                title="Charges"
+                description="Contract line items and totals."
+                actions={
+                  canUpdate && rental.status !== 'completed' && rental.status !== 'cancelled' ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      leadingIcon={<Plus />}
+                      aria-expanded={showAddCharge}
+                      onClick={() => setShowAddCharge((open) => !open)}
+                    >
+                      {showAddCharge ? 'Hide charge form' : 'Add charge'}
+                    </Button>
+                  ) : null
+                }
+              />
+              <CardBody className="space-y-4">
+                <QuoteSummary
+                  quote={quote}
+                  locale={locale}
+                  depositMinor={rental.deposit_minor}
+                  taxLabel={rental.tax_label}
+                  countryCode={organization.country_code}
+                  {...(canUpdate && rental.status !== 'completed' && rental.status !== 'cancelled'
+                    ? {
+                        onRemoveLine: (index: number) => {
+                          const line = lines[index]
+                          if (line) void removeCharge.mutateAsync(line.id)
+                        },
+                      }
+                    : {})}
+                />
+
+                {canUpdate &&
+                rental.status !== 'completed' &&
+                rental.status !== 'cancelled' &&
+                showAddCharge ? (
+                  <AddChargeForm
+                    currency={rental.currency}
+                    locale={locale}
+                    maxDiscountMinor={Math.max(
+                      quote.subtotalMinor + quote.extrasMinor - quote.discountMinor,
+                      0,
+                    )}
+                    isPending={addCharge.isPending}
+                    onAdd={(line) =>
+                      void addCharge
+                        .mutateAsync({
+                          kind: line.kind,
+                          description: line.description,
+                          quantity: line.quantity,
+                          unitAmountMinor: line.unitAmountMinor,
+                          amountMinor: line.amountMinor,
+                          isTaxable: line.isTaxable,
+                          sortOrder: lines.length,
+                        })
+                        .then(() => setShowAddCharge(false))
+                    }
+                  />
+                ) : null}
+              </CardBody>
+            </Card>
+
+            <PaymentsPanel
+              rentalId={rentalId}
+              currency={rental.currency}
+              locale={locale}
+              timeZone={timeZone}
+              canRecord={canRecordPayment && rental.status !== 'cancelled'}
+              canTakeDeposit={rental.status !== 'completed' && rental.status !== 'cancelled'}
+              canVoid={canVoidPayment}
+              onRecordCharge={() => setPayment('charge')}
+              onTakeDeposit={() => setPayment('deposit')}
+              onRefundDeposit={() => setPayment('refund-deposit')}
+              onRetainDeposit={() => setPayment('retain-deposit')}
+              onRefundCharge={() => setPayment('refund-charge')}
+              depositHeldMinor={rental.deposit_held_minor}
+              depositAgreedMinor={rental.deposit_minor}
+              balanceDueMinor={rental.balance_due_minor}
+            />
+
+            {/* Below payments, because what the customer owes is settled before
+                what the hire cost the agency is even relevant. */}
+            {canViewExpenses && hasExpenses ? (
+              <RentalCostPanel
+                rentalId={rentalId}
+                locale={locale}
+                canRecord={canRecordExpense && rental.status !== 'cancelled'}
+              />
+            ) : null}
+
+            {(hasInvoices && canViewInvoices) || (hasTolls && canViewTolls) ? (
+              <Card>
+                <CardHeader
+                  title="Invoices & pass-through tolls"
+                  description="Tax invoices, credit notes, and road tolls."
+                  actions={
+                    <div className="flex flex-wrap items-center gap-2">
+                      {hasAr && canViewPayments && (board?.balance_due_minor ?? 0) > 0 ? (
+                        <ButtonLink variant="secondary" size="sm" to={paths.receivables}>
+                          AR ledger
+                        </ButtonLink>
+                      ) : null}
+                      {hasInvoices && canCreateInvoices ? (
+                        <ButtonLink
+                          variant="secondary"
+                          size="sm"
+                          to={`${paths.invoiceNew}?rentalId=${rentalId}`}
+                        >
+                          Create invoice
+                        </ButtonLink>
+                      ) : null}
+                      {hasTolls && canCreateTolls && rental.status !== 'cancelled' ? (
+                        <ButtonLink
+                          variant="secondary"
+                          size="sm"
+                          to={`${paths.tollsFinesNew}?rentalId=${rentalId}&vehicleId=${rental.vehicle_id}`}
+                        >
+                          Log toll / fine
+                        </ButtonLink>
+                      ) : null}
+                    </div>
+                  }
+                />
+                <CardBody className="space-y-4">
+                  {hasInvoices && canViewInvoices ? (
+                    <div className="space-y-2">
+                      <p className="text-ink-subtle text-xs font-medium uppercase">Invoices</p>
+                      {(() => {
+                        const rentalInvoices = (invoicesQuery.data ?? []).filter(
+                          (i) => i.rental_id === rentalId,
+                        )
+                        if (rentalInvoices.length === 0) {
+                          return (
+                            <p className="text-ink-subtle text-xs">
+                              No tax invoices or credit notes issued for this rental yet.
+                            </p>
+                          )
+                        }
+                        return (
+                          <ul className="divide-line divide-y rounded-md border">
+                            {rentalInvoices.map((inv) => (
+                              <li
+                                key={inv.id}
+                                className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                              >
+                                <Link
+                                  to={paths.invoices}
+                                  className="text-ink min-h-11 inline-flex items-center font-medium hover:underline sm:min-h-0"
+                                >
+                                  {inv.invoice_number}
+                                </Link>
+                                <div className="flex items-center gap-2">
+                                  <span className="numeric text-ink-muted">
+                                    {formatMoney(inv.total_minor, inv.currency, { locale })}
+                                  </span>
+                                  <Badge tone={INVOICE_STATUS_TONES[inv.status]}>
+                                    {INVOICE_STATUS_LABELS[inv.status]}
+                                  </Badge>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        )
+                      })()}
+                    </div>
+                  ) : null}
+
+                  {hasTolls && canViewTolls ? (
+                    <div className="space-y-2">
+                      <p className="text-ink-subtle text-xs font-medium uppercase">
+                        Tolls &amp; fines
+                      </p>
+                      {(() => {
+                        const rentalTolls = (tollsQuery.data ?? []).filter(
+                          (t) => t.rental_id === rentalId,
+                        )
+                        if (rentalTolls.length === 0) {
+                          return (
+                            <p className="text-ink-subtle text-xs">
+                              No tolls or traffic fines linked to this rental.
+                            </p>
+                          )
+                        }
+                        return (
+                          <ul className="divide-line divide-y rounded-md border">
+                            {rentalTolls.map((item) => (
+                              <li
+                                key={item.id}
+                                className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                              >
+                                <Link
+                                  to={paths.tollsFines}
+                                  className="text-ink inline-flex min-h-11 items-center truncate font-medium hover:underline sm:min-h-0"
+                                >
+                                  {item.description}
+                                </Link>
+                                <div className="flex shrink-0 items-center gap-2">
+                                  <span className="numeric text-ink-muted">
+                                    {formatMoney(item.amount_minor, item.currency, { locale })}
+                                  </span>
+                                  <Badge tone={TOLL_STATUS_TONES[item.status]}>
+                                    {TOLL_STATUS_LABELS[item.status]}
+                                  </Badge>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        )
+                      })()}
+                    </div>
+                  ) : null}
+                </CardBody>
+              </Card>
+            ) : null}
+          </div>
+
+          <div className={cn('lg:block', mobileTab !== 'photos' && 'hidden')}>
+            <ConditionPhotos
+              rentalId={rentalId}
+              canUpload={canManagePhotos}
+              canDelete={canRemovePhotos}
+              locale={locale}
+              timeZone={timeZone}
+            />
+          </div>
         </div>
 
         <aside className="space-y-6">
-          <Card>
-            <CardHeader title="Hand-over" />
-            <CardBody>
-              <dl className="space-y-3">
-                <Detail label="Collected">
-                  {rental.picked_up_at ? when(rental.picked_up_at) : 'Not yet'}
-                </Detail>
-                <Detail label="Odometer out">
-                  {rental.pickup_odometer === null
-                    ? '—'
-                    : `${rental.pickup_odometer.toLocaleString(locale)} ${distanceUnit}`}
-                </Detail>
-                <Detail label="Fuel out">
-                  {rental.pickup_fuel_percent === null ? '—' : `${rental.pickup_fuel_percent}%`}
-                </Detail>
-                {rental.pickup_condition_notes ? (
-                  <Detail label="Condition out">{rental.pickup_condition_notes}</Detail>
-                ) : null}
-
-                <Detail label="Returned">
-                  {rental.returned_at ? when(rental.returned_at) : 'Not yet'}
-                </Detail>
-                <Detail label="Odometer in">
-                  {rental.return_odometer === null
-                    ? '—'
-                    : `${rental.return_odometer.toLocaleString(locale)} ${distanceUnit}`}
-                </Detail>
-                <Detail label="Fuel in">
-                  {rental.return_fuel_percent === null ? '—' : `${rental.return_fuel_percent}%`}
-                </Detail>
-                {rental.return_condition_notes ? (
-                  <Detail label="Condition in">{rental.return_condition_notes}</Detail>
-                ) : null}
-
-                {rental.pickup_odometer !== null && rental.return_odometer !== null ? (
-                  <Detail label="Distance covered">
-                    {(rental.return_odometer - rental.pickup_odometer).toLocaleString(locale)}{' '}
-                    {distanceUnit}
+          <div className={cn('lg:block', mobileTab !== 'overview' && 'hidden')}>
+            <Card>
+              <CardHeader title="Hand-over" />
+              <CardBody>
+                <dl className="space-y-3">
+                  <Detail label="Collected">
+                    {rental.picked_up_at ? when(rental.picked_up_at) : 'Not yet'}
                   </Detail>
+                  <Detail label="Odometer out">
+                    {rental.pickup_odometer === null
+                      ? '—'
+                      : `${rental.pickup_odometer.toLocaleString(locale)} ${distanceUnit}`}
+                  </Detail>
+                  <Detail label="Fuel out">
+                    {rental.pickup_fuel_percent === null ? '—' : `${rental.pickup_fuel_percent}%`}
+                  </Detail>
+                  {rental.pickup_condition_notes ? (
+                    <Detail label="Condition out">{rental.pickup_condition_notes}</Detail>
+                  ) : null}
+
+                  <Detail label="Returned">
+                    {rental.returned_at ? when(rental.returned_at) : 'Not yet'}
+                  </Detail>
+                  <Detail label="Odometer in">
+                    {rental.return_odometer === null
+                      ? '—'
+                      : `${rental.return_odometer.toLocaleString(locale)} ${distanceUnit}`}
+                  </Detail>
+                  <Detail label="Fuel in">
+                    {rental.return_fuel_percent === null ? '—' : `${rental.return_fuel_percent}%`}
+                  </Detail>
+                  {rental.return_condition_notes ? (
+                    <Detail label="Condition in">{rental.return_condition_notes}</Detail>
+                  ) : null}
+
+                  {rental.pickup_odometer !== null && rental.return_odometer !== null ? (
+                    <Detail label="Distance covered">
+                      {(rental.return_odometer - rental.pickup_odometer).toLocaleString(locale)}{' '}
+                      {distanceUnit}
+                    </Detail>
+                  ) : null}
+                </dl>
+
+                {canUpdate && (state('check-out').available || state('check-in').available) ? (
+                  <Button
+                    variant="secondary"
+                    className="mt-4 w-full"
+                    onClick={() => setHandover(state('check-out').available ? 'pickup' : 'return')}
+                  >
+                    {state('check-out').available ? 'Check out' : 'Record return'}
+                  </Button>
                 ) : null}
-              </dl>
+              </CardBody>
+            </Card>
+          </div>
 
-              {canUpdate && (state('check-out').available || state('check-in').available) ? (
-                <Button
-                  variant="secondary"
-                  className="mt-4 w-full"
-                  onClick={() => setHandover(state('check-out').available ? 'pickup' : 'return')}
-                >
-                  {state('check-out').available ? 'Check out' : 'Record return'}
-                </Button>
-              ) : null}
-            </CardBody>
-          </Card>
-
-          <ContractPanel
-            rentalId={rentalId}
-            organizationId={organization.id}
-            canIssue={canUpdate && state('issue-contract').available}
-            canIssueReason={state('issue-contract').reason}
-            locale={locale}
-            timeZone={timeZone}
-          />
+          <div className={cn('lg:block', mobileTab !== 'documents' && 'hidden')}>
+            <ContractPanel
+              rentalId={rentalId}
+              organizationId={organization.id}
+              canIssue={canUpdate && state('issue-contract').available}
+              canIssueReason={state('issue-contract').reason}
+              locale={locale}
+              timeZone={timeZone}
+            />
+          </div>
         </aside>
       </div>
 

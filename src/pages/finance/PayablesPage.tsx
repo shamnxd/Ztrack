@@ -541,37 +541,39 @@ export function PayablesPage() {
         }
       />
 
-      <KpiStrip
-        isLoading={billsQuery.isLoading}
-        items={[
-          {
-            label: 'Open payables',
-            value: formatMultiCurrency(kpis.openTotal),
-            hint: `${kpis.openCount} unpaid or partial ${kpis.openCount === 1 ? 'bill' : 'bills'}`,
-            icon: ArrowUpRight,
-          },
-          {
-            label: 'Overdue bills',
-            value: formatMultiCurrency(kpis.overdueTotal),
-            hint: `${kpis.overdueCount} past due date`,
-            tone: kpis.overdueCount > 0 ? 'critical' : 'default',
-            icon: AlertTriangle,
-          },
-          {
-            label: 'Due within 7 days',
-            value: formatMultiCurrency(kpis.dueSoonTotal),
-            tone: kpis.dueSoonTotal.size > 0 ? 'caution' : 'default',
-            icon: CalendarClock,
-          },
-          {
-            label: 'Total paid to date',
-            value: formatMultiCurrency(kpis.paidTotal),
-            hint: `${kpis.settledCount} ${kpis.settledCount === 1 ? 'bill' : 'bills'} settled in full`,
-            tone: 'positive',
-            icon: CheckCircle2,
-          },
-        ]}
-      />
+      {billsQuery.isLoading || bills.length > 0 ? (
+        <KpiStrip
+          isLoading={billsQuery.isLoading}
+          items={[
+            {
+              label: 'Open payables',
+              value: formatMultiCurrency(kpis.openTotal),
+              hint: `${kpis.openCount} unpaid or partial ${kpis.openCount === 1 ? 'bill' : 'bills'}`,
+              icon: ArrowUpRight,
+            },
+            {
+              label: 'Overdue bills',
+              value: formatMultiCurrency(kpis.overdueTotal),
+              hint: `${kpis.overdueCount} past due date`,
+              tone: kpis.overdueCount > 0 ? 'critical' : 'default',
+              icon: AlertTriangle,
+            },
+            {
+              label: 'Due within 7 days',
+              value: formatMultiCurrency(kpis.dueSoonTotal),
+              tone: kpis.dueSoonTotal.size > 0 ? 'caution' : 'default',
+              icon: CalendarClock,
+            },
+            {
+              label: 'Total paid to date',
+              value: formatMultiCurrency(kpis.paidTotal),
+              hint: `${kpis.settledCount} ${kpis.settledCount === 1 ? 'bill' : 'bills'} settled in full`,
+              tone: 'positive',
+              icon: CheckCircle2,
+            },
+          ]}
+        />
+      ) : null}
 
       <ListToolbar
         search={search}
@@ -579,7 +581,7 @@ export function PayablesPage() {
           setSearch(value)
           if (page !== 1) setPage(1)
         }}
-        searchPlaceholder="Payee, bill #, or description…"
+        searchPlaceholder="Search payables"
         searchAriaLabel="Search payables"
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}

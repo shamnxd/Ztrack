@@ -318,38 +318,40 @@ export function TollsFinesPage() {
         }
       />
 
-      <KpiStrip
-        isLoading={tollsQuery.isLoading}
-        items={[
-          {
-            label: 'Unbilled recovery',
-            value: formatMultiCurrency(kpis.unbilledTotal),
-            hint: `${kpis.unbilledCount} entries awaiting pass-through`,
-            icon: Receipt,
-            tone: kpis.unbilledCount > 0 ? 'caution' : 'default',
-          },
-          {
-            label: 'Billed to rentals',
-            value: formatMultiCurrency(kpis.billedTotal),
-            hint: 'Posted onto rental contract line items',
-            icon: CheckCircle2,
-            tone: 'positive',
-          },
-          {
-            label: 'Disputed',
-            value: String(kpis.disputedCount),
-            hint: 'Under review with authority or customer',
-            icon: AlertTriangle,
-            tone: kpis.disputedCount > 0 ? 'critical' : 'default',
-          },
-          {
-            label: 'Absorbed by agency',
-            value: formatMultiCurrency(kpis.absorbedTotal),
-            hint: 'Written off or non-recoverable fines',
-            icon: Receipt,
-          },
-        ]}
-      />
+      {tollsQuery.isLoading || records.length > 0 ? (
+        <KpiStrip
+          isLoading={tollsQuery.isLoading}
+          items={[
+            {
+              label: 'Unbilled recovery',
+              value: formatMultiCurrency(kpis.unbilledTotal),
+              hint: `${kpis.unbilledCount} entries awaiting pass-through`,
+              icon: Receipt,
+              tone: kpis.unbilledCount > 0 ? 'caution' : 'default',
+            },
+            {
+              label: 'Billed to rentals',
+              value: formatMultiCurrency(kpis.billedTotal),
+              hint: 'Posted onto rental contract line items',
+              icon: CheckCircle2,
+              tone: 'positive',
+            },
+            {
+              label: 'Disputed',
+              value: String(kpis.disputedCount),
+              hint: 'Under review with authority or customer',
+              icon: AlertTriangle,
+              tone: kpis.disputedCount > 0 ? 'critical' : 'default',
+            },
+            {
+              label: 'Absorbed by agency',
+              value: formatMultiCurrency(kpis.absorbedTotal),
+              hint: 'Written off or non-recoverable fines',
+              icon: Receipt,
+            },
+          ]}
+        />
+      ) : null}
 
       <ListToolbar
         search={search}
@@ -357,7 +359,7 @@ export function TollsFinesPage() {
           setSearch(value)
           if (page !== 1) setPage(1)
         }}
-        searchPlaceholder="Search plate, contract #, citation #, plaza, or customer..."
+        searchPlaceholder="Search tolls & fines"
         searchAriaLabel="Search tolls and fines"
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}

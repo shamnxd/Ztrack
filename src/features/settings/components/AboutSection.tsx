@@ -66,9 +66,12 @@ export function AboutSection() {
                 </Button>
               </div>
             ) : isIosInstallHint ? (
-              <span className="text-ink-muted inline-flex items-center gap-1.5">
-                <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
-                In Safari, tap Share then &ldquo;Add to Home Screen&rdquo; to install.
+              <span className="text-ink-muted inline-flex items-start gap-1.5">
+                <Smartphone className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  In Safari, tap <strong>Share</strong> → <strong>Add to Home Screen</strong>, turn{' '}
+                  <strong>Open as Web App</strong> ON, then tap <strong>Add</strong>.
+                </span>
               </span>
             ) : (
               <span className="text-ink-subtle">

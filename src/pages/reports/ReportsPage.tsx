@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { ErrorState } from '@/components/feedback/ErrorState'
-import { Alert, PageHeader, useToast } from '@/components/ui'
+import { Alert, PageHeader, Select, useToast } from '@/components/ui'
 import { BusinessSection } from '@/features/reports/components/BusinessSection'
 import { FleetSection } from '@/features/reports/components/FleetSection'
 import {
@@ -338,27 +338,43 @@ export function ReportsPage() {
   )
 
   const tabs = (
-    <nav
-      className="border-line -mb-px flex gap-1 overflow-x-auto border-b"
-      aria-label="Report sections"
-    >
-      {REPORT_SECTIONS.map((entry) => (
-        <button
-          key={entry.key}
-          type="button"
-          onClick={() => patch({ section: entry.key === 'business' ? null : entry.key })}
-          aria-current={section === entry.key ? 'page' : undefined}
-          className={cn(
-            'shrink-0 border-b-2 px-3 py-2 text-[0.8125rem] font-medium transition-colors',
-            section === entry.key
-              ? 'border-brand-600 text-ink'
-              : 'text-ink-muted hover:text-ink border-transparent',
-          )}
-        >
-          {entry.label}
-        </button>
-      ))}
-    </nav>
+    <>
+      <div className="sm:hidden">
+        <Select
+          aria-label="Report section"
+          value={section}
+          onChange={(event) => {
+            const next = event.target.value
+            if (isReportSection(next)) {
+              patch({ section: next === 'business' ? null : next })
+            }
+          }}
+          options={REPORT_SECTIONS.map((entry) => ({ value: entry.key, label: entry.label }))}
+        />
+      </div>
+
+      <nav
+        className="border-line -mb-px hidden gap-1 overflow-x-auto border-b sm:flex"
+        aria-label="Report sections"
+      >
+        {REPORT_SECTIONS.map((entry) => (
+          <button
+            key={entry.key}
+            type="button"
+            onClick={() => patch({ section: entry.key === 'business' ? null : entry.key })}
+            aria-current={section === entry.key ? 'page' : undefined}
+            className={cn(
+              'min-h-11 shrink-0 border-b-2 px-3 py-2 text-[0.8125rem] font-medium transition-colors sm:min-h-0',
+              section === entry.key
+                ? 'border-brand-600 text-ink'
+                : 'text-ink-muted hover:text-ink border-transparent',
+            )}
+          >
+            {entry.label}
+          </button>
+        ))}
+      </nav>
+    </>
   )
 
   if (summary.isError) {

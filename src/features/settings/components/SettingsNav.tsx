@@ -28,17 +28,14 @@ export interface SettingsNavProps {
 export function SettingsNav({ sections, activeId, onSelect }: SettingsNavProps) {
   return (
     <nav aria-label="Settings sections" className="min-w-0">
-      {/* Phone and tablet: one scrollable row, bled to the page edges so the
-          first and last chips are not visually trapped. */}
-      <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:hidden [&::-webkit-scrollbar]:hidden">
-        <ul className="flex w-max gap-1.5 pb-1">
-          {sections.map((section) => (
-            <li key={section.id}>
-              <NavButton section={section} isActive={section.id === activeId} onSelect={onSelect} />
-            </li>
-          ))}
-        </ul>
-      </div>
+      {/* Phone and tablet: responsive grid so every section stays visible without side-scrolling. */}
+      <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:hidden">
+        {sections.map((section) => (
+          <li key={section.id} className="min-w-0">
+            <NavButton section={section} isActive={section.id === activeId} onSelect={onSelect} />
+          </li>
+        ))}
+      </ul>
 
       {/* Desktop: a rail that stays with the reader down a long section. */}
       <ul className="sticky top-6 hidden space-y-0.5 lg:block">
@@ -67,7 +64,7 @@ function NavButton({
       aria-current={isActive ? 'true' : undefined}
       onClick={() => onSelect(section.id)}
       className={cn(
-        'flex w-full items-center gap-2 rounded-md border px-3 py-2 text-start text-[0.8125rem] whitespace-nowrap',
+        'flex min-h-11 w-full items-center gap-2 rounded-md border px-3 py-2 text-start text-[0.8125rem] lg:min-h-0',
         'transition-colors',
         isActive
           ? 'bg-surface border-line text-ink font-medium shadow-raised'

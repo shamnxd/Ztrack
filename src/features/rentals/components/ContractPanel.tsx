@@ -160,8 +160,8 @@ export function ContractPanel({
             {contracts.map((contract) => (
               <li key={contract.id} className="flex flex-wrap items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-ink flex items-center gap-2 text-[0.8125rem] font-medium">
-                    <span className="identifier">{contract.contract_number}</span>
+                  <p className="text-ink flex flex-wrap items-center gap-2 text-[0.8125rem] font-medium">
+                    <span className="identifier whitespace-nowrap">{contract.contract_number}</span>
                     <span className="text-ink-subtle">v{contract.version}</span>
                     <ContractStatusBadge status={contract.status} />
                   </p>

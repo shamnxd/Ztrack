@@ -1,5 +1,12 @@
-import { Suspense } from 'react'
-import { Route, BrowserRouter as Router, Routes } from 'react-router-dom'
+import { Suspense, useEffect } from 'react'
+import {
+  NavigationType,
+  Route,
+  BrowserRouter as Router,
+  Routes,
+  useLocation,
+  useNavigationType,
+} from 'react-router-dom'
 
 import { FullPageLoader } from '@/components/feedback/FullPageLoader'
 
@@ -300,9 +307,23 @@ const PricingPage = lazyWithRetry(() =>
   })),
 )
 
+/** Resets window scroll to top on new route transitions while preserving Back (`POP`) scroll. */
+function ScrollManager() {
+  const { pathname } = useLocation()
+  const navigationType = useNavigationType()
+
+  useEffect(() => {
+    if (navigationType === NavigationType.Pop) return
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }, [pathname, navigationType])
+
+  return null
+}
+
 export function AppRouter() {
   return (
     <Router>
+      <ScrollManager />
       <Suspense fallback={<FullPageLoader />}>
         <Routes>
           {/* Unauthenticated */}

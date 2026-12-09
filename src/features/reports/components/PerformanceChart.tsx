@@ -29,6 +29,7 @@ import type { ReportGranularity } from '../period'
 
 const HEIGHT = 240
 const PADDING = { top: 12, right: 8, bottom: 28, left: 68 }
+const MOBILE_LEFT_PADDING = 48
 const BAR_GAP = 2
 const CORNER_RADIUS = 4
 
@@ -77,27 +78,52 @@ export function PerformanceChart({
   const { ref: containerRef, width } = useElementWidth()
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
-  const buckets = useMemo(
-    () =>
-      series.map((row) => {
-        const date = parseIsoDate(row.bucket_start, timeZone) ?? new Date(row.bucket_start)
-        return {
-          date,
-          revenue: Number(row.rental_revenue_minor),
-          expenses: Number(row.operating_expense_minor),
-          result: Number(row.operating_result_minor),
-          fullLabel:
-            granularity === 'month'
-              ? formatMonth(date, { locale, timeZone })
-              : formatDate(date, { locale, timeZone }),
-          axisLabel:
-            granularity === 'month'
-              ? new Intl.DateTimeFormat(locale, { month: 'short', timeZone }).format(date)
-              : new Intl.DateTimeFormat(locale, { day: 'numeric', timeZone }).format(date),
-        }
-      }),
-    [series, granularity, locale, timeZone],
-  )
+  const isNarrowDaily = width > 0 && width < 440 && granularity === 'day' && series.length > 14
+
+  const buckets = useMemo(() => {
+    const raw = series.map((row) => {
+      const date = parseIsoDate(row.bucket_start, timeZone) ?? new Date(row.bucket_start)
+      return {
+        date,
+        revenue: Number(row.rental_revenue_minor),
+        expenses: Number(row.operating_expense_minor),
+        result: Number(row.operating_result_minor),
+        fullLabel:
+          granularity === 'month'
+            ? formatMonth(date, { locale, timeZone })
+            : formatDate(date, { locale, timeZone }),
+        axisLabel:
+          granularity === 'month'
+            ? new Intl.DateTimeFormat(locale, { month: 'short', timeZone }).format(date)
+            : new Intl.DateTimeFormat(locale, { day: 'numeric', timeZone }).format(date),
+      }
+    })
+
+    if (!isNarrowDaily) return raw
+
+    const weekly: typeof raw = []
+    for (let i = 0; i < raw.length; i += 7) {
+      const chunk = raw.slice(i, i + 7)
+      const first = chunk[0]
+      const last = chunk[chunk.length - 1]
+      if (!first || !last) continue
+      const sumRevenue = chunk.reduce((sum, item) => sum + item.revenue, 0)
+      const sumExpenses = chunk.reduce((sum, item) => sum + item.expenses, 0)
+      const sumResult = chunk.reduce((sum, item) => sum + item.result, 0)
+      const shortDay = (d: Date) =>
+        new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone }).format(d)
+      weekly.push({
+        date: first.date,
+        revenue: sumRevenue,
+        expenses: sumExpenses,
+        result: sumResult,
+        fullLabel:
+          chunk.length > 1 ? `${shortDay(first.date)} – ${shortDay(last.date)}` : first.fullLabel,
+        axisLabel: shortDay(first.date),
+      })
+    }
+    return weekly
+  }, [series, granularity, isNarrowDaily, locale, timeZone])
 
   const bounds = useMemo(() => {
     let high = 0
@@ -131,7 +157,8 @@ export function PerformanceChart({
     )
   }
 
-  const innerWidth = Math.max(0, width - PADDING.left - PADDING.right)
+  const leftPadding = width > 0 && width < 440 ? MOBILE_LEFT_PADDING : PADDING.left
+  const innerWidth = Math.max(0, width - leftPadding - PADDING.right)
   const innerHeight = HEIGHT - PADDING.top - PADDING.bottom
 
   const axisMax = niceBound(bounds.high)
@@ -151,12 +178,12 @@ export function PerformanceChart({
   // Thin out axis labels rather than letting them collide.
   const labelStride = Math.max(
     1,
-    Math.ceil(buckets.length / Math.max(1, Math.floor(innerWidth / 42))),
+    Math.ceil(buckets.length / Math.max(1, Math.floor(innerWidth / 48))),
   )
 
   const resultLine = buckets
     .map((bucket, index) => {
-      const x = PADDING.left + index * bucketWidth + bucketWidth / 2
+      const x = leftPadding + index * bucketWidth + bucketWidth / 2
       return `${index === 0 ? 'M' : 'L'} ${x} ${scaleY(bucket.result)}`
     })
     .join(' ')
@@ -164,7 +191,7 @@ export function PerformanceChart({
   const hovered = hoveredIndex === null ? null : buckets[hoveredIndex]
 
   return (
-    <div className="p-5">
+    <div className="min-w-0 p-3.5 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <LegendSwatch color="var(--color-chart-revenue)" label="Revenue" />
         <LegendSwatch color="var(--color-chart-expenses)" label="Operating cost" />
@@ -186,19 +213,19 @@ export function PerformanceChart({
               return (
                 <g key={tick}>
                   <line
-                    x1={PADDING.left}
-                    x2={PADDING.left + innerWidth}
+                    x1={leftPadding}
+                    x2={leftPadding + innerWidth}
                     y1={y}
                     y2={y}
                     stroke="var(--color-chart-grid)"
                     strokeWidth={1}
                   />
                   <text
-                    x={PADDING.left - 10}
+                    x={leftPadding - 8}
                     y={y}
                     textAnchor="end"
                     dominantBaseline="middle"
-                    className="fill-[var(--color-ink-subtle)] text-[0.6875rem] tabular-nums"
+                    className="fill-[var(--color-ink-subtle)] text-xs tabular-nums"
                   >
                     {formatMoney(tick, currency, { locale, withoutSymbol: true, compact: true })}
                   </text>
@@ -207,7 +234,7 @@ export function PerformanceChart({
             })}
 
             {buckets.map((bucket, index) => {
-              const groupStart = PADDING.left + index * bucketWidth + (bucketWidth - groupWidth) / 2
+              const groupStart = leftPadding + index * bucketWidth + (bucketWidth - groupWidth) / 2
               // A negative value hangs below the baseline rather than vanishing.
               const revenueTop = Math.min(scaleY(bucket.revenue), baselineY)
               const revenueHeight = Math.abs(baselineY - scaleY(bucket.revenue))
@@ -218,7 +245,7 @@ export function PerformanceChart({
                 <g key={bucket.date.toISOString()}>
                   {hoveredIndex === index ? (
                     <rect
-                      x={PADDING.left + index * bucketWidth}
+                      x={leftPadding + index * bucketWidth}
                       y={PADDING.top}
                       width={bucketWidth}
                       height={innerHeight}
@@ -242,22 +269,23 @@ export function PerformanceChart({
 
                   {index % labelStride === 0 ? (
                     <text
-                      x={PADDING.left + index * bucketWidth + bucketWidth / 2}
+                      x={leftPadding + index * bucketWidth + bucketWidth / 2}
                       y={HEIGHT - 8}
                       textAnchor="middle"
-                      className="fill-[var(--color-ink-subtle)] text-[0.6875rem]"
+                      className="fill-[var(--color-ink-subtle)] text-xs"
                     >
                       {bucket.axisLabel}
                     </text>
                   ) : null}
 
                   <rect
-                    x={PADDING.left + index * bucketWidth}
+                    x={leftPadding + index * bucketWidth}
                     y={PADDING.top}
                     width={bucketWidth}
                     height={innerHeight}
                     fill="transparent"
                     onMouseEnter={() => setHoveredIndex(index)}
+                    onClick={() => setHoveredIndex((prev) => (prev === index ? null : index))}
                   />
                 </g>
               )
@@ -274,8 +302,8 @@ export function PerformanceChart({
             />
 
             <line
-              x1={PADDING.left}
-              x2={PADDING.left + innerWidth}
+              x1={leftPadding}
+              x2={leftPadding + innerWidth}
               y1={baselineY}
               y2={baselineY}
               stroke="var(--color-line-strong)"
@@ -292,7 +320,7 @@ export function PerformanceChart({
             className="bg-surface border-line pointer-events-none absolute top-2 z-10 w-52 rounded-md border p-2.5 shadow-overlay"
             style={{
               left: Math.min(
-                Math.max(PADDING.left + hoveredIndex * bucketWidth + bucketWidth / 2 - 104, 0),
+                Math.max(leftPadding + hoveredIndex * bucketWidth + bucketWidth / 2 - 104, 0),
                 Math.max(width - 208, 0),
               ),
             }}

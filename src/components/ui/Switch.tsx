@@ -19,7 +19,7 @@ export function Switch({ className, disabled, ...props }: SwitchProps) {
         type="checkbox"
         role="switch"
         disabled={disabled}
-        className="peer absolute inset-0 z-10 m-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        className="peer absolute -inset-x-1 -inset-y-3 z-10 m-0 cursor-pointer opacity-0 disabled:cursor-not-allowed sm:inset-0"
         {...props}
       />
       <span

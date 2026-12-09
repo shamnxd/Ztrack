@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   FileSignature,
   IndianRupee,
+  Info,
   Plus,
   ReceiptText,
   ShieldCheck,
@@ -77,6 +78,7 @@ export function OverviewPage() {
   const hasFinancing = usePlanFeature('financing')
   const hasExpenses = usePlanFeature('expenses')
   const [periodKey, setPeriodKey] = useState<PeriodKey>('this-month')
+  const [showOperatingNote, setShowOperatingNote] = useState(false)
 
   const locale = organization.locale
   const timeZone = organization.time_zone
@@ -210,7 +212,7 @@ export function OverviewPage() {
        * agency's own tax position are all outside it. Calling that "profit"
        * would be a figure an owner could take a decision on and be wrong. */}
       <section aria-label="Financial summary" className="space-y-2">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <MetricTile
             label="Revenue"
             value={money(overview?.revenue_minor ?? 0)}
@@ -250,7 +252,29 @@ export function OverviewPage() {
           />
         </div>
 
-        <p className="text-ink-subtle text-[0.75rem] leading-4">
+        <div className="sm:hidden">
+          <button
+            type="button"
+            onClick={() => setShowOperatingNote((prev) => !prev)}
+            aria-expanded={showOperatingNote}
+            className="text-ink-muted hover:text-ink inline-flex min-h-11 items-center gap-1.5 text-xs font-medium"
+          >
+            <Info className="size-4 shrink-0" aria-hidden="true" />
+            <span>How operating result is calculated</span>
+          </button>
+          {showOperatingNote ? (
+            <p className="text-ink-subtle mt-1 text-xs leading-5">
+              The operating result is what came in from rentals less what was recorded as spent. It
+              is not profit: financing, depreciation and anything nobody entered are outside it.
+              Deposits are never counted as revenue.
+              {overviewTaxQuery.data?.[0] && overviewTaxQuery.data[0].output_tax_minor > 0
+                ? ` Revenue includes ${money(overviewTaxQuery.data[0].output_tax_minor)} output tax (net ${money(overviewTaxQuery.data[0].net_revenue_minor)}).`
+                : ''}
+            </p>
+          ) : null}
+        </div>
+
+        <p className="text-ink-subtle hidden text-[0.75rem] leading-4 sm:block">
           The operating result is what came in from rentals less what was recorded as spent. It is
           not profit: financing, depreciation and anything nobody entered are outside it. Deposits
           are never counted as revenue.

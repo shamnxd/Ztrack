@@ -78,13 +78,13 @@ export function NotificationBell({ isCompact = false, className }: NotificationB
             type="button"
             aria-label={label}
             className={cn(
-              'text-ink-muted hover:bg-surface-inset hover:text-ink relative flex size-8 shrink-0',
+              'text-ink-muted hover:bg-surface-inset hover:text-ink relative flex size-11 shrink-0 lg:size-8',
               'items-center justify-center rounded-md transition-colors outline-none',
               'focus-visible:ring-brand-500 focus-visible:ring-2',
               className,
             )}
           >
-            <Bell className="size-4" aria-hidden="true" />
+            <Bell className="size-5 lg:size-4" aria-hidden="true" />
             {count > 0 ? (
               isCompact ? (
                 // No room for a number beside a 32px icon; the dot says "something",

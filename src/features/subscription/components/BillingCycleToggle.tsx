@@ -26,7 +26,7 @@ export function BillingCycleToggle({
         onClick={() => onChange('monthly')}
         aria-pressed={!isYearly}
         className={cn(
-          'rounded-full px-4 py-1.5 text-xs font-medium transition-colors sm:text-sm',
+          'min-h-11 rounded-full px-4 py-1.5 text-sm font-medium transition-colors sm:min-h-0',
           !isYearly ? 'bg-brand-700 text-ink-inverse' : 'text-ink-muted hover:text-ink',
         )}
       >
@@ -37,14 +37,14 @@ export function BillingCycleToggle({
         onClick={() => onChange('yearly')}
         aria-pressed={isYearly}
         className={cn(
-          'inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium transition-colors sm:text-sm',
+          'inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors sm:min-h-0',
           isYearly ? 'bg-brand-700 text-ink-inverse' : 'text-ink-muted hover:text-ink',
         )}
       >
         <span>Annual</span>
         <span
           className={cn(
-            'rounded-full px-2 py-0.5 text-[0.625rem] font-semibold',
+            'rounded-full px-2 py-0.5 text-xs font-semibold',
             isYearly ? 'bg-white/20 text-white' : 'bg-brand-50 text-brand-700',
           )}
         >

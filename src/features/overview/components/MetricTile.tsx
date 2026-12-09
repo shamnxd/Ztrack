@@ -63,7 +63,7 @@ export function MetricTile({
             </span>
           ) : null}
 
-          <p className={cn('eyebrow truncate', isVoltHero && '!text-ink-on-brand/75')}>{label}</p>
+          <p className={cn('eyebrow leading-4', isVoltHero && '!text-ink-on-brand/75')}>{label}</p>
         </div>
 
         {Icon && themeStyle === 'mono' ? (

@@ -18,7 +18,9 @@ export function PageHeader({ title, description, eyebrow, actions, className }: 
         {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
         <h1 className="text-xl leading-7 font-semibold tracking-tight">{title}</h1>
         {description ? (
-          <p className="text-ink-muted max-w-2xl text-[0.8125rem] leading-5">{description}</p>
+          <p className="text-ink-muted hidden max-w-2xl text-[0.8125rem] leading-5 sm:block">
+            {description}
+          </p>
         ) : null}
       </div>
       {/* Wraps rather than pushing the page sideways. A header with three

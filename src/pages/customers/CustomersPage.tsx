@@ -302,6 +302,7 @@ export function CustomersPage() {
               customers={customers}
               compliance={compliance}
               locale={organization.locale}
+              defaultCurrency={organization.default_currency}
             />
           </>
         )}

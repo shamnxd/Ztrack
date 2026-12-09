@@ -1,6 +1,14 @@
-import { Trash2 } from 'lucide-react'
+import { MoreHorizontal, Trash2 } from 'lucide-react'
+import { useState } from 'react'
 
-import { Button } from '@/components/ui'
+import {
+  Button,
+  ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui'
 import { formatMoney } from '@/lib/money/money'
 import { computeTaxBreakdown } from '@/lib/money/tax'
 
@@ -37,6 +45,7 @@ export function QuoteSummary({
   onRemoveLine,
   isRemovable,
 }: QuoteSummaryProps) {
+  const [removingIndex, setRemovingIndex] = useState<number | null>(null)
   const cash = (minor: number) => formatMoney(minor, quote.currency, { locale })
   const taxLines =
     quote.taxRateBps > 0 || quote.taxMinor > 0
@@ -47,6 +56,8 @@ export function QuoteSummary({
           countryCode,
         })
       : []
+
+  const pendingLine = removingIndex !== null ? (quote.lines[removingIndex] ?? null) : null
 
   return (
     <div className="space-y-3">
@@ -65,14 +76,24 @@ export function QuoteSummary({
               {cash(line.amountMinor)}
             </span>
             {onRemoveLine && (isRemovable?.(index) ?? true) ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onRemoveLine(index)}
-                aria-label={`Remove ${line.description}`}
-              >
-                <Trash2 className="size-3.5" aria-hidden="true" />
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="size-11 shrink-0 px-0 sm:size-7"
+                    aria-label={`Actions for ${line.description}`}
+                  >
+                    <MoreHorizontal className="size-4" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem tone="critical" onSelect={() => setRemovingIndex(index)}>
+                    <Trash2 aria-hidden="true" />
+                    Remove charge
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : null}
           </li>
         ))}
@@ -150,6 +171,29 @@ export function QuoteSummary({
           </div>
         ) : null}
       </dl>
+
+      {onRemoveLine ? (
+        <ConfirmDialog
+          open={removingIndex !== null && pendingLine !== null}
+          onOpenChange={(open) => {
+            if (!open) setRemovingIndex(null)
+          }}
+          title="Remove charge?"
+          description={
+            pendingLine
+              ? `Remove "${pendingLine.description}" (${cash(pendingLine.amountMinor)}) from this contract?`
+              : 'Remove this charge line from the contract?'
+          }
+          confirmLabel="Remove"
+          tone="danger"
+          onConfirm={() => {
+            if (removingIndex !== null) {
+              onRemoveLine(removingIndex)
+              setRemovingIndex(null)
+            }
+          }}
+        />
+      ) : null}
     </div>
   )
 }

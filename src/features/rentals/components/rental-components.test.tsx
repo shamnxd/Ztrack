@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -131,9 +132,17 @@ describe('the rentals card list', () => {
       </MemoryRouter>,
     )
 
-    const link = screen.getByRole('link')
+    const link = screen.getByRole('link', { name: /RNT-2028-00007/i })
     expect(link).toHaveAttribute('href', '/rentals/rental-1')
     expect(within(link).getByText('Amina Tazi')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Check out/i })).toHaveAttribute(
+      'href',
+      '/rentals/rental-1',
+    )
+    expect(screen.getByRole('link', { name: /Collect payment/i })).toHaveAttribute(
+      'href',
+      '/rentals/rental-1',
+    )
   })
 })
 
@@ -207,6 +216,31 @@ describe('the quote', () => {
     expect(screen.getByText('Balance due')).toBeInTheDocument()
     expect(screen.getByText('€140.00')).toBeInTheDocument()
     expect(screen.getByText('€300.00')).toBeInTheDocument()
+  })
+
+  it('requires menu selection and confirmation before removing a charge line', async () => {
+    const user = userEvent.setup()
+    const onRemoveLine = vi.fn()
+    const quote = quoteFromLines(lines, 'EUR', 2000)
+
+    render(
+      <QuoteSummary
+        quote={quote}
+        locale="en"
+        depositMinor={0}
+        taxLabel="VAT"
+        onRemoveLine={onRemoveLine}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Actions for Child seat' }))
+    await user.click(await screen.findByRole('menuitem', { name: /Remove charge/i }))
+
+    expect(screen.getByText('Remove charge?')).toBeInTheDocument()
+    expect(onRemoveLine).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(onRemoveLine).toHaveBeenCalledWith(1)
   })
 })
 

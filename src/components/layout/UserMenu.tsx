@@ -1,9 +1,10 @@
-import { Download, LogOut, Settings, UserRound } from 'lucide-react'
+import { Download, LogOut, Moon, Settings, Sun, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
 import { useAuth } from '@/features/auth/auth-context'
 import { promptPwaInstall, usePwaStatus } from '@/lib/pwa/pwa'
+import { type ThemePreference, setThemePreference, useThemePreference } from '@/lib/theme/theme'
 import { cn } from '@/lib/utils/cn'
 import { initialsFrom } from '@/lib/utils/monogram'
 
@@ -20,6 +21,8 @@ export function UserMenu({ isCollapsed = false }: { isCollapsed?: boolean }) {
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const { canInstall, isStandalone } = usePwaStatus()
+  const themePreference = useThemePreference()
+  const nextTheme: ThemePreference = themePreference === 'dark' ? 'light' : 'dark'
 
   if (!user) return null
 
@@ -74,6 +77,10 @@ export function UserMenu({ isCollapsed = false }: { isCollapsed?: boolean }) {
         <DropdownMenuItem onSelect={() => void navigate(paths.settings)}>
           <Settings aria-hidden="true" />
           Agency settings
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setThemePreference(nextTheme)}>
+          {themePreference === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+          Switch to {nextTheme} mode
         </DropdownMenuItem>
         {canInstall && !isStandalone ? (
           <DropdownMenuItem onSelect={() => void promptPwaInstall()}>

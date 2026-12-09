@@ -376,38 +376,40 @@ export function InvoicesPage() {
         }
       />
 
-      <KpiStrip
-        isLoading={invoicesQuery.isLoading}
-        items={[
-          {
-            label: 'Total invoiced',
-            value: formatMultiCurrency(kpis.totalBilled),
-            hint: 'Active tax invoices',
-            icon: FileText,
-            tone: 'brand',
-          },
-          {
-            label: 'Awaiting payment',
-            value: formatMultiCurrency(kpis.openReceivable),
-            hint: `${kpis.openCount} open`,
-            icon: Send,
-            tone: kpis.openCount > 0 ? 'caution' : 'default',
-          },
-          {
-            label: 'Paid invoices',
-            value: formatMultiCurrency(kpis.paidTotal),
-            hint: 'Settled volume',
-            icon: CheckCircle2,
-            tone: 'positive',
-          },
-          {
-            label: 'Credit notes',
-            value: formatMultiCurrency(kpis.creditTotal),
-            hint: 'Refunds & adjustments',
-            icon: FileText,
-          },
-        ]}
-      />
+      {invoicesQuery.isLoading || invoices.length > 0 ? (
+        <KpiStrip
+          isLoading={invoicesQuery.isLoading}
+          items={[
+            {
+              label: 'Total invoiced',
+              value: formatMultiCurrency(kpis.totalBilled),
+              hint: 'Active tax invoices',
+              icon: FileText,
+              tone: 'brand',
+            },
+            {
+              label: 'Awaiting payment',
+              value: formatMultiCurrency(kpis.openReceivable),
+              hint: `${kpis.openCount} open`,
+              icon: Send,
+              tone: kpis.openCount > 0 ? 'caution' : 'default',
+            },
+            {
+              label: 'Paid invoices',
+              value: formatMultiCurrency(kpis.paidTotal),
+              hint: 'Settled volume',
+              icon: CheckCircle2,
+              tone: 'positive',
+            },
+            {
+              label: 'Credit notes',
+              value: formatMultiCurrency(kpis.creditTotal),
+              hint: 'Refunds & adjustments',
+              icon: FileText,
+            },
+          ]}
+        />
+      ) : null}
 
       <ListToolbar
         search={search}
@@ -415,7 +417,7 @@ export function InvoicesPage() {
           setSearch(value)
           if (page !== 1) setPage(1)
         }}
-        searchPlaceholder="Search invoice #, customer, contract #, or description..."
+        searchPlaceholder="Search invoices"
         searchAriaLabel="Search invoices and credit notes"
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}

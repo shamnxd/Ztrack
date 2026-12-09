@@ -14,7 +14,6 @@ import {
   CardHeader,
   Field,
   Input,
-  PageHeader,
   Select,
   Textarea,
   useToast,
@@ -435,17 +434,46 @@ export function RentalNewPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="New rental"
-        description="Choose dates, vehicle, people, and pricing."
-        actions={
-          <ButtonLink variant="ghost" leadingIcon={<X />} to={paths.rentals}>
-            Cancel
-          </ButtonLink>
-        }
-      />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-xl leading-7 font-semibold tracking-tight">New rental</h1>
+          <p className="text-ink-muted hidden text-[0.8125rem] leading-5 sm:block">
+            Choose dates, vehicle, people, and pricing.
+          </p>
+        </div>
+        <ButtonLink
+          variant="ghost"
+          size="sm"
+          to={paths.rentals}
+          aria-label="Cancel new rental"
+          className="shrink-0"
+        >
+          <X className="size-4" aria-hidden="true" />
+          <span className="hidden sm:inline">Cancel</span>
+        </ButtonLink>
+      </div>
 
-      <ol className="flex flex-wrap gap-1.5">
+      {/* Compact mobile progress header */}
+      <div className="space-y-1.5 sm:hidden" aria-label="Rental steps">
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-ink font-medium">
+            Step {stepIndex + 1} of {STEPS.length} · {STEPS[stepIndex]?.label}
+          </span>
+          {stepIndex > 0 ? (
+            <button type="button" onClick={goBack} className="text-brand-700 font-medium">
+              Previous
+            </button>
+          ) : null}
+        </div>
+        <div className="bg-surface-inset h-1.5 w-full overflow-hidden rounded-full">
+          <div
+            className="bg-brand-600 h-full rounded-full transition-[width] duration-200"
+            style={{ width: `${((stepIndex + 1) / STEPS.length) * 100}%` }}
+          />
+        </div>
+      </div>
+
+      <ol className="hidden flex-wrap gap-1.5 sm:flex">
         {STEPS.map((entry, index) => {
           const isCurrent = entry.key === step
           const isDone = index < stepIndex
@@ -1097,20 +1125,30 @@ export function RentalNewPage() {
             </Button>
           </div>
         ) : (
-          <Button
-            variant="primary"
-            className="min-w-[8rem]"
-            trailingIcon={<ArrowRight />}
-            onClick={goNext}
-            disabled={
-              (step === 'period' && !canLeavePeriod) ||
-              (step === 'vehicle' && !canLeaveVehicle) ||
-              (step === 'people' && !canLeavePeople) ||
-              (step === 'pricing' && !canLeavePricing)
-            }
-          >
-            Continue
-          </Button>
+          <div className="flex items-center gap-3">
+            {days > 0 ? (
+              <div className="text-end">
+                <p className="text-ink-subtle text-xs leading-none">Total</p>
+                <p data-numeric="" className="text-ink mt-0.5 text-sm font-semibold">
+                  {formatMoney(quote.totalMinor, currency, { locale })}
+                </p>
+              </div>
+            ) : null}
+            <Button
+              variant="primary"
+              className="min-w-[7.5rem]"
+              trailingIcon={<ArrowRight />}
+              onClick={goNext}
+              disabled={
+                (step === 'period' && !canLeavePeriod) ||
+                (step === 'vehicle' && !canLeaveVehicle) ||
+                (step === 'people' && !canLeavePeople) ||
+                (step === 'pricing' && !canLeavePricing)
+              }
+            >
+              Continue
+            </Button>
+          </div>
         )}
       </div>
     </div>

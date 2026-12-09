@@ -569,13 +569,14 @@
 @layer components {
   /*
    * Identifier treatment: registration plates, VINs and contract references.
-   * Mono, tracked out and slightly raised — the way they read on the document
-   * the staff member is holding.
+   * Uses the body face with tabular numerals rather than wide monospace so
+   * multi-segment codes stay legible without wrapping or clipping on phones.
    */
   .identifier {
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    letter-spacing: 0.04em;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
     font-variant-numeric: tabular-nums;
   }
 
@@ -651,4 +652,24 @@
 .marketing-landing h1,
 .marketing-landing h2 {
   font-family: 'Urbanist Variable', var(--font-sans);
+}
+
+/*
+ * Enforce >= 16px on mobile form controls outside @layer so Tailwind utility
+ * classes like text-sm never drop inputs below 16px on iPhone Safari (which
+ * zooms in and stays zoomed after the keyboard dismisses). Accessibility zoom
+ * remains enabled (no maximum-scale=1).
+ */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+      [type='submit']
+    ):not([type='button']):not([type='reset']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  html {
+    scroll-padding-bottom: 6.5rem;
+  }
 }

@@ -40,7 +40,7 @@ export function SaveBar({
       role="region"
       aria-label="Unsaved changes"
       className={cn(
-        'bg-surface border-line sticky bottom-4 z-20 flex flex-wrap items-center justify-between',
+        'bg-surface border-line sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center justify-between lg:bottom-4',
         'gap-x-4 gap-y-2 rounded-lg border px-4 py-3 shadow-overlay',
         className,
       )}

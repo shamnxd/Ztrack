@@ -218,7 +218,7 @@ describe('BillingPage', () => {
     expect(await screen.findByText('Pro Fleet')).toBeInTheDocument()
     expect(screen.getByText('14-day trial')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start 14-day trial' })).toBeInTheDocument()
-    expect(screen.getByText('2 / 5')).toBeInTheDocument()
+    expect(screen.getByText('2 of 5')).toBeInTheDocument()
   })
 
   it('groups paid plans behind the Monthly and Annual toggle like the pricing page', async () => {
@@ -415,5 +415,31 @@ describe('BillingPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Buy' }))
     await waitFor(() => expect(dismissPendingCheckout).toHaveBeenCalledWith('org-1'))
+  })
+
+  it('normalizes missing spaces in plan feature copy and resolves vehicle quota from current plan row', async () => {
+    vi.mocked(fetchPlanOverview).mockResolvedValue({
+      ...overview,
+      plan_id: 'starter',
+      plan_name: 'Starter',
+      limits: {},
+      vehicle_count: 2,
+    })
+    vi.mocked(fetchAvailablePlans).mockResolvedValue([
+      {
+        ...plans[0]!,
+        id: 'starter',
+        name: 'Starter',
+        features: ['Up to 5vehicles', 'Basic reports'],
+        limits: { max_vehicles: 2, max_team_members: 2 },
+        is_current: true,
+      },
+      plans[1]!,
+    ])
+
+    renderPage()
+
+    expect(await screen.findByText('Up to 5 vehicles')).toBeInTheDocument()
+    expect(screen.getByText('2 of 2')).toBeInTheDocument()
   })
 })

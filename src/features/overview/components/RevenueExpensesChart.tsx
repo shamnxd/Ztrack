@@ -172,7 +172,7 @@ export function RevenueExpensesChart({
                     y={y}
                     textAnchor="end"
                     dominantBaseline="middle"
-                    className="fill-[var(--color-ink-subtle)] text-[0.6875rem] tabular-nums"
+                    className="fill-[var(--color-ink-subtle)] text-xs tabular-nums"
                   >
                     {formatMoney(tick, currency, { locale, withoutSymbol: true, compact: true })}
                   </text>
@@ -217,7 +217,7 @@ export function RevenueExpensesChart({
                       x={leftPadding + index * bucketWidth + bucketWidth / 2}
                       y={HEIGHT - 8}
                       textAnchor="middle"
-                      className="fill-[var(--color-ink-subtle)] text-[0.6875rem]"
+                      className="fill-[var(--color-ink-subtle)] text-xs"
                     >
                       {bucket.axisLabel}
                     </text>

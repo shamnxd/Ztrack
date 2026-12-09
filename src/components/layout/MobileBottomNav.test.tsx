@@ -1,0 +1,87 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+
+import { paths } from '@/app/routes/paths'
+import {
+  WorkspaceContext,
+  type WorkspaceContextValue,
+} from '@/features/workspace/workspace-context'
+import type { Organization, OrganizationMember, PlanLimits } from '@/types/database'
+
+import { MobileBottomNav } from './MobileBottomNav'
+
+const TEST_ORG = {
+  id: 'org-1',
+  name: 'Metro Rentals',
+  slug: 'metro-rentals',
+  default_currency: 'INR',
+  locale: 'en-IN',
+  time_zone: 'Asia/Kolkata',
+  country_code: 'IN',
+} as unknown as Organization
+
+const TEST_MEMBER = {
+  id: 'mem-1',
+  organization_id: 'org-1',
+  user_id: 'user-1',
+  role: 'owner',
+  permission_overrides: null,
+} as unknown as OrganizationMember
+
+function renderBottomNav(initialPath: string = paths.overview, planLimits: PlanLimits = {}) {
+  const onOpenMore = vi.fn()
+  const value: WorkspaceContextValue = {
+    status: 'ready',
+    memberships: [
+      { organization: TEST_ORG, membership: TEST_MEMBER, planSelected: true, planLimits },
+    ],
+    organization: TEST_ORG,
+    membership: TEST_MEMBER,
+    role: 'owner',
+    planSelected: true,
+    planLimits,
+    error: null,
+    switchOrganization: () => {},
+    refresh: () => Promise.resolve(),
+  }
+
+  return {
+    onOpenMore,
+    ...render(
+      <MemoryRouter initialEntries={[initialPath]}>
+        <WorkspaceContext.Provider value={value}>
+          <MobileBottomNav onOpenMore={onOpenMore} />
+        </WorkspaceContext.Provider>
+      </MemoryRouter>,
+    ),
+  }
+}
+
+describe('MobileBottomNav', () => {
+  it('renders Home, Rentals, Calendar, Vehicles, More and the New rental CTA', async () => {
+    const user = userEvent.setup()
+    const { onOpenMore } = renderBottomNav(paths.overview)
+
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Rentals' })).toHaveAttribute('href', paths.rentals)
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', paths.calendar)
+    expect(screen.getByRole('link', { name: 'Vehicles' })).toHaveAttribute('href', paths.vehicles)
+    expect(screen.getByRole('link', { name: 'New rental' })).toHaveAttribute(
+      'href',
+      paths.rentalNew,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'More navigation' }))
+    expect(onOpenMore).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides on the rental wizard and rental detail pages so sticky bars own the bottom edge', () => {
+    const { container: wizard } = renderBottomNav(paths.rentalNew)
+    expect(wizard).toBeEmptyDOMElement()
+
+    const { container: detail } = renderBottomNav('/rentals/rental-123')
+    expect(detail).toBeEmptyDOMElement()
+  })
+})

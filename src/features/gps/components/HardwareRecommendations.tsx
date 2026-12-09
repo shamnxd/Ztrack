@@ -1,6 +1,8 @@
-import { Cpu, ExternalLink, PlugZap, ShieldCheck } from 'lucide-react'
+import { ChevronDown, Cpu, ExternalLink, PlugZap, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
 
-import { Badge, Card, CardBody, CardHeader } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader } from '@/components/ui'
+import { cn } from '@/lib/utils/cn'
 
 interface HardwareSuggestion {
   readonly id: string
@@ -84,6 +86,7 @@ const HARDWARE_CATALOG: readonly HardwareSuggestion[] = [
 ]
 
 export function HardwareRecommendations({ countryCode }: { countryCode?: string | null }) {
+  const [expanded, setExpanded] = useState(false)
   const isIndia = countryCode === 'IN'
   const sorted = [...HARDWARE_CATALOG].sort((a, b) => {
     if (isIndia) {
@@ -96,71 +99,92 @@ export function HardwareRecommendations({ countryCode }: { countryCode?: string 
   return (
     <Card>
       <CardHeader
-        title="Recommended GPS hardware to buy"
+        title="Recommended hardware"
         description={
           isIndia
             ? 'Compatible trackers and India AIS-140 compliance options that work seamlessly with Ztrack providers.'
             : 'Verified plug-and-play and hidden hardwired trackers compatible with Ztrack tracking providers.'
         }
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            trailingIcon={
+              <ChevronDown
+                className={cn('size-4 transition-transform', expanded && 'rotate-180')}
+                aria-hidden="true"
+              />
+            }
+          >
+            {expanded ? 'Hide models' : `View ${sorted.length} models`}
+          </Button>
+        }
       />
-      <CardBody className="space-y-4">
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {sorted.map((item) => (
-            <div
-              key={item.id}
-              className="border-line bg-surface-muted/40 flex flex-col justify-between rounded-lg border p-4"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <Badge
-                    tone={
-                      item.category === 'AIS-140 Certified'
-                        ? 'caution'
-                        : item.category === 'Plug & Play OBD-II'
-                          ? 'info'
-                          : 'neutral'
-                    }
-                  >
-                    {item.category}
-                  </Badge>
-                  {item.category === 'Plug & Play OBD-II' ? (
-                    <PlugZap className="text-ink-subtle size-3.5 shrink-0" aria-hidden="true" />
-                  ) : item.category === 'AIS-140 Certified' ? (
-                    <ShieldCheck className="text-ink-subtle size-3.5 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Cpu className="text-ink-subtle size-3.5 shrink-0" aria-hidden="true" />
-                  )}
+      {expanded ? (
+        <CardBody className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {sorted.map((item) => (
+              <div
+                key={item.id}
+                className="border-line bg-surface-muted/40 flex flex-col justify-between rounded-lg border p-4"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <Badge
+                      tone={
+                        item.category === 'AIS-140 Certified'
+                          ? 'caution'
+                          : item.category === 'Plug & Play OBD-II'
+                            ? 'info'
+                            : 'neutral'
+                      }
+                    >
+                      {item.category}
+                    </Badge>
+                    {item.category === 'Plug & Play OBD-II' ? (
+                      <PlugZap className="text-ink-subtle size-3.5 shrink-0" aria-hidden="true" />
+                    ) : item.category === 'AIS-140 Certified' ? (
+                      <ShieldCheck
+                        className="text-ink-subtle size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Cpu className="text-ink-subtle size-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                  </div>
+
+                  <h3 className="text-ink mt-2.5 text-[0.875rem] font-semibold">{item.name}</h3>
+                  <p className="text-ink-muted mt-1.5 text-xs leading-5">{item.summary}</p>
                 </div>
 
-                <h3 className="text-ink mt-2.5 text-[0.875rem] font-semibold">{item.name}</h3>
-                <p className="text-ink-muted mt-1.5 text-[0.75rem] leading-5">{item.summary}</p>
+                <div className="border-line mt-3 space-y-1.5 border-t pt-2.5 text-xs">
+                  <p className="text-ink font-medium">{item.compatibility}</p>
+                  <p className="text-ink-subtle">{item.note}</p>
+                  {item.link ? (
+                    <a
+                      href={item.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-brand-700 inline-flex min-h-11 items-center gap-1.5 font-medium hover:underline sm:min-h-0 sm:pt-0.5"
+                    >
+                      <span>Product specs</span>
+                      <ExternalLink className="size-3.5" aria-hidden="true" />
+                    </a>
+                  ) : null}
+                </div>
               </div>
+            ))}
+          </div>
 
-              <div className="border-line mt-3 space-y-1.5 border-t pt-2.5 text-[0.6875rem]">
-                <p className="text-ink font-medium">{item.compatibility}</p>
-                <p className="text-ink-subtle">{item.note}</p>
-                {item.link ? (
-                  <a
-                    href={item.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-brand-700 inline-flex items-center gap-1 pt-0.5 font-medium hover:underline"
-                  >
-                    <span>Product specs</span>
-                    <ExternalLink className="size-3" aria-hidden="true" />
-                  </a>
-                ) : null}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <p className="text-ink-subtle text-[0.75rem]">
-          Tip: Always pick <strong>4G LTE</strong> hardware with{' '}
-          <strong>Unplug / Power-cut Alerts</strong> enabled in your tracking portal. Ztrack never
-          sells hardware directly or marks up SIM plans.
-        </p>
-      </CardBody>
+          <p className="text-ink-subtle text-[0.75rem]">
+            Tip: Always pick <strong>4G LTE</strong> hardware with{' '}
+            <strong>Unplug / Power-cut Alerts</strong> enabled in your tracking portal. Ztrack never
+            sells hardware directly or marks up SIM plans.
+          </p>
+        </CardBody>
+      ) : null}
     </Card>
   )
 }

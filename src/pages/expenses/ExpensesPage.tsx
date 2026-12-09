@@ -1,6 +1,6 @@
-import { Plus, ReceiptText, SearchX, Settings2, Upload, Wallet } from 'lucide-react'
+import { MoreHorizontal, Plus, ReceiptText, SearchX, Settings2, Upload, Wallet } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
@@ -10,6 +10,10 @@ import {
   Card,
   CardBody,
   CardHeader,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   EmptyState,
   ListPagination,
   PageHeader,
@@ -59,6 +63,7 @@ function isSort(value: string): value is ExpenseSort {
 
 export function ExpensesPage() {
   const organization = useOrganization()
+  const navigate = useNavigate()
   const canCreate = usePermission('expenses.create')
   const canManageCategories = usePermission('expenseCategories.manage')
   const canManageVendors = usePermission('expenseVendors.manage')
@@ -224,39 +229,44 @@ export function ExpensesPage() {
         title="Expenses"
         description={`What ${organization.name} spends, and what each cost belongs to.`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {canManageCategories || canManageVendors ? (
-              <Button
-                variant="secondary"
-                leadingIcon={<Settings2 />}
-                onClick={() => setShowSettings(true)}
-              >
-                Categories and suppliers
-              </Button>
-            ) : null}
-            {canViewPayables ? (
-              <ButtonLink variant="secondary" leadingIcon={<Wallet />} to={paths.payables}>
-                Payables{openPayablesCount > 0 ? ` (${openPayablesCount})` : ''}
-              </ButtonLink>
-            ) : null}
-            {canCreate ? (
-              <Button
-                variant="secondary"
-                leadingIcon={<Upload />}
-                onClick={() => setShowImport(true)}
-              >
-                Import
-              </Button>
-            ) : null}
-            {canViewPayables ? (
-              <ButtonLink variant="secondary" leadingIcon={<Wallet />} to={paths.payables}>
-                Payables{openPayablesCount > 0 ? ` (${openPayablesCount})` : ''}
-              </ButtonLink>
-            ) : null}
+          <div className="flex items-center gap-2">
             {canCreate ? (
               <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.expenseNew}>
                 Record a cost
               </ButtonLink>
+            ) : null}
+            {canManageCategories || canManageVendors || canViewPayables || canCreate ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="secondary"
+                    aria-label="More expense actions"
+                    leadingIcon={<MoreHorizontal />}
+                  >
+                    More
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  {canViewPayables ? (
+                    <DropdownMenuItem onSelect={() => void navigate(paths.payables)}>
+                      <Wallet aria-hidden="true" />
+                      Payables{openPayablesCount > 0 ? ` (${openPayablesCount})` : ''}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canManageCategories || canManageVendors ? (
+                    <DropdownMenuItem onSelect={() => setShowSettings(true)}>
+                      <Settings2 aria-hidden="true" />
+                      Categories and suppliers
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canCreate ? (
+                    <DropdownMenuItem onSelect={() => setShowImport(true)}>
+                      <Upload aria-hidden="true" />
+                      Import
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : null}
           </div>
         }

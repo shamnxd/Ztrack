@@ -104,7 +104,7 @@ export function ExpenseToolbar({
           <Button
             variant="ghost"
             size="sm"
-            className="border-line-strong rounded-none border-x px-3"
+            className="border-line-strong text-ink rounded-none border-x px-3 disabled:text-ink-muted disabled:opacity-100"
             onClick={onThisMonth}
             disabled={isCurrentMonth}
           >
@@ -133,7 +133,7 @@ export function ExpenseToolbar({
               type="search"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              placeholder="Search description, supplier, invoice or plate"
+              placeholder="Search expenses"
               aria-label="Search costs"
               className="ps-9"
             />

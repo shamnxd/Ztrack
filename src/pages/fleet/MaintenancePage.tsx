@@ -326,38 +326,40 @@ export function MaintenancePage() {
         }
       />
 
-      <KpiStrip
-        isLoading={recordsQuery.isLoading}
-        items={[
-          {
-            label: 'Scheduled',
-            value: String(kpis.scheduledCount),
-            hint: 'Upcoming planned work orders',
-            icon: CalendarClock,
-            tone: kpis.scheduledCount > 0 ? 'brand' : 'default',
-          },
-          {
-            label: 'In workshop',
-            value: String(kpis.inWorkshopCount),
-            hint: 'Currently undergoing service or repair',
-            icon: Wrench,
-            tone: kpis.inWorkshopCount > 0 ? 'caution' : 'default',
-          },
-          {
-            label: 'Next intervals set',
-            value: String(kpis.dueFollowupCount),
-            hint: 'Vehicles with scheduled next service date',
-            icon: CalendarClock,
-          },
-          {
-            label: 'Completed spend',
-            value: formatMultiCurrency(kpis.completedSpend),
-            hint: 'Actual workshop spend across finished jobs',
-            icon: CheckCircle2,
-            tone: 'positive',
-          },
-        ]}
-      />
+      {recordsQuery.isLoading || records.length > 0 ? (
+        <KpiStrip
+          isLoading={recordsQuery.isLoading}
+          items={[
+            {
+              label: 'Scheduled',
+              value: String(kpis.scheduledCount),
+              hint: 'Upcoming planned work orders',
+              icon: CalendarClock,
+              tone: kpis.scheduledCount > 0 ? 'brand' : 'default',
+            },
+            {
+              label: 'In workshop',
+              value: String(kpis.inWorkshopCount),
+              hint: 'Currently undergoing service or repair',
+              icon: Wrench,
+              tone: kpis.inWorkshopCount > 0 ? 'caution' : 'default',
+            },
+            {
+              label: 'Next intervals set',
+              value: String(kpis.dueFollowupCount),
+              hint: 'Vehicles with scheduled next service date',
+              icon: CalendarClock,
+            },
+            {
+              label: 'Completed spend',
+              value: formatMultiCurrency(kpis.completedSpend),
+              hint: 'Actual workshop spend across finished jobs',
+              icon: CheckCircle2,
+              tone: 'positive',
+            },
+          ]}
+        />
+      ) : null}
 
       <ListToolbar
         search={search}
@@ -365,7 +367,7 @@ export function MaintenancePage() {
           setSearch(value)
           if (page !== 1) setPage(1)
         }}
-        searchPlaceholder="Search vehicle, plate, job title, or workshop..."
+        searchPlaceholder="Search maintenance"
         searchAriaLabel="Search maintenance jobs"
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}

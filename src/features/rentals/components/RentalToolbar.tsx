@@ -85,7 +85,7 @@ export function RentalToolbar({
             type="search"
             value={searchDraft}
             onChange={(event) => setSearchDraft(event.target.value)}
-            placeholder="Search contract number, renter or plate"
+            placeholder="Search rentals"
             aria-label="Search rentals"
             className="ps-9"
           />

@@ -5,17 +5,17 @@ import { Link } from 'react-router-dom'
 import { expenseDetailPath } from '@/app/routes/paths'
 import {
   Alert,
-  Button,
   Card,
   CardBody,
   CardHeader,
   Field,
   Input,
   Select,
+  Switch,
   Textarea,
 } from '@/components/ui'
 import { formatDate } from '@/lib/datetime/format'
-import { formatMoney, parseMoneyToMinor } from '@/lib/money/money'
+import { formatMoney, getCurrencySymbol, parseMoneyToMinor } from '@/lib/money/money'
 import { computeTaxBreakdown, resolveDefaultTaxLabel, shouldSplitIndiaGst } from '@/lib/money/tax'
 import { cn } from '@/lib/utils/cn'
 import type { ExpenseCategoryRecord, ExpenseVendor } from '@/types/database'
@@ -90,6 +90,23 @@ export function ExpenseForm({
   const isUnpaid = payable?.status === 'unpaid'
 
   const currency = values.currency || 'EUR'
+  const currencySymbol = getCurrencySymbol(currency, locale)
+  const currencyOptions = useMemo(() => {
+    const codes = Array.from(
+      new Set([
+        ...(agencyCurrency ? [agencyCurrency.toUpperCase()] : []),
+        ...(values.currency ? [values.currency.toUpperCase()] : []),
+        'INR',
+        'USD',
+        'EUR',
+        'GBP',
+        'AED',
+        'SAR',
+        'SGD',
+      ]),
+    )
+    return codes.map((code) => ({ value: code, label: code }))
+  }, [agencyCurrency, values.currency])
   const amountMinor = parseMoneyToMinor(values.amount || '0', currency) ?? 0
   const taxMinor = parseMoneyToMinor(values.taxAmount || '0', currency) ?? 0
   const netMinor = Math.max(0, amountMinor - taxMinor)
@@ -206,6 +223,8 @@ export function ExpenseForm({
               <Input
                 value={values.amount}
                 inputMode="decimal"
+                prefix={currencySymbol}
+                numeric
                 onChange={(event) => onChange({ amount: event.target.value })}
                 placeholder="0.00"
               />
@@ -221,31 +240,29 @@ export function ExpenseForm({
               }
               {...(errors.currency ? { error: errors.currency } : {})}
             >
-              <Input
-                value={values.currency}
+              <Select
+                value={currency}
                 onChange={(event) => onChange({ currency: event.target.value.toUpperCase() })}
-                maxLength={3}
-                className="uppercase"
-                list="expense-iso-currencies"
+                options={currencyOptions}
               />
-              <datalist id="expense-iso-currencies">
-                {Array.from(
-                  new Set([
-                    agencyCurrency || 'INR',
-                    'INR',
-                    'USD',
-                    'EUR',
-                    'GBP',
-                    'AED',
-                    'SAR',
-                    'SGD',
-                  ]),
-                ).map((code) => (
-                  <option key={code} value={code} />
-                ))}
-              </datalist>
             </Field>
           </div>
+
+          {taxEnabled ? (
+            <label className="border-line bg-surface-muted/40 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md border px-3 py-2">
+              <span className="text-ink text-[0.8125rem] font-medium">Record the tax on this</span>
+              <Switch
+                checked={showTax}
+                onChange={(event) => {
+                  const next = event.target.checked
+                  setShowTax(next)
+                  if (next && !values.taxLabel?.trim()) {
+                    onChange({ taxLabel: resolveDefaultTaxLabel(countryCode, defaultTaxLabel) })
+                  }
+                }}
+              />
+            </label>
+          ) : null}
 
           {showTax ? (
             <div className="border-line bg-surface-muted space-y-3 rounded-md border p-3">
@@ -266,6 +283,8 @@ export function ExpenseForm({
                   <Input
                     value={values.taxAmount}
                     inputMode="decimal"
+                    prefix={currencySymbol}
+                    numeric
                     onChange={(event) => onChange({ taxAmount: event.target.value })}
                     placeholder="0.00"
                   />
@@ -305,19 +324,6 @@ export function ExpenseForm({
                 . Totals everywhere use the gross amount.
               </p>
             </div>
-          ) : taxEnabled ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setShowTax(true)
-                if (!values.taxLabel?.trim()) {
-                  onChange({ taxLabel: resolveDefaultTaxLabel(countryCode, defaultTaxLabel) })
-                }
-              }}
-            >
-              Record the tax on this
-            </Button>
           ) : null}
         </CardBody>
       </Card>
@@ -390,7 +396,7 @@ export function ExpenseForm({
                     >
                       {ALLOCATION_LABELS[allocation]}
                     </span>
-                    <span className="text-ink-subtle mt-0.5 block text-[0.6875rem]">
+                    <span className="text-ink-subtle mt-0.5 block text-xs">
                       {ALLOCATION_HINTS[allocation]}
                     </span>
                   </button>
@@ -514,9 +520,7 @@ export function ExpenseForm({
                       >
                         {option.label}
                       </span>
-                      <span className="text-ink-subtle mt-0.5 block text-[0.6875rem]">
-                        {option.hint}
-                      </span>
+                      <span className="text-ink-subtle mt-0.5 block text-xs">{option.hint}</span>
                     </button>
                   )
                 })}

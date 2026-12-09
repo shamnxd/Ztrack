@@ -15,6 +15,7 @@ import {
   Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardBody,
   Dialog,
@@ -230,27 +231,23 @@ export function CompliancePage() {
           {
             label: 'Expired',
             value: String(kpis.expired),
-            hint: 'Immediate renewal required',
             icon: ShieldAlert,
             tone: kpis.expired > 0 ? 'critical' : 'default',
           },
           {
             label: `Due within ${DEFAULT_COMPLIANCE_LEAD_DAYS}d`,
             value: String(kpis.dueSoon),
-            hint: 'Upcoming expirations needing action',
             icon: Clock,
             tone: kpis.dueSoon > 0 ? 'caution' : 'default',
           },
           {
             label: 'Missing expiry',
             value: String(kpis.unrecorded),
-            hint: 'Records without an expiry date',
             icon: AlertTriangle,
           },
           {
             label: 'Valid',
             value: String(kpis.valid),
-            hint: 'Compliant documents & licences',
             icon: CheckCircle2,
             tone: 'positive',
           },
@@ -263,7 +260,7 @@ export function CompliancePage() {
           setSearch(value)
           if (requestedPage !== 1) setPage(1)
         }}
-        searchPlaceholder="Search vehicle, plate, driver, policy or licence #..."
+        searchPlaceholder="Search compliance"
         searchAriaLabel="Search compliance records"
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}
@@ -441,16 +438,17 @@ export function CompliancePage() {
                           Renew
                         </Button>
                       ) : (
-                        <Link
+                        <ButtonLink
+                          size="sm"
+                          variant="secondary"
                           to={
                             item.scope === 'vehicle'
                               ? vehicleDetailPath(item.entityId)
                               : paths.drivers
                           }
-                          className="text-brand-700 text-xs font-medium hover:underline"
                         >
                           Update
-                        </Link>
+                        </ButtonLink>
                       )}
                     </td>
                   </tr>
@@ -509,12 +507,9 @@ export function CompliancePage() {
                         Renew
                       </Button>
                     ) : (
-                      <Link
-                        to={titleHref}
-                        className="text-brand-700 text-xs font-medium hover:underline"
-                      >
+                      <ButtonLink size="sm" variant="secondary" to={titleHref}>
                         Update
-                      </Link>
+                      </ButtonLink>
                     )}
                   </div>
                 </li>

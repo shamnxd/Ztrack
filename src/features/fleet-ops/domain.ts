@@ -242,7 +242,9 @@ export function complianceTone(state: ComplianceState): BadgeTone {
   }
 }
 
-export function complianceLabel(item: Pick<ComplianceItem, 'state' | 'daysRemaining'>): string {
+export function complianceLabel(
+  item: Pick<ComplianceItem, 'state' | 'daysRemaining'> & { readonly expiresOn?: string | null },
+): string {
   switch (item.state) {
     case 'expired':
       return item.daysRemaining === -1
@@ -250,8 +252,20 @@ export function complianceLabel(item: Pick<ComplianceItem, 'state' | 'daysRemain
         : `Expired ${Math.abs(item.daysRemaining ?? 0)}d ago`
     case 'due-soon':
       return item.daysRemaining === 0 ? 'Expires today' : `Expires in ${item.daysRemaining}d`
-    case 'valid':
-      return item.daysRemaining !== null ? `Valid (${item.daysRemaining}d)` : 'Valid'
+    case 'valid': {
+      if (item.expiresOn) {
+        const parsed = new Date(`${item.expiresOn}T12:00:00Z`)
+        if (!Number.isNaN(parsed.getTime())) {
+          const formatted = new Intl.DateTimeFormat('en', {
+            month: 'short',
+            year: 'numeric',
+            timeZone: 'UTC',
+          }).format(parsed)
+          return `Valid · till ${formatted}`
+        }
+      }
+      return 'Valid'
+    }
     case 'unrecorded':
       return 'No expiry date'
   }

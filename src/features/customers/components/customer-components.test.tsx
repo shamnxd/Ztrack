@@ -174,17 +174,27 @@ describe('outstanding balance', () => {
 })
 
 describe('CustomerCardList', () => {
-  it('carries the same facts for narrow screens', () => {
+  it('carries the same facts for narrow screens with quick call and WhatsApp links', () => {
     render(
       <MemoryRouter>
-        <CustomerCardList customers={[makeCustomer()]} compliance={COMPLIANCE} locale="en" />
+        <CustomerCardList
+          customers={[makeCustomer()]}
+          compliance={COMPLIANCE}
+          locale="en"
+          defaultCurrency="MAD"
+        />
       </MemoryRouter>,
     )
 
-    const link = screen.getByRole('link')
-    expect(within(link).getByText('Amina Benali')).toBeInTheDocument()
-    expect(within(link).getByText('+212 600 112233')).toBeInTheDocument()
-    expect(within(link).getByText('Can drive')).toBeInTheDocument()
+    const profileLink = screen.getByRole('link', { name: /Amina Benali/i })
+    expect(within(profileLink).getByText('Amina Benali')).toBeInTheDocument()
+    expect(within(profileLink).getByText('+212 600 112233')).toBeInTheDocument()
+    expect(within(profileLink).getByText('Can drive')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Call/i })).toHaveAttribute('href', 'tel:+212600112233')
+    expect(screen.getByRole('link', { name: /WhatsApp/i })).toHaveAttribute(
+      'href',
+      'https://wa.me/212600112233',
+    )
   })
 
   it('does not expose identifiers on mobile either', () => {

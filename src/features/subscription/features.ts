@@ -172,11 +172,15 @@ export function disabledPlanFeatures(
  * Formats display bullets for pricing, onboarding, and billing plan cards,
  * prepending structured fleet/seat/driver quotas when not already covered.
  */
+export function normalizePlanCopy(text: string): string {
+  return text.replace(/(\d)(vehicles?|seats?|drivers?|members?|cars?)/gi, '$1 $2')
+}
+
 export function buildPlanFeatureBullets(
   features: readonly string[],
   limits: PlanLimits | null | undefined,
 ): string[] {
-  const items = [...features]
+  const items = features.map(normalizePlanCopy)
   const limitParts: string[] = []
   if (typeof limits?.max_vehicles === 'number') {
     limitParts.push(`Up to ${limits.max_vehicles} vehicles`)

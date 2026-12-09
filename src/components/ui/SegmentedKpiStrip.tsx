@@ -54,8 +54,8 @@ const VIVID_TILE_COLOR: Record<KpiTone, string> = {
 }
 
 function gridColumnsClass(count: number): string {
-  if (count <= 2) return 'grid-cols-1 sm:grid-cols-2'
-  if (count === 3) return 'grid-cols-1 sm:grid-cols-3'
+  if (count <= 2) return 'grid-cols-2'
+  if (count === 3) return 'grid-cols-2 sm:grid-cols-3'
   if (count === 5) return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
   if (count >= 6) return 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
   return 'grid-cols-2 lg:grid-cols-4'
@@ -87,7 +87,8 @@ export function SegmentedKpiStrip({ items, isLoading = false, className }: Segme
         const isButton = typeof item.onClick === 'function'
         const isActive = Boolean(item.active)
         const isVoltActive = themeStyle === 'volt' && isActive
-        const spanLastOdd = items.length === 5 ? 'last:col-span-2 sm:last:col-span-1' : ''
+        const spanLastOdd =
+          items.length === 3 || items.length === 5 ? 'last:col-span-2 sm:last:col-span-1' : ''
 
         const iconNode = Icon ? (
           themeStyle === 'vivid' ? (
@@ -165,7 +166,7 @@ export function SegmentedKpiStrip({ items, isLoading = false, className }: Segme
         )
 
         const segmentClass = cn(
-          'flex min-w-0 items-center gap-3 px-4 py-2.5 text-start transition-colors',
+          'flex min-w-0 items-center gap-2.5 px-3 py-2 text-start transition-colors sm:gap-3 sm:px-4 sm:py-2.5',
           spanLastOdd,
           isVoltActive
             ? 'bg-brand-600 text-ink-on-brand'

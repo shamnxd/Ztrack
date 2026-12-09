@@ -198,7 +198,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
             className={cn(
               controlBaseClasses,
               controlStateClasses(hasError),
-              'flex h-9 w-full cursor-pointer items-center justify-between gap-2 ps-3 pe-2.5 text-left',
+              'flex h-11 w-full cursor-pointer items-center justify-between gap-2 ps-3 pe-2.5 text-left sm:h-9',
               open && 'border-brand-600 ring-brand-600/20 ring-2',
               className,
             )}
@@ -247,7 +247,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
                   disabled={option.disabled}
                   onSelect={() => selectOption(option.value)}
                   className={cn(
-                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-[0.8125rem] outline-none select-none',
+                    'flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm outline-none select-none sm:min-h-0 sm:text-[0.8125rem]',
                     'transition-colors duration-100',
                     'data-disabled:pointer-events-none data-disabled:opacity-50',
                     isSelected

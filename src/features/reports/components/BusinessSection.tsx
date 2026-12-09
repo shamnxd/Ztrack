@@ -62,7 +62,7 @@ export function BusinessSection({
 
   if (!isLoading && currency === null) {
     return (
-      <Card>
+      <Card className="min-w-0 overflow-hidden">
         <CardBody>
           <EmptyState
             icon={Wallet}
@@ -101,7 +101,7 @@ export function BusinessSection({
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
           label="Rental revenue"
           value={money(summary?.rental_revenue_minor)}
@@ -147,7 +147,7 @@ export function BusinessSection({
         </Alert>
       ) : null}
 
-      <Card>
+      <Card className="min-w-0 overflow-hidden">
         <CardHeader
           title="Revenue and cost over the period"
           description={
@@ -171,7 +171,7 @@ export function BusinessSection({
       </Card>
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
-        <Card className="min-w-0">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader title="Money in and out" description="What happened during the period." />
           <CardBody>
             <dl className="divide-line divide-y">
@@ -213,7 +213,7 @@ export function BusinessSection({
           </CardBody>
         </Card>
 
-        <Card className="min-w-0">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader
             title="Where things stand"
             description="Balances as at now — not filtered by the period above."

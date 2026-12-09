@@ -64,8 +64,13 @@ describe('ConnectionDialog multi-provider support', () => {
 })
 
 describe('HardwareRecommendations', () => {
-  it('prioritizes India AIS-140 compliance guidance for Indian agencies', () => {
+  it('starts collapsed and prioritizes India AIS-140 compliance guidance when expanded', async () => {
+    const user = userEvent.setup()
     render(<HardwareRecommendations countryCode="IN" />)
+
+    expect(screen.queryByText(/Teltonika FMB020/i)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /View 6 models/i }))
 
     const headings = screen.getAllByRole('heading', { level: 3 })
     expect(headings[0]).toHaveTextContent(/AIS-140/i)

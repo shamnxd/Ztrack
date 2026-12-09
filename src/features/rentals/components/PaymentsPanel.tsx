@@ -1,4 +1,4 @@
-import { Ban, Plus, ShieldCheck, Undo2 } from 'lucide-react'
+import { Ban, MoreHorizontal, Plus, ShieldCheck, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 
 import {
@@ -8,6 +8,10 @@ import {
   CardBody,
   CardHeader,
   ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   EmptyState,
   Field,
   Input,
@@ -228,14 +232,24 @@ export function PaymentsPanel({
                   </div>
 
                   {canVoid && !isVoided ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      leadingIcon={<Ban />}
-                      onClick={() => setVoiding(payment)}
-                    >
-                      Void
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="size-11 px-0 sm:size-8"
+                          aria-label={`More actions for payment of ${formatMoney(payment.amount_minor, payment.currency, { locale })}`}
+                        >
+                          <MoreHorizontal className="size-4" aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem tone="critical" onSelect={() => setVoiding(payment)}>
+                          <Ban aria-hidden="true" />
+                          Void payment
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   ) : null}
                 </li>
               )

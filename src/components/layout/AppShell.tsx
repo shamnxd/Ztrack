@@ -5,16 +5,17 @@ import { Link, Outlet, useLocation } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary'
+import { IosInstallBanner } from '@/components/feedback/IosInstallBanner'
 import { Alert } from '@/components/ui'
 import { useWorkspace } from '@/features/workspace/workspace-context'
 
 import { NotificationBell } from '@/features/notifications/components/NotificationBell'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 
+import { MobileBottomNav } from './MobileBottomNav'
 import { navigationGroups } from './navigation'
 import { OrganizationAvatar } from './OrganizationAvatar'
 import { Sidebar } from './Sidebar'
-import { ThemeToggle } from './ThemeToggle'
 
 function resolveWorkspaceSectionTitle(pathname: string): string {
   for (const group of navigationGroups) {
@@ -94,10 +95,10 @@ export function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Compact bar, shown only where the sidebar is not */}
-        <header className="border-line bg-surface/75 sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b px-4 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
+        <header className="border-line bg-surface/75 sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b px-3 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
           <Dialog.Root open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
             <Dialog.Trigger
-              className="text-ink-muted hover:bg-surface-inset hover:text-ink -ms-2 rounded-md p-2 transition-colors"
+              className="text-ink-muted hover:bg-surface-inset hover:text-ink -ms-1 flex size-11 shrink-0 items-center justify-center rounded-md transition-colors"
               aria-label="Open navigation"
             >
               <Menu className="size-5" aria-hidden="true" />
@@ -125,18 +126,18 @@ export function AppShell() {
           {organization ? (
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <OrganizationAvatar organization={organization} size="sm" />
-              <span className="truncate text-[0.8125rem] font-semibold">{organization.name}</span>
+              <span className="truncate text-sm font-semibold">{organization.name}</span>
             </div>
           ) : null}
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <ThemeToggle variant="header" />
-            {organization ? <NotificationBell className="-me-1" /> : null}
+          <div className="flex shrink-0 items-center">
+            {organization ? <NotificationBell /> : null}
           </div>
         </header>
 
         <main id="main" className="min-w-0 flex-1">
-          <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full max-w-[1400px] px-4 pt-5 pb-24 sm:px-6 sm:pt-6 lg:px-8 lg:py-8">
+            <IosInstallBanner />
             {isSubscriptionExpired && pathname !== paths.billing ? (
               <div className="mb-6">
                 <Alert tone="critical" title="Your subscription has expired">
@@ -170,6 +171,8 @@ export function AppShell() {
             </ErrorBoundary>
           </div>
         </main>
+
+        <MobileBottomNav onOpenMore={() => setIsDrawerOpen(true)} />
       </div>
     </div>
   )

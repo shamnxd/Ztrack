@@ -152,6 +152,7 @@ describe('Phase 2 Compliance & Renewals', () => {
     expect(items[1]?.documentLabel).toBe('Insurance')
     expect(items[2]?.state).toBe('unrecorded')
     expect(items[3]?.state).toBe('valid')
+    expect(complianceLabel(items[3]!)).toMatch(/^Valid · till [A-Z][a-z]{2} \d{4}$/)
   })
 })
 

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Check } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { ErrorState } from '@/components/feedback/ErrorState'
@@ -28,6 +28,7 @@ import {
   buildPlanFeatureBullets,
   disabledPlanFeatures,
   isPlanFeatureEnabled,
+  normalizePlanCopy,
 } from '@/features/subscription/features'
 import {
   type BillingCycle,
@@ -112,12 +113,14 @@ function findDowngradeImpacts(
 
 function CurrentPlan({
   overview,
+  currentPlanRow,
   onCancelAutopay,
   cancelingAutopay,
   onDismissPending,
   dismissingPending,
 }: {
   overview: AgencyPlanOverviewRow
+  currentPlanRow?: AgencyPlanRow | undefined
   onCancelAutopay: () => void
   cancelingAutopay: boolean
   onDismissPending: () => void
@@ -132,11 +135,12 @@ function CurrentPlan({
     overview.provider === 'razorpay' &&
     (overview.status === 'active' || overview.status === 'trialing') &&
     !cancelAtPeriodEnd
-  const maxVehicles = overview.limits?.max_vehicles
-  const maxMembers = overview.limits?.max_team_members
-  const maxDrivers = overview.limits?.max_drivers
-  const driversEnabled = isPlanFeatureEnabled(overview.limits, 'drivers')
-  const disabledFeatures = disabledPlanFeatures(overview.limits)
+  const maxVehicles = overview.limits?.max_vehicles ?? currentPlanRow?.limits?.max_vehicles
+  const maxMembers = overview.limits?.max_team_members ?? currentPlanRow?.limits?.max_team_members
+  const maxDrivers = overview.limits?.max_drivers ?? currentPlanRow?.limits?.max_drivers
+  const effectiveLimits = { ...currentPlanRow?.limits, ...overview.limits }
+  const driversEnabled = isPlanFeatureEnabled(effectiveLimits, 'drivers')
+  const disabledFeatures = disabledPlanFeatures(effectiveLimits)
 
   return (
     <Card>
@@ -186,14 +190,14 @@ function CurrentPlan({
             <span className="text-ink-subtle">Active vehicles: </span>
             <span className="font-medium tabular-nums">
               {overview.vehicle_count}
-              {typeof maxVehicles === 'number' ? ` / ${maxVehicles}` : ' · Unlimited'}
+              {typeof maxVehicles === 'number' ? ` of ${maxVehicles}` : ' · Unlimited'}
             </span>
           </div>
           <div className="text-[0.8125rem]">
             <span className="text-ink-subtle">Team members: </span>
             <span className="font-medium tabular-nums">
               {overview.member_count}
-              {typeof maxMembers === 'number' ? ` / ${maxMembers}` : ' · Unlimited'}
+              {typeof maxMembers === 'number' ? ` of ${maxMembers}` : ' · Unlimited'}
             </span>
           </div>
           <div className="text-[0.8125rem]">
@@ -202,7 +206,7 @@ function CurrentPlan({
               {!driversEnabled
                 ? 'Not in plan'
                 : `${overview.driver_count ?? 0}${
-                    typeof maxDrivers === 'number' ? ` / ${maxDrivers}` : ' · Unlimited'
+                    typeof maxDrivers === 'number' ? ` of ${maxDrivers}` : ' · Unlimited'
                   }`}
             </span>
           </div>
@@ -310,7 +314,7 @@ function PlanCard({
 
         {plan.description ? (
           <p className="text-ink-muted mt-1.5 text-[0.8125rem] leading-5 font-light">
-            {plan.description}
+            {normalizePlanCopy(plan.description)}
           </p>
         ) : null}
 
@@ -348,9 +352,17 @@ function PlanCard({
         ) : null}
 
         {excludedFeatures.length > 0 ? (
-          <p className="text-ink-subtle mt-3 text-[0.75rem]">
-            Excludes: {excludedFeatures.map((feature) => feature.label).join(', ')}
-          </p>
+          <ul className="border-line mt-3 space-y-1.5 border-t pt-3">
+            {excludedFeatures.map((feature) => (
+              <li
+                key={feature.key}
+                className="text-ink-subtle flex items-start gap-2 text-[0.8125rem]"
+              >
+                <X className="text-ink-subtle mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                <span>{feature.label}</span>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </div>
 
@@ -607,6 +619,7 @@ export function BillingPage() {
       ) : overview.data ? (
         <CurrentPlan
           overview={overview.data}
+          currentPlanRow={allPlans.find((p) => p.is_current || p.id === overview.data.plan_id)}
           onCancelAutopay={() => setConfirmCancelAutopay(true)}
           cancelingAutopay={cancelingAutopay}
           onDismissPending={() => void dismissPending()}

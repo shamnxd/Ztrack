@@ -100,7 +100,7 @@ export function CalendarToolbar({
           <Button
             variant="ghost"
             size="sm"
-            className="border-line-strong rounded-none border-x px-3"
+            className="border-line-strong text-ink rounded-none border-x px-3 disabled:text-ink-muted disabled:opacity-100"
             onClick={onToday}
             disabled={isToday}
           >
@@ -125,7 +125,7 @@ export function CalendarToolbar({
             type="date"
             value={anchorIso}
             onChange={(event) => onAnchorChange(event.target.value)}
-            className="shadow-raised relative h-8 w-[9.25rem] ps-3 pe-8 text-[0.8125rem] tabular-nums [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:end-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-8 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0"
+            className="shadow-raised relative h-11 w-[9.5rem] ps-3 pe-8 text-sm tabular-nums sm:h-8 sm:text-[0.8125rem] [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:end-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-8 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0"
           />
           <CalendarDays
             className="text-ink-subtle pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2"
@@ -166,7 +166,8 @@ export function CalendarToolbar({
                 onClick={() => onViewChange(entry)}
                 aria-pressed={view === entry}
                 className={cn(
-                  'rounded px-2.5 py-1 text-[0.75rem] font-medium transition-colors',
+                  'min-h-11 rounded px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0 sm:px-2.5 sm:py-1',
+                  entry === 'fortnight' && 'hidden sm:inline-flex',
                   'focus-visible:outline-brand-500 focus-visible:outline-2 focus-visible:outline-offset-1',
                   view === entry
                     ? 'bg-brand-700 text-ink-on-brand'

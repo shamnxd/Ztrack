@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { ChevronDown } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 
@@ -14,6 +15,7 @@ import {
   Textarea,
 } from '@/components/ui'
 import { SUPPORTED_LOCALES, listCountries } from '@/lib/i18n/regions'
+import { cn } from '@/lib/utils/cn'
 
 import {
   CUSTOMER_TYPE_OPTIONS,
@@ -52,6 +54,7 @@ export function CustomerForm({
   onCancel,
 }: CustomerFormProps) {
   const [formError, setFormError] = useState<string | null>(null)
+  const [showMore, setShowMore] = useState(() => Boolean(defaultValues))
   const countries = useMemo(() => listCountries(), [])
 
   const {
@@ -74,7 +77,10 @@ export function CustomerForm({
       setFormError(null)
       onSubmit(values)
     },
-    () => setFormError('Some fields need attention. Check the highlighted entries below.'),
+    () => {
+      setShowMore(true)
+      setFormError('Some fields need attention. Check the highlighted entries below.')
+    },
   )
 
   return (
@@ -117,109 +123,136 @@ export function CustomerForm({
             </div>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Date of birth" error={errors.dateOfBirth?.message}>
-              <Input type="date" {...register('dateOfBirth')} />
-            </Field>
-
-            <Field
-              label="Nationality"
-              error={errors.nationalityCountryCode?.message}
-              hint="Separate from the address country."
-            >
-              <Select
-                options={[{ value: '', label: 'Not recorded' }, ...countries]}
-                {...register('nationalityCountryCode')}
-              />
-            </Field>
-
-            <Field label="Preferred language" error={errors.preferredLocale?.message}>
-              <Select
-                options={[
-                  { value: '', label: 'Not recorded' },
-                  ...SUPPORTED_LOCALES.map((locale) => ({ ...locale })),
-                ]}
-                {...register('preferredLocale')}
-              />
-            </Field>
-          </div>
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader title="Contact" description="How the agency reaches this customer." />
-        <CardBody>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Email" error={errors.email?.message}>
-              <Input type="email" autoComplete="email" {...register('email')} />
-            </Field>
-
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Phone" error={errors.phone?.message}>
               <Input type="tel" autoComplete="tel" {...register('phone')} />
             </Field>
 
-            <Field
-              label="Second phone"
-              error={errors.secondaryPhone?.message}
-              hint="A hotel, a colleague, next of kin."
-            >
-              <Input type="tel" {...register('secondaryPhone')} />
+            <Field label="Email" error={errors.email?.message}>
+              <Input type="email" autoComplete="email" {...register('email')} />
             </Field>
           </div>
         </CardBody>
       </Card>
 
-      <Card>
-        <CardHeader title="Address" description="Appears on the rental contract." />
-        <CardBody className="space-y-4">
-          <Field label="Address" error={errors.addressLine1?.message}>
-            <Input autoComplete="address-line1" {...register('addressLine1')} />
-          </Field>
-
-          <Field label="Address line 2" error={errors.addressLine2?.message}>
-            <Input autoComplete="address-line2" {...register('addressLine2')} />
-          </Field>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="City" error={errors.city?.message}>
-              <Input autoComplete="address-level2" {...register('city')} />
-            </Field>
-
-            {/* "Region" rather than "State": most of the world does not have
-                states, and a US-shaped form is wrong nearly everywhere. */}
-            <Field label="Region" error={errors.region?.message}>
-              <Input autoComplete="address-level1" {...register('region')} />
-            </Field>
-
-            <Field label="Postal code" error={errors.postalCode?.message}>
-              <Input autoComplete="postal-code" {...register('postalCode')} />
-            </Field>
-
-            <Field label="Country" error={errors.countryCode?.message}>
-              <Select
-                options={[{ value: '', label: 'Not recorded' }, ...countries]}
-                {...register('countryCode')}
-              />
-            </Field>
-          </div>
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader
-          title="Internal notes"
-          description="Visible to your team only. Never shown to the customer or printed on a contract."
-        />
-        <CardBody>
-          <Field label="Notes" hideLabel error={errors.notes?.message}>
-            <Textarea
-              rows={3}
-              placeholder="Prefers automatic vehicles, always returns the car early…"
-              {...register('notes')}
+      <div>
+        <Button
+          type="button"
+          variant="secondary"
+          aria-expanded={showMore}
+          onClick={() => setShowMore((open) => !open)}
+          trailingIcon={
+            <ChevronDown
+              className={cn('size-4 transition-transform', showMore && 'rotate-180')}
+              aria-hidden="true"
             />
-          </Field>
-        </CardBody>
-      </Card>
+          }
+          className="w-full justify-between sm:w-auto"
+        >
+          {showMore
+            ? 'Hide more details'
+            : 'More details (date of birth, nationality, address, notes)'}
+        </Button>
+      </div>
+
+      {showMore ? (
+        <>
+          <Card>
+            <CardHeader
+              title="Additional details"
+              description="Identity preferences and secondary contact."
+            />
+            <CardBody className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Field label="Date of birth" error={errors.dateOfBirth?.message}>
+                  <Input type="date" {...register('dateOfBirth')} />
+                </Field>
+
+                <Field
+                  label="Nationality"
+                  error={errors.nationalityCountryCode?.message}
+                  hint="Separate from the address country."
+                >
+                  <Select
+                    options={[{ value: '', label: 'Not recorded' }, ...countries]}
+                    {...register('nationalityCountryCode')}
+                  />
+                </Field>
+
+                <Field label="Preferred language" error={errors.preferredLocale?.message}>
+                  <Select
+                    options={[
+                      { value: '', label: 'Not recorded' },
+                      ...SUPPORTED_LOCALES.map((locale) => ({ ...locale })),
+                    ]}
+                    {...register('preferredLocale')}
+                  />
+                </Field>
+
+                <Field
+                  label="Second phone"
+                  error={errors.secondaryPhone?.message}
+                  hint="A hotel, a colleague, next of kin."
+                >
+                  <Input type="tel" {...register('secondaryPhone')} />
+                </Field>
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Address" description="Appears on the rental contract." />
+            <CardBody className="space-y-4">
+              <Field label="Address" error={errors.addressLine1?.message}>
+                <Input autoComplete="address-line1" {...register('addressLine1')} />
+              </Field>
+
+              <Field label="Address line 2" error={errors.addressLine2?.message}>
+                <Input autoComplete="address-line2" {...register('addressLine2')} />
+              </Field>
+
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Field label="City" error={errors.city?.message}>
+                  <Input autoComplete="address-level2" {...register('city')} />
+                </Field>
+
+                {/* "Region" rather than "State": most of the world does not have
+                    states, and a US-shaped form is wrong nearly everywhere. */}
+                <Field label="Region" error={errors.region?.message}>
+                  <Input autoComplete="address-level1" {...register('region')} />
+                </Field>
+
+                <Field label="Postal code" error={errors.postalCode?.message}>
+                  <Input autoComplete="postal-code" {...register('postalCode')} />
+                </Field>
+
+                <Field label="Country" error={errors.countryCode?.message}>
+                  <Select
+                    options={[{ value: '', label: 'Not recorded' }, ...countries]}
+                    {...register('countryCode')}
+                  />
+                </Field>
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Internal notes"
+              description="Visible to your team only. Never shown to the customer or printed on a contract."
+            />
+            <CardBody>
+              <Field label="Notes" hideLabel error={errors.notes?.message}>
+                <Textarea
+                  rows={3}
+                  placeholder="Prefers automatic vehicles, always returns the car early…"
+                  {...register('notes')}
+                />
+              </Field>
+            </CardBody>
+          </Card>
+        </>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={isSubmitting}>

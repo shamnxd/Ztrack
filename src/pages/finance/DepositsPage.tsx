@@ -143,7 +143,7 @@ export function DepositsPage() {
           setSearch(value)
           if (page !== 1) setPage(1)
         }}
-        searchPlaceholder="Contract #, customer, or plate…"
+        searchPlaceholder="Search deposits"
         searchAriaLabel="Search deposits"
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}
@@ -380,6 +380,7 @@ export function DepositsPage() {
                         data-numeric=""
                         className="text-ink text-[0.9375rem] font-semibold whitespace-nowrap"
                       >
+                        Held{' '}
                         {formatMoney(row.deposit_held_minor, row.currency, {
                           locale: organization.locale,
                         })}
