@@ -88,7 +88,7 @@ export function FinancingSection({
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
           label="Active agreements"
           value={formatCount(scoped.length, locale)}
@@ -136,13 +136,13 @@ export function FinancingSection({
         </Alert>
       ) : null}
 
-      <Card>
+      <Card className="min-w-0 overflow-hidden">
         <CardHeader
           title="By agreement"
           description="Archived vehicles are included: a debt does not stop existing because the car left the fleet."
         />
         <CardBody className="p-0">
-          <div className="overflow-x-auto">
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[52rem] text-[0.8125rem]">
               <thead>
                 <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
@@ -258,6 +258,72 @@ export function FinancingSection({
               </tbody>
             </table>
           </div>
+
+          <ul className="divide-line divide-y md:hidden">
+            {scoped.map((row) => (
+              <li key={row.agreement_id} className="space-y-2 px-4 py-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        to={vehicleDetailPath(row.vehicle_id)}
+                        className="text-brand-700 identifier font-medium hover:underline"
+                      >
+                        {row.registration_plate}
+                      </Link>
+                      {row.vehicle_archived ? <Badge tone="neutral">Archived</Badge> : null}
+                    </div>
+                    <Link
+                      to={financingDetailPath(row.agreement_id)}
+                      className="text-ink mt-0.5 block truncate text-[0.8125rem] font-medium hover:underline"
+                    >
+                      {row.lender_name}
+                    </Link>
+                    <p className="text-ink-subtle text-xs capitalize">
+                      {row.agreement_type.replace(/_/g, ' ')}
+                    </p>
+                  </div>
+                  {row.overdue_minor > 0 ? (
+                    <Badge tone="critical" className="shrink-0">
+                      Overdue {formatMoney(row.overdue_minor, row.currency, { locale })}
+                    </Badge>
+                  ) : null}
+                </div>
+
+                <dl className="text-ink-muted grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                  <div className="flex justify-between gap-2">
+                    <dt>Paid</dt>
+                    <dd data-numeric="">
+                      {formatMoney(row.cash_paid_minor, row.currency, { locale })}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt>Remaining</dt>
+                    <dd data-numeric="">
+                      {row.principal_known && row.remaining_principal_minor !== null
+                        ? formatMoney(row.remaining_principal_minor, row.currency, { locale })
+                        : 'Not derivable'}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt>Cost</dt>
+                    <dd data-numeric="">
+                      {row.cost_complete ? '' : '≥ '}
+                      {formatMoney(row.financing_cost_minor, row.currency, { locale })}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt>Next due</dt>
+                    <dd data-numeric="">
+                      {row.next_due_on
+                        ? formatDate(new Date(`${row.next_due_on}T12:00:00Z`), { locale, timeZone })
+                        : '—'}
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
         </CardBody>
       </Card>
     </div>
@@ -312,7 +378,7 @@ export function TrackingSection({
     <div className="space-y-5">
       <Alert tone="info">{GPS_SNAPSHOT_NOTE}</Alert>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
           label="Fleet with a tracker"
           value={share === null ? '—' : formatBps(Math.round(share * 10_000), locale)}
@@ -349,7 +415,7 @@ export function TrackingSection({
       </div>
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
-        <Card className="min-w-0">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader
             title="Position freshness"
             description="How old the newest position is for each tracked vehicle, right now."
@@ -377,7 +443,7 @@ export function TrackingSection({
           </CardBody>
         </Card>
 
-        <Card className="min-w-0">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader
             title="Devices and providers"
             description="Connection health is counted per provider connection, not per vehicle."
@@ -455,7 +521,7 @@ export function ComplianceCard({
   const leadDays = rows[0]?.lead_days ?? 30
 
   return (
-    <Card>
+    <Card className="min-w-0 overflow-hidden">
       <CardHeader
         title="Fleet compliance"
         description={`Against the agency's reminder threshold of ${leadDays} days.`}
@@ -480,69 +546,111 @@ export function ComplianceCard({
             ))}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[28rem] text-[0.8125rem]">
-              <thead>
-                <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
-                  <th scope="col" className="w-10 py-2 ps-4 pe-2 text-start font-medium">
-                    #
-                  </th>
-                  <th scope="col" className="px-4 py-2 text-start font-medium">
-                    Document
-                  </th>
-                  <th scope="col" className="px-4 py-2 text-end font-medium">
-                    Expired
-                  </th>
-                  <th scope="col" className="px-4 py-2 text-end font-medium">
-                    Due soon
-                  </th>
-                  <th scope="col" className="px-4 py-2 text-end font-medium">
-                    Valid
-                  </th>
-                  <th scope="col" className="px-4 py-2 text-end font-medium">
-                    Not recorded
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-line divide-y">
-                {rows.map((row, index) => (
-                  <tr key={row.document_kind}>
-                    <td
-                      data-numeric=""
-                      className="text-ink-subtle py-2.5 ps-4 pe-2 text-[0.8125rem] tabular-nums"
-                    >
-                      {index + 1}
-                    </td>
-                    <th scope="row" className="px-4 py-2.5 text-start font-medium">
-                      {COMPLIANCE_LABELS[row.document_kind]}
+          <>
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="w-full min-w-[28rem] text-[0.8125rem]">
+                <thead>
+                  <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
+                    <th scope="col" className="w-10 py-2 ps-4 pe-2 text-start font-medium">
+                      #
                     </th>
-                    <td
-                      className={cn(
-                        'px-4 py-2.5 text-end tabular-nums',
-                        Number(row.expired) > 0 && 'text-critical-700 font-medium',
-                      )}
-                    >
-                      {formatCount(row.expired, locale)}
-                    </td>
-                    <td
-                      className={cn(
-                        'px-4 py-2.5 text-end tabular-nums',
-                        Number(row.due_soon) > 0 && 'text-caution-700 font-medium',
-                      )}
-                    >
-                      {formatCount(row.due_soon, locale)}
-                    </td>
-                    <td className="px-4 py-2.5 text-end tabular-nums">
-                      {formatCount(row.valid, locale)}
-                    </td>
-                    <td className="text-ink-subtle px-4 py-2.5 text-end tabular-nums">
-                      {formatCount(row.unrecorded, locale)}
-                    </td>
+                    <th scope="col" className="px-4 py-2 text-start font-medium">
+                      Document
+                    </th>
+                    <th scope="col" className="px-4 py-2 text-end font-medium">
+                      Expired
+                    </th>
+                    <th scope="col" className="px-4 py-2 text-end font-medium">
+                      Due soon
+                    </th>
+                    <th scope="col" className="px-4 py-2 text-end font-medium">
+                      Valid
+                    </th>
+                    <th scope="col" className="px-4 py-2 text-end font-medium">
+                      Not recorded
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-line divide-y">
+                  {rows.map((row, index) => (
+                    <tr key={row.document_kind}>
+                      <td
+                        data-numeric=""
+                        className="text-ink-subtle py-2.5 ps-4 pe-2 text-[0.8125rem] tabular-nums"
+                      >
+                        {index + 1}
+                      </td>
+                      <th scope="row" className="px-4 py-2.5 text-start font-medium">
+                        {COMPLIANCE_LABELS[row.document_kind]}
+                      </th>
+                      <td
+                        className={cn(
+                          'px-4 py-2.5 text-end tabular-nums',
+                          Number(row.expired) > 0 && 'text-critical-700 font-medium',
+                        )}
+                      >
+                        {formatCount(row.expired, locale)}
+                      </td>
+                      <td
+                        className={cn(
+                          'px-4 py-2.5 text-end tabular-nums',
+                          Number(row.due_soon) > 0 && 'text-caution-700 font-medium',
+                        )}
+                      >
+                        {formatCount(row.due_soon, locale)}
+                      </td>
+                      <td className="px-4 py-2.5 text-end tabular-nums">
+                        {formatCount(row.valid, locale)}
+                      </td>
+                      <td className="text-ink-subtle px-4 py-2.5 text-end tabular-nums">
+                        {formatCount(row.unrecorded, locale)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <ul className="divide-line divide-y sm:hidden">
+              {rows.map((row) => (
+                <li key={row.document_kind} className="space-y-2 px-4 py-3">
+                  <p className="text-ink text-[0.875rem] font-medium">
+                    {COMPLIANCE_LABELS[row.document_kind]}
+                  </p>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-ink-muted">Expired</dt>
+                      <dd
+                        data-numeric=""
+                        className={cn(Number(row.expired) > 0 && 'text-critical-700 font-semibold')}
+                      >
+                        {formatCount(row.expired, locale)}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-ink-muted">Due soon</dt>
+                      <dd
+                        data-numeric=""
+                        className={cn(Number(row.due_soon) > 0 && 'text-caution-700 font-semibold')}
+                      >
+                        {formatCount(row.due_soon, locale)}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-ink-muted">Valid</dt>
+                      <dd data-numeric="">{formatCount(row.valid, locale)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-ink-subtle">Not recorded</dt>
+                      <dd data-numeric="" className="text-ink-subtle">
+                        {formatCount(row.unrecorded, locale)}
+                      </dd>
+                    </div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </CardBody>
     </Card>

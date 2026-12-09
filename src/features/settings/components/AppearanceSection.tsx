@@ -389,10 +389,10 @@ function ThemeStyleCard({ theme, mode, isSelected, onSelect }: ThemeStyleCardPro
       {/* Label & swatches */}
       <div className="flex flex-1 flex-col justify-between gap-2.5 p-3.5">
         <div>
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-ink text-[0.875rem] font-semibold">{theme.name}</span>
-              <span className="border-line bg-surface-inset text-ink-muted rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium">
+              <span className="border-line bg-surface-inset text-ink-muted rounded-full border px-2 py-0.5 text-xs font-medium">
                 {theme.tag}
               </span>
             </div>

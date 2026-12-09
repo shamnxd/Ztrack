@@ -1,3 +1,4 @@
+import { Select } from '@/components/ui'
 import { cn } from '@/lib/utils/cn'
 
 export interface SettingsSection {
@@ -28,8 +29,21 @@ export interface SettingsNavProps {
 export function SettingsNav({ sections, activeId, onSelect }: SettingsNavProps) {
   return (
     <nav aria-label="Settings sections" className="min-w-0">
-      {/* Phone and tablet: responsive grid so every section stays visible without side-scrolling. */}
-      <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:hidden">
+      {/* Phone: single compact picker so fields sit right below without 200px of section chips. */}
+      <div className="sm:hidden">
+        <Select
+          aria-label="Settings section"
+          value={activeId}
+          onChange={(event) => onSelect(event.target.value)}
+          options={sections.map((section) => ({
+            value: section.id,
+            label: section.isDirty ? `${section.label} (unsaved)` : section.label,
+          }))}
+        />
+      </div>
+
+      {/* Tablet: 4-column grid keeping all sections visible without side-scrolling. */}
+      <ul className="hidden grid-cols-4 gap-1.5 sm:grid lg:hidden">
         {sections.map((section) => (
           <li key={section.id} className="min-w-0">
             <NavButton section={section} isActive={section.id === activeId} onSelect={onSelect} />

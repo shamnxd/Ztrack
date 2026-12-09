@@ -44,8 +44,13 @@ export function ReportMetric({
   className,
 }: ReportMetricProps) {
   return (
-    <div className={cn('bg-surface border-line rounded-lg border p-4 shadow-raised', className)}>
-      <p className="eyebrow">{label}</p>
+    <div
+      className={cn(
+        'bg-surface border-line min-w-0 rounded-lg border p-3 shadow-raised sm:p-4',
+        className,
+      )}
+    >
+      <p className="eyebrow leading-4">{label}</p>
 
       {isLoading ? (
         <Skeleton className="mt-2.5 h-7 w-24" />
@@ -53,8 +58,8 @@ export function ReportMetric({
         <p
           data-numeric=""
           className={cn(
-            'mt-1.5 leading-8 font-semibold tracking-tight',
-            emphasis === 'strong' ? 'text-[1.5rem]' : 'text-[1.25rem]',
+            'mt-1.5 leading-7 font-semibold tracking-tight break-words sm:leading-8',
+            emphasis === 'strong' ? 'text-lg sm:text-[1.5rem]' : 'text-base sm:text-[1.25rem]',
           )}
         >
           {value}

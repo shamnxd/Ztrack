@@ -301,11 +301,21 @@ export function SettingsPage() {
                     </Field>
 
                     <Field label="Email" error={errors.email?.message}>
-                      <Input type="email" disabled={!canEdit} {...register('email')} />
+                      <Input
+                        type="email"
+                        autoComplete="email"
+                        disabled={!canEdit}
+                        {...register('email')}
+                      />
                     </Field>
 
                     <Field label="Phone" error={errors.phone?.message}>
-                      <Input type="tel" disabled={!canEdit} {...register('phone')} />
+                      <Input
+                        type="tel"
+                        autoComplete="tel"
+                        disabled={!canEdit}
+                        {...register('phone')}
+                      />
                     </Field>
                   </div>
 
@@ -315,7 +325,13 @@ export function SettingsPage() {
                     hint="For example, agency.com"
                     className="sm:max-w-md"
                   >
-                    <Input disabled={!canEdit} {...register('website')} />
+                    <Input
+                      type="url"
+                      inputMode="url"
+                      autoComplete="url"
+                      disabled={!canEdit}
+                      {...register('website')}
+                    />
                   </Field>
                 </CardBody>
               </Card>

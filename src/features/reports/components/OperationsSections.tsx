@@ -2,7 +2,16 @@ import { Banknote, FileSignature, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { customerDetailPath } from '@/app/routes/paths'
-import { Alert, Badge, Card, CardBody, CardHeader, EmptyState, Select } from '@/components/ui'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  EmptyState,
+  Select,
+} from '@/components/ui'
 import { formatMoney } from '@/lib/money/money'
 import type {
   ReportCustomerBalanceRow,
@@ -63,7 +72,7 @@ export function RentalsSection({
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
           label="Hires started"
           value={formatCount(operations?.started, locale)}
@@ -102,7 +111,7 @@ export function RentalsSection({
       </div>
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
-        <Card className="min-w-0">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader
             title="Lifecycle"
             description="Each figure is counted on its own business date."
@@ -153,7 +162,7 @@ export function RentalsSection({
           </CardBody>
         </Card>
 
-        <Card className="min-w-0">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader title="Right now" description="Current state, not a period figure." />
           <CardBody>
             <dl className="divide-line divide-y">
@@ -244,7 +253,7 @@ export function CustomersSection({
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
           label="Customers who rented"
           value={formatCount(cohorts?.renters_in_period, locale)}
@@ -280,7 +289,7 @@ export function CustomersSection({
       ) : null}
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
-        <Card className="min-w-0">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader
             title="Rental cash by customer"
             description={
@@ -308,7 +317,7 @@ export function CustomersSection({
           </CardBody>
         </Card>
 
-        <Card className="min-w-0">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader
             title="Outstanding balances"
             description="Money owed as at now — not filtered by the period above."
@@ -361,27 +370,27 @@ export function CustomersSection({
             )}
           </CardBody>
           {balancesPageCount > 1 ? (
-            <div className="border-line text-ink-muted flex items-center justify-between border-t px-4 py-2 text-[0.75rem]">
+            <div className="border-line text-ink-muted flex items-center justify-between gap-2 border-t px-4 py-2.5 text-[0.75rem]">
               <span>
                 Page {balancesPage} of {balancesPageCount}
               </span>
               <span className="flex gap-2">
-                <button
-                  type="button"
-                  className="hover:text-ink disabled:opacity-40"
+                <Button
+                  size="sm"
+                  variant="secondary"
                   disabled={balancesPage <= 1}
                   onClick={() => onBalancesPage(balancesPage - 1)}
                 >
                   Previous
-                </button>
-                <button
-                  type="button"
-                  className="hover:text-ink disabled:opacity-40"
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
                   disabled={balancesPage >= balancesPageCount}
                   onClick={() => onBalancesPage(balancesPage + 1)}
                 >
                   Next
-                </button>
+                </Button>
               </span>
             </div>
           ) : null}
@@ -449,7 +458,7 @@ export function CostsSection({
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
           label="Total recorded"
           value={currency ? formatMoney(total, currency, { locale }) : '—'}
@@ -481,14 +490,14 @@ export function CostsSection({
         />
       </div>
 
-      <Card>
+      <Card className="min-w-0 overflow-hidden">
         <CardHeader
           title="Spending breakdown"
           description="Financing instalments are reported separately and are not operating cost."
           actions={
             <Select
               aria-label="Group costs by"
-              className="h-8 w-44 text-[0.8125rem]"
+              className="w-full sm:w-44"
               value={dimension}
               onChange={(event) => onDimensionChange(event.target.value as ReportExpenseDimension)}
               options={DIMENSIONS.map((option) => ({ ...option }))}
