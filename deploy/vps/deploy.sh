@@ -78,8 +78,9 @@ else
 fi
 
 if [[ -f "${SUPABASE_DOCKER_DIR}/docker-compose.yml" ]]; then
-  echo "==> Refreshing Supabase Edge Functions runtime..."
+  echo "==> Refreshing Supabase Auth & Edge Functions runtime..."
   cd "${SUPABASE_DOCKER_DIR}"
+  docker compose -f docker-compose.yml -f docker-compose.override.yml up -d auth
   docker compose -f docker-compose.yml -f docker-compose.override.yml up -d --force-recreate functions
 fi
 

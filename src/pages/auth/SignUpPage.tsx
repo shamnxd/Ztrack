@@ -108,7 +108,7 @@ export function SignUpPage() {
           <Field
             label="Password"
             error={errors.password?.message}
-            hint="At least 8 characters. Include uppercase, lowercase, a number, and a symbol."
+            hint="At least 8 characters."
             required
           >
             <Input type="password" autoComplete="new-password" {...register('password')} />

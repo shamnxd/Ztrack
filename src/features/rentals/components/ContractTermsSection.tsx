@@ -223,6 +223,7 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
                 <Input
                   value={rate}
                   inputMode="decimal"
+                  suffix="%"
                   disabled={!canEdit}
                   onChange={(event) => setTaxPercent(event.target.value)}
                 />

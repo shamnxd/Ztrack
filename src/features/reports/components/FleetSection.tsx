@@ -159,7 +159,7 @@ export function FleetSection({
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
           label="Fleet utilisation"
           value={formatBps(totals.utilisationBps, locale)}
@@ -188,7 +188,7 @@ export function FleetSection({
         />
       </div>
 
-      <Card>
+      <Card className="min-w-0 overflow-hidden">
         <CardHeader
           title="Utilisation over the period"
           description="Vehicle-days committed to hires against vehicle-days available. Calendar availability — maintenance downtime is not recorded historically, so it is not subtracted."
@@ -204,7 +204,7 @@ export function FleetSection({
         </CardBody>
       </Card>
 
-      <Card>
+      <Card className="min-w-0 overflow-hidden">
         <CardHeader
           title="Vehicle performance"
           description={
@@ -215,7 +215,7 @@ export function FleetSection({
           actions={
             <Select
               aria-label="Rank vehicles by"
-              className="h-8 w-52 text-[0.8125rem]"
+              className="w-full sm:w-52"
               value={sort}
               onChange={(event) => onSortChange(event.target.value as FleetSort)}
               options={Object.entries(FLEET_SORTS).map(([value, meta]) => ({
@@ -237,7 +237,7 @@ export function FleetSection({
       </Card>
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
-        <Card className="min-w-0">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader title="Highest direct cost" description="Where the fleet's money goes." />
           <CardBody className="p-0">
             <RankedBars
@@ -258,7 +258,7 @@ export function FleetSection({
           </CardBody>
         </Card>
 
-        <Card className="min-w-0">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader
             title="Least used"
             description="Vehicles with the fewest days on hire in this period."

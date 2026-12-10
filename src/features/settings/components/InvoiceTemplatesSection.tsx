@@ -347,9 +347,9 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
                     {/* Scaled real miniature invoice preview */}
                     <div
                       aria-hidden="true"
-                      className="relative h-56 w-full overflow-hidden rounded border border-slate-200 bg-white shadow-2xs"
+                      className="relative h-52 w-full overflow-hidden rounded border border-slate-200 bg-white shadow-2xs sm:h-56"
                     >
-                      <div className="pointer-events-none w-[680px] origin-top-left scale-[0.47] select-none sm:scale-[0.48]">
+                      <div className="pointer-events-none w-[680px] origin-top-left scale-[0.41] select-none sm:scale-[0.47]">
                         <InvoicePaperPreview data={cardData} className="border-0 shadow-none" />
                       </div>
                       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white/95 to-transparent" />
@@ -452,9 +452,9 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
           </div>
 
           <div className="border-line bg-surface-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5">
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-ink text-xs font-medium">Include year in document number</p>
-              <p className="text-ink-subtle text-[11px]">
+              <p className="text-ink-subtle text-xs">
                 Preview format:{' '}
                 <code className="text-ink font-semibold">{sampleInvoiceNumber}</code> and{' '}
                 <code className="text-ink font-semibold">{sampleCreditNoteNumber}</code>
@@ -548,7 +548,7 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
             description={modalPresetMeta.tagline}
             size="xl"
             footer={
-              <div className="flex w-full flex-wrap items-center justify-end gap-2">
+              <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
                 <Button variant="ghost" onClick={() => setViewingPreset(null)}>
                   Close
                 </Button>
@@ -573,7 +573,9 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
               </div>
             }
           >
-            <InvoicePaperPreview data={modalData} />
+            <div className="overflow-x-auto">
+              <InvoicePaperPreview data={modalData} className="min-w-[540px]" />
+            </div>
           </DialogContent>
         </Dialog>
       ) : null}

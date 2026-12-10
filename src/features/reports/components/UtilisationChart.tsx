@@ -23,6 +23,7 @@ import type { ReportGranularity } from '../period'
 
 const HEIGHT = 180
 const PADDING = { top: 12, right: 8, bottom: 26, left: 44 }
+const MOBILE_LEFT_PADDING = 40
 const CORNER_RADIUS = 3
 
 function barPath(x: number, y: number, width: number, height: number): string {
@@ -57,28 +58,54 @@ export function UtilisationChart({
   const { ref: containerRef, width } = useElementWidth()
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
-  const buckets = useMemo(
-    () =>
-      series.map((row) => {
-        const date = parseIsoDate(row.bucket_start, timeZone) ?? new Date(row.bucket_start)
-        return {
-          date,
-          bps: row.utilisation_bps,
-          rented: Number(row.vehicle_days_rented),
-          available: Number(row.vehicle_days_available),
-          hires: Number(row.hires_started),
-          fullLabel:
-            granularity === 'month'
-              ? formatMonth(date, { locale, timeZone })
-              : formatDate(date, { locale, timeZone }),
-          axisLabel:
-            granularity === 'month'
-              ? new Intl.DateTimeFormat(locale, { month: 'short', timeZone }).format(date)
-              : new Intl.DateTimeFormat(locale, { day: 'numeric', timeZone }).format(date),
-        }
-      }),
-    [series, granularity, locale, timeZone],
-  )
+  const isNarrowDaily = width > 0 && width < 440 && granularity === 'day' && series.length > 14
+
+  const buckets = useMemo(() => {
+    const raw = series.map((row) => {
+      const date = parseIsoDate(row.bucket_start, timeZone) ?? new Date(row.bucket_start)
+      return {
+        date,
+        bps: row.utilisation_bps,
+        rented: Number(row.vehicle_days_rented),
+        available: Number(row.vehicle_days_available),
+        hires: Number(row.hires_started),
+        fullLabel:
+          granularity === 'month'
+            ? formatMonth(date, { locale, timeZone })
+            : formatDate(date, { locale, timeZone }),
+        axisLabel:
+          granularity === 'month'
+            ? new Intl.DateTimeFormat(locale, { month: 'short', timeZone }).format(date)
+            : new Intl.DateTimeFormat(locale, { day: 'numeric', timeZone }).format(date),
+      }
+    })
+
+    if (!isNarrowDaily) return raw
+
+    const weekly: typeof raw = []
+    for (let i = 0; i < raw.length; i += 7) {
+      const chunk = raw.slice(i, i + 7)
+      const first = chunk[0]
+      const last = chunk[chunk.length - 1]
+      if (!first || !last) continue
+      const rented = chunk.reduce((sum, item) => sum + item.rented, 0)
+      const available = chunk.reduce((sum, item) => sum + item.available, 0)
+      const hires = chunk.reduce((sum, item) => sum + item.hires, 0)
+      const shortDay = (d: Date) =>
+        new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone }).format(d)
+      weekly.push({
+        date: first.date,
+        bps: available > 0 ? Math.min(10_000, Math.round((rented / available) * 10_000)) : null,
+        rented,
+        available,
+        hires,
+        fullLabel:
+          chunk.length > 1 ? `${shortDay(first.date)} – ${shortDay(last.date)}` : first.fullLabel,
+        axisLabel: shortDay(first.date),
+      })
+    }
+    return weekly
+  }, [series, granularity, isNarrowDaily, locale, timeZone])
 
   if (isLoading) {
     return (
@@ -99,7 +126,8 @@ export function UtilisationChart({
     )
   }
 
-  const innerWidth = Math.max(0, width - PADDING.left - PADDING.right)
+  const leftPadding = width > 0 && width < 440 ? MOBILE_LEFT_PADDING : PADDING.left
+  const innerWidth = Math.max(0, width - leftPadding - PADDING.right)
   const innerHeight = HEIGHT - PADDING.top - PADDING.bottom
   const bucketWidth = innerWidth / buckets.length
   const barWidth = Math.max(2, bucketWidth * 0.62)
@@ -107,12 +135,12 @@ export function UtilisationChart({
   const scaleY = (bps: number) => (bps / 10_000) * innerHeight
   const labelStride = Math.max(
     1,
-    Math.ceil(buckets.length / Math.max(1, Math.floor(innerWidth / 42))),
+    Math.ceil(buckets.length / Math.max(1, Math.floor(innerWidth / 48))),
   )
   const hovered = hoveredIndex === null ? null : buckets[hoveredIndex]
 
   return (
-    <div className="p-5">
+    <div className="min-w-0 p-3.5 sm:p-5">
       <div ref={containerRef} className="relative">
         {width > 0 ? (
           <svg
@@ -127,19 +155,19 @@ export function UtilisationChart({
               return (
                 <g key={tick}>
                   <line
-                    x1={PADDING.left}
-                    x2={PADDING.left + innerWidth}
+                    x1={leftPadding}
+                    x2={leftPadding + innerWidth}
                     y1={y}
                     y2={y}
                     stroke="var(--color-chart-grid)"
                     strokeWidth={1}
                   />
                   <text
-                    x={PADDING.left - 8}
+                    x={leftPadding - 8}
                     y={y}
                     textAnchor="end"
                     dominantBaseline="middle"
-                    className="fill-[var(--color-ink-subtle)] text-[0.6875rem] tabular-nums"
+                    className="fill-[var(--color-ink-subtle)] text-xs tabular-nums"
                   >
                     {tick / 100}%
                   </text>
@@ -149,14 +177,14 @@ export function UtilisationChart({
 
             {buckets.map((bucket, index) => {
               const height = scaleY(bucket.bps ?? 0)
-              const x = PADDING.left + index * bucketWidth + (bucketWidth - barWidth) / 2
+              const x = leftPadding + index * bucketWidth + (bucketWidth - barWidth) / 2
               const baseline = PADDING.top + innerHeight
 
               return (
                 <g key={bucket.date.toISOString()}>
                   {hoveredIndex === index ? (
                     <rect
-                      x={PADDING.left + index * bucketWidth}
+                      x={leftPadding + index * bucketWidth}
                       y={PADDING.top}
                       width={bucketWidth}
                       height={innerHeight}
@@ -171,30 +199,31 @@ export function UtilisationChart({
 
                   {index % labelStride === 0 ? (
                     <text
-                      x={PADDING.left + index * bucketWidth + bucketWidth / 2}
+                      x={leftPadding + index * bucketWidth + bucketWidth / 2}
                       y={HEIGHT - 8}
                       textAnchor="middle"
-                      className="fill-[var(--color-ink-subtle)] text-[0.6875rem]"
+                      className="fill-[var(--color-ink-subtle)] text-xs"
                     >
                       {bucket.axisLabel}
                     </text>
                   ) : null}
 
                   <rect
-                    x={PADDING.left + index * bucketWidth}
+                    x={leftPadding + index * bucketWidth}
                     y={PADDING.top}
                     width={bucketWidth}
                     height={innerHeight}
                     fill="transparent"
                     onMouseEnter={() => setHoveredIndex(index)}
+                    onClick={() => setHoveredIndex((prev) => (prev === index ? null : index))}
                   />
                 </g>
               )
             })}
 
             <line
-              x1={PADDING.left}
-              x2={PADDING.left + innerWidth}
+              x1={leftPadding}
+              x2={leftPadding + innerWidth}
               y1={PADDING.top + innerHeight}
               y2={PADDING.top + innerHeight}
               stroke="var(--color-line-strong)"
@@ -211,7 +240,7 @@ export function UtilisationChart({
             className="bg-surface border-line pointer-events-none absolute top-2 z-10 w-48 rounded-md border p-2.5 shadow-overlay"
             style={{
               left: Math.min(
-                Math.max(PADDING.left + hoveredIndex * bucketWidth + bucketWidth / 2 - 96, 0),
+                Math.max(leftPadding + hoveredIndex * bucketWidth + bucketWidth / 2 - 96, 0),
                 Math.max(width - 192, 0),
               ),
             }}

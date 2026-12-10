@@ -67,8 +67,8 @@ export function ReportToolbar({
 
   return (
     <div className={cn('border-line bg-surface rounded-lg border', className)}>
-      <div className="flex flex-wrap items-end gap-2 p-3">
-        <div className="min-w-[10rem]">
+      <div className="flex flex-col gap-3 p-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
+        <div className="w-full sm:w-auto sm:min-w-[10rem]">
           <label
             className="text-ink-muted mb-1 block text-[0.75rem] font-medium"
             htmlFor="report-period"
@@ -84,8 +84,8 @@ export function ReportToolbar({
         </div>
 
         {periodKey === 'custom' ? (
-          <>
-            <div className="min-w-[9rem]">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:gap-2">
+            <div className="min-w-0 sm:min-w-[9rem]">
               <label
                 className="text-ink-muted mb-1 block text-[0.75rem] font-medium"
                 htmlFor={fromId}
@@ -100,7 +100,7 @@ export function ReportToolbar({
                 onChange={(event) => onCustomChange({ from: event.target.value })}
               />
             </div>
-            <div className="min-w-[9rem]">
+            <div className="min-w-0 sm:min-w-[9rem]">
               <label
                 className="text-ink-muted mb-1 block text-[0.75rem] font-medium"
                 htmlFor={toId}
@@ -115,11 +115,11 @@ export function ReportToolbar({
                 onChange={(event) => onCustomChange({ to: event.target.value })}
               />
             </div>
-          </>
+          </div>
         ) : null}
 
         {currencies.length > 1 ? (
-          <div className="min-w-[9rem]">
+          <div className="w-full sm:w-auto sm:min-w-[9rem]">
             <label
               className="text-ink-muted mb-1 block text-[0.75rem] font-medium"
               htmlFor="report-currency"
@@ -135,12 +135,18 @@ export function ReportToolbar({
           </div>
         ) : null}
 
-        <div className="ms-auto flex flex-wrap items-center gap-2">
+        <div
+          className={cn(
+            'grid w-full gap-2 sm:ms-auto sm:flex sm:w-auto sm:flex-wrap sm:items-center',
+            onExport ? 'grid-cols-2' : 'grid-cols-1',
+          )}
+        >
           <Button
             variant={compare ? 'secondary' : 'ghost'}
             leadingIcon={<GitCompareArrows />}
             onClick={() => onCompareChange(!compare)}
             aria-pressed={compare}
+            className="w-full justify-center sm:w-auto"
             title={`Compare with the ${comparisonLabel.toLowerCase()}`}
           >
             Compare
@@ -152,6 +158,7 @@ export function ReportToolbar({
               leadingIcon={<Download />}
               onClick={onExport}
               disabled={exportDisabled}
+              className="w-full justify-center sm:w-auto"
             >
               {exportLabel}
             </Button>

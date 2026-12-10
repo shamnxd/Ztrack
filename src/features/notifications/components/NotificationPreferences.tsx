@@ -56,7 +56,7 @@ export function NotificationPreferences() {
               return (
                 <li
                   key={category}
-                  className="flex items-start justify-between gap-x-6 gap-y-1 px-5 py-4"
+                  className="flex items-start justify-between gap-x-4 gap-y-1 px-4 py-3.5 sm:gap-x-6 sm:px-5 sm:py-4"
                 >
                   <div className="min-w-0 flex-1">
                     <label htmlFor={inputId} className="text-ink text-[0.8125rem] font-medium">
