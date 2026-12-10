@@ -319,7 +319,7 @@ const AUTH_MESSAGES: ReadonlyArray<readonly [RegExp, string]> = [
     /user already registered|already been registered|user_already_exists/i,
     'An account already exists for this email address.',
   ],
-  [/password should be at least/i, 'Choose a longer password.'],
+  [/password should be at least/i, 'Use at least 8 characters for your password.'],
   [
     /password should contain|at least one character of each|character_set|lowercase|uppercase|digit|symbol/i,
     'Password must include uppercase, lowercase, a number, and a symbol.',
@@ -328,10 +328,7 @@ const AUTH_MESSAGES: ReadonlyArray<readonly [RegExp, string]> = [
     /known to be weak|easy to guess|pwned|common password/i,
     'That password is too common or has appeared in a data breach. Choose a stronger password.',
   ],
-  [
-    /weak_password|weak password/i,
-    'Choose a stronger password (at least 8 characters with uppercase, lowercase, a number, and a symbol).',
-  ],
+  [/weak_password|weak password/i, 'Choose a stronger password (at least 8 characters).'],
   [
     /for security purposes, you can only request this after/i,
     'Please wait a moment before trying again.',

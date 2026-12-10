@@ -65,9 +65,6 @@ function passwordError(value: unknown): string | null {
   if (value.length > 72) {
     return 'Password cannot be longer than 72 characters.'
   }
-  if (!/[a-z]/.test(value) || !/[A-Z]/.test(value) || !/\d/.test(value) || !/[^A-Za-z0-9]/.test(value)) {
-    return 'Password must include uppercase, lowercase, a number, and a symbol.'
-  }
   return null
 }
 
@@ -81,7 +78,11 @@ Deno.serve(
       if (request.method !== 'POST') return failure('malformed_request', 'Use POST.', 405)
 
       if (!rateLimitAllowed(callerKey(request), Date.now())) {
-        return failure('rate_limited', 'Too many sign-up attempts. Wait a minute and try again.', 429)
+        return failure(
+          'rate_limited',
+          'Too many sign-up attempts. Wait a minute and try again.',
+          429,
+        )
       }
 
       const supabaseUrl = Deno.env.get('SUPABASE_URL')
@@ -126,15 +127,12 @@ Deno.serve(
       }
       const policyRow = Array.isArray(policyResult.data) ? policyResult.data[0] : policyResult.data
       const requireVerification = Boolean(
-        (policyRow as { require_email_verification?: boolean } | null)?.require_email_verification ?? true,
+        (policyRow as { require_email_verification?: boolean } | null)
+          ?.require_email_verification ?? true,
       )
 
       if (requireVerification) {
-        return failure(
-          'permission_denied',
-          'Email verification is required for sign-up.',
-          403,
-        )
+        return failure('permission_denied', 'Email verification is required for sign-up.', 403)
       }
 
       const created = await asService.auth.admin.createUser({

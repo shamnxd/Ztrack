@@ -557,4 +557,51 @@ describe('Auth & onboarding pages', () => {
     expect(await screen.findByText('Create Agency Step')).toBeInTheDocument()
     expect(screen.queryByText('Confirm Email Step')).not.toBeInTheDocument()
   })
+
+  it('requires only 8 characters on SignUpPage without uppercase, number, or symbol complexity rules', async () => {
+    const authApi = await import('@/features/auth/api')
+    const user = userEvent.setup()
+
+    const signUpSpy = vi.spyOn(authApi, 'signUp').mockResolvedValue({
+      hasSession: true,
+      email: 'simple@agency.test',
+    })
+
+    render(
+      <AuthContext.Provider value={authValue}>
+        <MemoryRouter initialEntries={[paths.signUp]}>
+          <Routes>
+            <Route path={paths.signUp} element={<SignUpPage />} />
+            <Route path={paths.createAgency} element={<p>Create Agency Step</p>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+
+    expect(screen.getByText('At least 8 characters.')).toBeInTheDocument()
+    expect(screen.queryByText(/uppercase|symbol/i)).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/Your name/i), 'Samir Patel')
+    await user.type(screen.getByLabelText(/Work email/i), 'simple@agency.test')
+    await user.type(screen.getByLabelText(/^Password/i), 'abcdefg')
+    await user.type(screen.getByLabelText(/Confirm password/i), 'abcdefg')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(await screen.findByText('Use at least 8 characters.')).toBeInTheDocument()
+    expect(signUpSpy).not.toHaveBeenCalled()
+
+    await user.clear(screen.getByLabelText(/^Password/i))
+    await user.clear(screen.getByLabelText(/Confirm password/i))
+    await user.type(screen.getByLabelText(/^Password/i), 'abcdefgh')
+    await user.type(screen.getByLabelText(/Confirm password/i), 'abcdefgh')
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(signUpSpy).toHaveBeenCalledWith({
+      fullName: 'Samir Patel',
+      email: 'simple@agency.test',
+      password: 'abcdefgh',
+      confirmPassword: 'abcdefgh',
+    })
+    expect(await screen.findByText('Create Agency Step')).toBeInTheDocument()
+  })
 })

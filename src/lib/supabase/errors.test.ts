@@ -67,9 +67,17 @@ describe('toAppError — Auth', () => {
     expect(pwned.kind).toBe('auth')
     expect(pwned.message).toMatch(/too common|data breach/i)
 
+    const tooShort = toAppError(
+      authError(422, 'weak_password', 'Password should be at least 8 characters.'),
+    )
+    expect(tooShort.kind).toBe('auth')
+    expect(tooShort.message).toBe('Use at least 8 characters for your password.')
+
     const codeOnly = toAppError(authError(422, 'weak_password', 'Rejected password'))
     expect(codeOnly.kind).toBe('auth')
     expect(codeOnly.message).toMatch(/stronger password/i)
+    expect(codeOnly.message).toMatch(/8 characters/i)
+    expect(codeOnly.message).not.toMatch(/uppercase|symbol/i)
   })
 
   it('still falls back to a generic message for anything unrecognised', () => {
