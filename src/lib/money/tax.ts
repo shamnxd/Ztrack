@@ -67,7 +67,10 @@ export function resolveDefaultTaxLabel(
 ): string {
   const trimmed = configuredLabel?.trim()
   if (trimmed) return trimmed
-  return countryCode?.trim().toUpperCase() === 'IN' ? 'GST' : 'Tax'
+  const code = countryCode?.trim().toUpperCase()
+  if (code === 'IN') return 'GST'
+  if (code === 'OM') return 'VAT'
+  return 'Tax'
 }
 
 /**

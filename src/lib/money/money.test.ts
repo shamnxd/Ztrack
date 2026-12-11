@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest'
 import {
   CurrencyMismatchError,
   addMoney,
+  formatCompactMoney,
+  formatCurrencyZeroPlaceholder,
   formatMoney,
+  formatPdfMoney,
   getCurrencyFractionDigits,
   minorToDecimalString,
   money,
@@ -20,6 +23,7 @@ describe('currency precision', () => {
     ['MAD', 2],
     ['JPY', 0],
     ['KWD', 3],
+    ['OMR', 3],
     ['BHD', 3],
     ['TND', 3],
   ])('knows %s has %i minor digits', (currency, digits) => {
@@ -78,6 +82,9 @@ describe('parsing what people actually type', () => {
     ['1500', 'JPY', 1500],
     ['1500.7', 'JPY', 1501],
     ['12.345', 'KWD', 12345],
+    ['12.345', 'OMR', 12345],
+    ['1.500', 'OMR', 1500],
+    ['0.005', 'OMR', 5],
   ])('parses %s as %s -> %i minor units', (input, currency, expected) => {
     expect(parseMoneyToMinor(input, currency)).toBe(expected)
   })
@@ -90,8 +97,9 @@ describe('parsing what people actually type', () => {
   })
 
   it('reads the same shape as a fraction in a three-decimal currency', () => {
-    // KWD has three minor digits, so "12.345" is twelve dinars 345 fils.
+    // KWD and OMR have three minor digits, so "12.345" is 12 units and 345 fils/baisa.
     expect(parseMoneyToMinor('12.345', 'KWD')).toBe(12_345)
+    expect(parseMoneyToMinor('12.345', 'OMR')).toBe(12_345)
     expect(parseMoneyToMinor('12.345', 'EUR')).toBe(1_234_500)
   })
 
@@ -100,6 +108,7 @@ describe('parsing what people actually type', () => {
     expect(parseMoneyToMinor('1.0049', 'EUR')).toBe(100)
     expect(parseMoneyToMinor('9.9990', 'EUR')).toBe(1000)
     expect(parseMoneyToMinor('1.2345', 'KWD')).toBe(1235)
+    expect(parseMoneyToMinor('1.2345', 'OMR')).toBe(1235)
   })
 
   it.each([[''], ['   '], ['abc'], ['--']])('returns null for unusable input %s', (input) => {
@@ -110,6 +119,10 @@ describe('parsing what people actually type', () => {
     for (const amount of [0, 1, 99, 100, 123456, -4500]) {
       const text = minorToDecimalString(amount, 'EUR')
       expect(parseMoneyToMinor(text, 'EUR')).toBe(amount)
+    }
+    for (const amount of [0, 5, 50, 12345, -4500]) {
+      const text = minorToDecimalString(amount, 'OMR')
+      expect(parseMoneyToMinor(text, 'OMR')).toBe(amount)
     }
   })
 })
@@ -122,6 +135,9 @@ describe('decimal string rendering', () => {
     [-4500, 'EUR', '-45.00'],
     [1500, 'JPY', '1500'],
     [12345, 'KWD', '12.345'],
+    [12345, 'OMR', '12.345'],
+    [5, 'OMR', '0.005'],
+    [0, 'OMR', '0.000'],
   ])('renders %i %s as %s', (amount, currency, expected) => {
     expect(minorToDecimalString(amount, currency)).toBe(expected)
   })
@@ -134,6 +150,21 @@ describe('display formatting', () => {
     expect(formatMoney(123456, 'EUR', { locale: 'en' })).toContain('1,234.56')
     expect(formatMoney(1500, 'JPY', { locale: 'en' })).toContain('1,500')
     expect(formatMoney(12345, 'KWD', { locale: 'en' })).toContain('12.345')
+    expect(formatMoney(12345, 'OMR', { locale: 'en' })).toContain('12.345')
+  })
+
+  it('produces zero placeholders, compact badges, and WinAnsi-safe PDF amounts', () => {
+    expect(formatCurrencyZeroPlaceholder('OMR')).toBe('0.000')
+    expect(formatCurrencyZeroPlaceholder('USD')).toBe('0.00')
+    expect(formatCurrencyZeroPlaceholder('JPY')).toBe('0')
+
+    expect(formatCompactMoney(10_000, 'OMR', 'en')).toContain('10')
+    expect(formatCompactMoney(10_000, 'OMR', 'en')).not.toContain('10.000')
+    expect(formatCompactMoney(10_500, 'OMR', 'en')).toContain('10.500')
+
+    const arPdf = formatPdfMoney(12_345, 'OMR', 'ar')
+    expect(arPdf).toContain('OMR')
+    expect(arPdf).toContain('12.345')
   })
 
   it('omits the symbol when asked, for input adornments', () => {

@@ -45,7 +45,12 @@ import {
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { addDaysInTimeZone, toIsoDateInTimeZone } from '@/lib/datetime/timezone'
-import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  formatMoney,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import {
   type InvoiceGstMode,
   computeLineItemsTaxSummary,
@@ -779,7 +784,7 @@ function InvoiceFormBody({
                       setError(null)
                       setForm((f) => ({ ...f, subtotal: e.target.value }))
                     }}
-                    placeholder="0.00"
+                    placeholder={formatCurrencyZeroPlaceholder(currency)}
                   />
                 </Field>
                 {showTaxControls && form.gstMode !== 'none' ? (
@@ -961,7 +966,7 @@ function InvoiceFormBody({
                             <Input
                               inputMode="decimal"
                               value={line.unitAmount}
-                              placeholder="0.00"
+                              placeholder={formatCurrencyZeroPlaceholder(currency)}
                               onChange={(e) =>
                                 setFormLines((prev) =>
                                   prev.map((item) =>

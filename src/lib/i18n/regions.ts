@@ -462,7 +462,18 @@ export function getCurrencyName(code: string, locale = 'en'): string {
 }
 
 export function listCurrencies(locale = 'en'): ReferenceOption[] {
-  const codes = Intl.supportedValuesOf?.('currency') ?? ['USD', 'EUR', 'GBP']
+  const codes = Intl.supportedValuesOf?.('currency') ?? [
+    'AED',
+    'BHD',
+    'EUR',
+    'GBP',
+    'INR',
+    'KWD',
+    'OMR',
+    'QAR',
+    'SAR',
+    'USD',
+  ]
   const collator = new Intl.Collator(locale)
   return codes
     .map((value) => ({ value, label: `${value} — ${getCurrencyName(value, locale)}` }))

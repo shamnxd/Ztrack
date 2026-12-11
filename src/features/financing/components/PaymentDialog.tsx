@@ -13,7 +13,12 @@ import {
   useToast,
 } from '@/components/ui'
 import { formatDate } from '@/lib/datetime/format'
-import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  formatMoney,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { FinancingAgreementOverview, FinancingInstallmentStatus } from '@/types/database'
 
@@ -234,7 +239,7 @@ function PaymentDialogContent({
               <Input
                 value={values.amount}
                 inputMode="decimal"
-                placeholder="0.00"
+                placeholder={formatCurrencyZeroPlaceholder(currency)}
                 onChange={(event) => {
                   const nextAmount = event.target.value
                   const nextMinor = parseMoneyToMinor(nextAmount || '0', currency) ?? 0
@@ -335,7 +340,7 @@ function PaymentDialogContent({
                     <Input
                       value={values.principal ?? ''}
                       inputMode="decimal"
-                      placeholder="0.00"
+                      placeholder={formatCurrencyZeroPlaceholder(currency)}
                       onChange={(event) => {
                         setSuggested(false)
                         setValues({ ...values, principal: event.target.value })
@@ -346,7 +351,7 @@ function PaymentDialogContent({
                     <Input
                       value={values.interest ?? ''}
                       inputMode="decimal"
-                      placeholder="0.00"
+                      placeholder={formatCurrencyZeroPlaceholder(currency)}
                       onChange={(event) => {
                         setSuggested(false)
                         setValues({ ...values, interest: event.target.value })
@@ -357,7 +362,7 @@ function PaymentDialogContent({
                     <Input
                       value={values.fees ?? ''}
                       inputMode="decimal"
-                      placeholder="0.00"
+                      placeholder={formatCurrencyZeroPlaceholder(currency)}
                       onChange={(event) => setValues({ ...values, fees: event.target.value })}
                     />
                   </Field>

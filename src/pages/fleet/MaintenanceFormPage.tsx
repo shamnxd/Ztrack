@@ -31,7 +31,11 @@ import {
 } from '@/features/fleet-ops/queries'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
-import { minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { MaintenanceRecord, MaintenanceServiceType, MaintenanceStatus } from '@/types/database'
 
@@ -369,7 +373,7 @@ function MaintenanceFormBody({
                 inputMode="decimal"
                 value={form.estimatedCost}
                 onChange={(e) => setForm((f) => ({ ...f, estimatedCost: e.target.value }))}
-                placeholder="0.00"
+                placeholder={formatCurrencyZeroPlaceholder(currency)}
               />
             </Field>
             <Field label={`Actual cost (${currency})`}>
@@ -377,7 +381,7 @@ function MaintenanceFormBody({
                 inputMode="decimal"
                 value={form.actualCost}
                 onChange={(e) => setForm((f) => ({ ...f, actualCost: e.target.value }))}
-                placeholder="0.00"
+                placeholder={formatCurrencyZeroPlaceholder(currency)}
               />
             </Field>
             <Field label="Next service date">

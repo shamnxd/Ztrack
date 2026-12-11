@@ -1,5 +1,5 @@
 import type { BadgeTone } from '@/components/ui'
-import { formatMoney } from '@/lib/money/money'
+import { formatCompactMoney, formatMoney } from '@/lib/money/money'
 import type {
   BillingInterval,
   PlatformPaymentStatus,
@@ -16,7 +16,7 @@ export function intervalPhrase(interval: BillingInterval, count = 1): string {
 export type BillingCycle = 'monthly' | 'yearly'
 
 export function formatCompactPlanMoney(amountMinor: number, currency: string): string {
-  return formatMoney(amountMinor, currency, { locale: 'en' }).replace(/\.00$/, '')
+  return formatCompactMoney(amountMinor, currency, 'en')
 }
 
 export function priceLabel(

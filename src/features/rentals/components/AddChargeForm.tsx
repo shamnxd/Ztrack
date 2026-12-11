@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button, Field, Input, Select } from '@/components/ui'
-import { parseMoneyToMinor } from '@/lib/money/money'
+import { formatCurrencyZeroPlaceholder, parseMoneyToMinor } from '@/lib/money/money'
 import type { RentalChargeKind } from '@/types/database'
 
 import { ADDABLE_CHARGE_KINDS, CHARGE_KIND_LABELS, type QuoteLine } from '../pricing'
@@ -97,7 +97,7 @@ export function AddChargeForm({
               setAmount(event.target.value)
             }}
             inputMode="decimal"
-            placeholder="0.00"
+            placeholder={formatCurrencyZeroPlaceholder(currency)}
           />
         </Field>
       </div>

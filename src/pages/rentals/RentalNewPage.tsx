@@ -56,7 +56,12 @@ import {
   toDateTimeLocalValue,
 } from '@/lib/datetime/timezone'
 import { isAgencyTaxEnabled, resolveDefaultTaxLabel, shouldSplitIndiaGst } from '@/lib/money/tax'
-import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  formatMoney,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
 import type {
@@ -762,7 +767,7 @@ export function RentalNewPage() {
                       <Input
                         value={driverDailyRate}
                         inputMode="decimal"
-                        placeholder="0.00"
+                        placeholder={formatCurrencyZeroPlaceholder(currency)}
                         onChange={(event) => setDriverDailyRate(event.target.value)}
                       />
                     </Field>
@@ -875,7 +880,7 @@ export function RentalNewPage() {
                         <Input
                           value={advanceAmount}
                           inputMode="decimal"
-                          placeholder="0.00"
+                          placeholder={formatCurrencyZeroPlaceholder(currency)}
                           onChange={(event) => setAdvanceAmount(event.target.value)}
                         />
                       </Field>

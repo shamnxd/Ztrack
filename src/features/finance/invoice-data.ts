@@ -1,4 +1,4 @@
-import { formatMoney, getCurrencySymbol } from '@/lib/money/money'
+import { formatPdfMoney } from '@/lib/money/money'
 import type { InvoiceGstMode } from '@/lib/money/tax'
 import type {
   Customer,
@@ -159,23 +159,7 @@ export interface BuildInvoicePdfInput {
  * context into a single snapshot shared by the on-screen preview dialog and
  * the `@react-pdf/renderer` document generator.
  */
-const WINANSI_SAFE_SYMBOL = /^[\u0020-\u00FF\u20AC]+$/
-
-/**
- * Built-in Type1 Helvetica in PDF only covers WinAnsiEncoding (Latin-1 + €).
- * Currencies whose narrow symbol sits outside that range (e.g. ₹ INR, ₫ VND, ₺ TRY)
- * would render as missing-glyph boxes in PDF viewers, so we format those with
- * the explicit ISO 4217 code instead ("INR 1,200.00").
- */
-export function formatPdfMoney(amountMinor: number, currency: string, locale = 'en'): string {
-  const code = currency.toUpperCase()
-  const symbol = getCurrencySymbol(code, locale)
-  if (!WINANSI_SAFE_SYMBOL.test(symbol)) {
-    const num = formatMoney(amountMinor, code, { locale, withoutSymbol: true })
-    return `${code} ${num}`
-  }
-  return formatMoney(amountMinor, code, { locale })
-}
+export { formatPdfMoney }
 
 export function buildInvoicePdfData(input: BuildInvoicePdfInput): InvoicePdfData {
   const {

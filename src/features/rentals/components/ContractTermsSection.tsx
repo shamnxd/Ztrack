@@ -162,7 +162,8 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
       set('tax_label', resolveDefaultTaxLabel(organization.country_code))
     }
     if (enabled && (parseTaxRatePercent(rate) ?? 0) === 0) {
-      setTaxPercent(organization.country_code === 'IN' ? '18' : '0')
+      const code = organization.country_code
+      setTaxPercent(code === 'IN' ? '18' : code === 'OM' ? '5' : '0')
     }
   }
 

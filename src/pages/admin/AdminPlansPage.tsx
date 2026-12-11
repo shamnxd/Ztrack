@@ -31,7 +31,7 @@ import {
   disabledPlanFeatures,
 } from '@/features/subscription/features'
 import { priceLabel } from '@/features/subscription/domain'
-import { getCurrencyFractionDigits } from '@/lib/money/money'
+import { formatCurrencyZeroPlaceholder, getCurrencyFractionDigits } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { BillingInterval, PlanLimits, PlatformPlanRow } from '@/types/database'
 
@@ -578,7 +578,7 @@ function CreatePlan({
           <Field label={createPair ? 'Monthly price' : 'Price'} required>
             <Input
               inputMode="decimal"
-              placeholder="2499"
+              placeholder={currency === 'OMR' ? formatCurrencyZeroPlaceholder('OMR') : '2499'}
               value={price}
               onChange={(event) => setPrice(event.target.value)}
             />
@@ -587,7 +587,7 @@ function CreatePlan({
             <Field label="Total annual price" hint="Charged once per year" required>
               <Input
                 inputMode="decimal"
-                placeholder="23988"
+                placeholder={currency === 'OMR' ? formatCurrencyZeroPlaceholder('OMR') : '23988'}
                 value={yearlyPrice}
                 onChange={(event) => setYearlyPrice(event.target.value)}
               />
@@ -604,12 +604,22 @@ function CreatePlan({
               />
             </Field>
           )}
-          <Field label="Currency">
+          <Field label="Currency" hint="ISO 4217 code (e.g. INR, OMR, USD)">
             <Input
               maxLength={3}
+              list="admin-plan-currencies"
               value={currency}
               onChange={(event) => setCurrency(event.target.value.toUpperCase())}
             />
+            <datalist id="admin-plan-currencies">
+              <option value="INR" />
+              <option value="OMR" />
+              <option value="USD" />
+              <option value="EUR" />
+              <option value="GBP" />
+              <option value="AED" />
+              <option value="SAR" />
+            </datalist>
           </Field>
 
           <Field label="Free trial (days)" hint="0 = immediate charge">

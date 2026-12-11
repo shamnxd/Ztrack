@@ -40,7 +40,11 @@ import {
   toDateTimeLocalValue,
   toIsoDateInTimeZone,
 } from '@/lib/datetime/timezone'
-import { minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { TollAndFine, TollFineKind, TollFineStatus } from '@/types/database'
 
@@ -372,7 +376,7 @@ function TollFineFormBody({
                 inputMode="decimal"
                 value={form.amount}
                 onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
-                placeholder="0.00"
+                placeholder={formatCurrencyZeroPlaceholder(currency)}
               />
             </Field>
             <Field label="Status" required>

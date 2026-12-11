@@ -28,7 +28,11 @@ import {
 import { useApBill, useCreateApBill, useUpdateApBill } from '@/features/finance/queries'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
-import { minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { ApBill } from '@/types/database'
 
@@ -246,7 +250,7 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
             <Field label={`Bill total (${currency})`} required>
               <Input
                 inputMode="decimal"
-                placeholder="0.00"
+                placeholder={formatCurrencyZeroPlaceholder(currency)}
                 value={form.total}
                 onChange={(e) => setForm((f) => ({ ...f, total: e.target.value }))}
               />

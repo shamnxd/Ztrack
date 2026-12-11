@@ -20,7 +20,7 @@ import { openRazorpayCheckout } from '@/features/subscription/razorpay-checkout'
 import { useOrganization, useWorkspace } from '@/features/workspace/workspace-context'
 import { PRODUCT_BRAND } from '@/lib/config/brand'
 import { getAppName } from '@/lib/config/env'
-import { formatMoney } from '@/lib/money/money'
+import { formatCompactMoney } from '@/lib/money/money'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useForceLightTheme } from '@/lib/theme/theme'
@@ -29,7 +29,7 @@ import { LandingRail } from '@/pages/marketing/components/LandingFrame'
 import type { AgencyPlanRow } from '@/types/database'
 
 function formatPlanPrice(amountMinor: number, currency: string): string {
-  return formatMoney(amountMinor, currency, { locale: 'en' }).replace(/\.00$/, '')
+  return formatCompactMoney(amountMinor, currency, 'en')
 }
 
 function buildPlanFeatures(plan: AgencyPlanRow): string[] {

@@ -23,7 +23,11 @@ import { useCreateDriver, useDriver, useUpdateDriver } from '@/features/drivers/
 import { useVehicleOptions } from '@/features/expenses/queries'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { listCountries } from '@/lib/i18n/regions'
-import { minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { Driver, DriverStatus, DriverType } from '@/types/database'
 
@@ -404,7 +408,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
             >
               <Input
                 inputMode="decimal"
-                placeholder="0.00"
+                placeholder={formatCurrencyZeroPlaceholder(currency)}
                 value={form.dailyAllowance}
                 onChange={(e) => {
                   clearFieldError('dailyAllowance')

@@ -17,10 +17,12 @@ describe('tax helpers', () => {
     expect(isAgencyTaxEnabled({ tax_rate_bps: 0 })).toBe(false)
   })
 
-  it('defaults tax label to GST for India and Tax elsewhere when unset', () => {
+  it('defaults tax label to GST for India, VAT for Oman, and Tax elsewhere when unset', () => {
     expect(resolveDefaultTaxLabel('IN')).toBe('GST')
     expect(resolveDefaultTaxLabel('IN', '')).toBe('GST')
     expect(resolveDefaultTaxLabel('IN', 'VAT')).toBe('VAT')
+    expect(resolveDefaultTaxLabel('OM')).toBe('VAT')
+    expect(resolveDefaultTaxLabel('OM', '')).toBe('VAT')
     expect(resolveDefaultTaxLabel('AE')).toBe('Tax')
     expect(resolveDefaultTaxLabel('GB', 'VAT')).toBe('VAT')
   })

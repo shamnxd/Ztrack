@@ -12,7 +12,7 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
-import { minorToDecimalString } from '@/lib/money/money'
+import { formatCurrencyZeroPlaceholder, minorToDecimalString } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { VehicleAcquisitionMethod } from '@/types/database'
 
@@ -154,7 +154,9 @@ export function AcquisitionDialog({
               <Input
                 value={values.acquisitionPrice ?? ''}
                 inputMode="decimal"
-                placeholder="0.00"
+                placeholder={formatCurrencyZeroPlaceholder(
+                  values.acquisitionCurrency || defaultCurrency,
+                )}
                 onChange={(event) => setValues({ ...values, acquisitionPrice: event.target.value })}
               />
             </Field>

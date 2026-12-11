@@ -13,7 +13,7 @@ import {
 import { DRIVER_TYPE_OPTIONS } from '@/features/drivers/domain'
 import { useCreateDriver } from '@/features/drivers/queries'
 import { useOrganization } from '@/features/workspace/workspace-context'
-import { parseMoneyToMinor } from '@/lib/money/money'
+import { formatCurrencyZeroPlaceholder, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { Driver, DriverType } from '@/types/database'
 
@@ -179,7 +179,7 @@ export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriver
             >
               <Input
                 inputMode="decimal"
-                placeholder="0.00"
+                placeholder={formatCurrencyZeroPlaceholder(currency)}
                 value={dailyRate}
                 onChange={(event) => setDailyRate(event.target.value)}
               />

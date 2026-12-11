@@ -1,7 +1,7 @@
 import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 import { formatDate, formatDateTime } from '@/lib/datetime/format'
-import { formatMoney } from '@/lib/money/money'
+import { formatPdfMoney } from '@/lib/money/money'
 import { computeTaxBreakdown } from '@/lib/money/tax'
 import type { ContractSnapshot } from '@/types/database'
 
@@ -186,7 +186,7 @@ export function ContractDocument({ snapshot }: ContractDocumentProps) {
   const { agency, vehicle, renter, drivers, rental, pricing, handover, terms, units } = snapshot
   const locale = agency.locale || 'en'
   const zone = { locale, timeZone: agency.time_zone || 'UTC' }
-  const cash = (minor: number) => formatMoney(minor, pricing.currency, { locale })
+  const cash = (minor: number) => formatPdfMoney(minor, pricing.currency, locale)
 
   const policies: ReadonlyArray<[string, string | null]> = [
     ['Fuel', terms.fuel_policy],

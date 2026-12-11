@@ -47,6 +47,19 @@ describe('guessRegionalDefaults', () => {
 
     expect(
       guessRegionalDefaults({
+        timeZone: 'Asia/Muscat',
+        language: 'en-OM',
+        supportedTimeZones: ['Asia/Muscat', 'UTC'],
+      }),
+    ).toEqual({
+      countryCode: 'OM',
+      defaultCurrency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      locale: 'en',
+    })
+
+    expect(
+      guessRegionalDefaults({
         timeZone: 'Europe/London',
         language: 'en-GB',
         supportedTimeZones: ['Europe/London', 'UTC'],
@@ -89,5 +102,6 @@ describe('getCurrencyForCountry', () => {
     expect(getCurrencyForCountry('IN')).toBe('INR')
     expect(getCurrencyForCountry('GB')).toBe('GBP')
     expect(getCurrencyForCountry('AE')).toBe('AED')
+    expect(getCurrencyForCountry('OM')).toBe('OMR')
   })
 })

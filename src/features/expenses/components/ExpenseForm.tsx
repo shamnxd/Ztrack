@@ -15,7 +15,13 @@ import {
   Textarea,
 } from '@/components/ui'
 import { formatDate } from '@/lib/datetime/format'
-import { formatMoney, getCurrencySymbol, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  formatMoney,
+  getCurrencySymbol,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { computeTaxBreakdown, resolveDefaultTaxLabel, shouldSplitIndiaGst } from '@/lib/money/tax'
 import { cn } from '@/lib/utils/cn'
 import type { ExpenseCategoryRecord, ExpenseVendor } from '@/types/database'
@@ -97,11 +103,15 @@ export function ExpenseForm({
         ...(agencyCurrency ? [agencyCurrency.toUpperCase()] : []),
         ...(values.currency ? [values.currency.toUpperCase()] : []),
         'INR',
+        'OMR',
         'USD',
         'EUR',
         'GBP',
         'AED',
         'SAR',
+        'KWD',
+        'BHD',
+        'QAR',
         'SGD',
       ]),
     )
@@ -165,9 +175,7 @@ export function ExpenseForm({
       const implied = taxFromGross(amountMinor, bps)
       onChange({
         taxRateBps: bps,
-        taxAmount: (implied / 10 ** (currency === 'JPY' ? 0 : 2)).toFixed(
-          currency === 'JPY' ? 0 : 2,
-        ),
+        taxAmount: minorToDecimalString(implied, currency),
       })
     }
   }
@@ -226,7 +234,7 @@ export function ExpenseForm({
                 prefix={currencySymbol}
                 numeric
                 onChange={(event) => onChange({ amount: event.target.value })}
-                placeholder="0.00"
+                placeholder={formatCurrencyZeroPlaceholder(currency)}
               />
             </Field>
 
@@ -271,7 +279,7 @@ export function ExpenseForm({
                   <Input
                     value={values.taxRateBps === null ? '' : String(values.taxRateBps / 100)}
                     inputMode="decimal"
-                    placeholder={countryCode === 'IN' ? '18' : '20'}
+                    placeholder={countryCode === 'IN' ? '18' : countryCode === 'OM' ? '5' : '20'}
                     onChange={(event) => applyRate(event.target.value)}
                   />
                 </Field>
@@ -286,7 +294,7 @@ export function ExpenseForm({
                     prefix={currencySymbol}
                     numeric
                     onChange={(event) => onChange({ taxAmount: event.target.value })}
-                    placeholder="0.00"
+                    placeholder={formatCurrencyZeroPlaceholder(currency)}
                   />
                 </Field>
 

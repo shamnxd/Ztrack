@@ -30,6 +30,30 @@ export class CurrencyMismatchError extends Error {
 }
 
 const FALLBACK_FRACTION_DIGITS = 2
+const EXPLICIT_FRACTION_DIGITS: Readonly<Record<string, number>> = {
+  BHD: 3,
+  CLP: 0,
+  DJF: 0,
+  GNF: 0,
+  IQD: 3,
+  ISK: 0,
+  JOD: 3,
+  JPY: 0,
+  KMF: 0,
+  KRW: 0,
+  KWD: 3,
+  LYD: 3,
+  OMR: 3,
+  PYG: 0,
+  RWF: 0,
+  TND: 3,
+  UGX: 0,
+  VND: 0,
+  VUV: 0,
+  XAF: 0,
+  XOF: 0,
+  XPF: 0,
+}
 const fractionDigitsCache = new Map<string, number>()
 
 export function isValidCurrencyCode(currency: string): boolean {
@@ -39,17 +63,17 @@ export function isValidCurrencyCode(currency: string): boolean {
 /**
  * Minor units per major unit, as an exponent.
  *
- * Derived from Intl rather than a hand-maintained table, so JPY (0), most
- * currencies (2) and KWD/BHD/TND (3) are all correct without this module
- * needing to know about them individually.
+ * Uses ISO 4217 minor-unit exponents for 0-decimal (JPY, KRW, VND) and
+ * 3-decimal (OMR, KWD, BHD, TND, JOD, IQD, LYD) currencies, then falls back
+ * to Intl for the remainder.
  */
 export function getCurrencyFractionDigits(currency: CurrencyCode): number {
   const key = currency.toUpperCase()
   const cached = fractionDigitsCache.get(key)
   if (cached !== undefined) return cached
 
-  let digits = FALLBACK_FRACTION_DIGITS
-  if (isValidCurrencyCode(key)) {
+  let digits = EXPLICIT_FRACTION_DIGITS[key] ?? FALLBACK_FRACTION_DIGITS
+  if (!(key in EXPLICIT_FRACTION_DIGITS) && isValidCurrencyCode(key)) {
     try {
       const resolved = new Intl.NumberFormat('en-US', {
         style: 'currency',
@@ -261,6 +285,60 @@ export function formatMoney(
 
 export function formatMoneyAmount(amount: MoneyAmount, options?: FormatMoneyOptions): string {
   return formatMoney(amount.amountMinor, amount.currency, options)
+}
+
+/** Zero placeholder matching the currency's minor-unit precision ("0.00", "0.000", "0"). */
+export function formatCurrencyZeroPlaceholder(currency: CurrencyCode): string {
+  return minorToDecimalString(0, currency)
+}
+
+/**
+ * Formats minor units for compact pricing badges, omitting fractional digits
+ * only when the amount is an exact major-unit whole number (e.g. "OMR 10"
+ * instead of "OMR 10.000", while preserving "OMR 10.500").
+ */
+export function formatCompactMoney(
+  amountMinor: number,
+  currency: CurrencyCode,
+  locale = 'en',
+): string {
+  const code = currency.toUpperCase()
+  const digits = getCurrencyFractionDigits(code)
+  const unit = 10 ** digits
+  const major = amountMinor / unit
+  const isWhole = digits === 0 || amountMinor % unit === 0
+  const numberOptions: Intl.NumberFormatOptions = {
+    minimumFractionDigits: isWhole ? 0 : digits,
+    maximumFractionDigits: digits,
+  }
+  try {
+    return new Intl.NumberFormat(locale, {
+      ...numberOptions,
+      style: 'currency',
+      currency: code,
+      currencyDisplay: 'narrowSymbol',
+    }).format(major)
+  } catch {
+    return `${new Intl.NumberFormat(locale, numberOptions).format(major)} ${code}`
+  }
+}
+
+const WINANSI_SAFE_SYMBOL = /^[\u0020-\u00FF\u20AC]+$/
+
+/**
+ * Built-in Type1 Helvetica in PDF only covers WinAnsiEncoding (Latin-1 + EUR).
+ * Currencies whose narrow symbol sits outside that range (e.g. INR sign,
+ * OMR Arabic rial sign, VND dong) would render as missing-glyph boxes in PDF
+ * viewers, so we format those with the explicit ISO 4217 code instead.
+ */
+export function formatPdfMoney(amountMinor: number, currency: CurrencyCode, locale = 'en'): string {
+  const code = currency.toUpperCase()
+  const symbol = getCurrencySymbol(code, locale)
+  if (!WINANSI_SAFE_SYMBOL.test(symbol)) {
+    const num = formatMoney(amountMinor, code, { locale, withoutSymbol: true })
+    return `${code} ${num}`
+  }
+  return formatMoney(amountMinor, code, { locale })
 }
 
 /** The symbol alone, for input adornments. Falls back to the code itself. */

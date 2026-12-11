@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { minorToDecimalString } from '@/lib/money/money'
 import type { ExpenseLedgerEntry, ExpenseSummaryRow } from '@/types/database'
 
 import {
@@ -585,5 +586,26 @@ describe('a ledger entry', () => {
 
   it('is editable while it is an ordinary recorded cost', () => {
     expect(canEdit(entry)).toBe(true)
+  })
+
+  it('computes 5% inclusive VAT cleanly on 3-decimal OMR amounts', () => {
+    const schema = buildExpenseSchema('OMR')
+    const parsed = schema.safeParse({
+      ...emptyExpenseForm('OMR', '2026-01-10'),
+      description: 'Muscat fuel fill',
+      categoryId: 'cat-fuel',
+      amount: '10.500',
+      taxAmount: '0.500',
+      taxRateBps: 500,
+      taxLabel: 'VAT',
+    })
+    expect(parsed.success).toBe(true)
+    if (parsed.success) {
+      expect(parsed.data.amount).toBe(10_500)
+      expect(parsed.data.taxAmount).toBe(500)
+      const impliedTax = taxFromGross(parsed.data.amount, 500)
+      expect(impliedTax).toBe(500)
+      expect(minorToDecimalString(impliedTax, 'OMR')).toBe('0.500')
+    }
   })
 })

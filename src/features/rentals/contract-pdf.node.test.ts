@@ -375,6 +375,45 @@ describe('the contract PDF', () => {
     expect(pdf.byteLength).toBeGreaterThan(2000)
   }, 30_000)
 
+  it('renders a 3-decimal OMR contract in Arabic locale using WinAnsi-safe currency codes', async () => {
+    const base = snapshot()
+    const omanSnapshot = snapshot({
+      agency: {
+        ...base.agency,
+        name: 'Muscat Fleet',
+        country_code: 'OM',
+        time_zone: 'Asia/Muscat',
+        locale: 'ar',
+      },
+      pricing: {
+        ...base.pricing,
+        currency: 'OMR',
+        subtotal_minor: 50_000,
+        discount_minor: 0,
+        tax_minor: 2_500,
+        tax_rate_bps: 500,
+        tax_label: 'VAT',
+        total_minor: 52_500,
+        deposit_minor: 100_000,
+        line_items: [
+          {
+            kind: 'base_rental',
+            description: 'Daily hire',
+            quantity: 2,
+            unit_amount_minor: 25_000,
+            amount_minor: 50_000,
+            is_taxable: true,
+          },
+        ],
+      },
+    })
+
+    const text = extractText(await render(omanSnapshot))
+    expect(text).toContain('OMR')
+    expect(text).toContain('52.500')
+    expect(text).toContain('2.500')
+  }, 30_000)
+
   it('names the file the way an agency would file it', () => {
     expect(contractFileName(snapshot())).toBe('ATL-2028-00042.pdf')
     expect(contractFileName(snapshot({ version: 3 }))).toBe('ATL-2028-00042-v3.pdf')
