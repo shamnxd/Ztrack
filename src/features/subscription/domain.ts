@@ -15,8 +15,12 @@ export function intervalPhrase(interval: BillingInterval, count = 1): string {
 
 export type BillingCycle = 'monthly' | 'yearly'
 
-export function formatCompactPlanMoney(amountMinor: number, currency: string): string {
-  return formatCompactMoney(amountMinor, currency, 'en')
+export function formatCompactPlanMoney(
+  amountMinor: number,
+  currency: string,
+  locale = 'en',
+): string {
+  return formatCompactMoney(amountMinor, currency, locale)
 }
 
 export function priceLabel(
@@ -24,10 +28,11 @@ export function priceLabel(
   currency: string | null,
   interval: BillingInterval | null,
   intervalCount = 1,
+  locale = 'en',
 ): string {
   if (amountMinor === null || currency === null || interval === null) return '—'
   if (amountMinor === 0) return 'Free'
-  return `${formatMoney(amountMinor, currency, { locale: 'en' })} ${intervalPhrase(interval, intervalCount)}`
+  return `${formatMoney(amountMinor, currency, { locale })} ${intervalPhrase(interval, intervalCount)}`
 }
 
 export const STATUS_LABEL: Record<SubscriptionStatus, string> = {

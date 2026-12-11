@@ -290,6 +290,9 @@ const COUNTRY_BY_TIMEZONE: Record<string, CountryCode> = {
   'Asia/Riyadh': 'SA',
   'Asia/Kuwait': 'KW',
   'Asia/Bahrain': 'BH',
+  'Asia/Baghdad': 'IQ',
+  'Asia/Aden': 'YE',
+  'Asia/Damascus': 'SY',
   'Asia/Amman': 'JO',
   'Asia/Beirut': 'LB',
   'Asia/Jerusalem': 'IL',
@@ -362,7 +365,79 @@ const COUNTRY_BY_TIMEZONE: Record<string, CountryCode> = {
   'Africa/Accra': 'GH',
   'Africa/Tunis': 'TN',
   'Africa/Algiers': 'DZ',
+  'Africa/Tripoli': 'LY',
+  'Africa/Khartoum': 'SD',
   'Indian/Mauritius': 'MU',
+}
+
+/**
+ * Primary interface language per country for regional auto-detection.
+ * GCC & MENA regions resolve to Arabic (`ar`) automatically; India resolves to
+ * English (`en`) as standard B2B SaaS default while Hindi (`hi`) remains available
+ * in the language switcher.
+ */
+const LOCALE_BY_COUNTRY: Partial<Record<CountryCode, SupportedLocale>> = {
+  AE: 'ar',
+  BH: 'ar',
+  DZ: 'ar',
+  EG: 'ar',
+  IQ: 'ar',
+  JO: 'ar',
+  KW: 'ar',
+  LB: 'ar',
+  LY: 'ar',
+  MA: 'ar',
+  OM: 'ar',
+  PS: 'ar',
+  QA: 'ar',
+  SA: 'ar',
+  SY: 'ar',
+  TN: 'ar',
+  YE: 'ar',
+  FR: 'fr',
+  BE: 'fr',
+  MC: 'fr',
+  CI: 'fr',
+  CM: 'fr',
+  SN: 'fr',
+  ES: 'es',
+  MX: 'es',
+  AR: 'es',
+  CO: 'es',
+  CL: 'es',
+  PE: 'es',
+  EC: 'es',
+  BO: 'es',
+  UY: 'es',
+  PY: 'es',
+  VE: 'es',
+  CR: 'es',
+  PA: 'es',
+  DO: 'es',
+  GT: 'es',
+  HN: 'es',
+  SV: 'es',
+  NI: 'es',
+  PT: 'pt',
+  BR: 'pt',
+  AO: 'pt',
+  MZ: 'pt',
+  DE: 'de',
+  AT: 'de',
+  CH: 'de',
+  IN: 'en',
+  US: 'en',
+  GB: 'en',
+  CA: 'en',
+  AU: 'en',
+  NZ: 'en',
+  IE: 'en',
+  SG: 'en',
+  ZA: 'en',
+  KE: 'en',
+  NG: 'en',
+  GH: 'en',
+  PH: 'en',
 }
 
 const CURRENCY_BY_COUNTRY: Partial<Record<CountryCode, string>> = {
@@ -501,23 +576,86 @@ export function getCurrencyForCountry(countryCode: string | null | undefined): s
   return currency
 }
 
+export interface LocaleOption extends ReferenceOption {
+  readonly value: string
+  readonly label: string
+  readonly englishLabel: string
+  readonly dir: 'ltr' | 'rtl'
+}
+
 /**
- * Interface languages the product ships. Extended as translations are added;
- * the agency's stored locale also drives number, date and currency formatting,
- * so it is meaningful even before every string is translated.
+ * Interface languages the product ships. Changing language updates all UI copy,
+ * Intl number/date formatting, and automatically flips document direction to RTL
+ * for Arabic (`ar`).
  */
 export const SUPPORTED_LOCALES = [
-  { value: 'en', label: 'English' },
-  { value: 'fr', label: 'Français' },
-  { value: 'es', label: 'Español' },
-  { value: 'pt', label: 'Português' },
-  { value: 'ar', label: 'العربية' },
-] as const satisfies readonly ReferenceOption[]
+  { value: 'en', label: 'English', englishLabel: 'English', dir: 'ltr' },
+  { value: 'ar', label: 'العربية', englishLabel: 'Arabic', dir: 'rtl' },
+  { value: 'fr', label: 'Français', englishLabel: 'French', dir: 'ltr' },
+  { value: 'es', label: 'Español', englishLabel: 'Spanish', dir: 'ltr' },
+  { value: 'pt', label: 'Português', englishLabel: 'Portuguese', dir: 'ltr' },
+  { value: 'de', label: 'Deutsch', englishLabel: 'German', dir: 'ltr' },
+  { value: 'hi', label: 'हिन्दी', englishLabel: 'Hindi', dir: 'ltr' },
+] as const satisfies readonly LocaleOption[]
 
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number]['value']
 
+const RTL_LOCALE_CODES = new Set(['ar', 'he', 'fa', 'ur'])
+const WINANSI_LOCALE_CODES = new Set([
+  'en',
+  'fr',
+  'es',
+  'pt',
+  'de',
+  'it',
+  'nl',
+  'sv',
+  'no',
+  'da',
+  'fi',
+])
+
 export function isSupportedLocale(value: string): value is SupportedLocale {
   return SUPPORTED_LOCALES.some((locale) => locale.value === value)
+}
+
+/** Whether a locale uses a Latin alphabet supported by PDF Type1 Helvetica (WinAnsi). */
+export function isWinAnsiLocale(locale: string | null | undefined): boolean {
+  if (!locale) return true
+  const primary = locale.trim().toLowerCase().split(/[-_]/)[0] ?? 'en'
+  return WINANSI_LOCALE_CODES.has(primary)
+}
+
+/** Normalizes tags like `ar-OM`, `fr_FR`, `hi-IN` to a supported UI locale when possible. */
+export function resolveLocaleTag(rawLocale: string | null | undefined): SupportedLocale | null {
+  if (!rawLocale) return null
+  const primary = rawLocale.trim().toLowerCase().split(/[-_]/)[0]
+  if (primary && isSupportedLocale(primary)) return primary
+  return null
+}
+
+export function isRtlLocale(locale: string | null | undefined): boolean {
+  if (!locale) return false
+  const primary = locale.trim().toLowerCase().split(/[-_]/)[0] ?? ''
+  return RTL_LOCALE_CODES.has(primary)
+}
+
+export function getLocaleDirection(locale: string | null | undefined): 'rtl' | 'ltr' {
+  return isRtlLocale(locale) ? 'rtl' : 'ltr'
+}
+
+export function getLocaleOption(locale: string | null | undefined): LocaleOption {
+  const resolved = resolveLocaleTag(locale) ?? 'en'
+  return SUPPORTED_LOCALES.find((entry) => entry.value === resolved) ?? SUPPORTED_LOCALES[0]
+}
+
+export function getLocaleForCountry(
+  countryCode: string | null | undefined,
+): SupportedLocale | null {
+  if (!countryCode) return null
+  const normalized = countryCode.trim().toUpperCase()
+  if (!isCountryCode(normalized)) return null
+  return LOCALE_BY_COUNTRY[normalized] ?? null
 }
 
 export function formatTimeZoneLabel(zone: string): string {
@@ -545,9 +683,10 @@ function resolveSelectableTimeZone(
 
 /**
  * Best-effort regional defaults inferred from the browser's time zone and
- * language. Resolves country, currency, and time zone together so an agency in
- * India gets IN / INR / Asia/Kolkata even when OS UI language is en-US, and an
- * agency elsewhere receives its own local defaults.
+ * language. Resolves country, currency, time zone, and primary regional language
+ * together so visitors in Oman/UAE/Saudi Arabia get Arabic + local defaults
+ * automatically even when their OS UI language is en-US, while keeping manual
+ * header overrides intact.
  */
 export function guessRegionalDefaults(options?: {
   timeZone?: string
@@ -571,7 +710,7 @@ export function guessRegionalDefaults(options?: {
   const timeZone = resolveSelectableTimeZone(rawTimeZone, options?.supportedTimeZones)
   const navigatorLocale =
     options?.language ?? (typeof navigator !== 'undefined' ? navigator.language : 'en')
-  const [language, region] = navigatorLocale.split('-')
+  const [, region] = navigatorLocale.split('-')
 
   const tzCountry = COUNTRY_BY_TIMEZONE[rawTimeZone] ?? COUNTRY_BY_TIMEZONE[timeZone] ?? null
   const regionCountry =
@@ -579,7 +718,18 @@ export function guessRegionalDefaults(options?: {
 
   const countryCode: CountryCode = tzCountry ?? regionCountry ?? 'US'
   const defaultCurrency = getCurrencyForCountry(countryCode) ?? 'USD'
-  const locale = language && isSupportedLocale(language) ? language : 'en'
+
+  const browserLocale = resolveLocaleTag(navigatorLocale)
+  const regionLocale = getLocaleForCountry(countryCode)
+
+  let locale: SupportedLocale
+  if (tzCountry && regionLocale && regionLocale !== 'en') {
+    locale = regionLocale
+  } else if (browserLocale && browserLocale !== 'en') {
+    locale = browserLocale
+  } else {
+    locale = regionLocale ?? browserLocale ?? 'en'
+  }
 
   return { timeZone, locale, countryCode, defaultCurrency }
 }

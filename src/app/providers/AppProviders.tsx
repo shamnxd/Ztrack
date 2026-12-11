@@ -6,6 +6,7 @@ import { PwaUpdateBanner } from '@/components/feedback/PwaUpdateBanner'
 import { ToastProvider } from '@/components/ui/toast/ToastProvider'
 import { useToast } from '@/components/ui/toast/toast-context'
 import { AuthProvider } from '@/features/auth/AuthProvider'
+import { translate } from '@/lib/i18n/i18n'
 import { toAppError, toErrorMessage } from '@/lib/supabase/errors'
 
 declare module '@tanstack/react-query' {
@@ -52,7 +53,7 @@ function QueryProviderWithToasts({ children }: { children: ReactNode }) {
     const cache = queryClient.getMutationCache()
     cache.config.onError = (error, _variables, _context, mutation) => {
       if (mutation.meta?.silent) return
-      toast.error('Could not complete that change', toErrorMessage(error))
+      toast.error(translate('common.changeFailed'), toErrorMessage(error))
     }
     return () => {
       cache.config.onError = undefined

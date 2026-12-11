@@ -206,6 +206,7 @@ export async function createOrganization(input: CreateOrganizationInput): Promis
     p_country: input.countryCode,
     p_currency: input.defaultCurrency,
     p_time_zone: input.timeZone,
+    ...(input.locale ? { p_locale: input.locale } : {}),
   })
 
   if (error) throw toAppError(error)

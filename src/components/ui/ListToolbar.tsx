@@ -67,7 +67,7 @@ export function ListToolbar({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1 sm:max-w-sm">
           <Search
-            className="text-ink-muted pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+            className="text-ink-muted pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2"
             aria-hidden="true"
           />
           <Input

@@ -19,6 +19,7 @@ import { RentalTable } from '@/features/rentals/components/RentalTable'
 import { RentalToolbar, type RentalFilters } from '@/features/rentals/components/RentalToolbar'
 import { useRentalList, useRentalSummary } from '@/features/rentals/queries'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { addDaysInTimeZone, startOfDayInTimeZone } from '@/lib/datetime/timezone'
 
 const STATUS_VALUES: readonly string[] = [
@@ -43,6 +44,7 @@ function isRentalSort(value: string): value is RentalSort {
  * "everything due back today".
  */
 export function RentalsPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const canCreate = usePermission('rentals.create')
   const [searchParams, setSearchParams] = useSearchParams()
@@ -190,12 +192,12 @@ export function RentalsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Rentals"
-        description="Active, upcoming, and closed contracts."
+        title={t('workspace.pages.rentalsTitle')}
+        description={t('workspace.pages.rentalsDesc')}
         actions={
           canCreate ? (
             <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.rentalNew}>
-              New rental
+              {t('nav.mobile.newRental')}
             </ButtonLink>
           ) : null
         }

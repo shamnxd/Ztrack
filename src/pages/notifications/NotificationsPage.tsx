@@ -17,6 +17,7 @@ import {
   useUnreadCount,
 } from '@/features/notifications/queries'
 import { useOrganization } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 import type { NotificationScope } from '@/types/database'
 
@@ -60,6 +61,7 @@ const TABS: ReadonlyArray<{ scope: NotificationScope; label: string; empty: [str
 ]
 
 export function NotificationsPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const [scope, setScope] = useState<NotificationScope>('active')
   const [page, setPage] = useState(0)
@@ -91,8 +93,8 @@ export function NotificationsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Notifications"
-        description={`What needs attention in ${organization.name}.`}
+        title={t('workspace.pages.notificationsTitle')}
+        description={t('workspace.pages.notificationsDesc')}
         actions={
           count > 0 ? (
             <Button

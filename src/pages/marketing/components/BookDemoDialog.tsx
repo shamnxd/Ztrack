@@ -5,38 +5,45 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Alert, Button, Dialog, DialogContent, Field, Input, Select } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError, toErrorMessage } from '@/lib/supabase/errors'
 
-const FLEET_SIZE_OPTIONS = [
-  { value: '1-10', label: '1 – 10 vehicles' },
-  { value: '11-30', label: '11 – 30 vehicles' },
-  { value: '31-100', label: '31 – 100 vehicles' },
-  { value: '100+', label: '100+ vehicles' },
+const FLEET_SIZE_KEYS = [
+  { value: '1-10', labelKey: 'marketing.demo.fleet1to10' },
+  { value: '11-30', labelKey: 'marketing.demo.fleet11to30' },
+  { value: '31-100', labelKey: 'marketing.demo.fleet31to100' },
+  { value: '100+', labelKey: 'marketing.demo.fleet100Plus' },
 ] as const
 
-const demoRequestSchema = z.object({
-  fullName: z.string().trim().min(2, 'Enter your full name.').max(120, 'That name is too long.'),
-  email: z
-    .string()
-    .trim()
-    .min(1, 'Enter your email address.')
-    .max(320, 'That email address is too long.')
-    .email('Enter a valid email address.'),
-  phone: z
-    .string()
-    .trim()
-    .min(5, 'Enter a valid phone or WhatsApp number.')
-    .max(40, 'That phone number is too long.'),
-  companyName: z
-    .string()
-    .trim()
-    .min(2, 'Enter your agency or company name.')
-    .max(160, 'That name is too long.'),
-  fleetSize: z.enum(['1-10', '11-30', '31-100', '100+']),
-})
+function buildDemoRequestSchema(t: (key: string) => string) {
+  return z.object({
+    fullName: z
+      .string()
+      .trim()
+      .min(2, t('marketing.demo.errName'))
+      .max(120, t('auth.validation.nameTooLong')),
+    email: z
+      .string()
+      .trim()
+      .min(1, t('marketing.demo.errEmailReq'))
+      .max(320, t('auth.validation.emailTooLong'))
+      .email(t('marketing.demo.errEmailInvalid')),
+    phone: z
+      .string()
+      .trim()
+      .min(5, t('marketing.demo.errPhone'))
+      .max(40, t('marketing.demo.errPhone')),
+    companyName: z
+      .string()
+      .trim()
+      .min(2, t('marketing.demo.errCompany'))
+      .max(160, t('auth.validation.agencyNameTooLong')),
+    fleetSize: z.enum(['1-10', '11-30', '31-100', '100+']),
+  })
+}
 
-type DemoRequestFormValues = z.infer<typeof demoRequestSchema>
+type DemoRequestFormValues = z.infer<ReturnType<typeof buildDemoRequestSchema>>
 
 export interface BookDemoDialogProps {
   open: boolean
@@ -56,6 +63,7 @@ async function submitDemoRequest(values: DemoRequestFormValues): Promise<void> {
 }
 
 export function BookDemoDialog({ open, onOpenChange }: BookDemoDialogProps) {
+  const { t } = useAppTranslation()
   const [formError, setFormError] = useState<string | null>(null)
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null)
 
@@ -65,7 +73,7 @@ export function BookDemoDialog({ open, onOpenChange }: BookDemoDialogProps) {
     reset,
     formState: { errors, isSubmitting },
   } = useForm<DemoRequestFormValues>({
-    resolver: zodResolver(demoRequestSchema),
+    resolver: zodResolver(buildDemoRequestSchema(t)),
     defaultValues: {
       fullName: '',
       email: '',
@@ -97,11 +105,9 @@ export function BookDemoDialog({ open, onOpenChange }: BookDemoDialogProps) {
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent
-        title={submittedEmail ? 'Demo request received' : 'Book a live demo'}
+        title={submittedEmail ? t('marketing.demo.receivedTitle') : t('marketing.demo.title')}
         description={
-          submittedEmail
-            ? 'Our team has your details and will reach out shortly to schedule a walkthrough.'
-            : 'Share a few details about your rental agency and fleet so we can tailor your demo.'
+          submittedEmail ? t('marketing.demo.receivedDescription') : t('marketing.demo.description')
         }
         size="md"
       >
@@ -112,12 +118,10 @@ export function BookDemoDialog({ open, onOpenChange }: BookDemoDialogProps) {
             </div>
             <div className="space-y-1.5">
               <p className="text-ink text-sm font-medium">
-                Confirmation details will be sent to{' '}
+                {t('marketing.demo.sentToPrefix')}{' '}
                 <span className="font-semibold">{submittedEmail}</span>.
               </p>
-              <p className="text-ink-muted text-[0.8125rem]">
-                You can close this window or continue exploring Ztrack.
-              </p>
+              <p className="text-ink-muted text-[0.8125rem]">{t('marketing.demo.closeHint')}</p>
             </div>
             <Button
               variant="primary"
@@ -125,7 +129,7 @@ export function BookDemoDialog({ open, onOpenChange }: BookDemoDialogProps) {
               onClick={() => handleClose(false)}
               className="rounded-full px-8 font-semibold"
             >
-              Done
+              {t('marketing.demo.done')}
             </Button>
           </div>
         ) : (
@@ -133,49 +137,63 @@ export function BookDemoDialog({ open, onOpenChange }: BookDemoDialogProps) {
             {formError ? <Alert tone="critical">{formError}</Alert> : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Full name" error={errors.fullName?.message} required>
+              <Field
+                label={t('marketing.demo.fullNameLabel')}
+                error={errors.fullName?.message}
+                required
+              >
                 <Input
                   autoComplete="name"
                   autoFocus
-                  placeholder="Amara Diallo"
+                  placeholder={t('marketing.demo.fullNamePlaceholder')}
                   {...register('fullName')}
                 />
               </Field>
 
-              <Field label="Work email" error={errors.email?.message} required>
+              <Field label={t('marketing.demo.emailLabel')} error={errors.email?.message} required>
                 <Input
                   type="email"
                   autoComplete="email"
-                  placeholder="you@agency.com"
+                  dir="ltr"
+                  placeholder={t('marketing.demo.emailPlaceholder')}
                   {...register('email')}
                 />
               </Field>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Phone / WhatsApp" error={errors.phone?.message} required>
+              <Field label={t('marketing.demo.phoneLabel')} error={errors.phone?.message} required>
                 <Input
                   type="tel"
                   autoComplete="tel"
-                  placeholder="+91 98765 43210"
+                  dir="ltr"
+                  placeholder={t('marketing.demo.phonePlaceholder')}
                   {...register('phone')}
                 />
               </Field>
 
-              <Field label="Agency / company name" error={errors.companyName?.message} required>
+              <Field
+                label={t('marketing.demo.companyLabel')}
+                error={errors.companyName?.message}
+                required
+              >
                 <Input
                   autoComplete="organization"
-                  placeholder="Deccan Fleet Rentals"
+                  placeholder={t('marketing.demo.companyPlaceholder')}
                   {...register('companyName')}
                 />
               </Field>
             </div>
 
-            <Field label="Fleet size" error={errors.fleetSize?.message} required>
+            <Field
+              label={t('marketing.demo.fleetSizeLabel')}
+              error={errors.fleetSize?.message}
+              required
+            >
               <Select
-                options={FLEET_SIZE_OPTIONS.map((option) => ({
+                options={FLEET_SIZE_KEYS.map((option) => ({
                   value: option.value,
-                  label: option.label,
+                  label: t(option.labelKey),
                 }))}
                 {...register('fleetSize')}
               />
@@ -183,7 +201,7 @@ export function BookDemoDialog({ open, onOpenChange }: BookDemoDialogProps) {
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
               <Button variant="ghost" onClick={() => handleClose(false)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 type="submit"
@@ -192,7 +210,7 @@ export function BookDemoDialog({ open, onOpenChange }: BookDemoDialogProps) {
                 isLoading={isSubmitting}
                 className="rounded-full px-6 font-semibold"
               >
-                Request demo
+                {t('marketing.demo.submit')}
               </Button>
             </div>
           </form>

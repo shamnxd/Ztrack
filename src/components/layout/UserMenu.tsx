@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
 import { useAuth } from '@/features/auth/auth-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { promptPwaInstall, usePwaStatus } from '@/lib/pwa/pwa'
 import { type ThemePreference, setThemePreference, useThemePreference } from '@/lib/theme/theme'
 import { cn } from '@/lib/utils/cn'
@@ -18,6 +19,7 @@ import {
 } from '../ui/DropdownMenu'
 
 export function UserMenu({ isCollapsed = false }: { isCollapsed?: boolean }) {
+  const { t } = useAppTranslation()
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const { canInstall, isStandalone } = usePwaStatus()
@@ -28,8 +30,9 @@ export function UserMenu({ isCollapsed = false }: { isCollapsed?: boolean }) {
 
   const metadata = user.user_metadata as { full_name?: unknown } | undefined
   const fullName = typeof metadata?.full_name === 'string' ? metadata.full_name.trim() : ''
-  const displayName = fullName || user.email || 'Your account'
+  const displayName = fullName || user.email || t('common.yourAccount')
   const initials = initialsFrom(fullName || user.email || '?')
+  const nextThemeLabel = nextTheme === 'dark' ? t('common.themeDark') : t('common.themeLight')
 
   const handleSignOut = () => {
     void signOut().then(() => {
@@ -44,7 +47,7 @@ export function UserMenu({ isCollapsed = false }: { isCollapsed?: boolean }) {
           'hover:bg-surface-inset flex w-full items-center gap-2.5 rounded-md p-1.5 text-start transition-colors',
           isCollapsed && 'justify-center',
         )}
-        aria-label="Account menu"
+        aria-label={t('common.accountMenu')}
       >
         <span
           aria-hidden="true"
@@ -72,26 +75,26 @@ export function UserMenu({ isCollapsed = false }: { isCollapsed?: boolean }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void navigate(paths.settings)}>
           <UserRound aria-hidden="true" />
-          Your profile
+          {t('common.yourProfile')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void navigate(paths.settings)}>
           <Settings aria-hidden="true" />
-          Agency settings
+          {t('common.agencySettings')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setThemePreference(nextTheme)}>
           {themePreference === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-          Switch to {nextTheme} mode
+          {t('common.switchToTheme', { theme: nextThemeLabel })}
         </DropdownMenuItem>
         {canInstall && !isStandalone ? (
           <DropdownMenuItem onSelect={() => void promptPwaInstall()}>
             <Download aria-hidden="true" />
-            Install app
+            {t('common.installApp')}
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem tone="critical" onSelect={handleSignOut}>
           <LogOut aria-hidden="true" />
-          Sign out
+          {t('common.signOut')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

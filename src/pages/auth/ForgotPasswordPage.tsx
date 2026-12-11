@@ -10,11 +10,13 @@ import { requestPasswordReset } from '@/features/auth/api'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { type ForgotPasswordInput, forgotPasswordSchema } from '@/features/auth/schemas'
 import { useResendCooldown } from '@/features/auth/use-resend-cooldown'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 export function ForgotPasswordPage() {
-  useDocumentSeo({ title: 'Reset password', noIndex: true })
+  const { t } = useAppTranslation()
+  useDocumentSeo({ title: t('auth.forgotPassword.seoTitle'), noIndex: true })
   const toast = useToast()
   const [formError, setFormError] = useState<string | null>(null)
   const [resendError, setResendError] = useState<string | null>(null)
@@ -50,7 +52,10 @@ export function ForgotPasswordPage() {
     try {
       await requestPasswordReset(sentTo)
       startCooldown()
-      toast.success('Reset link sent', `Sent again to ${sentTo}.`)
+      toast.success(
+        t('auth.forgotPassword.toastTitle'),
+        t('auth.forgotPassword.toastBody', { email: sentTo }),
+      )
     } catch (error) {
       setResendError(toErrorMessage(error))
     } finally {
@@ -61,25 +66,26 @@ export function ForgotPasswordPage() {
   if (sentTo) {
     return (
       <AuthLayout
-        title="Check your email"
+        title={t('auth.forgotPassword.sentTitle')}
         fullScreenOnMobile
         description={
           <>
-            If an account exists for <span className="text-ink font-medium">{sentTo}</span>, a reset
-            link is on its way. The link is valid for one hour.
+            {t('auth.forgotPassword.sentDescriptionPrefix')}{' '}
+            <span className="text-ink font-medium">{sentTo}</span>
+            {t('auth.forgotPassword.sentDescriptionSuffix')}
           </>
         }
         footer={
           <div className="space-y-1.5">
             <div>
               <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
-                Back to sign in
+                {t('common.backToSignIn')}
               </Link>
             </div>
             <p className="text-ink-subtle text-[0.75rem]">
-              Don’t have an account yet?{' '}
+              {t('auth.forgotPassword.noAccountYet')}{' '}
               <Link to={paths.signUp} className="text-brand-700 font-medium hover:underline">
-                Create an agency account
+                {t('auth.signIn.createAccountLink')}
               </Link>
             </p>
           </div>
@@ -91,11 +97,8 @@ export function ForgotPasswordPage() {
           <div className="border-line bg-surface-inset/70 flex items-start gap-3 rounded-xl border p-4">
             <MailCheck className="text-brand-600 mt-0.5 size-5 shrink-0" aria-hidden="true" />
             <div className="text-ink-muted space-y-1.5 text-[0.8125rem] leading-5">
-              <p>Open the link on this device and browser so the reset can complete.</p>
-              <p>
-                Nothing in your inbox after a few minutes? Check your spam folder, make sure the
-                email address has no typos, or sign up if you haven’t registered yet.
-              </p>
+              <p>{t('auth.forgotPassword.sameBrowserHint')}</p>
+              <p>{t('auth.forgotPassword.spamHint')}</p>
             </div>
           </div>
 
@@ -109,7 +112,9 @@ export function ForgotPasswordPage() {
             onClick={() => void handleResend()}
             className="rounded-full font-semibold"
           >
-            {isCoolingDown ? `Resend link in ${secondsRemaining}s` : 'Resend reset link'}
+            {isCoolingDown
+              ? t('auth.forgotPassword.resendIn', { seconds: secondsRemaining })
+              : t('auth.forgotPassword.resendButton')}
           </Button>
 
           <Button
@@ -124,7 +129,7 @@ export function ForgotPasswordPage() {
             }}
             className="rounded-full font-semibold"
           >
-            Try a different email
+            {t('auth.forgotPassword.tryDifferentEmail')}
           </Button>
         </div>
       </AuthLayout>
@@ -133,24 +138,25 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout
-      title="Reset your password"
-      description="Enter the email you sign in with and we'll send you a reset link."
+      title={t('auth.forgotPassword.title')}
+      description={t('auth.forgotPassword.description')}
       fullScreenOnMobile
       footer={
         <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
-          Back to sign in
+          {t('common.backToSignIn')}
         </Link>
       }
     >
       <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
         {formError ? <Alert tone="critical">{formError}</Alert> : null}
 
-        <Field label="Email" error={errors.email?.message} required>
+        <Field label={t('auth.forgotPassword.emailLabel')} error={errors.email?.message} required>
           <Input
             type="email"
             autoComplete="email"
+            dir="ltr"
             autoFocus
-            placeholder="you@agency.com"
+            placeholder={t('auth.signIn.emailPlaceholder')}
             {...register('email')}
           />
         </Field>
@@ -163,7 +169,7 @@ export function ForgotPasswordPage() {
           isLoading={isSubmitting}
           className="rounded-full font-semibold"
         >
-          Send reset link
+          {t('auth.forgotPassword.submit')}
         </Button>
       </form>
     </AuthLayout>

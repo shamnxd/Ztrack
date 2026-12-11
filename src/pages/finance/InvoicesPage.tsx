@@ -72,6 +72,7 @@ import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate, parseIsoDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { computeTaxBreakdown } from '@/lib/money/tax'
 import { toErrorMessage } from '@/lib/supabase/errors'
@@ -83,6 +84,7 @@ import type {
 } from '@/types/database'
 
 export function InvoicesPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const { data: settings } = useOrganizationSettings()
   const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
@@ -365,8 +367,8 @@ export function InvoicesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Invoices & credit notes"
-        description="Numbered tax invoices and credit notes."
+        title={t('workspace.pages.invoicesTitle')}
+        description={t('workspace.pages.invoicesDesc')}
         actions={
           canCreate ? (
             <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newInvoiceHref}>

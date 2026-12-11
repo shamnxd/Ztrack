@@ -12,11 +12,13 @@ import { rememberPendingConfirmEmail } from '@/features/auth/confirm-email'
 import { type SignInInput, signInSchema } from '@/features/auth/schemas'
 import { setSignInGate } from '@/features/auth/sign-in-gate'
 import { resolvePlatformOperator } from '@/features/platform/api'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { AppError, toAppError } from '@/lib/supabase/errors'
 
 export function SignInPage() {
-  useDocumentSeo({ title: 'Sign in', noIndex: true })
+  const { t } = useAppTranslation()
+  useDocumentSeo({ title: t('auth.signIn.seoTitle'), noIndex: true })
   const navigate = useNavigate()
   const location = useLocation()
   const { signOut } = useAuth()
@@ -41,7 +43,7 @@ export function SignInPage() {
       await signIn(values)
       sessionStarted = true
       if (await resolvePlatformOperator()) {
-        setFormError('Admin accounts sign in on the admin page.')
+        setFormError(t('auth.signIn.adminRedirectError'))
         await signOut()
         return
       }
@@ -63,14 +65,14 @@ export function SignInPage() {
 
   return (
     <AuthLayout
-      title="Sign in"
-      description="Access your agency's fleet, contracts and finances."
+      title={t('auth.signIn.title')}
+      description={t('auth.signIn.description')}
       fullScreenOnMobile
       footer={
         <>
-          New to the platform?{' '}
+          {t('auth.signIn.newHere')}{' '}
           <Link to={paths.signUp} className="text-brand-700 font-medium hover:underline">
-            Create an agency account
+            {t('auth.signIn.createAccountLink')}
           </Link>
         </>
       }
@@ -86,24 +88,25 @@ export function SignInPage() {
                   state={{ email: unconfirmedEmail }}
                   className="inline-block font-medium underline"
                 >
-                  Resend confirmation email
+                  {t('auth.signIn.resendConfirmation')}
                 </Link>
               ) : null}
             </div>
           </Alert>
         ) : null}
 
-        <Field label="Email" error={errors.email?.message} required>
+        <Field label={t('auth.signIn.emailLabel')} error={errors.email?.message} required>
           <Input
             type="email"
             autoComplete="email"
+            dir="ltr"
             autoFocus
-            placeholder="you@agency.com"
+            placeholder={t('auth.signIn.emailPlaceholder')}
             {...register('email')}
           />
         </Field>
 
-        <Field label="Password" error={errors.password?.message} required>
+        <Field label={t('auth.signIn.passwordLabel')} error={errors.password?.message} required>
           <Input type="password" autoComplete="current-password" {...register('password')} />
         </Field>
 
@@ -112,7 +115,7 @@ export function SignInPage() {
             to={paths.forgotPassword}
             className="text-ink-muted hover:text-ink text-[0.8125rem]"
           >
-            Forgot your password?
+            {t('auth.signIn.forgotPassword')}
           </Link>
         </div>
 
@@ -124,7 +127,7 @@ export function SignInPage() {
           isLoading={isSubmitting}
           className="rounded-full font-semibold"
         >
-          Sign in
+          {t('auth.signIn.submit')}
         </Button>
       </form>
     </AuthLayout>

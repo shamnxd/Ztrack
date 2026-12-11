@@ -43,6 +43,7 @@ import { useAllVehicleDocuments, useRenewVehicleDocument } from '@/features/flee
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { type ComplianceState, DEFAULT_COMPLIANCE_LEAD_DAYS } from '@/lib/compliance/expiry'
 import { formatDate, parseIsoDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useNow } from '@/lib/utils/useNow'
 
@@ -143,6 +144,7 @@ function RenewVehicleDocumentDialog({
 const COMPLIANCE_PAGE_SIZE = 25
 
 export function CompliancePage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const nowMs = useNow()
   const now = useMemo(() => new Date(nowMs), [nowMs])
@@ -221,8 +223,8 @@ export function CompliancePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Compliance & renewals"
-        description={`Expiring vehicle documents and driver licences (${DEFAULT_COMPLIANCE_LEAD_DAYS}-day warning).`}
+        title={t('workspace.pages.complianceTitle')}
+        description={t('workspace.pages.complianceDesc')}
       />
 
       <KpiStrip

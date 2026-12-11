@@ -44,7 +44,7 @@ export function FaqAccordion({ items }: { items: readonly FaqAccordionItem[] }) 
               </button>
             </h3>
             {isOpen ? (
-              <div id={panelId} role="region" aria-labelledby={buttonId} className="pb-4.5 pr-8">
+              <div id={panelId} role="region" aria-labelledby={buttonId} className="pb-4.5 pe-8">
                 <p className="text-ink-muted text-[0.8125rem] leading-6 font-light">
                   {item.answer}
                 </p>

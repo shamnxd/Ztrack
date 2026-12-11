@@ -62,6 +62,7 @@ import {
   usePlanFeature,
 } from '@/features/workspace/workspace-context'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 import type { ReportExpenseDimension } from '@/types/database'
 
@@ -86,6 +87,7 @@ import type { ReportExpenseDimension } from '@/types/database'
  */
 
 export function ReportsPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const toast = useToast()
   const canSeeCustomers = usePermission('customers.view')
@@ -303,8 +305,8 @@ export function ReportsPage() {
 
   const header = (
     <PageHeader
-      title="Reports"
-      description="What the fleet earned, what it cost to run, and where the money stands."
+      title={t('workspace.pages.reportsTitle')}
+      description={t('workspace.pages.reportsDesc')}
     />
   )
 
@@ -380,7 +382,7 @@ export function ReportsPage() {
   if (summary.isError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Reports" />
+        <PageHeader title={t('workspace.pages.reportsTitle')} />
         <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
       </div>
     )

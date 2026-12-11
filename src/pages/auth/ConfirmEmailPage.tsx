@@ -10,6 +10,7 @@ import {
 } from '@/features/auth/confirm-email'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { useResendCooldown } from '@/features/auth/use-resend-cooldown'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { MailCheck } from 'lucide-react'
@@ -24,7 +25,8 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
  * a session (even when completed in another browser tab).
  */
 export function ConfirmEmailPage() {
-  useDocumentSeo({ title: 'Confirm email', noIndex: true })
+  const { t } = useAppTranslation()
+  useDocumentSeo({ title: t('auth.confirmEmail.seoTitle'), noIndex: true })
   const { status } = useAuth()
   const location = useLocation()
   const [searchParams] = useSearchParams()
@@ -56,13 +58,13 @@ export function ConfirmEmailPage() {
   }, [status, navigate])
 
   if (status === 'authenticated') {
-    return <FullPageLoader label="Redirecting to your workspace" />
+    return <FullPageLoader label={t('auth.confirmEmail.redirecting')} />
   }
 
   const submitResend = async (targetRaw: string) => {
     const target = targetRaw.trim()
     if (!target) {
-      setError('Enter your email address to resend the confirmation link.')
+      setError(t('auth.confirmEmail.enterEmailError'))
       return
     }
     if (isResending || (isCoolingDown && target === confirmedTargetEmail)) {
@@ -78,7 +80,10 @@ export function ConfirmEmailPage() {
       setEmailInput(target)
       setIsEditingEmail(false)
       startCooldown()
-      toast.success('Confirmation email sent', `Sent to ${target}.`)
+      toast.success(
+        t('auth.confirmEmail.toastTitle'),
+        t('auth.confirmEmail.toastBody', { email: target }),
+      )
     } catch (cause) {
       setError(toErrorMessage(cause))
     } finally {
@@ -93,31 +98,31 @@ export function ConfirmEmailPage() {
 
   return (
     <AuthLayout
-      title="Confirm your email"
+      title={t('auth.confirmEmail.title')}
       fullScreenOnMobile
       description={
         confirmedTargetEmail ? (
           <>
-            We sent a confirmation link to{' '}
-            <span className="text-ink font-medium">{confirmedTargetEmail}</span>. Open it to verify
-            your email and set up your agency.
+            {t('auth.confirmEmail.sentPrefix')}{' '}
+            <span className="text-ink font-medium">{confirmedTargetEmail}</span>.{' '}
+            {t('auth.confirmEmail.sentSuffix')}
           </>
         ) : (
-          'Open the confirmation link we sent you to verify your email and set up your agency.'
+          t('auth.confirmEmail.fallbackDesc')
         )
       }
       footer={
         <div className="space-y-1.5">
           <div>
             <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
-              Back to sign in
+              {t('common.backToSignIn')}
             </Link>
           </div>
           {!confirmedTargetEmail ? (
             <p className="text-ink-subtle text-[0.75rem]">
-              Entered a wrong email?{' '}
+              {t('auth.confirmEmail.wrongEmail')}{' '}
               <Link to={paths.signUp} className="text-brand-700 font-medium hover:underline">
-                Create an agency account
+                {t('auth.signIn.createAccountLink')}
               </Link>
             </p>
           ) : null}
@@ -130,21 +135,19 @@ export function ConfirmEmailPage() {
         <div className="border-line bg-surface-inset/70 flex items-start gap-3 rounded-xl border p-4">
           <MailCheck className="text-brand-600 mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <div className="text-ink-muted space-y-1.5 text-[0.8125rem] leading-5">
-            <p>
-              Once your email is confirmed, this page will continue automatically so you can enter
-              your agency details and start using your workspace.
-            </p>
-            <p>Didn’t see it? Check your spam folder before requesting another email.</p>
+            <p>{t('auth.confirmEmail.autoAdvance')}</p>
+            <p>{t('auth.confirmEmail.spamHint')}</p>
           </div>
         </div>
 
         {isEditingEmail ? (
           <form onSubmit={handleFormSubmit} className="space-y-3" noValidate>
-            <Field label="Work email" required>
+            <Field label={t('auth.confirmEmail.workEmailLabel')} required>
               <Input
                 type="email"
                 autoComplete="email"
-                placeholder="you@agency.com"
+                dir="ltr"
+                placeholder={t('auth.signIn.emailPlaceholder')}
                 value={emailInput}
                 onChange={(event) => setEmailInput(event.target.value)}
               />
@@ -158,7 +161,7 @@ export function ConfirmEmailPage() {
                 isLoading={isResending}
                 className="rounded-full font-semibold"
               >
-                Send confirmation email
+                {t('auth.confirmEmail.sendLink')}
               </Button>
               {confirmedTargetEmail ? (
                 <Button
@@ -172,7 +175,7 @@ export function ConfirmEmailPage() {
                     setError(null)
                   }}
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </Button>
               ) : null}
             </div>
@@ -188,14 +191,16 @@ export function ConfirmEmailPage() {
               onClick={() => void submitResend(confirmedTargetEmail)}
               className="rounded-full font-semibold"
             >
-              {isCoolingDown ? `Send again in ${secondsRemaining}s` : 'Send the email again'}
+              {isCoolingDown
+                ? t('auth.confirmEmail.resendIn', { seconds: secondsRemaining })
+                : t('auth.confirmEmail.resendLink')}
             </Button>
             <button
               type="button"
               onClick={() => setIsEditingEmail(true)}
               className="text-ink-muted hover:text-ink block w-full text-center text-[0.75rem] underline-offset-2 hover:underline"
             >
-              Use a different email address
+              {t('auth.confirmEmail.changeEmail')}
             </button>
           </div>
         )}

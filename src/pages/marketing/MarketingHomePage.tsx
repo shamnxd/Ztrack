@@ -3,6 +3,7 @@ import '@fontsource-variable/urbanist'
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { useForceLightTheme } from '@/lib/theme/theme'
 
@@ -27,6 +28,7 @@ import { MarketingHeader } from './components/MarketingHeader'
  * a signed-out visit to `/` downloads only this page.
  */
 export function MarketingHomePage() {
+  const { t } = useAppTranslation()
   useForceLightTheme()
   useDocumentSeo({ publicRoute: 'home' })
   const { hash } = useLocation()
@@ -47,8 +49,8 @@ export function MarketingHomePage() {
         <section id="pricing" className="border-line-strong border-t border-dashed">
           <LandingRail showBottomNodes className="px-4 py-14 sm:px-8 sm:py-18">
             <DynamicPricingSection
-              heading="Plans built for every fleet size."
-              subheading="Configured live from your platform workspace — start free or pick a recurring plan with a free trial."
+              heading={t('marketing.pricing.homeHeading')}
+              subheading={t('marketing.pricing.homeSubheading')}
               defaultInterval="yearly"
             />
           </LandingRail>

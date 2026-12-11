@@ -1,5 +1,6 @@
 import { Moon, Sun } from 'lucide-react'
 
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { type ThemePreference, setThemePreference, useThemePreference } from '@/lib/theme/theme'
 import { cn } from '@/lib/utils/cn'
 
@@ -23,10 +24,13 @@ export function ThemeToggle({
   variant = 'header',
   className,
 }: ThemeToggleProps) {
+  const { t } = useAppTranslation()
   const preference = useThemePreference()
   const next: ThemePreference = preference === 'dark' ? 'light' : 'dark'
   const active = OPTIONS[preference]
   const nextOption = OPTIONS[next]
+  const activeLabel = preference === 'dark' ? t('common.themeDark') : t('common.themeLight')
+  const nextLabel = next === 'dark' ? t('common.themeDark') : t('common.themeLight')
 
   const compact = isCompact || variant === 'icon'
 
@@ -43,11 +47,12 @@ export function ThemeToggle({
           : 'border-line bg-surface h-8 gap-1.5 border px-2.5 text-[0.75rem] font-medium',
         className,
       )}
-      aria-label={`Theme: ${active.label}. Switch to ${nextOption.label}`}
-      title={`Theme: ${active.label} (click for ${nextOption.label})`}
+      aria-label={t('common.themeLabel', { active: activeLabel, next: nextLabel })}
+      title={t('common.themeLabel', { active: activeLabel, next: nextLabel })}
     >
       <active.icon className="size-3.5 shrink-0" aria-hidden="true" />
-      {!compact ? <span className="hidden sm:inline">{active.label}</span> : null}
+      {!compact ? <span className="hidden sm:inline">{activeLabel}</span> : null}
+      <span className="sr-only">{nextOption.label}</span>
     </button>
   )
 }

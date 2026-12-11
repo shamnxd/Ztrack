@@ -33,6 +33,7 @@ import {
 } from '@/features/customers/queries'
 import { useComplianceOptions } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 
 function isSort(value: string): value is CustomerSort {
   return value in CUSTOMER_SORTS
@@ -47,6 +48,7 @@ function isSort(value: string): value is CustomerSort {
  * are never placed there, because those are.
  */
 export function CustomersPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const canCreate = usePermission('customers.create')
   const compliance = useComplianceOptions()
@@ -155,11 +157,11 @@ export function CustomersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Customers"
+        title={t('workspace.pages.customersTitle')}
         description={
           total > 0
             ? `${total} ${total === 1 ? 'customer' : 'customers'} on file for ${organization.name}.`
-            : `Renters and company accounts for ${organization.name}.`
+            : t('workspace.pages.customersDesc')
         }
         actions={
           canCreate ? (

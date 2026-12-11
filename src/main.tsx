@@ -2,8 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import '@fontsource-variable/inter'
+import '@fontsource-variable/noto-sans-arabic'
 
 import { App } from './App'
+import './lib/i18n/i18n'
 import { registerServiceWorker } from './lib/pwa/pwa'
 import './styles/index.css'
 

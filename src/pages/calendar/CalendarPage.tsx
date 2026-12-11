@@ -52,6 +52,7 @@ import {
 } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   addDaysInTimeZone,
   formatTimeZoneLabel,
@@ -102,6 +103,7 @@ function useClock(intervalMs = 30_000): Date {
 }
 
 export function CalendarPage() {
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const compliance = useComplianceOptions()
   const settingsQuery = useOrganizationSettings()
@@ -112,7 +114,7 @@ export function CalendarPage() {
   const canReschedule = usePermission('rentals.update')
 
   const timeZone = organization.time_zone
-  const locale = organization.locale
+  const locale = activeLocale || organization.locale
   const now = useClock()
 
   const firstDayOfWeek = settingsQuery.data?.first_day_of_week ?? 1
@@ -390,8 +392,8 @@ export function CalendarPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Calendar"
-        description="Fleet schedule, pickups, and returns."
+        title={t('workspace.pages.calendarTitle')}
+        description={t('workspace.pages.calendarDesc')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button

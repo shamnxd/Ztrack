@@ -4,15 +4,16 @@ import { paths } from '@/app/routes/paths'
 import { Wordmark } from '@/components/brand/Wordmark'
 import { PRODUCT_BRAND } from '@/lib/config/brand'
 import { getAppName } from '@/lib/config/env'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 
 import { LandingRail } from './LandingFrame'
 
 const PRODUCT_LINKS = [
-  { label: 'Overview', to: `${paths.overview}#overview` },
-  { label: 'Features', to: `${paths.overview}#features` },
-  { label: 'Operations', to: `${paths.overview}#operations` },
-  { label: 'FAQ', to: `${paths.overview}#faq` },
-  { label: 'Pricing', to: paths.pricing },
+  { labelKey: 'marketing.nav.overview', to: `${paths.overview}#overview` },
+  { labelKey: 'marketing.nav.features', to: `${paths.overview}#features` },
+  { labelKey: 'marketing.nav.operations', to: `${paths.overview}#operations` },
+  { labelKey: 'marketing.nav.faq', to: `${paths.overview}#faq` },
+  { labelKey: 'marketing.nav.pricing', to: paths.pricing },
 ] as const
 
 /**
@@ -20,6 +21,8 @@ const PRODUCT_LINKS = [
  * keeping product identity and agency branding cleanly separated.
  */
 export function MarketingFooter() {
+  const { t } = useAppTranslation()
+
   return (
     <footer className="border-line-strong bg-surface/60 border-t border-dashed">
       <LandingRail className="px-4 py-12 sm:px-8 sm:py-14">
@@ -27,14 +30,13 @@ export function MarketingFooter() {
           <div className="space-y-3">
             <Wordmark size="lg" />
             <p className="text-ink-muted max-w-sm text-[0.8125rem] leading-6 font-light">
-              Built for vehicle rental agencies to manage vehicles, contracts, payments, expenses,
-              and daily desk operations from one workspace.
+              {t('marketing.footer.tagline')}
             </p>
           </div>
 
           <div>
             <p className="text-ink text-[0.75rem] font-semibold tracking-[0.08em] uppercase">
-              Product
+              {t('marketing.footer.productHeading')}
             </p>
             <nav aria-label="Footer product" className="mt-3.5 flex flex-col gap-2.5">
               {PRODUCT_LINKS.map((item) => (
@@ -43,7 +45,7 @@ export function MarketingFooter() {
                   to={item.to}
                   className="text-ink-muted hover:text-ink text-[0.8125rem] transition-colors"
                 >
-                  {item.label}
+                  {t(item.labelKey)}
                 </Link>
               ))}
             </nav>
@@ -51,20 +53,20 @@ export function MarketingFooter() {
 
           <div>
             <p className="text-ink text-[0.75rem] font-semibold tracking-[0.08em] uppercase">
-              Account
+              {t('marketing.footer.accountHeading')}
             </p>
             <nav aria-label="Account" className="mt-3.5 flex flex-col gap-2.5">
               <Link
                 to={paths.signIn}
                 className="text-ink-muted hover:text-ink text-[0.8125rem] transition-colors"
               >
-                Sign in
+                {t('marketing.cta.signIn')}
               </Link>
               <Link
                 to={paths.signUp}
                 className="text-ink-muted hover:text-ink text-[0.8125rem] transition-colors"
               >
-                Create agency account
+                {t('marketing.cta.createAgencyAccount')}
               </Link>
             </nav>
           </div>

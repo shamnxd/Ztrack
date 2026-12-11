@@ -66,11 +66,13 @@ import {
 } from '@/features/workspace/workspace-context'
 import { formatDate } from '@/lib/datetime/format'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { ApBill, TollAndFine, TollFineKind, TollFineStatus } from '@/types/database'
 
 export function TollsFinesPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const navigate = useNavigate()
   const toast = useToast()
@@ -307,8 +309,8 @@ export function TollsFinesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tolls & traffic fines"
-        description="Log highway tolls and fines and pass them to rentals."
+        title={t('workspace.pages.tollsTitle')}
+        description={t('workspace.pages.tollsDesc')}
         actions={
           canCreate ? (
             <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newTollHref}>

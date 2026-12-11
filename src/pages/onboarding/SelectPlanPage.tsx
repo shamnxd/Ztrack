@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom'
 import { paths } from '@/app/routes/paths'
 import { Wordmark } from '@/components/brand/Wordmark'
 import { ErrorState } from '@/components/feedback/ErrorState'
+import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher'
 import { Alert, Badge, Button, Skeleton, useToast } from '@/components/ui'
 import { useAuth } from '@/features/auth/auth-context'
 import { selectFreePlan, subscribeToPlan, verifyPayment } from '@/features/subscription/api'
@@ -20,6 +21,7 @@ import { openRazorpayCheckout } from '@/features/subscription/razorpay-checkout'
 import { useOrganization, useWorkspace } from '@/features/workspace/workspace-context'
 import { PRODUCT_BRAND } from '@/lib/config/brand'
 import { getAppName } from '@/lib/config/env'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatCompactMoney } from '@/lib/money/money'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
@@ -28,8 +30,8 @@ import { cn } from '@/lib/utils/cn'
 import { LandingRail } from '@/pages/marketing/components/LandingFrame'
 import type { AgencyPlanRow } from '@/types/database'
 
-function formatPlanPrice(amountMinor: number, currency: string): string {
-  return formatCompactMoney(amountMinor, currency, 'en')
+function formatPlanPrice(amountMinor: number, currency: string, locale = 'en'): string {
+  return formatCompactMoney(amountMinor, currency, locale)
 }
 
 function buildPlanFeatures(plan: AgencyPlanRow): string[] {
@@ -41,8 +43,9 @@ function buildPlanFeatures(plan: AgencyPlanRow): string[] {
  * confirm a subscription plan before entering the workspace.
  */
 export function SelectPlanPage() {
+  const { t, locale } = useAppTranslation()
   useForceLightTheme()
-  useDocumentSeo({ title: 'Choose a plan', noIndex: true })
+  useDocumentSeo({ title: t('auth.selectPlan.seoTitle'), noIndex: true })
 
   const navigate = useNavigate()
   const toast = useToast()
@@ -167,13 +170,16 @@ export function SelectPlanPage() {
           className="flex items-center justify-between gap-4 px-5 py-3.5 sm:px-8 sm:py-4"
         >
           <Wordmark size="lg" />
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className="text-ink-muted hover:text-ink text-xs font-medium transition-colors"
-          >
-            Sign out
-          </button>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcher variant="header" />
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="text-ink-muted hover:text-ink text-xs font-medium transition-colors"
+            >
+              {t('common.signOut')}
+            </button>
+          </div>
         </LandingRail>
       </header>
 
@@ -263,10 +269,10 @@ export function SelectPlanPage() {
                           setExplicitPlanId(plan.id)
                         }}
                         className={cn(
-                          'flex flex-col justify-between text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2',
+                          'flex flex-col justify-between text-start transition-all focus-visible:outline-2 focus-visible:outline-offset-2',
                           '-mx-5 border-b border-dashed px-5 py-5 first:border-t sm:mx-0 sm:rounded-xl sm:border sm:border-solid sm:p-6',
                           isSelected
-                            ? 'border-line-strong border-l-brand-700 bg-brand-50/40 border-l-4 sm:border-brand-700 sm:ring-brand-700 sm:bg-brand-50/30 sm:shadow-raised sm:border-l sm:ring-2'
+                            ? 'border-line-strong border-s-brand-700 bg-brand-50/40 border-s-4 sm:border-brand-700 sm:ring-brand-700 sm:bg-brand-50/30 sm:shadow-raised sm:border-s sm:ring-2'
                             : plan.is_highlighted
                               ? 'border-line-strong sm:border-brand-700/50 sm:hover:border-brand-700 bg-white sm:bg-surface'
                               : 'border-line-strong sm:hover:border-brand-500/70 bg-white sm:bg-surface',
@@ -305,21 +311,34 @@ export function SelectPlanPage() {
 
                           <div className="border-line-strong mt-4 border-y border-dashed py-3.5">
                             <div className="flex items-baseline gap-1.5">
-                              <span className="text-ink text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-                                {isFree ? 'Free' : formatPlanPrice(perMonthMinor, plan.currency)}
+                              <span
+                                dir="ltr"
+                                className="text-ink text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+                              >
+                                {isFree
+                                  ? 'Free'
+                                  : formatPlanPrice(perMonthMinor, plan.currency, locale)}
                               </span>
                               <span className="text-ink-subtle text-xs sm:text-sm">
-                                {isFree ? 'forever' : '/ month'}
+                                {isFree
+                                  ? t('auth.selectPlan.freeForever')
+                                  : t('auth.selectPlan.perMonth')}
                               </span>
                             </div>
                             <p className="text-ink-subtle mt-1 text-[0.75rem]">
                               {isFree
-                                ? 'No credit card required'
+                                ? t('auth.selectPlan.noChargeToday')
                                 : plan.billing_interval === 'year'
-                                  ? `Billed ${formatPlanPrice(plan.amount_minor, plan.currency)} yearly per agency`
-                                  : 'Billed monthly per agency'}
+                                  ? t('auth.selectPlan.billedYearly', {
+                                      amount: formatPlanPrice(
+                                        plan.amount_minor,
+                                        plan.currency,
+                                        locale,
+                                      ),
+                                    })
+                                  : t('auth.selectPlan.billedMonthly')}
                               {!isFree && plan.trial_days > 0
-                                ? ` · ${plan.trial_days}-day trial included`
+                                ? t('marketing.pricing.trialIncluded', { days: plan.trial_days })
                                 : ''}
                             </p>
                           </div>

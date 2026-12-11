@@ -70,6 +70,7 @@ import {
 } from '@/features/workspace/workspace-context'
 import { formatDate } from '@/lib/datetime/format'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useNow } from '@/lib/utils/useNow'
@@ -438,6 +439,7 @@ function ApBillPaymentsDialog({
 }
 
 export function PayablesPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const navigate = useNavigate()
   const toast = useToast()
@@ -522,8 +524,8 @@ export function PayablesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Accounts payable"
-        description="Workshop, vendor, and driver bills with due dates."
+        title={t('workspace.pages.payablesTitle')}
+        description={t('workspace.pages.payablesDesc')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link

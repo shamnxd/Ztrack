@@ -12,12 +12,17 @@ import { type CreateOrganizationInput, createOrganizationSchema } from '@/featur
 import { useWorkspace } from '@/features/workspace/workspace-context'
 import { listTimeZones } from '@/lib/datetime/timezone'
 import {
+  SUPPORTED_LOCALES,
   formatTimeZoneLabel,
   getCurrencyForCountry,
+  getLocaleForCountry,
   guessRegionalDefaults,
+  isSupportedLocale,
   listCountries,
   listCurrencies,
 } from '@/lib/i18n/regions'
+import { useAppTranslation } from '@/lib/i18n/i18n'
+import { getEffectiveLocale, setLocalePreference } from '@/lib/i18n/locale-preference'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
@@ -27,14 +32,16 @@ import { toErrorMessage } from '@/lib/supabase/errors'
  * visitor's browser region and time zone.
  */
 export function CreateAgencyPage() {
-  useDocumentSeo({ title: 'Set up your agency', noIndex: true })
+  const { t } = useAppTranslation()
+  useDocumentSeo({ title: t('auth.createAgency.seoTitle'), noIndex: true })
   const navigate = useNavigate()
   const { refresh } = useWorkspace()
   const { signOut } = useAuth()
   const [formError, setFormError] = useState<string | null>(null)
+  const activeLocale = getEffectiveLocale()
 
-  const countries = useMemo(() => listCountries(), [])
-  const currencies = useMemo(() => listCurrencies(), [])
+  const countries = useMemo(() => listCountries(activeLocale), [activeLocale])
+  const currencies = useMemo(() => listCurrencies(activeLocale), [activeLocale])
   const rawTimeZones = useMemo(() => listTimeZones(), [])
   const timeZones = useMemo(
     () => rawTimeZones.map((zone) => ({ value: zone, label: formatTimeZoneLabel(zone) })),
@@ -57,15 +64,23 @@ export function CreateAgencyPage() {
       countryCode: defaults.countryCode,
       defaultCurrency: defaults.defaultCurrency,
       timeZone: defaults.timeZone,
+      locale: activeLocale || defaults.locale,
     },
   })
 
   const countryField = register('countryCode', {
     onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
-      if (dirtyFields.defaultCurrency) return
-      const suggestedCurrency = getCurrencyForCountry(event.target.value)
-      if (suggestedCurrency) {
-        setValue('defaultCurrency', suggestedCurrency, { shouldValidate: true })
+      if (!dirtyFields.defaultCurrency) {
+        const suggestedCurrency = getCurrencyForCountry(event.target.value)
+        if (suggestedCurrency) {
+          setValue('defaultCurrency', suggestedCurrency, { shouldValidate: true })
+        }
+      }
+      if (!dirtyFields.locale) {
+        const suggestedLocale = getLocaleForCountry(event.target.value)
+        if (suggestedLocale) {
+          setValue('locale', suggestedLocale, { shouldValidate: true })
+        }
       }
     },
   })
@@ -74,6 +89,9 @@ export function CreateAgencyPage() {
     setFormError(null)
     try {
       await createOrganization(values)
+      if (values.locale && isSupportedLocale(values.locale)) {
+        await setLocalePreference(values.locale)
+      }
       await refresh()
       void navigate(paths.selectPlan, { replace: true })
     } catch (error) {
@@ -83,21 +101,18 @@ export function CreateAgencyPage() {
 
   return (
     <AuthLayout
-      title="Set up your agency"
-      description="Step 2 of 3 · Add your workspace name and regional defaults. Next you will choose a plan."
+      title={t('auth.createAgency.title')}
+      description={t('auth.createAgency.description')}
       fullScreenOnMobile
       footer={
         <div className="space-y-2">
-          <p className="text-ink-subtle text-[0.75rem]">
-            Were you invited to join an existing agency? Open the invite link from your email
-            instead.
-          </p>
+          <p className="text-ink-subtle text-[0.75rem]">{t('auth.createAgency.invitedHint')}</p>
           <button
             type="button"
             onClick={() => void signOut()}
             className="text-ink-muted hover:text-ink font-medium"
           >
-            Sign out
+            {t('common.signOut')}
           </button>
         </div>
       }
@@ -105,38 +120,62 @@ export function CreateAgencyPage() {
       <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
         {formError ? <Alert tone="critical">{formError}</Alert> : null}
 
-        <Field label="Agency name" error={errors.organizationName?.message} required>
+        <Field
+          label={t('auth.createAgency.agencyNameLabel')}
+          error={errors.organizationName?.message}
+          required
+        >
           <Input
             autoComplete="organization"
             autoFocus
-            placeholder="Deccan Fleet Rentals"
+            placeholder={t('auth.createAgency.agencyNamePlaceholder')}
             {...register('organizationName')}
           />
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Country" error={errors.countryCode?.message} required>
-            <Select options={countries} placeholder="Choose a country" {...countryField} />
+          <Field
+            label={t('auth.createAgency.countryLabel')}
+            error={errors.countryCode?.message}
+            required
+          >
+            <Select
+              options={countries}
+              placeholder={t('auth.createAgency.countryPlaceholder')}
+              {...countryField}
+            />
           </Field>
 
           <Field
-            label="Currency"
+            label={t('auth.createAgency.currencyLabel')}
             error={errors.defaultCurrency?.message}
-            hint="Default for contracts and fees."
+            hint={t('auth.createAgency.currencyHint')}
             required
           >
             <Select options={currencies} {...register('defaultCurrency')} />
           </Field>
         </div>
 
-        <Field
-          label="Time zone"
-          error={errors.timeZone?.message}
-          hint="Pick-up and return times use this zone."
-          required
-        >
-          <Select options={timeZones} {...register('timeZone')} />
-        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={t('auth.createAgency.timeZoneLabel')}
+            error={errors.timeZone?.message}
+            required
+          >
+            <Select options={timeZones} {...register('timeZone')} />
+          </Field>
+
+          <Field
+            label={t('auth.createAgency.languageLabel')}
+            error={errors.locale?.message}
+            hint={t('auth.createAgency.languageHint')}
+          >
+            <Select
+              options={SUPPORTED_LOCALES.map((opt) => ({ value: opt.value, label: opt.label }))}
+              {...register('locale')}
+            />
+          </Field>
+        </div>
 
         <Button
           type="submit"
@@ -146,7 +185,7 @@ export function CreateAgencyPage() {
           isLoading={isSubmitting}
           className="rounded-full font-semibold"
         >
-          Continue to choose a plan
+          {t('auth.createAgency.submit')}
         </Button>
       </form>
     </AuthLayout>

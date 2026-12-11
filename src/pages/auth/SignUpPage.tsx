@@ -10,6 +10,7 @@ import { rememberPendingConfirmEmail } from '@/features/auth/confirm-email'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { type SignUpInput, signUpSchema } from '@/features/auth/schemas'
 import { rememberPreferredPlan } from '@/features/subscription/preferred-plan'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toAppError } from '@/lib/supabase/errors'
 
@@ -20,7 +21,8 @@ import { toAppError } from '@/lib/supabase/errors'
  * sign-up on `/welcome`, followed by mandatory plan selection on `/select-plan`.
  */
 export function SignUpPage() {
-  useDocumentSeo({ title: 'Create account', noIndex: true })
+  const { t } = useAppTranslation()
+  useDocumentSeo({ title: t('auth.signUp.seoTitle'), noIndex: true })
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [formError, setFormError] = useState<string | null>(null)
@@ -71,14 +73,14 @@ export function SignUpPage() {
 
   return (
     <AuthLayout
-      title="Create your account"
-      description="Step 1 of 3 · Start with your login details. You will set up your agency and choose a plan next."
+      title={t('auth.signUp.title')}
+      description={t('auth.signUp.description')}
       fullScreenOnMobile
       footer={
         <>
-          Already have an account?{' '}
+          {t('auth.signUp.haveAccount')}{' '}
           <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
-            Sign in
+            {t('auth.signUp.signInLink')}
           </Link>
         </>
       }
@@ -86,35 +88,40 @@ export function SignUpPage() {
       <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
         {formError ? <Alert tone="critical">{formError}</Alert> : null}
 
-        <Field label="Your name" error={errors.fullName?.message} required>
+        <Field label={t('auth.signUp.nameLabel')} error={errors.fullName?.message} required>
           <Input
             autoComplete="name"
             autoFocus
-            placeholder="Amara Diallo"
+            placeholder={t('auth.signUp.namePlaceholder')}
             {...register('fullName')}
           />
         </Field>
 
-        <Field label="Work email" error={errors.email?.message} required>
+        <Field label={t('auth.signUp.emailLabel')} error={errors.email?.message} required>
           <Input
             type="email"
             autoComplete="email"
-            placeholder="you@agency.com"
+            dir="ltr"
+            placeholder={t('auth.signUp.emailPlaceholder')}
             {...register('email')}
           />
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
-            label="Password"
+            label={t('auth.signUp.passwordLabel')}
             error={errors.password?.message}
-            hint="At least 8 characters."
+            hint={t('auth.signUp.passwordHint')}
             required
           >
             <Input type="password" autoComplete="new-password" {...register('password')} />
           </Field>
 
-          <Field label="Confirm password" error={errors.confirmPassword?.message} required>
+          <Field
+            label={t('auth.signUp.confirmPasswordLabel')}
+            error={errors.confirmPassword?.message}
+            required
+          >
             <Input type="password" autoComplete="new-password" {...register('confirmPassword')} />
           </Field>
         </div>
@@ -127,7 +134,7 @@ export function SignUpPage() {
           isLoading={isSubmitting}
           className="rounded-full font-semibold"
         >
-          Continue
+          {t('auth.signUp.submit')}
         </Button>
       </form>
     </AuthLayout>

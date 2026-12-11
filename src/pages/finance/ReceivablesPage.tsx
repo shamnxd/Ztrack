@@ -32,11 +32,13 @@ import { PaymentDialog } from '@/features/rentals/components/PaymentDialog'
 import { RentalStatusBadge } from '@/features/rentals/components/RentalBadges'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { useNow } from '@/lib/utils/useNow'
 import type { RentalBoardEntry, RentalStatus } from '@/types/database'
 
 export function ReceivablesPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const nowMs = useNow()
   const now = useMemo(() => new Date(nowMs), [nowMs])
@@ -114,8 +116,8 @@ export function ReceivablesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Accounts receivable"
-        description="Open customer balances and overdue aging."
+        title={t('workspace.pages.receivablesTitle')}
+        description={t('workspace.pages.receivablesDesc')}
       />
 
       <KpiStrip

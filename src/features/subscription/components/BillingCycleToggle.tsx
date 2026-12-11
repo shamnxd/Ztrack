@@ -1,4 +1,5 @@
 import type { BillingCycle } from '@/features/subscription/domain'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 
 export function BillingCycleToggle({
@@ -10,6 +11,7 @@ export function BillingCycleToggle({
   readonly onChange: (next: BillingCycle) => void
   readonly className?: string
 }) {
+  const { t } = useAppTranslation()
   const isYearly = value === 'yearly'
 
   return (
@@ -30,7 +32,7 @@ export function BillingCycleToggle({
           !isYearly ? 'bg-brand-700 text-ink-inverse' : 'text-ink-muted hover:text-ink',
         )}
       >
-        Monthly
+        {t('marketing.pricing.monthly')}
       </button>
       <button
         type="button"
@@ -41,14 +43,14 @@ export function BillingCycleToggle({
           isYearly ? 'bg-brand-700 text-ink-inverse' : 'text-ink-muted hover:text-ink',
         )}
       >
-        <span>Annual</span>
+        <span>{t('marketing.pricing.yearly')}</span>
         <span
           className={cn(
             'rounded-full px-2 py-0.5 text-xs font-semibold',
             isYearly ? 'bg-white/20 text-white' : 'bg-brand-50 text-brand-700',
           )}
         >
-          Save 25%
+          {t('marketing.pricing.saveBadge')}
         </span>
       </button>
     </div>

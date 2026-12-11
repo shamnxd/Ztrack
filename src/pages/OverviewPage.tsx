@@ -53,6 +53,7 @@ import {
   usePlanFeature,
 } from '@/features/workspace/workspace-context'
 import { formatMoney } from '@/lib/money/money'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { queryKeys } from '@/lib/query/keys'
 
 /**
@@ -67,6 +68,7 @@ import { queryKeys } from '@/lib/query/keys'
  * is the one with a deadline.
  */
 export function OverviewPage() {
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const canEditSettings = usePermission('organization.update')
   const canViewFinancing = usePermission('financing.view')
@@ -80,7 +82,7 @@ export function OverviewPage() {
   const [periodKey, setPeriodKey] = useState<PeriodKey>('this-month')
   const [showOperatingNote, setShowOperatingNote] = useState(false)
 
-  const locale = organization.locale
+  const locale = activeLocale || organization.locale
   const timeZone = organization.time_zone
 
   const period = useMemo(() => resolvePeriod(periodKey, timeZone), [periodKey, timeZone])
@@ -129,7 +131,7 @@ export function OverviewPage() {
   if (overviewQuery.isError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Overview" />
+        <PageHeader title={t('workspace.overview.title')} />
         <Card>
           <ErrorState error={overviewQuery.error} onRetry={() => void overviewQuery.refetch()} />
         </Card>
@@ -140,8 +142,8 @@ export function OverviewPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Overview"
-        description={`How ${organization.name} is running right now.`}
+        title={t('workspace.overview.title')}
+        description={t('workspace.overview.subtitle')}
         actions={
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
             <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">

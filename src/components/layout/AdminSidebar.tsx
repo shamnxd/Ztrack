@@ -21,21 +21,22 @@ import { useAuth } from '@/features/auth/auth-context'
 import { useAdminNotifications } from '@/features/platform/admin-notifications'
 import { usePlatformSupportAlert } from '@/features/support/useSupportAlertWatcher'
 import { getAppName } from '@/lib/config/env'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 import { initialsFrom } from '@/lib/utils/monogram'
 
 import { Button } from '../ui'
 
 const NAV_ITEMS = [
-  { to: paths.admin, label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: paths.adminAgencies, label: 'Agencies', icon: Building2, end: false },
-  { to: paths.adminDemos, label: 'Demo requests', icon: CalendarCheck, end: false },
-  { to: paths.adminSupport, label: 'Help & support', icon: LifeBuoy, end: false },
-  { to: paths.adminPlans, label: 'Plans', icon: Layers, end: false },
-  { to: paths.adminPayments, label: 'Payments', icon: CreditCard, end: false },
-  { to: paths.adminIntegrations, label: 'Integrations', icon: Plug, end: false },
-  { to: paths.adminAccounts, label: 'Admins', icon: Users, end: false },
-  { to: paths.adminSettings, label: 'Settings', icon: Settings, end: false },
+  { to: paths.admin, labelKey: 'nav.admin.dashboard', icon: LayoutDashboard, end: true },
+  { to: paths.adminAgencies, labelKey: 'nav.admin.agencies', icon: Building2, end: false },
+  { to: paths.adminDemos, labelKey: 'nav.admin.demos', icon: CalendarCheck, end: false },
+  { to: paths.adminSupport, labelKey: 'nav.admin.support', icon: LifeBuoy, end: false },
+  { to: paths.adminPlans, labelKey: 'nav.admin.plans', icon: Layers, end: false },
+  { to: paths.adminPayments, labelKey: 'nav.admin.payments', icon: CreditCard, end: false },
+  { to: paths.adminIntegrations, labelKey: 'nav.admin.integrations', icon: Plug, end: false },
+  { to: paths.adminAccounts, labelKey: 'nav.admin.admins', icon: Users, end: false },
+  { to: paths.adminSettings, labelKey: 'nav.admin.settings', icon: Settings, end: false },
 ] as const
 
 export interface AdminSidebarProps {
@@ -59,6 +60,7 @@ export function AdminSidebar({
   onClose,
   className,
 }: AdminSidebarProps) {
+  const { t } = useAppTranslation()
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
   const { demoCount, paymentCount } = useAdminNotifications()
@@ -94,7 +96,9 @@ export function AdminSidebar({
           {!isCollapsed ? (
             <span className="min-w-0">
               <span className="block truncate text-[0.8125rem] font-semibold">{getAppName()}</span>
-              <span className="text-ink-subtle block truncate text-[0.6875rem]">Admin</span>
+              <span className="text-ink-subtle block truncate text-[0.6875rem]">
+                {t('nav.adminLabel')}
+              </span>
             </span>
           ) : null}
         </div>
@@ -103,7 +107,7 @@ export function AdminSidebar({
             type="button"
             onClick={onClose}
             className="text-ink-muted hover:bg-surface-inset hover:text-ink shrink-0 rounded-md p-1.5 transition-colors"
-            aria-label="Close navigation"
+            aria-label={t('common.closeNavigation')}
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -112,9 +116,9 @@ export function AdminSidebar({
             type="button"
             onClick={onToggleCollapsed}
             className="text-ink-subtle hover:bg-surface-inset hover:text-ink shrink-0 rounded-md p-1.5 transition-colors"
-            aria-label="Collapse sidebar"
+            aria-label={t('common.collapseSidebar')}
           >
-            <PanelLeftClose className="size-4" aria-hidden="true" />
+            <PanelLeftClose className="size-4 rtl:rotate-180" aria-hidden="true" />
           </button>
         ) : null}
       </div>
@@ -122,6 +126,7 @@ export function AdminSidebar({
       <nav className="flex-1 overflow-y-auto px-3 pb-3" aria-label="Admin">
         <ul className="space-y-0.5">
           {NAV_ITEMS.map((item) => {
+            const label = t(item.labelKey)
             const count = badgeCounts[item.to] ?? 0
             return (
               <li key={item.to}>
@@ -129,7 +134,7 @@ export function AdminSidebar({
                   to={item.to}
                   end={item.end}
                   onClick={onNavigate}
-                  title={isCollapsed ? item.label : undefined}
+                  title={isCollapsed ? label : undefined}
                   className={({ isActive }) =>
                     cn(
                       'group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[0.8125rem] transition-colors duration-150',
@@ -143,7 +148,7 @@ export function AdminSidebar({
                   {({ isActive }) => (
                     <>
                       <item.icon className="size-4 shrink-0" aria-hidden="true" />
-                      {!isCollapsed ? <span className="flex-1 truncate">{item.label}</span> : null}
+                      {!isCollapsed ? <span className="flex-1 truncate">{label}</span> : null}
                       {!isCollapsed && count > 0 ? (
                         <span className="inline-flex items-center gap-1.5">
                           {item.to === paths.adminSupport ? (

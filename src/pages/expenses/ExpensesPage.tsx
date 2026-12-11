@@ -39,6 +39,7 @@ import {
   usePermission,
   usePlanFeature,
 } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   addMonthsInTimeZone,
   startOfMonthInTimeZone,
@@ -62,6 +63,7 @@ function isSort(value: string): value is ExpenseSort {
 }
 
 export function ExpensesPage() {
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const navigate = useNavigate()
   const canCreate = usePermission('expenses.create')
@@ -75,7 +77,7 @@ export function ExpensesPage() {
   const [showImport, setShowImport] = useState(false)
 
   const timeZone = organization.time_zone
-  const locale = organization.locale
+  const locale = activeLocale || organization.locale
 
   // The period is a pair of business dates, resolved in the agency's own zone
   // so "this month" means the month the agency is in.
@@ -226,8 +228,8 @@ export function ExpensesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Expenses"
-        description={`What ${organization.name} spends, and what each cost belongs to.`}
+        title={t('workspace.pages.expensesTitle')}
+        description={t('workspace.pages.expensesDesc')}
         actions={
           <div className="flex items-center gap-2">
             {canCreate ? (

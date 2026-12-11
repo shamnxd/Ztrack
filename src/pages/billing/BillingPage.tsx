@@ -50,6 +50,7 @@ import { useOrganization, useWorkspace } from '@/features/workspace/workspace-co
 import { getAppName } from '@/lib/config/env'
 import { formatDate } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { AgencyPlanOverviewRow, AgencyPlanRow } from '@/types/database'
@@ -399,6 +400,7 @@ function PlanCard({
  * database refuses everyone else.
  */
 export function BillingPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const { refresh: refreshWorkspace } = useWorkspace()
   const client = useQueryClient()
@@ -610,7 +612,10 @@ export function BillingPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Billing" description="Your Ztrack plan and payments." />
+      <PageHeader
+        title={t('workspace.pages.billingTitle')}
+        description={t('workspace.pages.billingDesc')}
+      />
 
       {overview.isLoading ? (
         <Skeleton className="h-28 w-full" />

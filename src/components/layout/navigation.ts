@@ -29,6 +29,7 @@ import type { Permission } from '@/lib/authz/permissions'
 
 export interface NavigationItem {
   readonly label: string
+  readonly labelKey: string
   readonly to: string
   readonly icon: ComponentType<{ className?: string; strokeWidth?: number }>
   /** Vibrant icon badge hue used by the Chroma iOS theme. */
@@ -46,6 +47,7 @@ export interface NavigationItem {
 export interface NavigationGroup {
   /** Omitted for the first group so high-frequency summary links sit on their own. */
   readonly label?: string
+  readonly labelKey?: string
   readonly items: readonly NavigationItem[]
 }
 
@@ -54,6 +56,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
     items: [
       {
         label: 'Overview',
+        labelKey: 'nav.items.overview',
         to: paths.overview,
         icon: LayoutDashboard,
         iconColor: '#0066ff',
@@ -63,6 +66,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Reports',
+        labelKey: 'nav.items.reports',
         to: paths.reports,
         icon: TrendingUp,
         iconColor: '#5856d6',
@@ -75,9 +79,11 @@ export const navigationGroups: readonly NavigationGroup[] = [
   },
   {
     label: 'Dispatch',
+    labelKey: 'nav.groups.dispatch',
     items: [
       {
         label: 'Rentals',
+        labelKey: 'nav.items.rentals',
         to: paths.rentals,
         icon: FileSignature,
         iconColor: '#6d4aff',
@@ -87,6 +93,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Calendar',
+        labelKey: 'nav.items.calendar',
         to: paths.calendar,
         icon: CalendarRange,
         iconColor: '#ef4444',
@@ -97,6 +104,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Tolls & fines',
+        labelKey: 'nav.items.tollsFines',
         to: paths.tollsFines,
         icon: ReceiptText,
         iconColor: '#f97316',
@@ -109,9 +117,11 @@ export const navigationGroups: readonly NavigationGroup[] = [
   },
   {
     label: 'People',
+    labelKey: 'nav.groups.people',
     items: [
       {
         label: 'Customers',
+        labelKey: 'nav.items.customers',
         to: paths.customers,
         icon: Users,
         iconColor: '#f43f5e',
@@ -121,6 +131,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Drivers',
+        labelKey: 'nav.items.drivers',
         to: paths.drivers,
         icon: UserCheck,
         iconColor: '#9333ea',
@@ -133,9 +144,11 @@ export const navigationGroups: readonly NavigationGroup[] = [
   },
   {
     label: 'Fleet',
+    labelKey: 'nav.groups.fleet',
     items: [
       {
         label: 'Vehicles',
+        labelKey: 'nav.items.vehicles',
         to: paths.vehicles,
         icon: CarFront,
         iconColor: '#0ea5e9',
@@ -145,6 +158,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Maintenance',
+        labelKey: 'nav.items.maintenance',
         to: paths.maintenance,
         icon: Wrench,
         iconColor: '#64748b',
@@ -155,6 +169,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Compliance',
+        labelKey: 'nav.items.compliance',
         to: paths.compliance,
         icon: ClipboardCheck,
         iconColor: '#10b981',
@@ -165,6 +180,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'GPS tracking',
+        labelKey: 'nav.items.gpsTracking',
         to: paths.gpsTracking,
         icon: MapPinned,
         iconColor: '#16a34a',
@@ -177,9 +193,11 @@ export const navigationGroups: readonly NavigationGroup[] = [
   },
   {
     label: 'Finance',
+    labelKey: 'nav.groups.finance',
     items: [
       {
         label: 'Invoices',
+        labelKey: 'nav.items.invoices',
         to: paths.invoices,
         icon: FileText,
         iconColor: '#0284c7',
@@ -190,6 +208,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Receivables (AR)',
+        labelKey: 'nav.items.receivables',
         to: paths.receivables,
         icon: ArrowDownLeft,
         iconColor: '#2563eb',
@@ -200,6 +219,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Security deposits',
+        labelKey: 'nav.items.deposits',
         to: paths.deposits,
         icon: ShieldCheck,
         iconColor: '#0d9488',
@@ -210,6 +230,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Expenses',
+        labelKey: 'nav.items.expenses',
         to: paths.expenses,
         icon: Banknote,
         iconColor: '#ea580c',
@@ -220,6 +241,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Payables (AP)',
+        labelKey: 'nav.items.payables',
         to: paths.payables,
         icon: ArrowUpRight,
         iconColor: '#e11d48',
@@ -230,6 +252,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Financing',
+        labelKey: 'nav.items.financing',
         to: paths.financing,
         icon: Landmark,
         iconColor: '#4f46e5',
@@ -242,9 +265,11 @@ export const navigationGroups: readonly NavigationGroup[] = [
   },
   {
     label: 'Agency',
+    labelKey: 'nav.groups.agency',
     items: [
       {
         label: 'Team',
+        labelKey: 'nav.items.team',
         to: paths.team,
         icon: UsersRound,
         iconColor: '#7c3aed',
@@ -254,6 +279,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Billing',
+        labelKey: 'nav.items.billing',
         to: paths.billing,
         icon: CreditCard,
         iconColor: '#0071e3',
@@ -263,6 +289,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Help & support',
+        labelKey: 'nav.items.support',
         to: paths.support,
         icon: LifeBuoy,
         iconColor: '#0891b2',
@@ -273,6 +300,7 @@ export const navigationGroups: readonly NavigationGroup[] = [
       },
       {
         label: 'Settings',
+        labelKey: 'nav.items.settings',
         to: paths.settings,
         icon: Settings,
         iconColor: '#6b7280',

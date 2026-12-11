@@ -342,7 +342,7 @@ export function FleetMap({ rows, selectedVehicleId, onSelect, className }: Fleet
       ) : null}
 
       {unplotted > 0 ? (
-        <div className="border-line bg-surface/95 text-ink-muted absolute bottom-3 left-3 z-10 rounded-md border px-2.5 py-1.5 text-[0.75rem] shadow-raised backdrop-blur">
+        <div className="border-line bg-surface/95 text-ink-muted absolute bottom-3 start-3 z-10 rounded-md border px-2.5 py-1.5 text-[0.75rem] shadow-raised backdrop-blur">
           {unplotted} of {rows.length} not shown — no usable position
         </div>
       ) : null}

@@ -30,10 +30,12 @@ import { PaymentDialog } from '@/features/rentals/components/PaymentDialog'
 import { RentalStatusBadge } from '@/features/rentals/components/RentalBadges'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import type { RentalBoardEntry } from '@/types/database'
 
 export function DepositsPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const [searchParams, setSearchParams] = useSearchParams()
   const canRecord = usePermission('payments.create')
@@ -102,8 +104,8 @@ export function DepositsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Security deposits"
-        description="Refundable customer deposits held in escrow."
+        title={t('workspace.pages.depositsTitle')}
+        description={t('workspace.pages.depositsDesc')}
       />
 
       <KpiStrip
