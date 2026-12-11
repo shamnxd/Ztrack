@@ -96,6 +96,7 @@ docker image prune -f >/dev/null 2>&1 || true
 echo "==> Running post-deploy health checks..."
 curl -fsS --max-time 10 "http://127.0.0.1:3080/healthz" >/dev/null
 curl -fsS --max-time 10 -H "apikey: ${VITE_SUPABASE_PUBLISHABLE_KEY}" "http://127.0.0.1:8000/auth/v1/health" >/dev/null
-curl -fsS --max-time 10 "https://ztrack.zkqy.in/" | grep -qi "<title>"
+site_html="$(curl -fsS --max-time 10 "https://ztrack.zkqy.in/")"
+grep -qi "<title>" <<<"${site_html}"
 
 echo "==> Deploy complete ($(git -C "${APP_DIR}" rev-parse --short HEAD 2>/dev/null || echo 'local'))."

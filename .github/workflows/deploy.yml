@@ -117,4 +117,4 @@ jobs:
           printf '%s\n' "$GHCR_TOKEN" | ssh -p "$VPS_PORT" -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
             "docker login ghcr.io -u '$GHCR_ACTOR' --password-stdin >/dev/null 2>&1 || true"
           ssh -p "$VPS_PORT" -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
-            "bash /opt/ztrack/deploy/vps/deploy.sh --pull --image '$IMAGE_TAG'"
+            "git -C /opt/ztrack fetch origin main && git -C /opt/ztrack reset --hard origin/main && bash /opt/ztrack/deploy/vps/deploy.sh --no-pull --image '$IMAGE_TAG'"
