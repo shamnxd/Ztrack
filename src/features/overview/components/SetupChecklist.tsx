@@ -30,9 +30,10 @@ export interface SetupChecklistProps {
  * open yet are listed without a button rather than given one that leads nowhere.
  */
 export function SetupChecklist({ organization, overview, canEditSettings }: SetupChecklistProps) {
-  const hasContactDetails = Boolean(
-    organization.phone ?? organization.email ?? organization.address_line1,
-  )
+  const hasContactDetails =
+    Boolean(organization.phone) ||
+    Boolean(organization.email) ||
+    Boolean(organization.address_line1)
 
   const steps: ChecklistStep[] = [
     {
@@ -40,21 +41,23 @@ export function SetupChecklist({ organization, overview, canEditSettings }: Setu
       title: 'Create your agency',
       detail: `${organization.name} is set up in ${organization.default_currency}, ${formatTimeZoneLabel(organization.time_zone)}.`,
       isComplete: true,
-      ...(canEditSettings ? { actionLabel: 'Change', actionTo: paths.settings } : {}),
+      ...(canEditSettings ? { actionLabel: 'Change', actionTo: `${paths.settings}#regional` } : {}),
     },
     {
       id: 'contact',
       title: 'Add your business details',
       detail: 'Address, phone and email appear on contracts and receipts.',
       isComplete: hasContactDetails,
-      ...(canEditSettings ? { actionLabel: 'Add details', actionTo: paths.settings } : {}),
+      ...(canEditSettings
+        ? { actionLabel: 'Add details', actionTo: `${paths.settings}#general` }
+        : {}),
     },
     {
       id: 'logo',
       title: 'Upload your logo',
       detail: 'Used across the workspace and on the documents you issue.',
       isComplete: organization.logo_path !== null,
-      ...(canEditSettings ? { actionLabel: 'Upload', actionTo: paths.settings } : {}),
+      ...(canEditSettings ? { actionLabel: 'Upload', actionTo: `${paths.settings}#branding` } : {}),
     },
     {
       id: 'fleet',
