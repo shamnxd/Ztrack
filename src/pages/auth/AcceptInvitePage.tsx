@@ -16,6 +16,7 @@ import { previewInvitation } from '@/features/team/api'
 import { useAcceptInvitation } from '@/features/team/queries'
 import { rememberWorkspaceSelection } from '@/features/workspace/workspace-selection'
 import { ROLE_LABELS } from '@/lib/authz/permissions'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
@@ -85,7 +86,8 @@ function useInvitationToken(): string | null {
 }
 
 export function AcceptInvitePage() {
-  useDocumentSeo({ title: 'Accept invitation', noIndex: true })
+  const { t } = useAppTranslation()
+  useDocumentSeo({ title: t('auth.acceptInvite.seoTitle'), noIndex: true })
   const token = useInvitationToken()
   const { status, user, signOut } = useAuth()
   const navigate = useNavigate()
@@ -124,36 +126,35 @@ export function AcceptInvitePage() {
   if (!token) {
     return (
       <AuthLayout
-        title="This link is incomplete"
-        description="An invitation link carries a code that is missing here."
+        title={t('auth.acceptInvite.incompleteTitle')}
+        description={t('auth.acceptInvite.incompleteDesc')}
         fullScreenOnMobile
         footer={
           <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
-            Go to sign in
+            {t('auth.acceptInvite.goToSignIn')}
           </Link>
         }
       >
-        <Alert tone="caution" title="Open the link from your email">
-          Copy the whole address, including everything after the # symbol. If it has been a while,
-          ask whoever invited you to send a new one.
+        <Alert tone="caution" title={t('auth.acceptInvite.incompleteAlertTitle')}>
+          {t('auth.acceptInvite.incompleteAlertBody')}
         </Alert>
       </AuthLayout>
     )
   }
 
   if (status === 'loading' || preview.isPending) {
-    return <FullPageLoader label="Checking your invitation" />
+    return <FullPageLoader label={t('auth.acceptInvite.checking')} />
   }
 
   if (preview.isError) {
     return (
       <AuthLayout
-        title="This invitation is not valid"
-        description="It may have been withdrawn, already used, or replaced by a newer one."
+        title={t('auth.acceptInvite.invalidTitle')}
+        description={t('auth.acceptInvite.invalidDesc')}
         fullScreenOnMobile
         footer={
           <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
-            Go to sign in
+            {t('auth.acceptInvite.goToSignIn')}
           </Link>
         }
       >

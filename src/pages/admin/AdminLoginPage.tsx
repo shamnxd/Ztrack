@@ -12,6 +12,7 @@ import { type SignInInput, signInSchema } from '@/features/auth/schemas'
 import { useAuth } from '@/features/auth/auth-context'
 import { finishAdminSignIn } from '@/features/platform/api'
 import { usePlatformOperator } from '@/features/platform/queries'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
@@ -22,7 +23,8 @@ import { toErrorMessage } from '@/lib/supabase/errors'
  * password is refused and the session is ended.
  */
 export function AdminLoginPage() {
-  useDocumentSeo({ title: 'Admin sign in', noIndex: true })
+  const { t } = useAppTranslation()
+  useDocumentSeo({ title: t('auth.adminLogin.seoTitle'), noIndex: true })
   const navigate = useNavigate()
   const client = useQueryClient()
   const { status, user, signOut } = useAuth()
@@ -88,28 +90,37 @@ export function AdminLoginPage() {
 
   return (
     <AuthLayout
-      title="Admin sign in"
-      description="This account manages agencies and their subscriptions. It is not an agency login."
+      title={t('auth.adminLogin.title')}
+      description={t('auth.adminLogin.description')}
       fullScreenOnMobile
       footer={
         <Link to={paths.signIn} className="text-ink-muted hover:underline">
-          Agency sign in
+          {t('auth.signIn.title')}
         </Link>
       }
     >
       {formError ? <Alert tone="critical">{formError}</Alert> : null}
 
       <form onSubmit={(event) => void submitSignIn(event)} className="mt-4 space-y-4" noValidate>
-        <Field label="Email" error={signInForm.formState.errors.email?.message} required>
+        <Field
+          label={t('auth.signIn.emailLabel')}
+          error={signInForm.formState.errors.email?.message}
+          required
+        >
           <Input
             type="email"
             autoComplete="username"
+            dir="ltr"
             autoFocus
             placeholder="admin@company.com"
             {...signInForm.register('email')}
           />
         </Field>
-        <Field label="Password" error={signInForm.formState.errors.password?.message} required>
+        <Field
+          label={t('auth.signIn.passwordLabel')}
+          error={signInForm.formState.errors.password?.message}
+          required
+        >
           <Input
             type="password"
             autoComplete="current-password"
@@ -124,7 +135,7 @@ export function AdminLoginPage() {
           isLoading={signInForm.formState.isSubmitting}
           className="rounded-full font-semibold"
         >
-          Sign in
+          {t('auth.signIn.submit')}
         </Button>
       </form>
     </AuthLayout>

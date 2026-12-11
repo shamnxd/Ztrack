@@ -47,6 +47,7 @@ import {
   useWorkspace,
 } from '@/features/workspace/workspace-context'
 import { ROLE_LABELS } from '@/lib/authz/permissions'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { OrgRole, TeamInvitationRow, TeamMemberRow } from '@/types/database'
 
@@ -63,6 +64,7 @@ import type { OrgRole, TeamInvitationRow, TeamMemberRow } from '@/types/database
  * spares somebody a refusal, it does not create one.
  */
 export function TeamPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const { role } = useWorkspace()
   const toast = useToast()
@@ -235,8 +237,8 @@ export function TeamPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Team"
-        description={`Who can work in ${organization.name}, and what they can do.`}
+        title={t('workspace.pages.teamTitle')}
+        description={t('workspace.pages.teamDesc')}
         actions={
           canManage ? (
             <Button

@@ -19,6 +19,7 @@ import {
 } from '@/features/vehicles/queries'
 import { useComplianceOptions, useDistanceUnit } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import type { VehicleStatus } from '@/types/database'
 
 const STATUS_VALUES: readonly VehicleStatus[] = [
@@ -45,6 +46,7 @@ function isVehicleSort(value: string): value is VehicleSort {
  * "every car whose insurance has expired".
  */
 export function VehiclesPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const canCreate = usePermission('vehicles.create')
   const compliance = useComplianceOptions()
@@ -191,8 +193,8 @@ export function VehiclesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Vehicles"
-        description={`Every vehicle ${organization.name} operates, and what each one is doing right now.`}
+        title={t('workspace.pages.vehiclesTitle')}
+        description={t('workspace.pages.vehiclesDesc')}
         actions={addAction}
       />
 

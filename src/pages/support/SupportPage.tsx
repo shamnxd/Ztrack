@@ -30,6 +30,7 @@ import {
   useSetAgencySupportTicketStatus,
 } from '@/features/support/queries'
 import { useOrganization } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
 import type { SupportTicketCategory, SupportTicketPriority } from '@/types/database'
@@ -186,6 +187,7 @@ function NewTicketDialog({
 }
 
 export function SupportPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const toast = useToast()
 
@@ -226,8 +228,8 @@ export function SupportPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Help & support"
-        description="Submit an issue or question and track replies in one thread."
+        title={t('workspace.pages.supportTitle')}
+        description={t('workspace.pages.supportDesc')}
         actions={
           <Button variant="primary" leadingIcon={<Plus />} onClick={() => setShowNew(true)}>
             New ticket

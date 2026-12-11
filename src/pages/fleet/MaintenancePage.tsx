@@ -67,12 +67,14 @@ import {
 } from '@/features/workspace/workspace-context'
 import { formatDate, parseIsoDate } from '@/lib/datetime/format'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useNow } from '@/lib/utils/useNow'
 import type { MaintenanceRecord, MaintenanceServiceType, MaintenanceStatus } from '@/types/database'
 
 export function MaintenancePage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const navigate = useNavigate()
   const toast = useToast()
@@ -315,8 +317,8 @@ export function MaintenancePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Maintenance & service"
-        description="Preventive servicing, workshop tracking, and costs."
+        title={t('workspace.pages.maintenanceTitle')}
+        description={t('workspace.pages.maintenanceDesc')}
         actions={
           canCreate ? (
             <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newJobHref}>

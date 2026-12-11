@@ -16,6 +16,7 @@ import { isPlanFeatureEnabled } from '@/features/subscription/features'
 import { useAgencySupportAlert } from '@/features/support/useSupportAlertWatcher'
 import { useWorkspace } from '@/features/workspace/workspace-context'
 import { ROLE_LABELS, can } from '@/lib/authz/permissions'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { type ThemeStyle, useThemeStyle } from '@/lib/theme/theme'
 import { cn } from '@/lib/utils/cn'
 
@@ -26,6 +27,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '../ui/DropdownMenu'
+import { LanguageSwitcher } from './LanguageSwitcher'
 import { OrganizationAvatar } from './OrganizationAvatar'
 import { ThemeToggle } from './ThemeToggle'
 import { UserMenu } from './UserMenu'
@@ -53,6 +55,7 @@ export function Sidebar({
   onClose,
   className,
 }: SidebarProps) {
+  const { t } = useAppTranslation()
   const { pathname } = useLocation()
   const themeStyle = useThemeStyle()
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
@@ -90,7 +93,11 @@ export function Sidebar({
 
       const matchedItems = isSearching
         ? permittedItems.filter((item) => {
+            const translatedItemLabel = t(item.labelKey)
+            const translatedGroupLabel = group.labelKey ? t(group.labelKey) : ''
+            if (translatedItemLabel.toLowerCase().includes(normalizedQuery)) return true
             if (item.label.toLowerCase().includes(normalizedQuery)) return true
+            if (translatedGroupLabel.toLowerCase().includes(normalizedQuery)) return true
             if (group.label?.toLowerCase().includes(normalizedQuery)) return true
             return item.keywords?.some((kw) => kw.toLowerCase().includes(normalizedQuery)) ?? false
           })
@@ -140,7 +147,9 @@ export function Sidebar({
                         {organization.name}
                       </span>
                       <span className="text-ink-subtle block truncate text-xs">
-                        {role ? ROLE_LABELS[role] : ''}
+                        {role
+                          ? t(`workspace.roles.${role}`, { defaultValue: ROLE_LABELS[role] })
+                          : ''}
                       </span>
                     </span>
                     <ChevronsUpDown
@@ -152,7 +161,9 @@ export function Sidebar({
               </DropdownMenuTrigger>
 
               <DropdownMenuContent align="start" className="w-64">
-                <DropdownMenuLabel className="eyebrow">Your agencies</DropdownMenuLabel>
+                <DropdownMenuLabel className="eyebrow">
+                  {t('common.yourAgencies')}
+                </DropdownMenuLabel>
                 {memberships.map((entry) => (
                   <DropdownMenuItem
                     key={entry.organization.id}
@@ -181,7 +192,7 @@ export function Sidebar({
                     {organization.name}
                   </span>
                   <span className="text-ink-subtle block truncate text-xs">
-                    {role ? ROLE_LABELS[role] : ''}
+                    {role ? t(`workspace.roles.${role}`, { defaultValue: ROLE_LABELS[role] }) : ''}
                   </span>
                 </span>
               )}
@@ -196,6 +207,9 @@ export function Sidebar({
           unobstructed on the right edge.
         */}
         {organization && !isCollapsed && !onClose ? <NotificationBell /> : null}
+        {!isCollapsed && !onClose ? (
+          <LanguageSwitcher variant="icon" align="start" className="hidden lg:inline-flex" />
+        ) : null}
         {!isCollapsed ? <ThemeToggle variant="icon" className="hidden lg:inline-flex" /> : null}
 
         {onClose ? (
@@ -203,7 +217,7 @@ export function Sidebar({
             type="button"
             onClick={onClose}
             className="text-ink-muted hover:bg-surface-inset hover:text-ink shrink-0 rounded-md p-1.5 transition-colors"
-            aria-label="Close navigation"
+            aria-label={t('common.closeNavigation')}
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -212,9 +226,9 @@ export function Sidebar({
             type="button"
             onClick={onToggleCollapsed}
             className="text-ink-subtle hover:bg-surface-inset hover:text-ink shrink-0 rounded-md p-1.5 transition-colors"
-            aria-label="Collapse sidebar"
+            aria-label={t('common.collapseSidebar')}
           >
-            <PanelLeftClose className="size-4" aria-hidden="true" />
+            <PanelLeftClose className="size-4 rtl:rotate-180" aria-hidden="true" />
           </button>
         ) : null}
       </div>
@@ -244,7 +258,7 @@ export function Sidebar({
                   setSearchQuery('')
                 }
               }}
-              placeholder="Search"
+              placeholder={t('nav.searchPlaceholder')}
               aria-label="Search sidebar"
               className="text-ink placeholder:text-ink-subtle min-w-0 flex-1 bg-transparent text-[0.75rem] outline-none [&::-webkit-search-cancel-button]:hidden"
             />
@@ -304,27 +318,28 @@ export function Sidebar({
           </div>
         ) : (
           filteredGroups.map(({ group, visibleItems }, groupIndex) => {
-            const groupLabel = group.label
+            const groupKey = group.label
+            const groupTitle = group.labelKey ? t(group.labelKey) : group.label
             const hasActiveItem = Boolean(
-              groupLabel && visibleItems.some((item) => isRouteActive(pathname, item.to)),
+              groupKey && visibleItems.some((item) => isRouteActive(pathname, item.to)),
             )
             const isGroupCollapsed =
               !isCollapsed &&
               !isSearching &&
-              Boolean(groupLabel) &&
+              Boolean(groupKey) &&
               !hasActiveItem &&
-              Boolean(collapsedGroups[groupLabel!])
+              Boolean(collapsedGroups[groupKey!])
 
             return (
               <div
-                key={groupLabel ?? `group-${groupIndex}`}
+                key={groupKey ?? `group-${groupIndex}`}
                 className={groupIndex === 0 ? '' : 'mt-3'}
               >
-                {groupLabel && !isCollapsed ? (
+                {groupTitle && !isCollapsed ? (
                   <button
                     type="button"
                     onClick={() => {
-                      if (!hasActiveItem && !isSearching) toggleGroup(groupLabel)
+                      if (!hasActiveItem && !isSearching && groupKey) toggleGroup(groupKey)
                     }}
                     aria-expanded={!isGroupCollapsed}
                     title={hasActiveItem ? 'Active section stays open' : undefined}
@@ -333,23 +348,24 @@ export function Sidebar({
                       hasActiveItem || isSearching ? 'cursor-default' : 'hover:text-ink',
                     )}
                   >
-                    <span>{groupLabel}</span>
+                    <span>{groupTitle}</span>
                     <ChevronDown
                       className={cn(
                         'size-3 shrink-0 transition-transform duration-150',
-                        isGroupCollapsed && '-rotate-90',
+                        isGroupCollapsed && '-rotate-90 rtl:rotate-90',
                       )}
                       aria-hidden="true"
                     />
                   </button>
                 ) : null}
-                {groupLabel && isCollapsed ? (
+                {groupTitle && isCollapsed ? (
                   <div className="bg-line mx-2 my-2 h-px" aria-hidden="true" />
                 ) : null}
 
                 {!isGroupCollapsed ? (
                   <ul className="space-y-0.5">
                     {visibleItems.map((item) => {
+                      const itemTitle = t(item.labelKey)
                       const unreadCount = item.to === paths.support ? supportUnreadCount : 0
                       return (
                         <li key={item.to}>
@@ -357,7 +373,7 @@ export function Sidebar({
                             to={item.to}
                             end={item.to === '/'}
                             onClick={onNavigate}
-                            title={isCollapsed ? item.label : undefined}
+                            title={isCollapsed ? itemTitle : undefined}
                             className={({ isActive }) =>
                               navItemClassName(themeStyle, isActive, isCollapsed)
                             }
@@ -371,7 +387,7 @@ export function Sidebar({
                                   isActive={isActive}
                                 />
                                 {!isCollapsed && (
-                                  <span className="flex-1 truncate">{item.label}</span>
+                                  <span className="flex-1 truncate">{itemTitle}</span>
                                 )}
                                 {!isCollapsed && unreadCount > 0 ? (
                                   <span
@@ -429,14 +445,20 @@ export function Sidebar({
 
         {onToggleCollapsed && isCollapsed ? (
           <div className="flex flex-col gap-1">
+            <LanguageSwitcher
+              variant="icon"
+              side="top"
+              align="start"
+              className="hidden w-full lg:inline-flex"
+            />
             <ThemeToggle variant="icon" className="hidden w-full lg:inline-flex" />
             <button
               type="button"
               onClick={onToggleCollapsed}
               className="text-ink-subtle hover:bg-surface-inset hover:text-ink flex w-full items-center justify-center rounded-md p-2 transition-colors"
-              aria-label="Expand sidebar"
+              aria-label={t('common.expandSidebar')}
             >
-              <PanelLeftOpen className="size-4" aria-hidden="true" />
+              <PanelLeftOpen className="size-4 rtl:rotate-180" aria-hidden="true" />
             </button>
           </div>
         ) : null}

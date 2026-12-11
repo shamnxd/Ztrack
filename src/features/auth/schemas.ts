@@ -97,6 +97,7 @@ export const createOrganizationSchema = z.object({
   countryCode: z.string().length(2, 'Choose a country.'),
   defaultCurrency: z.string().refine(isValidCurrencyCode, 'Choose a currency.'),
   timeZone: z.string().refine(isValidTimeZone, 'Choose a time zone.'),
+  locale: z.string().optional(),
 })
 
 export type CreateOrganizationInput = z.infer<typeof createOrganizationSchema>

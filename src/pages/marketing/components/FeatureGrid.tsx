@@ -10,58 +10,60 @@ import {
 } from 'lucide-react'
 import { type ComponentType, useState } from 'react'
 
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 
 import { LandingRail } from './LandingFrame'
 
 const MODULES: {
-  label: string
-  description: string
+  labelKey: string
+  descKey: string
   icon: ComponentType<{ className?: string }>
 }[] = [
   {
-    label: 'Rentals & contracts',
-    description: 'Manage bookings, signed PDF agreements, inspections, and returns.',
+    labelKey: 'marketing.features.items.rentalsTitle',
+    descKey: 'marketing.features.items.rentalsDesc',
     icon: FileSignature,
   },
   {
-    label: 'Calendar timeline',
-    description: 'Track scheduled fleet bookings and block overlapping dates automatically.',
+    labelKey: 'marketing.features.items.calendarTitle',
+    descKey: 'marketing.features.items.calendarDesc',
     icon: CalendarRange,
   },
   {
-    label: 'Vehicles & compliance',
-    description: 'Monitor vehicle availability, service logs, and insurance expiry alerts.',
+    labelKey: 'marketing.features.items.vehiclesTitle',
+    descKey: 'marketing.features.items.vehiclesDesc',
     icon: CarFront,
   },
   {
-    label: 'Customers & drivers',
-    description: 'Keep verified renter profiles, licences, and co-drivers on file.',
+    labelKey: 'marketing.features.items.customersTitle',
+    descKey: 'marketing.features.items.customersDesc',
     icon: Users,
   },
   {
-    label: 'Payments & deposits',
-    description: 'Separate collected rent from security deposits and open balances.',
+    labelKey: 'marketing.features.items.paymentsTitle',
+    descKey: 'marketing.features.items.paymentsDesc',
     icon: CreditCard,
   },
   {
-    label: 'Expenses & financing',
-    description: 'Log repairs and fuel alongside lender financing and instalments.',
+    labelKey: 'marketing.features.items.expensesTitle',
+    descKey: 'marketing.features.items.expensesDesc',
     icon: Banknote,
   },
   {
-    label: 'Operating reports',
-    description: 'Review monthly revenue, expenses, and per-vehicle margins at a glance.',
+    labelKey: 'marketing.features.items.reportsTitle',
+    descKey: 'marketing.features.items.reportsDesc',
     icon: TrendingUp,
   },
   {
-    label: 'GPS & team access',
-    description: 'Connect live tracking devices with scoped staff roles and branding.',
+    labelKey: 'marketing.features.items.gpsTitle',
+    descKey: 'marketing.features.items.gpsDesc',
     icon: MapPinned,
   },
 ]
 
 export function FeatureGrid() {
+  const { t } = useAppTranslation()
   const [activeIndex, setActiveIndex] = useState(0)
 
   return (
@@ -69,24 +71,24 @@ export function FeatureGrid() {
       <LandingRail showBottomNodes className="px-4 py-12 sm:px-8 sm:py-16">
         <div className="max-w-xl">
           <p className="text-ink-subtle text-[0.75rem] font-semibold tracking-[0.08em] uppercase">
-            Platform modules
+            {t('marketing.features.eyebrow')}
           </p>
           <h2 className="text-ink mt-2.5 text-[1.75rem] font-semibold tracking-tight sm:text-2xl lg:text-[2rem]">
-            Every module in one workspace.
+            {t('marketing.features.title')}
           </h2>
           <p className="text-ink-muted mt-3 text-base leading-7 font-light">
-            Built so dispatch, finance, and customer records stay in sync across your team.
+            {t('marketing.features.subtitle')}
           </p>
         </div>
 
         <ul className="border-line bg-line mt-8 grid grid-cols-1 gap-px border sm:grid-cols-2 lg:grid-cols-4">
-          {MODULES.map(({ label, description, icon: Icon }, index) => {
+          {MODULES.map(({ labelKey, descKey, icon: Icon }, index) => {
             const isActive = activeIndex === index
             const isLastColumn = index % 4 === 3
 
             return (
               <li
-                key={label}
+                key={labelKey}
                 onMouseEnter={() => setActiveIndex(index)}
                 onFocus={() => setActiveIndex(index)}
                 className={cn(
@@ -101,18 +103,18 @@ export function FeatureGrid() {
                     aria-hidden="true"
                     className={cn(
                       'bg-brand-600 absolute top-1/2 z-10 hidden h-6 w-1 -translate-y-1/2 rounded-full lg:block',
-                      isLastColumn ? '-left-0.5' : '-right-0.5',
+                      isLastColumn ? '-start-0.5' : '-end-0.5',
                     )}
                   />
                 ) : null}
 
                 <div className="flex items-center gap-2">
                   <Icon className="text-brand-600 size-4 shrink-0" aria-hidden="true" />
-                  <h3 className="text-ink text-[0.9375rem] font-semibold">{label}</h3>
+                  <h3 className="text-ink text-[0.9375rem] font-semibold">{t(labelKey)}</h3>
                 </div>
 
                 <p className="text-ink-muted mt-3 text-[0.8125rem] leading-5.5 font-light">
-                  {description}
+                  {t(descKey)}
                 </p>
               </li>
             )

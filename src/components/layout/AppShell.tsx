@@ -10,29 +10,31 @@ import { Alert } from '@/components/ui'
 import { useWorkspace } from '@/features/workspace/workspace-context'
 
 import { NotificationBell } from '@/features/notifications/components/NotificationBell'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 
+import { LanguageSwitcher } from './LanguageSwitcher'
 import { MobileBottomNav } from './MobileBottomNav'
 import { navigationGroups } from './navigation'
 import { OrganizationAvatar } from './OrganizationAvatar'
 import { Sidebar } from './Sidebar'
 
-function resolveWorkspaceSectionTitle(pathname: string): string {
+function resolveWorkspaceSectionTitleKey(pathname: string): string {
   for (const group of navigationGroups) {
     for (const item of group.items) {
-      if (item.to === paths.overview && pathname === paths.overview) return item.label
+      if (item.to === paths.overview && pathname === paths.overview) return item.labelKey
       if (
         item.to !== paths.overview &&
         (pathname === item.to || pathname.startsWith(`${item.to}/`))
       ) {
-        return item.label
+        return item.labelKey
       }
     }
   }
   if (pathname === paths.notifications || pathname.startsWith(`${paths.notifications}/`)) {
-    return 'Notifications'
+    return 'nav.items.notifications'
   }
-  return 'Workspace'
+  return 'nav.workspace'
 }
 
 const COLLAPSE_STORAGE_KEY = 'ztrack.sidebar.collapsed'
@@ -54,9 +56,10 @@ function readCollapsedPreference(): boolean {
  * to maintain rather than two that can drift apart.
  */
 export function AppShell() {
+  const { t } = useAppTranslation()
   const { organization, role, isSubscriptionExpired, isSubscriptionPastDue } = useWorkspace()
   const { pathname } = useLocation()
-  const sectionTitle = resolveWorkspaceSectionTitle(pathname)
+  const sectionTitle = t(resolveWorkspaceSectionTitleKey(pathname))
   useDocumentSeo({
     title: organization?.name ? `${sectionTitle} — ${organization.name}` : sectionTitle,
     noIndex: true,
@@ -130,7 +133,8 @@ export function AppShell() {
             </div>
           ) : null}
 
-          <div className="flex shrink-0 items-center">
+          <div className="flex shrink-0 items-center gap-1">
+            <LanguageSwitcher variant="icon" />
             {organization ? <NotificationBell /> : null}
           </div>
         </header>
@@ -140,28 +144,27 @@ export function AppShell() {
             <IosInstallBanner />
             {isSubscriptionExpired && pathname !== paths.billing ? (
               <div className="mb-6">
-                <Alert tone="critical" title="Your subscription has expired">
-                  Workspace data entry is paused until you renew or choose an active plan on{' '}
+                <Alert tone="critical" title={t('workspace.banners.expiredTitle')}>
+                  {t('workspace.banners.expiredBodyBefore')}{' '}
                   <Link to={paths.billing} className="font-medium underline">
-                    Billing
+                    {t('workspace.banners.billingLink')}
                   </Link>
-                  .
+                  {t('workspace.banners.expiredBodyAfter')}
                 </Alert>
               </div>
             ) : isSubscriptionPastDue && pathname !== paths.billing ? (
               <div className="mb-6">
-                <Alert tone="caution" title="Subscription payment failed">
-                  Razorpay will retry automatically.{' '}
+                <Alert tone="caution" title={t('workspace.banners.pastDueTitle')}>
                   {role === 'owner' ? (
                     <>
-                      Update your payment method on{' '}
+                      {t('workspace.banners.pastDueOwnerBefore')}{' '}
                       <Link to={paths.billing} className="font-medium underline">
-                        Billing
+                        {t('workspace.banners.billingLink')}
                       </Link>{' '}
-                      to avoid service interruption.
+                      {t('workspace.banners.pastDueOwnerAfter')}
                     </>
                   ) : (
-                    'Ask your agency owner to check Billing to avoid service interruption.'
+                    t('workspace.banners.pastDueStaff')
                   )}
                 </Alert>
               </div>

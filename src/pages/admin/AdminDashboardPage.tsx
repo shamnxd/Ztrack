@@ -20,6 +20,7 @@ import {
 } from '@/features/platform/queries'
 import { PAYMENT_STATUS_LABEL, paymentTone, priceLabel } from '@/features/subscription/domain'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 
 import { StatTile } from './StatTile'
@@ -30,6 +31,7 @@ function shortDate(value: string): string {
 
 /** How the business is doing: agencies, paying customers, revenue and payment trouble. */
 export function AdminDashboardPage() {
+  const { t } = useAppTranslation()
   const summary = usePlatformDashboard()
   const revenue = usePlatformRevenue()
   const directory = usePlatformDirectory()
@@ -41,7 +43,7 @@ export function AdminDashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Dashboard"
+        title={t('nav.admin.dashboard')}
         description="Agencies, subscriptions and payments across Ztrack."
       />
 

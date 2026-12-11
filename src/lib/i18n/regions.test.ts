@@ -31,7 +31,7 @@ describe('guessRegionalDefaults', () => {
     })
   })
 
-  it('resolves regional defaults dynamically outside India', () => {
+  it('resolves regional language and defaults dynamically outside India', () => {
     expect(
       guessRegionalDefaults({
         timeZone: 'Asia/Dubai',
@@ -42,7 +42,7 @@ describe('guessRegionalDefaults', () => {
       countryCode: 'AE',
       defaultCurrency: 'AED',
       timeZone: 'Asia/Dubai',
-      locale: 'en',
+      locale: 'ar',
     })
 
     expect(
@@ -55,7 +55,20 @@ describe('guessRegionalDefaults', () => {
       countryCode: 'OM',
       defaultCurrency: 'OMR',
       timeZone: 'Asia/Muscat',
-      locale: 'en',
+      locale: 'ar',
+    })
+
+    expect(
+      guessRegionalDefaults({
+        timeZone: 'Europe/Berlin',
+        language: 'en-US',
+        supportedTimeZones: ['Europe/Berlin', 'UTC'],
+      }),
+    ).toEqual({
+      countryCode: 'DE',
+      defaultCurrency: 'EUR',
+      timeZone: 'Europe/Berlin',
+      locale: 'de',
     })
 
     expect(

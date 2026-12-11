@@ -254,4 +254,29 @@ describe('invoice PDF generator', () => {
     expect(text).toContain('CGST')
     expect(text).toContain('SGST')
   }, 30_000)
+
+  it('renders an Arabic RTL OMR minimal invoice PDF cleanly with WinAnsi-safe formatting', async () => {
+    const sample = makeSampleData()
+    const element = await invoiceElement({
+      ...sample,
+      preset: 'minimal',
+      currency: 'OMR',
+      subtotalMinor: 50_000,
+      taxMinor: 2_500,
+      taxRateBps: 500,
+      totalMinor: 52_500,
+      balanceDueMinor: 52_500,
+      agency: {
+        ...sample.agency,
+        name: 'Muscat Fleet',
+        countryCode: 'OM',
+        timeZone: 'Asia/Muscat',
+        locale: 'ar',
+      },
+    })
+    const pdf = await renderToBuffer(element)
+    const text = extractText(pdf)
+    expect(text).toContain('OMR')
+    expect(text).toContain('52.500')
+  }, 30_000)
 })

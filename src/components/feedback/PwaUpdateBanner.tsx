@@ -1,6 +1,7 @@
 import { RefreshCw, X } from 'lucide-react'
 
 import { Button } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { applyPwaUpdate, dismissPwaUpdate, usePwaStatus } from '@/lib/pwa/pwa'
 
 /**
@@ -8,6 +9,7 @@ import { applyPwaUpdate, dismissPwaUpdate, usePwaStatus } from '@/lib/pwa/pwa'
  * ready, instead of yanking active chunks from under an open session.
  */
 export function PwaUpdateBanner() {
+  const { t } = useAppTranslation()
   const { updateReady } = usePwaStatus()
 
   if (!updateReady) return null
@@ -18,7 +20,7 @@ export function PwaUpdateBanner() {
       aria-live="polite"
       className="bg-brand-50 border-brand-200 text-brand-900 flex flex-wrap items-center justify-center gap-3 border-b px-4 py-2 text-[0.8125rem]"
     >
-      <span className="font-medium">A new version of the app is ready.</span>
+      <span className="font-medium">{t('common.updateAvailable')}</span>
       <div className="flex items-center gap-1.5">
         <Button
           size="sm"
@@ -26,7 +28,7 @@ export function PwaUpdateBanner() {
           leadingIcon={<RefreshCw />}
           onClick={() => applyPwaUpdate()}
         >
-          Reload to update
+          {t('common.reloadNow')}
         </Button>
         <button
           type="button"

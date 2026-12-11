@@ -53,6 +53,7 @@ import {
 import { useVehicleOptions } from '@/features/expenses/queries'
 import { KpiStrip } from '@/features/finance/components/KpiStrip'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { DEFAULT_COMPLIANCE_LEAD_DAYS } from '@/lib/compliance/expiry'
 import { formatDate } from '@/lib/datetime/format'
 import { addDaysInTimeZone, toIsoDateInTimeZone } from '@/lib/datetime/timezone'
@@ -62,6 +63,7 @@ import { useNow } from '@/lib/utils/useNow'
 import type { Driver, DriverStatus, DriverType } from '@/types/database'
 
 export function DriversPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const navigate = useNavigate()
   const toast = useToast()
@@ -144,8 +146,8 @@ export function DriversPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Drivers"
-        description="Chauffeurs, freelance, and fleet drivers."
+        title={t('workspace.pages.driversTitle')}
+        description={t('workspace.pages.driversDesc')}
         actions={
           canCreate ? (
             <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.driverNew}>

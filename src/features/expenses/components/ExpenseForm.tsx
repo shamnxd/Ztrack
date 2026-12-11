@@ -372,7 +372,7 @@ export function ExpenseForm({
           <fieldset disabled={Boolean(lockedRelation)}>
             <legend className="text-ink mb-1.5 block text-[0.8125rem] leading-5 font-medium">
               Belongs to
-              <span className="text-critical-600 ml-0.5" aria-hidden="true">
+              <span className="text-critical-600 ms-0.5" aria-hidden="true">
                 *
               </span>
             </legend>

@@ -34,6 +34,7 @@ import {
   useRefreshPositions,
 } from '@/features/gps/queries'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
 import type { GpsFleetRow, GpsProviderConnection } from '@/types/database'
@@ -81,6 +82,7 @@ function isTab(value: string | null): value is TabKey {
 }
 
 export function GpsTrackingPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const toast = useToast()
   const canAdminister = usePermission('gps.connect')
@@ -178,7 +180,7 @@ export function GpsTrackingPage() {
   if (connections.isError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="GPS tracking" />
+        <PageHeader title={t('workspace.pages.gpsTitle')} />
         <ErrorState error={connections.error} onRetry={() => void connections.refetch()} />
       </div>
     )
@@ -187,7 +189,7 @@ export function GpsTrackingPage() {
   if (connections.isPending) {
     return (
       <div className="space-y-6">
-        <PageHeader title="GPS tracking" />
+        <PageHeader title={t('workspace.pages.gpsTitle')} />
         <Skeleton className="h-64 w-full" />
       </div>
     )
@@ -197,8 +199,8 @@ export function GpsTrackingPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title="GPS tracking"
-          description="Read vehicle positions from the tracking account your fleet already uses."
+          title={t('workspace.pages.gpsTitle')}
+          description={t('workspace.pages.gpsDesc')}
         />
 
         <Card>
@@ -278,7 +280,7 @@ export function GpsTrackingPage() {
   return (
     <div className="flex min-h-0 flex-col gap-4">
       <PageHeader
-        title="GPS tracking"
+        title={t('workspace.pages.gpsTitle')}
         description={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>

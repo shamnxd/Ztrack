@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useAuth } from '@/features/auth/auth-context'
+import { syncWorkspaceLocale } from '@/lib/i18n/locale-preference'
 import { queryKeys } from '@/lib/query/keys'
 import { toAppError } from '@/lib/supabase/errors'
 
@@ -92,7 +93,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
    * re-reads. This is recovery, not security: the database has already refused.
    */
   const activeId = active?.organization.id ?? null
+  const activeLocale = active?.organization.locale ?? null
   const checkedAt = useRef(0)
+
+  useEffect(() => {
+    syncWorkspaceLocale(activeLocale)
+  }, [activeLocale])
 
   useEffect(() => {
     if (!activeId) return

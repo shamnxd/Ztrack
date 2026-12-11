@@ -1,6 +1,7 @@
 import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 import { formatDate, formatDateTime } from '@/lib/datetime/format'
+import { isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import { computeTaxBreakdown } from '@/lib/money/tax'
 import type { ContractSnapshot } from '@/types/database'
@@ -185,7 +186,9 @@ export interface ContractDocumentProps {
 export function ContractDocument({ snapshot }: ContractDocumentProps) {
   const { agency, vehicle, renter, drivers, rental, pricing, handover, terms, units } = snapshot
   const locale = agency.locale || 'en'
-  const zone = { locale, timeZone: agency.time_zone || 'UTC' }
+  const isRtl = isRtlLocale(locale)
+  const pdfLocale = isWinAnsiLocale(locale) ? locale : 'en'
+  const zone = { locale: pdfLocale, timeZone: agency.time_zone || 'UTC' }
   const cash = (minor: number) => formatPdfMoney(minor, pricing.currency, locale)
 
   const policies: ReadonlyArray<[string, string | null]> = [
@@ -206,10 +209,15 @@ export function ContractDocument({ snapshot }: ContractDocumentProps) {
       producer="Ztrack"
     >
       <Page size="A4" style={styles.page}>
-        <View style={styles.masthead} fixed={false}>
-          <View>
-            <Text style={styles.agencyName}>{agency.legal_name || agency.name}</Text>
-            <Text style={styles.agencyLine}>
+        <View
+          style={[styles.masthead, isRtl ? { flexDirection: 'row-reverse' } : {}]}
+          fixed={false}
+        >
+          <View style={isRtl ? { alignItems: 'flex-end' } : undefined}>
+            <Text style={[styles.agencyName, isRtl ? { textAlign: 'right' } : {}]}>
+              {agency.legal_name || agency.name}
+            </Text>
+            <Text style={[styles.agencyLine, isRtl ? { textAlign: 'right' } : {}]}>
               {joinAddress([
                 agency.address_line1,
                 agency.address_line2,
@@ -219,28 +227,36 @@ export function ContractDocument({ snapshot }: ContractDocumentProps) {
                 agency.country_code,
               ])}
             </Text>
-            <Text style={styles.agencyLine}>
+            <Text style={[styles.agencyLine, isRtl ? { textAlign: 'right' } : {}]}>
               {[agency.phone, agency.email, agency.website].filter(Boolean).join('  ·  ')}
             </Text>
             {agency.tax_identifier ? (
-              <Text style={styles.agencyLine}>Tax ID {agency.tax_identifier}</Text>
+              <Text style={[styles.agencyLine, isRtl ? { textAlign: 'right' } : {}]}>
+                Tax ID {agency.tax_identifier}
+              </Text>
             ) : null}
           </View>
 
           <View>
-            <Text style={styles.documentTitle}>RENTAL AGREEMENT</Text>
-            <Text style={styles.contractNumber}>{snapshot.contract_number}</Text>
-            <Text style={styles.issuedLine}>
+            <Text style={[styles.documentTitle, isRtl ? { textAlign: 'left' } : {}]}>
+              RENTAL AGREEMENT
+            </Text>
+            <Text style={[styles.contractNumber, isRtl ? { textAlign: 'left' } : {}]}>
+              {snapshot.contract_number}
+            </Text>
+            <Text style={[styles.issuedLine, isRtl ? { textAlign: 'left' } : {}]}>
               Issued {formatDateTime(new Date(snapshot.issued_at), zone)}
             </Text>
             {snapshot.version > 1 ? (
-              <Text style={styles.issuedLine}>Version {snapshot.version}</Text>
+              <Text style={[styles.issuedLine, isRtl ? { textAlign: 'left' } : {}]}>
+                Version {snapshot.version}
+              </Text>
             ) : null}
           </View>
         </View>
 
         {/* Renter and vehicle */}
-        <View style={styles.columns}>
+        <View style={[styles.columns, isRtl ? { flexDirection: 'row-reverse' } : {}]}>
           <View style={styles.column}>
             <Text style={styles.sectionHeading}>RENTER</Text>
             <View style={styles.panel}>

@@ -5,6 +5,7 @@ import { paths } from '@/app/routes/paths'
 import { isPlanFeatureEnabled } from '@/features/subscription/features'
 import { useWorkspace } from '@/features/workspace/workspace-context'
 import { can } from '@/lib/authz/permissions'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 
 export interface MobileBottomNavProps {
@@ -24,6 +25,7 @@ function isTabActive(pathname: string, to: string): boolean {
  * action bars own the bottom edge cleanly without competing chrome.
  */
 export function MobileBottomNav({ onOpenMore }: MobileBottomNavProps) {
+  const { t } = useAppTranslation()
   const { pathname } = useLocation()
   const { role, membership, planLimits, isSubscriptionExpired } = useWorkspace()
 
@@ -37,21 +39,21 @@ export function MobileBottomNav({ onOpenMore }: MobileBottomNavProps) {
 
   const tabs = [
     {
-      label: 'Home',
+      label: t('nav.mobile.home'),
       to: paths.overview,
       icon: Home,
       visible:
         !isSubscriptionExpired && can(role, 'organization.view', membership?.permission_overrides),
     },
     {
-      label: 'Rentals',
+      label: t('nav.mobile.rentals'),
       to: paths.rentals,
       icon: FileSignature,
       visible:
         !isSubscriptionExpired && can(role, 'rentals.view', membership?.permission_overrides),
     },
     {
-      label: 'Calendar',
+      label: t('nav.mobile.calendar'),
       to: paths.calendar,
       icon: CalendarRange,
       visible:
@@ -60,7 +62,7 @@ export function MobileBottomNav({ onOpenMore }: MobileBottomNavProps) {
         isPlanFeatureEnabled(planLimits, 'calendar'),
     },
     {
-      label: 'Vehicles',
+      label: t('nav.mobile.vehicles'),
       to: paths.vehicles,
       icon: CarFront,
       visible:
@@ -73,8 +75,8 @@ export function MobileBottomNav({ onOpenMore }: MobileBottomNavProps) {
       {showFab ? (
         <Link
           to={paths.rentalNew}
-          aria-label="New rental"
-          title="New rental"
+          aria-label={t('nav.mobile.newRental')}
+          title={t('nav.mobile.newRental')}
           className={cn(
             'bg-brand-700 text-ink-on-brand shadow-overlay fixed end-4 z-30 flex size-14 items-center justify-center rounded-full lg:hidden',
             'hover:bg-brand-700/90 active:scale-95 transition-transform duration-150',
@@ -121,7 +123,7 @@ export function MobileBottomNav({ onOpenMore }: MobileBottomNavProps) {
             aria-label="More navigation"
           >
             <Menu className="size-5 shrink-0" aria-hidden="true" />
-            <span className="truncate">More</span>
+            <span className="truncate">{t('common.more')}</span>
           </button>
         </div>
       </nav>

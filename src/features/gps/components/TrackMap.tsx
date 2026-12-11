@@ -218,7 +218,7 @@ export function TrackMap({ points, className }: TrackMapProps) {
       */}
       <div ref={container} className="h-full w-full" data-testid="track-map-canvas" />
       {basemap.styleUrl === null ? (
-        <p className="border-line bg-surface/95 text-ink-muted absolute top-2 left-2 z-10 rounded-md border px-2 py-1 text-[0.6875rem] shadow-raised">
+        <p className="border-line bg-surface/95 text-ink-muted absolute top-2 start-2 z-10 rounded-md border px-2 py-1 text-[0.6875rem] shadow-raised">
           No basemap configured
         </p>
       ) : null}

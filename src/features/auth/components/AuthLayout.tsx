@@ -6,7 +6,9 @@ import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
 import { Wordmark } from '@/components/brand/Wordmark'
+import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher'
 import { PRODUCT_BRAND } from '@/lib/config/brand'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useForceLightTheme } from '@/lib/theme/theme'
 import { cn } from '@/lib/utils/cn'
 import { LandingRail } from '@/pages/marketing/components/LandingFrame'
@@ -21,12 +23,6 @@ export interface AuthLayoutProps {
   fullScreenOnMobile?: boolean
 }
 
-const HIGHLIGHTS = [
-  'Live calendar lock prevents overlapping vehicle bookings',
-  'Rental revenue, deposits, and financing tracked separately',
-  'Each agency stays strictly isolated with role permissions',
-] as const
-
 /**
  * Shared frame for authentication and agency onboarding screens, visually aligned
  * with the Ztrack marketing pages using the light architectural grid, Urbanist
@@ -40,6 +36,12 @@ export function AuthLayout({
   fullScreenOnMobile = false,
 }: AuthLayoutProps) {
   useForceLightTheme()
+  const { t } = useAppTranslation()
+  const highlights = [
+    t('auth.layout.highlight1'),
+    t('auth.layout.highlight2'),
+    t('auth.layout.highlight3'),
+  ]
 
   return (
     <div
@@ -67,7 +69,7 @@ export function AuthLayout({
                 : 'border-line-strong bg-surface overflow-hidden rounded-2xl border shadow-[0_12px_36px_-18px_rgba(15,23,42,0.12)]',
             )}
           >
-            <aside className="border-line hidden flex-col justify-between border-r border-dashed bg-linear-to-t from-brand-100/75 via-brand-50/40 to-surface p-9 lg:flex">
+            <aside className="border-line hidden flex-col justify-between border-e border-dashed bg-linear-to-t from-brand-100/75 via-brand-50/40 to-surface p-9 lg:flex">
               <div>
                 <Link
                   to={paths.overview}
@@ -78,18 +80,17 @@ export function AuthLayout({
                 </Link>
 
                 <p className="text-ink-subtle mt-8 text-[0.75rem] font-semibold tracking-[0.08em] uppercase">
-                  Vehicle rental platform
+                  {t('auth.layout.eyebrow')}
                 </p>
                 <h2 className="text-ink mt-2.5 text-[1.625rem] leading-[1.2] font-semibold tracking-tight">
-                  Every vehicle, contract and payment in one place.
+                  {t('auth.layout.headline')}
                 </h2>
                 <p className="text-ink-muted mt-3 text-sm leading-6 font-light">
-                  Track availability, issue agreements, record deposits, and review unit economics
-                  across your fleet.
+                  {t('auth.layout.description')}
                 </p>
 
                 <ul className="mt-7 space-y-3">
-                  {HIGHLIGHTS.map((item) => (
+                  {highlights.map((item) => (
                     <li key={item} className="flex items-start gap-2.5 text-[0.8125rem] leading-5">
                       <Check className="text-brand-600 mt-0.5 size-4 shrink-0" aria-hidden="true" />
                       <span className="text-ink">{item}</span>
@@ -128,13 +129,16 @@ export function AuthLayout({
                   <Wordmark />
                 </Link>
 
-                <Link
-                  to={paths.overview}
-                  className="text-ink-muted hover:text-ink ml-auto inline-flex items-center gap-1.5 text-xs font-medium transition-colors"
-                >
-                  <ArrowLeft className="size-3.5" aria-hidden="true" />
-                  <span>Back to home</span>
-                </Link>
+                <div className="ms-auto flex items-center gap-3">
+                  <LanguageSwitcher variant="header" />
+                  <Link
+                    to={paths.overview}
+                    className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-xs font-medium transition-colors"
+                  >
+                    <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+                    <span>{t('common.backHome')}</span>
+                  </Link>
+                </div>
               </div>
 
               <div>

@@ -20,6 +20,7 @@ import {
 import { LenderManager } from '@/features/financing/components/LenderManager'
 import { useAgreementList, useFinancingSummary, useLenders } from '@/features/financing/queries'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   addMonthsInTimeZone,
   startOfMonthInTimeZone,
@@ -51,6 +52,7 @@ function isSort(value: string): value is AgreementSort {
 }
 
 export function FinancingPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const canCreate = usePermission('financing.create')
   const canManageLenders = usePermission('lenders.manage')
@@ -173,8 +175,8 @@ export function FinancingPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Financing"
-        description="Fleet loans, leases, and lender balances."
+        title={t('workspace.pages.financingTitle')}
+        description={t('workspace.pages.financingDesc')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button

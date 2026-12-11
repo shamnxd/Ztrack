@@ -6,26 +6,28 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { paths } from '@/app/routes/paths'
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary'
 import { AdminNotificationBell } from '@/features/platform/components/AdminNotificationBell'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 
 import { AdminSidebar } from './AdminSidebar'
+import { LanguageSwitcher } from './LanguageSwitcher'
 import { ThemeToggle } from './ThemeToggle'
 
 const SECTION_TITLES: readonly (readonly [string, string])[] = [
-  [paths.adminAgencies, 'Agencies'],
-  [paths.adminPlans, 'Plans'],
-  [paths.adminPayments, 'Payments'],
-  [paths.adminDemos, 'Demo requests'],
-  [paths.adminSupport, 'Help & support'],
-  [paths.adminAccounts, 'Admins'],
-  [paths.adminSettings, 'Settings'],
+  [paths.adminAgencies, 'nav.admin.agencies'],
+  [paths.adminPlans, 'nav.admin.plans'],
+  [paths.adminPayments, 'nav.admin.payments'],
+  [paths.adminDemos, 'nav.admin.demos'],
+  [paths.adminSupport, 'nav.admin.support'],
+  [paths.adminAccounts, 'nav.admin.admins'],
+  [paths.adminSettings, 'nav.admin.settings'],
 ]
 
-function sectionTitle(pathname: string): string {
+function sectionTitleKey(pathname: string): string {
   const match = SECTION_TITLES.find(
     ([path]) => pathname === path || pathname.startsWith(`${path}/`),
   )
-  return match ? match[1] : 'Dashboard'
+  return match ? match[1] : 'nav.admin.dashboard'
 }
 
 const COLLAPSE_STORAGE_KEY = 'ztrack.admin.sidebar.collapsed'
@@ -47,10 +49,12 @@ function readCollapsedPreference(): boolean {
  * agency workspace.
  */
 export function AdminShell() {
+  const { t } = useAppTranslation()
   const [isCollapsed, setIsCollapsed] = useState(readCollapsedPreference)
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
   const { pathname } = useLocation()
-  useDocumentSeo({ title: `Admin · ${sectionTitle(pathname)}`, noIndex: true })
+  const titleText = t(sectionTitleKey(pathname))
+  useDocumentSeo({ title: `${t('nav.adminLabel')} · ${titleText}`, noIndex: true })
 
   const toggleCollapsed = useCallback(() => {
     setIsCollapsed((current) => {
@@ -110,12 +114,15 @@ export function AdminShell() {
             </Dialog.Root>
 
             <div className="min-w-0">
-              <p className="text-ink-subtle text-[0.6875rem] tracking-wide uppercase">Admin</p>
-              <p className="truncate text-[0.8125rem] font-semibold">{sectionTitle(pathname)}</p>
+              <p className="text-ink-subtle text-[0.6875rem] tracking-wide uppercase">
+                {t('nav.adminLabel')}
+              </p>
+              <p className="truncate text-[0.8125rem] font-semibold">{titleText}</p>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <LanguageSwitcher variant="header" />
             <ThemeToggle variant="header" />
             <AdminNotificationBell />
           </div>

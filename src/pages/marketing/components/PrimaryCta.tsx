@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { paths } from '@/app/routes/paths'
 import { ButtonLink, type ButtonSize, type ButtonVariant } from '@/components/ui'
 import { useAuth } from '@/features/auth/auth-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 
 export interface PrimaryCtaProps {
   variant?: ButtonVariant
@@ -26,6 +27,7 @@ export function PrimaryCta({
   trailingIcon,
   onClick,
 }: PrimaryCtaProps) {
+  const { t } = useAppTranslation()
   const { status } = useAuth()
   const isAuthenticated = status === 'authenticated'
 
@@ -38,7 +40,7 @@ export function PrimaryCta({
       trailingIcon={trailingIcon}
       onClick={onClick}
     >
-      {isAuthenticated ? 'Open dashboard' : 'Start your agency'}
+      {isAuthenticated ? t('marketing.cta.openDashboard') : t('marketing.cta.startAgency')}
     </ButtonLink>
   )
 }

@@ -10,6 +10,7 @@ import { updatePassword } from '@/features/auth/api'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { useAuth } from '@/features/auth/auth-context'
 import { type ResetPasswordInput, resetPasswordSchema } from '@/features/auth/schemas'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
@@ -23,7 +24,8 @@ import { toErrorMessage } from '@/lib/supabase/errors'
  * that browser's storage.
  */
 export function ResetPasswordPage() {
-  useDocumentSeo({ title: 'Set new password', noIndex: true })
+  const { t } = useAppTranslation()
+  useDocumentSeo({ title: t('auth.resetPassword.seoTitle'), noIndex: true })
   const { status, isRecoverySession } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
@@ -42,7 +44,7 @@ export function ResetPasswordPage() {
     setFormError(null)
     try {
       await updatePassword(values.password)
-      toast.success('Password updated', 'Use your new password from now on.')
+      toast.success(t('auth.resetPassword.toastTitle'), t('auth.resetPassword.toastBody'))
       void navigate(paths.overview, { replace: true })
     } catch (error) {
       setFormError(toErrorMessage(error))
@@ -50,27 +52,26 @@ export function ResetPasswordPage() {
   })
 
   if (status === 'loading') {
-    return <FullPageLoader label="Checking your reset link" />
+    return <FullPageLoader label={t('auth.resetPassword.checking')} />
   }
 
   if (status === 'unauthenticated' || !isRecoverySession) {
     return (
       <AuthLayout
-        title="This link is no longer valid"
-        description="Reset links expire after an hour and can only be used once."
+        title={t('auth.resetPassword.invalidTitle')}
+        description={t('auth.resetPassword.invalidDescription')}
         fullScreenOnMobile
         footer={
           <Link
             to={status === 'authenticated' ? paths.overview : paths.signIn}
             className="text-brand-700 font-medium hover:underline"
           >
-            {status === 'authenticated' ? 'Back to app' : 'Back to sign in'}
+            {status === 'authenticated' ? t('common.backToApp') : t('common.backToSignIn')}
           </Link>
         }
       >
-        <Alert tone="caution" title="Request a new link">
-          Open the link on the same device and browser you requested it from. If you no longer have
-          it, start again from the forgot-password screen.
+        <Alert tone="caution" title={t('auth.resetPassword.invalidAlertTitle')}>
+          {t('auth.resetPassword.invalidAlertBody')}
         </Alert>
         <Button
           variant="primary"
@@ -79,7 +80,7 @@ export function ResetPasswordPage() {
           className="mt-4 rounded-full font-semibold"
           onClick={() => void navigate(paths.forgotPassword)}
         >
-          Request a new link
+          {t('auth.resetPassword.requestNewLink')}
         </Button>
       </AuthLayout>
     )
@@ -87,23 +88,27 @@ export function ResetPasswordPage() {
 
   return (
     <AuthLayout
-      title="Choose a new password"
-      description="You are signed in while you set it."
+      title={t('auth.resetPassword.title')}
+      description={t('auth.resetPassword.description')}
       fullScreenOnMobile
     >
       <form onSubmit={(event) => void onSubmit(event)} className="space-y-4" noValidate>
         {formError ? <Alert tone="critical">{formError}</Alert> : null}
 
         <Field
-          label="New password"
+          label={t('auth.resetPassword.newPasswordLabel')}
           error={errors.password?.message}
-          hint="At least 8 characters."
+          hint={t('auth.resetPassword.newPasswordHint')}
           required
         >
           <Input type="password" autoComplete="new-password" autoFocus {...register('password')} />
         </Field>
 
-        <Field label="Confirm new password" error={errors.confirmPassword?.message} required>
+        <Field
+          label={t('auth.resetPassword.confirmPasswordLabel')}
+          error={errors.confirmPassword?.message}
+          required
+        >
           <Input type="password" autoComplete="new-password" {...register('confirmPassword')} />
         </Field>
 
@@ -115,7 +120,7 @@ export function ResetPasswordPage() {
           isLoading={isSubmitting}
           className="rounded-full font-semibold"
         >
-          Update password
+          {t('auth.resetPassword.submit')}
         </Button>
       </form>
     </AuthLayout>

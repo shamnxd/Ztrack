@@ -33,6 +33,8 @@ import {
 } from '@/features/workspace/workspace-context'
 import { ROLE_LABELS } from '@/lib/authz/permissions'
 import { listTimeZones } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
+import { setLocalePreference } from '@/lib/i18n/locale-preference'
 import {
   SUPPORTED_LOCALES,
   formatTimeZoneLabel,
@@ -75,6 +77,7 @@ const REGIONAL_FIELDS = ['defaultCurrency', 'timeZone', 'locale'] as const
  * section and the rail can say which sections are holding one.
  */
 export function SettingsPage() {
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const { role, refresh } = useWorkspace()
   const canEdit = usePermission('organization.update')
@@ -98,8 +101,8 @@ export function SettingsPage() {
     [navigate],
   )
 
-  const countries = useMemo(() => listCountries(organization.locale), [organization.locale])
-  const currencies = useMemo(() => listCurrencies(organization.locale), [organization.locale])
+  const countries = useMemo(() => listCountries(activeLocale), [activeLocale])
+  const currencies = useMemo(() => listCurrencies(activeLocale), [activeLocale])
   const timeZones = useMemo(
     () => listTimeZones().map((zone) => ({ value: zone, label: formatTimeZoneLabel(zone) })),
     [],
@@ -155,6 +158,9 @@ export function SettingsPage() {
     },
     onSuccess: async (updated) => {
       setFormError(null)
+      if (dirtyFields.locale) {
+        await setLocalePreference('auto')
+      }
       await refresh()
       // Re-baseline the form so `isDirty` reflects the saved state.
       reset({
@@ -218,14 +224,22 @@ export function SettingsPage() {
   const isGeneralDirty = dirtyKeys.some((key) => !isRegional(key))
 
   const sections = [
-    { id: 'general', label: 'General', isDirty: isGeneralDirty },
-    { id: 'regional', label: 'Regional', isDirty: isRegionalDirty },
-    { id: 'branding', label: 'Branding' },
-    { id: 'contract', label: 'Contract terms', isDirty: isTermsDirty },
-    { id: 'invoices', label: 'Invoice templates', isDirty: isInvoiceDirty },
-    { id: 'notifications', label: 'Notifications' },
-    { id: 'appearance', label: 'Appearance' },
-    { id: 'about', label: 'About' },
+    { id: 'general', label: t('workspace.settings.sections.general'), isDirty: isGeneralDirty },
+    { id: 'regional', label: t('workspace.settings.sections.regional'), isDirty: isRegionalDirty },
+    { id: 'branding', label: t('workspace.settings.sections.branding') },
+    {
+      id: 'contract',
+      label: t('workspace.settings.sections.contract'),
+      isDirty: isTermsDirty,
+    },
+    {
+      id: 'invoices',
+      label: t('workspace.settings.sections.invoices'),
+      isDirty: isInvoiceDirty,
+    },
+    { id: 'notifications', label: t('workspace.settings.sections.notifications') },
+    { id: 'appearance', label: t('workspace.settings.sections.appearance') },
+    { id: 'about', label: t('workspace.settings.sections.about') },
   ]
 
   const agencySaveBar = canEdit ? (
@@ -234,21 +248,24 @@ export function SettingsPage() {
       isSaving={isBusy}
       onDiscard={() => reset()}
       onSave={() => void onSubmit()}
-      message="Unsaved changes to your agency settings."
+      message={t('workspace.settings.unsavedChanges')}
     />
   ) : null
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Settings"
-        description={`Details, branding, contract wording and preferences for ${organization.name}.`}
+        title={t('workspace.settings.title')}
+        description={t('workspace.settings.description', { org: organization.name })}
       />
 
       {!canEdit ? (
-        <Alert tone="info" title="You have view-only access">
-          Your role ({role ? ROLE_LABELS[role] : 'member'}) can see these settings but not change
-          them. An owner or administrator can update them.
+        <Alert tone="info" title={t('workspace.settings.viewOnlyTitle')}>
+          {t('workspace.settings.viewOnlyBody', {
+            role: role
+              ? t(`workspace.roles.${role}`, { defaultValue: ROLE_LABELS[role] })
+              : 'member',
+          })}
         </Alert>
       ) : null}
 
@@ -403,20 +420,20 @@ export function SettingsPage() {
             <Section
               id="regional"
               isActive={activeSection === 'regional'}
-              title="Regional"
-              description="How money, dates and times are recorded and displayed."
+              title={t('workspace.settings.regionalTitle')}
+              description={t('workspace.settings.regionalDesc')}
             >
               <Card>
                 <CardHeader
-                  title="Currency, time and language"
-                  description="These apply to this agency, not to your account."
+                  title={t('workspace.settings.regionalCardTitle')}
+                  description={t('workspace.settings.regionalCardDesc')}
                 />
                 <CardBody className="divide-line divide-y">
                   <Field
                     layout="row"
-                    label="Default currency"
+                    label={t('workspace.settings.defaultCurrency')}
                     error={errors.defaultCurrency?.message}
-                    hint="Applies to new records. Existing ones keep the currency they were written in."
+                    hint={t('workspace.settings.defaultCurrencyHint')}
                     required
                     className="pb-5"
                   >
@@ -429,9 +446,9 @@ export function SettingsPage() {
 
                   <Field
                     layout="row"
-                    label="Time zone"
+                    label={t('workspace.settings.timeZone')}
                     error={errors.timeZone?.message}
-                    hint="Pick-up and return times, and the agency's own idea of today, use this zone."
+                    hint={t('workspace.settings.timeZoneHint')}
                     required
                     className="py-5"
                   >
@@ -440,15 +457,18 @@ export function SettingsPage() {
 
                   <Field
                     layout="row"
-                    label="Language"
+                    label={t('workspace.settings.language')}
                     error={errors.locale?.message}
-                    hint="Number, date and currency formatting follow it."
+                    hint={t('workspace.settings.languageHint')}
                     required
                     className="pt-5"
                   >
                     <Select
                       disabled={!canEdit}
-                      options={SUPPORTED_LOCALES.map((locale) => ({ ...locale }))}
+                      options={SUPPORTED_LOCALES.map((opt) => ({
+                        value: opt.value,
+                        label: `${opt.label} (${opt.englishLabel})`,
+                      }))}
                       {...register('locale')}
                     />
                   </Field>

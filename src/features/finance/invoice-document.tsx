@@ -1,6 +1,7 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 import { formatDate, formatDateTime, parseIsoDate } from '@/lib/datetime/format'
+import { isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { computeTaxBreakdown } from '@/lib/money/tax'
 import type { InvoiceStatus } from '@/types/database'
 
@@ -425,6 +426,8 @@ export interface InvoiceDocumentProps {
 export function InvoiceDocument({ data }: InvoiceDocumentProps) {
   const { agency, customer, rental, lineItems } = data
   const locale = agency.locale || 'en'
+  const isRtl = isRtlLocale(locale)
+  const pdfLocale = isWinAnsiLocale(locale) ? locale : 'en'
   const timeZone = agency.timeZone || 'UTC'
 
   const docTitle = data.documentType === 'credit_note' ? 'Credit note' : 'Tax invoice'
@@ -432,8 +435,8 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
   const agencyDisplayName = agency.legalName || agency.name
   const cash = (minor: number) => formatPdfMoney(minor, data.currency, locale)
 
-  const issuedFormatted = formatPdfDate(data.issuedOn, timeZone, locale)
-  const dueFormatted = data.dueOn ? formatPdfDate(data.dueOn, timeZone, locale) : null
+  const issuedFormatted = formatPdfDate(data.issuedOn, timeZone, pdfLocale)
+  const dueFormatted = data.dueOn ? formatPdfDate(data.dueOn, timeZone, pdfLocale) : null
   const contactItems = [agency.phone, agency.email, agency.website].filter((v): v is string =>
     Boolean(v && v.trim()),
   )
@@ -529,7 +532,7 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
           <View style={styles.tripCol}>
             <Text style={styles.tripLabel}>Pickup</Text>
             <Text style={styles.tripVal}>
-              {formatPdfDateTime(rental.pickupAt, timeZone, locale)}
+              {formatPdfDateTime(rental.pickupAt, timeZone, pdfLocale)}
             </Text>
           </View>
         ) : null}
@@ -537,7 +540,7 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
           <View style={styles.tripCol}>
             <Text style={styles.tripLabel}>Return</Text>
             <Text style={styles.tripVal}>
-              {formatPdfDateTime(rental.returnAt, timeZone, locale)}
+              {formatPdfDateTime(rental.returnAt, timeZone, pdfLocale)}
             </Text>
           </View>
         ) : null}
@@ -568,7 +571,7 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
         {/* Preset-specific header & party arrangement */}
         {data.preset === 'minimal' ? (
           <>
-            <View style={styles.minHeader}>
+            <View style={[styles.minHeader, isRtl ? { flexDirection: 'row-reverse' } : {}]}>
               <View>
                 <Text style={styles.minTitle}>{docTitle}</Text>
                 <View style={styles.minMetaGrid}>{renderMetadataRows()}</View>
@@ -576,13 +579,15 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
               {agency.logoUrl ? (
                 <Image src={agency.logoUrl} style={styles.logoImage} />
               ) : (
-                <Text style={[styles.partyName, { fontSize: 12, textAlign: 'right' }]}>
+                <Text
+                  style={[styles.partyName, { fontSize: 12, textAlign: isRtl ? 'left' : 'right' }]}
+                >
                   {agency.name}
                 </Text>
               )}
             </View>
 
-            <View style={styles.minParties}>
+            <View style={[styles.minParties, isRtl ? { flexDirection: 'row-reverse' } : {}]}>
               <View style={styles.minPartyCol}>
                 <Text style={styles.sectionLabel}>From</Text>
                 {renderSellerDetails()}
