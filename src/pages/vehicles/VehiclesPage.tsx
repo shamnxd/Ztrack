@@ -190,10 +190,10 @@ export function VehiclesPage() {
   const addAction = canCreate ? (
     <div className="flex items-center gap-2">
       <Button variant="secondary" leadingIcon={<Upload />} onClick={() => setIsImportOpen(true)}>
-        Import
+        {t('workspace.extra.financeUi.importLabel')}
       </Button>
       <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.vehicleNew}>
-        Add vehicle
+        {t('workspace.extra.fleetOpsUi.addVehicle')}
       </ButtonLink>
     </div>
   ) : null
@@ -261,24 +261,24 @@ export function VehiclesPage() {
           isFiltered ? (
             <EmptyState
               icon={SearchX}
-              title="No vehicles match these filters"
-              description="Try a different search term, or clear the filters to see the whole fleet."
+              title={t('workspace.extra.fleetOpsUi.noMatchingVehiclesTitle')}
+              description={t('workspace.extra.fleetOpsUi.noMatchingVehiclesDesc')}
               action={
                 <Button variant="secondary" size="sm" onClick={clearAll}>
-                  Clear filters
+                  {t('workspace.ui.clearFilters')}
                 </Button>
               }
             />
           ) : (
             <EmptyState
               icon={CarFront}
-              title="Add your first vehicle"
-              description="Once a vehicle is in the fleet you can track its mileage, rate, compliance dates and availability, and put it on a contract."
+              title={t('workspace.extra.fleetOpsUi.addFirstVehicleTitle')}
+              description={t('workspace.extra.fleetOpsUi.addFirstVehicleDesc')}
               action={
                 canCreate ? (
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <ButtonLink variant="primary" to={paths.vehicleNew}>
-                      Add vehicle
+                      {t('workspace.extra.fleetOpsUi.addVehicle')}
                     </ButtonLink>
                     <Button variant="secondary" onClick={() => setIsImportOpen(true)}>
                       Import from a spreadsheet

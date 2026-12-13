@@ -16,6 +16,7 @@ import { formatDate } from '@/lib/datetime/format'
 import {
   formatCurrencyZeroPlaceholder,
   formatMoney,
+  getCurrencySymbol,
   minorToDecimalString,
   parseMoneyToMinor,
 } from '@/lib/money/money'
@@ -239,6 +240,7 @@ function PaymentDialogContent({
               <Input
                 value={values.amount}
                 inputMode="decimal"
+                prefix={getCurrencySymbol(currency, locale)}
                 placeholder={formatCurrencyZeroPlaceholder(currency)}
                 onChange={(event) => {
                   const nextAmount = event.target.value
@@ -340,6 +342,7 @@ function PaymentDialogContent({
                     <Input
                       value={values.principal ?? ''}
                       inputMode="decimal"
+                      prefix={getCurrencySymbol(currency, locale)}
                       placeholder={formatCurrencyZeroPlaceholder(currency)}
                       onChange={(event) => {
                         setSuggested(false)
@@ -351,6 +354,7 @@ function PaymentDialogContent({
                     <Input
                       value={values.interest ?? ''}
                       inputMode="decimal"
+                      prefix={getCurrencySymbol(currency, locale)}
                       placeholder={formatCurrencyZeroPlaceholder(currency)}
                       onChange={(event) => {
                         setSuggested(false)
@@ -362,6 +366,7 @@ function PaymentDialogContent({
                     <Input
                       value={values.fees ?? ''}
                       inputMode="decimal"
+                      prefix={getCurrencySymbol(currency, locale)}
                       placeholder={formatCurrencyZeroPlaceholder(currency)}
                       onChange={(event) => setValues({ ...values, fees: event.target.value })}
                     />

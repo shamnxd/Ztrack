@@ -1,7 +1,6 @@
 import { Badge, type BadgeTone } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import type { ContractStatus, RentalPaymentStatus, RentalStatus } from '@/types/database'
-
-import { RENTAL_STATUS_LABELS } from '../lifecycle'
 
 /**
  * The badges that say where a rental stands.
@@ -27,16 +26,30 @@ export function RentalStatusBadge({
   status: RentalStatus
   returnedAt?: string | null
 }) {
+  const { t } = useAppTranslation()
+
   if (status === 'active' && returnedAt) {
     return (
       <Badge tone="info" withDot>
-        Returned
+        {t('workspace.extra.rentalsUi.badgeReturned')}
       </Badge>
     )
   }
+
+  const label =
+    status === 'draft'
+      ? t('workspace.ui.statusDraft')
+      : status === 'reserved'
+        ? t('workspace.ui.statusReserved')
+        : status === 'active'
+          ? t('workspace.ui.statusActive')
+          : status === 'completed'
+            ? t('workspace.ui.statusCompleted')
+            : t('workspace.ui.statusCancelled')
+
   return (
     <Badge tone={STATUS_TONES[status]} withDot>
-      {RENTAL_STATUS_LABELS[status]}
+      {label}
     </Badge>
   )
 }
@@ -48,13 +61,6 @@ const PAYMENT_TONES: Record<RentalPaymentStatus, BadgeTone> = {
   overpaid: 'info',
 }
 
-const PAYMENT_LABELS: Record<RentalPaymentStatus, string> = {
-  unpaid: 'Unpaid',
-  partially_paid: 'Part paid',
-  paid: 'Paid',
-  overpaid: 'Overpaid',
-}
-
 export function PaymentStatusBadge({
   status,
   hideWhenPaid = false,
@@ -62,13 +68,25 @@ export function PaymentStatusBadge({
   status: RentalPaymentStatus
   hideWhenPaid?: boolean
 }) {
+  const { t } = useAppTranslation()
   if (hideWhenPaid && status === 'paid') return null
-  return <Badge tone={PAYMENT_TONES[status]}>{PAYMENT_LABELS[status]}</Badge>
+
+  const label =
+    status === 'unpaid'
+      ? t('workspace.ui.statusUnpaid')
+      : status === 'partially_paid'
+        ? t('workspace.extra.rentalsUi.badgePartPaid')
+        : status === 'paid'
+          ? t('workspace.ui.statusPaid')
+          : t('workspace.extra.rentalsUi.badgeOverpaid')
+
+  return <Badge tone={PAYMENT_TONES[status]}>{label}</Badge>
 }
 
 export function OverdueBadge({ isOverdue }: { isOverdue: boolean }) {
+  const { t } = useAppTranslation()
   if (!isOverdue) return null
-  return <Badge tone="critical">Overdue</Badge>
+  return <Badge tone="critical">{t('workspace.extra.rentalsUi.badgeOverdue')}</Badge>
 }
 
 const CONTRACT_TONES: Record<ContractStatus, BadgeTone> = {
@@ -78,13 +96,16 @@ const CONTRACT_TONES: Record<ContractStatus, BadgeTone> = {
   voided: 'neutral',
 }
 
-const CONTRACT_LABELS: Record<ContractStatus, string> = {
-  issued: 'Issued',
-  signed: 'Signed',
-  superseded: 'Superseded',
-  voided: 'Voided',
-}
-
 export function ContractStatusBadge({ status }: { status: ContractStatus }) {
-  return <Badge tone={CONTRACT_TONES[status]}>{CONTRACT_LABELS[status]}</Badge>
+  const { t } = useAppTranslation()
+  const label =
+    status === 'issued'
+      ? t('workspace.ui.statusIssued')
+      : status === 'signed'
+        ? t('workspace.ui.statusSigned')
+        : status === 'superseded'
+          ? t('workspace.ui.statusSuperseded')
+          : t('workspace.ui.statusVoided')
+
+  return <Badge tone={CONTRACT_TONES[status]}>{label}</Badge>
 }

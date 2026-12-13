@@ -234,7 +234,7 @@ export function ExpensesPage() {
           <div className="flex items-center gap-2">
             {canCreate ? (
               <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.expenseNew}>
-                Record a cost
+                {t('workspace.extra.financeUi.recordCost')}
               </ButtonLink>
             ) : null}
             {canManageCategories || canManageVendors || canViewPayables || canCreate ? (
@@ -242,29 +242,30 @@ export function ExpensesPage() {
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="secondary"
-                    aria-label="More expense actions"
+                    aria-label={t('workspace.extra.financeUi.moreExpenseActions')}
                     leadingIcon={<MoreHorizontal />}
                   >
-                    More
+                    {t('common.more')}
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   {canViewPayables ? (
                     <DropdownMenuItem onSelect={() => void navigate(paths.payables)}>
                       <Wallet aria-hidden="true" />
-                      Payables{openPayablesCount > 0 ? ` (${openPayablesCount})` : ''}
+                      {t('workspace.extra.financeUi.payablesMenuLabel')}
+                      {openPayablesCount > 0 ? ` (${openPayablesCount})` : ''}
                     </DropdownMenuItem>
                   ) : null}
                   {canManageCategories || canManageVendors ? (
                     <DropdownMenuItem onSelect={() => setShowSettings(true)}>
                       <Settings2 aria-hidden="true" />
-                      Categories and suppliers
+                      {t('workspace.extra.financeUi.categoriesAndSuppliers')}
                     </DropdownMenuItem>
                   ) : null}
                   {canCreate ? (
                     <DropdownMenuItem onSelect={() => setShowImport(true)}>
                       <Upload aria-hidden="true" />
-                      Import
+                      {t('workspace.extra.financeUi.importLabel')}
                     </DropdownMenuItem>
                   ) : null}
                 </DropdownMenuContent>

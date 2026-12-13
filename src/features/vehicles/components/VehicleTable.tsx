@@ -213,9 +213,13 @@ export function VehicleTable({
                           {state.overall === 'expired' ? 'Expired' : 'Due soon'}
                         </Badge>
                       ) : state.overall === 'unrecorded' ? (
-                        <span className="text-ink-subtle text-[0.75rem]">Incomplete</span>
+                        <span className="text-ink-subtle text-[0.75rem]">
+                          {t('workspace.extra.fleetOpsUi.incomplete')}
+                        </span>
                       ) : (
-                        <span className="text-ink-subtle text-[0.75rem]">In order</span>
+                        <span className="text-ink-subtle text-[0.75rem]">
+                          {t('workspace.extra.fleetOpsUi.inOrder')}
+                        </span>
                       )}
                     </td>
 

@@ -74,6 +74,7 @@ export function CustomerDocumentsPanel({
   canEdit,
   canDelete,
 }: CustomerDocumentsPanelProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -107,8 +108,8 @@ export function CustomerDocumentsPanel({
   return (
     <>
       <CardHeader
-        title="Identification"
-        description="Passports, national IDs, residence permits and driving licences."
+        title={t('workspace.extra.peopleAndSettingsUi.identificationTitle')}
+        description={t('workspace.extra.peopleAndSettingsUi.identificationDesc')}
         actions={
           canEdit ? (
             <Button

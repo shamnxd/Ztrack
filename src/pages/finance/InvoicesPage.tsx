@@ -373,7 +373,7 @@ export function InvoicesPage() {
         actions={
           canCreate ? (
             <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newInvoiceHref}>
-              New invoice
+              {t('workspace.extra.financeUi.newInvoice')}
             </ButtonLink>
           ) : undefined
         }
@@ -426,14 +426,14 @@ export function InvoicesPage() {
         onClearAll={clearAllFilters}
         filterGridClassName="lg:grid-cols-2"
       >
-        <Field label="Document type">
+        <Field label={t('workspace.extra.financeUi.documentType')}>
           <Select
-            aria-label="Filter by document type"
+            aria-label={t('workspace.extra.financeUi.documentType')}
             value={typeFilter}
             options={[
-              { value: '', label: 'All types' },
-              { value: 'tax_invoice', label: 'Tax invoices' },
-              { value: 'credit_note', label: 'Credit notes' },
+              { value: '', label: t('workspace.extra.financeUi.allDocuments') },
+              { value: 'tax_invoice', label: t('workspace.extra.financeUi.taxInvoice') },
+              { value: 'credit_note', label: t('workspace.extra.financeUi.creditNote') },
             ]}
             onChange={(e) => {
               setTypeFilter(e.target.value as '' | InvoiceDocumentType)
@@ -441,16 +441,16 @@ export function InvoicesPage() {
             }}
           />
         </Field>
-        <Field label="Status">
+        <Field label={t('workspace.extra.financeUi.statusFilter')}>
           <Select
-            aria-label="Filter by invoice status"
+            aria-label={t('workspace.extra.financeUi.statusFilter')}
             value={statusFilter}
             options={[
-              { value: '', label: 'All statuses' },
-              { value: 'draft', label: 'Draft' },
-              { value: 'issued', label: 'Issued' },
-              { value: 'paid', label: 'Paid' },
-              { value: 'voided', label: 'Voided' },
+              { value: '', label: t('workspace.extra.financeUi.allStatuses') },
+              { value: 'draft', label: t('workspace.ui.statusDraft') },
+              { value: 'issued', label: t('workspace.ui.statusIssued') },
+              { value: 'paid', label: t('workspace.ui.statusPaid') },
+              { value: 'voided', label: t('workspace.ui.statusVoided') },
             ]}
             onChange={(e) => {
               setStatusFilter(e.target.value as '' | InvoiceStatus)
@@ -467,7 +467,7 @@ export function InvoicesPage() {
           <CardBody>
             <ErrorState
               error={pagedQuery.error}
-              title="Invoices could not be loaded"
+              title={t('workspace.extra.financeUi.invoicesLoadError')}
               onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
@@ -479,18 +479,18 @@ export function InvoicesPage() {
               icon={FileText}
               title={
                 invoices.length === 0
-                  ? 'No invoices or credit notes yet'
-                  : 'No documents match these filters'
+                  ? t('workspace.extra.financeUi.noInvoicesTitle')
+                  : t('workspace.extra.financeUi.noMatchingDocumentsTitle')
               }
               description={
                 invoices.length === 0
-                  ? 'Generate your first numbered tax invoice directly from a rental contract or customer.'
-                  : 'Clear the search or status filter to view other documents.'
+                  ? t('workspace.extra.financeUi.noInvoicesDesc')
+                  : t('workspace.extra.financeUi.noMatchingDocumentsDesc')
               }
               action={
                 invoices.length === 0 && canCreate ? (
                   <ButtonLink variant="primary" size="sm" to={newInvoiceHref}>
-                    Create first invoice
+                    {t('workspace.extra.financeUi.createFirstInvoice')}
                   </ButtonLink>
                 ) : undefined
               }
@@ -507,28 +507,28 @@ export function InvoicesPage() {
                     scope="col"
                     className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
                   >
-                    #
+                    {t('workspace.extra.financeUi.numberCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Document #
+                    {t('workspace.extra.financeUi.documentNumberCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Customer &amp; contract
+                    {t('workspace.extra.financeUi.customerAndContractCol')}
                   </th>
                   <th
                     scope="col"
                     className="hidden px-3 py-2.5 text-start font-medium 2xl:table-cell"
                   >
-                    Summary
+                    {t('workspace.extra.financeUi.summaryCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    Total
+                    {t('workspace.extra.financeUi.totalCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Status
+                    {t('workspace.extra.financeUi.statusCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t('workspace.extra.financeUi.actionsSrOnly')}</span>
                   </th>
                 </tr>
               </thead>
@@ -604,13 +604,16 @@ export function InvoicesPage() {
                             </Badge>
                           ) : null}
                           {inv.document_type === 'credit_note' && inv.rental_line_item_id ? (
-                            <Badge tone="info">Applied to contract</Badge>
+                            <Badge tone="info">
+                              {t('workspace.extra.financeUi.appliedToContract')}
+                            </Badge>
                           ) : null}
                           {rec.paidMismatchOnContract && rental ? (
                             <Badge tone="caution">
-                              Contract owes{' '}
-                              {formatMoney(rental.balance_due_minor, rental.currency, {
-                                locale,
+                              {t('workspace.extra.financeUi.contractOwes', {
+                                amount: formatMoney(rental.balance_due_minor, rental.currency, {
+                                  locale,
+                                }),
                               })}
                             </Badge>
                           ) : null}
@@ -645,13 +648,15 @@ export function InvoicesPage() {
                         inv.status !== 'voided' &&
                         rental ? (
                           <p className="text-ink-subtle text-xs">
-                            Paid{' '}
+                            {t('workspace.extra.financeUi.paidPrefix')}{' '}
                             {formatMoney(rec.livePaidMinor, inv.currency, {
                               locale,
                             })}
                             {rec.liveDueMinor > 0
-                              ? ` · Due ${formatMoney(rec.liveDueMinor, inv.currency, { locale })}`
-                              : ' · Settled'}
+                              ? ` · ${t('workspace.extra.receipts.dueSuffix', {
+                                  amount: formatMoney(rec.liveDueMinor, inv.currency, { locale }),
+                                })}`
+                              : t('workspace.extra.financeUi.settledSuffix')}
                           </p>
                         ) : null}
                       </td>
@@ -676,7 +681,7 @@ export function InvoicesPage() {
                               onClick={() => setCollectRental(rental)}
                             >
                               <Wallet className="size-3.5" aria-hidden="true" />
-                              Collect
+                              {t('workspace.extra.financeUi.collect')}
                             </Button>
                           ) : canSync ? (
                             <Button
@@ -686,7 +691,7 @@ export function InvoicesPage() {
                               onClick={() => void syncFromContract(inv)}
                             >
                               <RefreshCw className="size-3.5" aria-hidden="true" />
-                              Sync
+                              {t('workspace.extra.financeUi.sync')}
                             </Button>
                           ) : canUpdate && inv.status === 'draft' ? (
                             <Button
@@ -694,7 +699,7 @@ export function InvoicesPage() {
                               variant="secondary"
                               onClick={() => void quickStatus(inv, 'issued')}
                             >
-                              Issue
+                              {t('workspace.extra.financeUi.issue')}
                             </Button>
                           ) : canUpdate &&
                             inv.status === 'issued' &&
@@ -705,7 +710,7 @@ export function InvoicesPage() {
                               variant="secondary"
                               onClick={() => void quickStatus(inv, 'paid')}
                             >
-                              Mark paid
+                              {t('workspace.extra.financeUi.markPaid')}
                             </Button>
                           ) : (
                             <Button

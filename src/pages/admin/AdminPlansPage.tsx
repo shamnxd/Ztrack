@@ -31,7 +31,11 @@ import {
   disabledPlanFeatures,
 } from '@/features/subscription/features'
 import { priceLabel } from '@/features/subscription/domain'
-import { formatCurrencyZeroPlaceholder, getCurrencyFractionDigits } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  getCurrencyFractionDigits,
+  getCurrencySymbol,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { BillingInterval, PlanLimits, PlatformPlanRow } from '@/types/database'
 
@@ -578,6 +582,7 @@ function CreatePlan({
           <Field label={createPair ? 'Monthly price' : 'Price'} required>
             <Input
               inputMode="decimal"
+              prefix={getCurrencySymbol(currency || 'INR', 'en')}
               placeholder={currency === 'OMR' ? formatCurrencyZeroPlaceholder('OMR') : '2499'}
               value={price}
               onChange={(event) => setPrice(event.target.value)}
@@ -587,6 +592,7 @@ function CreatePlan({
             <Field label="Total annual price" hint="Charged once per year" required>
               <Input
                 inputMode="decimal"
+                prefix={getCurrencySymbol(currency || 'INR', 'en')}
                 placeholder={currency === 'OMR' ? formatCurrencyZeroPlaceholder('OMR') : '23988'}
                 value={yearlyPrice}
                 onChange={(event) => setYearlyPrice(event.target.value)}

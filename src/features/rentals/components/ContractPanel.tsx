@@ -17,6 +17,7 @@ import {
 import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
 import { useOrganization, usePlanFeature } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalContract } from '@/types/database'
 
@@ -55,6 +56,7 @@ export function ContractPanel({
   locale,
   timeZone,
 }: ContractPanelProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const organization = useOrganization()
   const { data: logoUrl } = useOrganizationLogo(organizationId, organization.logo_path)
@@ -125,8 +127,8 @@ export function ContractPanel({
   return (
     <Card>
       <CardHeader
-        title="Contract"
-        description="Issued documents are frozen. Changes create a new version."
+        title={t('workspace.extra.rentalsUi.contractTitle')}
+        description={t('workspace.extra.rentalsUi.contractDesc')}
         actions={
           canIssue ? (
             <Button
@@ -136,7 +138,9 @@ export function ContractPanel({
               onClick={() => void issue(current ? 'Reissued after a change' : null)}
               isLoading={issueContract.isPending}
             >
-              {current ? 'Reissue' : 'Issue contract'}
+              {current
+                ? t('workspace.extra.rentalsUi.reissue')
+                : t('workspace.extra.rentalsUi.issueContract')}
             </Button>
           ) : null
         }
@@ -146,7 +150,7 @@ export function ContractPanel({
         {!canIssue && !current ? (
           <EmptyState
             icon={FileSignature}
-            title="No contract yet"
+            title={t('workspace.extra.rentalsUi.noContractYet')}
             description={canIssueReason || 'Confirm the reservation to issue a contract.'}
           />
         ) : null}
@@ -187,7 +191,7 @@ export function ContractPanel({
                       leadingIcon={<PenLine />}
                       onClick={() => setSigning(contract)}
                     >
-                      Sign
+                      {t('workspace.extra.rentalsUi.signBtn')}
                     </Button>
                   ) : null}
                   {hasPdfContracts ? (
@@ -252,6 +256,7 @@ function SignContractDialog({
   }) => Promise<void>
   isPending: boolean
 }) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const [renterName, setRenterName] = useState(contract.snapshot.renter.display_name)
   const [agencyName, setAgencyName] = useState('')
@@ -280,13 +285,13 @@ function SignContractDialog({
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent
-        title="Sign the contract"
-        description={`${contract.contract_number}, version ${contract.version}.`}
+        title={t('workspace.extra.rentalsUi.signDialogTitle')}
+        description={`${contract.contract_number}, v${contract.version}.`}
         size="md"
         footer={
           <>
             <Button variant="ghost" onClick={onClose} disabled={isPending || isSaving}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="primary"
@@ -294,13 +299,17 @@ function SignContractDialog({
               isLoading={isPending || isSaving}
               disabled={renterName.trim() === ''}
             >
-              Record signature
+              {t('workspace.extra.rentalsUi.recordSignature')}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
-          <Field label="Signed by" required hint="The name as the person gives it at the counter.">
+          <Field
+            label={t('workspace.extra.rentalsUi.signedBy')}
+            required
+            hint="The name as the person gives it at the counter."
+          >
             <Input
               value={renterName}
               onChange={(event) => setRenterName(event.target.value)}
@@ -310,7 +319,10 @@ function SignContractDialog({
 
           <SignaturePad onChange={setSignature} label="Renter's signature — optional" />
 
-          <Field label="Countersigned by" hint="Whoever is at the desk. Optional.">
+          <Field
+            label={t('workspace.extra.rentalsUi.countersignedBy')}
+            hint="Whoever is at the desk. Optional."
+          >
             <Input
               value={agencyName}
               onChange={(event) => setAgencyName(event.target.value)}

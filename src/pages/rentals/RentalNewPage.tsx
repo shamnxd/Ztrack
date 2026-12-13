@@ -82,6 +82,7 @@ import { isAgencyTaxEnabled, resolveDefaultTaxLabel, shouldSplitIndiaGst } from 
 import {
   formatCurrencyZeroPlaceholder,
   formatMoney,
+  getCurrencySymbol,
   minorToDecimalString,
   parseMoneyToMinor,
 } from '@/lib/money/money'
@@ -574,11 +575,11 @@ export function RentalNewPage() {
           variant="ghost"
           size="sm"
           to={paths.rentals}
-          aria-label="Cancel new rental"
+          aria-label={t('workspace.extra.rentalsUi.cancelNewRental')}
           className="shrink-0"
         >
           <X className="size-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Cancel</span>
+          <span className="hidden sm:inline">{t('common.cancel')}</span>
         </ButtonLink>
       </div>
 
@@ -586,11 +587,24 @@ export function RentalNewPage() {
       <div className="space-y-1.5 sm:hidden" aria-label="Rental steps">
         <div className="flex items-center justify-between text-xs">
           <span className="text-ink font-medium">
-            Step {stepIndex + 1} of {STEPS.length} · {STEPS[stepIndex]?.label}
+            {t('workspace.extra.rentalsUi.stepOf', {
+              current: stepIndex + 1,
+              total: STEPS.length,
+              label:
+                STEPS[stepIndex]?.key === 'period'
+                  ? t('workspace.extra.rentalsUi.stepPeriod')
+                  : STEPS[stepIndex]?.key === 'vehicle'
+                    ? t('workspace.extra.rentalsUi.stepVehicle')
+                    : STEPS[stepIndex]?.key === 'people'
+                      ? t('workspace.extra.rentalsUi.stepPeople')
+                      : STEPS[stepIndex]?.key === 'pricing'
+                        ? t('workspace.extra.rentalsUi.stepPricing')
+                        : (STEPS[stepIndex]?.label ?? ''),
+            })}
           </span>
           {stepIndex > 0 ? (
             <button type="button" onClick={goBack} className="text-brand-700 font-medium">
-              Previous
+              {t('workspace.extra.rentalsUi.previousBtn')}
             </button>
           ) : null}
         </div>
@@ -606,6 +620,16 @@ export function RentalNewPage() {
         {STEPS.map((entry, index) => {
           const isCurrent = entry.key === step
           const isDone = index < stepIndex
+          const stepLabel =
+            entry.key === 'period'
+              ? t('workspace.extra.rentalsUi.stepPeriod')
+              : entry.key === 'vehicle'
+                ? t('workspace.extra.rentalsUi.stepVehicle')
+                : entry.key === 'people'
+                  ? t('workspace.extra.rentalsUi.stepPeople')
+                  : entry.key === 'pricing'
+                    ? t('workspace.extra.rentalsUi.stepPricing')
+                    : entry.label
 
           return (
             <li key={entry.key}>
@@ -628,7 +652,7 @@ export function RentalNewPage() {
                 ) : (
                   <span data-numeric="">{index + 1}</span>
                 )}
-                {entry.label}
+                {stepLabel}
               </button>
             </li>
           )
@@ -639,10 +663,13 @@ export function RentalNewPage() {
         <div className="min-w-0 space-y-4">
           {step === 'period' ? (
             <Card>
-              <CardHeader title="Period" description="Agency local time." />
+              <CardHeader
+                title={t('workspace.extra.rentalsUi.stepPeriod')}
+                description={t('workspace.extra.rentalsUi.periodDesc')}
+              />
               <CardBody className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Collection" required>
+                  <Field label={t('workspace.extra.rentalsUi.collection')} required>
                     <Input
                       type="datetime-local"
                       value={startsAtLocal}
@@ -650,11 +677,11 @@ export function RentalNewPage() {
                     />
                   </Field>
                   <Field
-                    label="Return"
+                    label={t('workspace.extra.rentalsUi.returnLabel')}
                     required
                     {...(periodIsValid
                       ? {}
-                      : { error: 'The return must be after the collection.' })}
+                      : { error: t('workspace.extra.rentalsUi.returnAfterCollection') })}
                   >
                     <Input
                       type="datetime-local"
@@ -671,7 +698,10 @@ export function RentalNewPage() {
                 ) : null}
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Collected from" hint="Leave blank for your usual desk.">
+                  <Field
+                    label={t('workspace.extra.rentalsUi.collectedFrom')}
+                    hint={t('workspace.extra.rentalsUi.collectedFromHint')}
+                  >
                     <Input
                       value={pickupLocation}
                       onChange={(event) => setPickupLocation(event.target.value)}
@@ -679,12 +709,12 @@ export function RentalNewPage() {
                       placeholder="Airport terminal 1"
                     />
                   </Field>
-                  <Field label="Returned to">
+                  <Field label={t('workspace.extra.rentalsUi.returnedTo')}>
                     <Input
                       value={returnLocation}
                       onChange={(event) => setReturnLocation(event.target.value)}
                       maxLength={160}
-                      placeholder="Same as collection"
+                      placeholder={t('workspace.extra.rentalsUi.sameAsCollection')}
                     />
                   </Field>
                 </div>
@@ -695,11 +725,11 @@ export function RentalNewPage() {
           {step === 'vehicle' ? (
             <Card>
               <CardHeader
-                title="Vehicle"
-                description="Available for these dates."
+                title={t('workspace.extra.rentalsUi.stepVehicle')}
+                description={t('workspace.extra.rentalsUi.availableForDates')}
                 actions={
                   <Button variant="ghost" size="sm" onClick={() => setStep('period')}>
-                    Change dates
+                    {t('workspace.extra.rentalsUi.changeDates')}
                   </Button>
                 }
               />
@@ -758,8 +788,8 @@ export function RentalNewPage() {
             <div className="space-y-4">
               <Card>
                 <CardHeader
-                  title="Customer"
-                  description="Contract holder and payer."
+                  title={t('workspace.ui.customer')}
+                  description={t('workspace.extra.rentalsUi.customerDesc')}
                   actions={
                     canCreateCustomer && !renter ? (
                       <Button
@@ -769,7 +799,7 @@ export function RentalNewPage() {
                         leadingIcon={<Plus className="size-3.5" aria-hidden="true" />}
                         onClick={() => setQuickCustomerOpen(true)}
                       >
-                        Add new customer
+                        {t('workspace.extra.rentalsUi.addNewCustomer')}
                       </Button>
                     ) : undefined
                   }
@@ -792,8 +822,8 @@ export function RentalNewPage() {
 
               <Card>
                 <CardHeader
-                  title="Driver"
-                  description="Optional — assign an available agency driver (calculated into the contract total) or leave blank for self-drive."
+                  title={t('workspace.ui.driver')}
+                  description={t('workspace.extra.rentalsUi.driverDesc')}
                   actions={
                     canCreateDriver && !assignedDriver ? (
                       <Button
@@ -803,7 +833,7 @@ export function RentalNewPage() {
                         leadingIcon={<Plus className="size-3.5" aria-hidden="true" />}
                         onClick={() => setQuickDriverOpen(true)}
                       >
-                        Add new driver
+                        {t('workspace.extra.rentalsUi.addNewDriver')}
                       </Button>
                     ) : undefined
                   }
@@ -873,6 +903,8 @@ export function RentalNewPage() {
                     <Input
                       value={dailyRate}
                       inputMode="decimal"
+                      prefix={getCurrencySymbol(currency, locale)}
+                      placeholder={formatCurrencyZeroPlaceholder(currency)}
                       onChange={(event) => {
                         setHasTouchedRate(true)
                         setDailyRate(event.target.value)
@@ -891,6 +923,7 @@ export function RentalNewPage() {
                       <Input
                         value={driverDailyRate}
                         inputMode="decimal"
+                        prefix={getCurrencySymbol(currency, locale)}
                         placeholder={formatCurrencyZeroPlaceholder(currency)}
                         onChange={(event) => setDriverDailyRate(event.target.value)}
                       />
@@ -900,6 +933,8 @@ export function RentalNewPage() {
                     <Input
                       value={deposit}
                       inputMode="decimal"
+                      prefix={getCurrencySymbol(currency, locale)}
+                      placeholder={formatCurrencyZeroPlaceholder(currency)}
                       onChange={(event) => {
                         setHasTouchedDeposit(true)
                         setDeposit(event.target.value)
@@ -993,6 +1028,7 @@ export function RentalNewPage() {
                     >
                       <Input
                         inputMode="decimal"
+                        prefix={getCurrencySymbol(currency, locale)}
                         value={excessKmRateInput}
                         placeholder={formatCurrencyZeroPlaceholder(currency)}
                         onChange={(event) => setExcessKmRateDraft(event.target.value)}
@@ -1108,6 +1144,7 @@ export function RentalNewPage() {
                         <Input
                           value={advanceAmount}
                           inputMode="decimal"
+                          prefix={getCurrencySymbol(currency, locale)}
                           placeholder={formatCurrencyZeroPlaceholder(currency)}
                           onChange={(event) => setAdvanceAmount(event.target.value)}
                         />
@@ -1214,7 +1251,7 @@ export function RentalNewPage() {
               onClick={goBack}
               disabled={stepIndex === 0}
             >
-              Back
+              {t('common.back')}
             </Button>
 
             {step === 'review' ? (
@@ -1224,7 +1261,7 @@ export function RentalNewPage() {
                   onClick={() => void submit(false)}
                   isLoading={isSubmitting || createRental.isPending}
                 >
-                  Save as draft
+                  {t('workspace.extra.rentalsUi.saveDraft')}
                 </Button>
                 <Button
                   variant="primary"
@@ -1232,7 +1269,7 @@ export function RentalNewPage() {
                   onClick={() => void submit(true)}
                   isLoading={isSubmitting || createRental.isPending}
                 >
-                  Confirm reservation
+                  {t('workspace.extra.rentalsUi.confirmReservation')}
                 </Button>
               </div>
             ) : (
@@ -1247,7 +1284,7 @@ export function RentalNewPage() {
                   (step === 'pricing' && !canLeavePricing)
                 }
               >
-                Continue
+                {t('common.continue')}
               </Button>
             )}
           </div>

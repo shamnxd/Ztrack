@@ -184,11 +184,11 @@ export function FinancingPage() {
               leadingIcon={<Users />}
               onClick={() => setShowLenders(true)}
             >
-              Lenders
+              {t('workspace.extra.financeUi.lenders')}
             </Button>
             {canCreate ? (
               <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.financingNew}>
-                Add financing
+                {t('workspace.extra.financeUi.addFinancing')}
               </ButtonLink>
             ) : null}
           </div>
@@ -229,23 +229,23 @@ export function FinancingPage() {
           isFiltered ? (
             <EmptyState
               icon={SearchX}
-              title="No agreements match these filters"
-              description="Try a different search, or clear the filters to see everything."
+              title={t('workspace.extra.financeUi.noMatchingFinancingTitle')}
+              description={t('workspace.extra.financeUi.noMatchingFinancingDesc')}
               action={
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={() => setSearchParams(new URLSearchParams(), { replace: true })}
                 >
-                  Clear filters
+                  {t('workspace.ui.clearFilters')}
                 </Button>
               }
             />
           ) : (
             <EmptyState
               icon={Landmark}
-              title="No vehicle financing recorded"
-              description="Record a loan, a lease or an instalment plan and this workspace shows what is owed, what is due and what has been paid. A vehicle bought outright needs nothing here."
+              title={t('workspace.extra.financeUi.noFinancingTitle')}
+              description={t('workspace.extra.financeUi.noFinancingDesc')}
               action={
                 canCreate ? (
                   <ButtonLink variant="primary" to={paths.financingNew}>

@@ -1,6 +1,7 @@
 import { Check, Moon, RotateCcw, Sun } from 'lucide-react'
 
 import { Button, Card, CardBody, CardHeader } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   THEME_STYLES,
   type ThemePreference,
@@ -41,6 +42,7 @@ const VIVID_TILE_SWATCHES = ['#16a34a', '#f97316', '#0ea5e9', '#6d4aff'] as cons
  * KPI tiles, charts, and controls.
  */
 export function AppearanceSection() {
+  const { t } = useAppTranslation()
   const mode = useThemePreference()
   const activeStyle = useThemeStyle()
   const isCustomised = mode !== 'light' || activeStyle !== 'default'
@@ -53,8 +55,8 @@ export function AppearanceSection() {
     <div className="space-y-5">
       <Card>
         <CardHeader
-          title="Theme"
-          description="Pick from four distinct colour combinations, icon styles, and surface personalities built on your workspace layout."
+          title={t('workspace.extra.peopleAndSettingsUi.themeTitle')}
+          description={t('workspace.extra.peopleAndSettingsUi.themeDesc')}
           actions={
             isCustomised ? (
               <Button
@@ -63,13 +65,17 @@ export function AppearanceSection() {
                 leadingIcon={<RotateCcw className="size-3.5" aria-hidden="true" />}
                 onClick={resetDefaults}
               >
-                Reset to Ztrack Default
+                {t('workspace.extra.peopleAndSettingsUi.resetToDefault')}
               </Button>
             ) : null
           }
         />
         <CardBody>
-          <div role="radiogroup" aria-label="Theme" className="grid gap-4 sm:grid-cols-2">
+          <div
+            role="radiogroup"
+            aria-label={t('workspace.extra.peopleAndSettingsUi.themeTitle')}
+            className="grid gap-4 sm:grid-cols-2"
+          >
             {THEME_STYLES.map((theme) => (
               <ThemeStyleCard
                 key={theme.id}
@@ -85,21 +91,30 @@ export function AppearanceSection() {
 
       <Card>
         <CardHeader
-          title="Colour mode"
+          title={t('workspace.extra.peopleAndSettingsUi.colourMode')}
           description="Override Light or Dark mode for the active theme. Syncs with the quick toggle in your sidebar and header."
         />
         <CardBody>
-          <div role="radiogroup" aria-label="Colour mode" className="grid gap-3 sm:grid-cols-2">
+          <div
+            role="radiogroup"
+            aria-label={t('workspace.extra.peopleAndSettingsUi.colourMode')}
+            className="grid gap-3 sm:grid-cols-2"
+          >
             {MODE_OPTIONS.map((option) => {
               const isSelected = mode === option.id
               const Icon = option.icon
+              const label = option.id === 'light' ? t('common.themeLight') : t('common.themeDark')
+              const description =
+                option.id === 'light'
+                  ? t('workspace.extra.peopleAndSettingsUi.lightDesc')
+                  : t('workspace.extra.peopleAndSettingsUi.darkDesc')
               return (
                 <button
                   key={option.id}
                   type="button"
                   role="radio"
                   aria-checked={isSelected}
-                  aria-label={option.label}
+                  aria-label={label}
                   onClick={() => setThemePreference(option.id)}
                   className={cn(
                     'flex items-start gap-3 rounded-lg border p-3.5 text-start transition-all outline-none',
@@ -121,13 +136,13 @@ export function AppearanceSection() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
-                      <span className="text-ink text-[0.875rem] font-semibold">{option.label}</span>
+                      <span className="text-ink text-[0.875rem] font-semibold">{label}</span>
                       {isSelected ? (
                         <Check className="text-brand-700 size-4 shrink-0" aria-hidden="true" />
                       ) : null}
                     </span>
                     <span className="text-ink-muted mt-0.5 block text-[0.75rem] leading-4">
-                      {option.description}
+                      {description}
                     </span>
                   </span>
                 </button>

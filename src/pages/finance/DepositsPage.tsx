@@ -120,20 +120,20 @@ export function DepositsPage() {
             tone: 'brand',
           },
           {
-            label: 'Pending refund',
+            label: t('workspace.extra.financeUi.pendingRefund'),
             value: formatMultiCurrency(kpis.pendingRefund),
-            hint: `${kpis.refundCount} awaiting refund`,
+            hint: `${kpis.refundCount}`,
             tone: kpis.refundCount > 0 ? 'caution' : 'default',
             icon: RotateCcw,
           },
           {
-            label: 'Awaiting collection',
+            label: t('workspace.extra.financeUi.awaitingCollection'),
             value: formatMultiCurrency(kpis.awaitingCollection),
             tone: kpis.awaitingCollection.size > 0 ? 'default' : 'positive',
             icon: Clock,
           },
           {
-            label: 'Deposits tracked',
+            label: t('workspace.extra.financeUi.depositsTracked'),
             value: String(rows.length),
             icon: Wallet,
           },
@@ -146,22 +146,25 @@ export function DepositsPage() {
           setSearch(value)
           if (page !== 1) setPage(1)
         }}
-        searchPlaceholder="Search deposits"
-        searchAriaLabel="Search deposits"
+        searchPlaceholder={t('common.searchPlaceholder')}
+        searchAriaLabel={t('common.search')}
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}
         filterGridClassName="sm:grid-cols-1 lg:grid-cols-1"
       >
-        <Field label="Escrow state">
+        <Field label={t('workspace.extra.financeUi.escrowState')}>
           <Select
-            aria-label="Filter by escrow state"
+            aria-label={t('workspace.extra.financeUi.escrowState')}
             value={stateFilter}
             options={[
-              { value: 'active_escrow', label: 'Open escrow & refunds' },
-              { value: 'needs_refund', label: 'Pending refund' },
-              { value: 'held', label: 'Currently held' },
-              { value: 'awaiting_collection', label: 'Deposit due' },
-              { value: '', label: 'All contracts with deposits' },
+              {
+                value: 'active_escrow',
+                label: t('workspace.extra.financeUi.openEscrowAndRefunds'),
+              },
+              { value: 'needs_refund', label: t('workspace.extra.financeUi.pendingRefund') },
+              { value: 'held', label: t('workspace.extra.financeUi.currentlyHeld') },
+              { value: 'awaiting_collection', label: t('workspace.extra.financeUi.depositDue') },
+              { value: '', label: t('workspace.extra.financeUi.allContractsWithDeposits') },
             ]}
             onChange={(e) => {
               setStateFilter(e.target.value as '' | DepositEscrowState | 'active_escrow')
@@ -178,7 +181,7 @@ export function DepositsPage() {
           <CardBody>
             <ErrorState
               error={pagedQuery.error}
-              title="Security deposits could not be loaded"
+              title={t('workspace.extra.financeUi.depositsLoadError')}
               onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
@@ -188,11 +191,15 @@ export function DepositsPage() {
           <CardBody>
             <EmptyState
               icon={ShieldCheck}
-              title={rows.length === 0 ? 'No deposits recorded yet' : 'No matching deposits'}
+              title={
+                rows.length === 0
+                  ? t('workspace.extra.financeUi.noDepositsTitle')
+                  : t('workspace.extra.financeUi.noMatchingDepositsTitle')
+              }
               description={
                 rows.length === 0
-                  ? 'Contracts with agreed or collected security deposits appear here.'
-                  : 'Adjust the escrow status filter to see settled or other contracts.'
+                  ? t('workspace.extra.financeUi.noDepositsDesc')
+                  : t('workspace.extra.financeUi.noMatchingDepositsDesc')
               }
             />
           </CardBody>
@@ -207,28 +214,28 @@ export function DepositsPage() {
                     scope="col"
                     className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
                   >
-                    #
+                    {t('workspace.extra.financeUi.numberCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Contract
+                    {t('workspace.extra.financeUi.contractCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Customer &amp; vehicle
+                    {t('workspace.extra.financeUi.customerAndVehicleCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Escrow status
+                    {t('workspace.extra.financeUi.escrowStatusCol')}
                   </th>
                   <th
                     scope="col"
                     className="hidden px-3 py-2.5 text-end font-medium whitespace-nowrap xl:table-cell"
                   >
-                    Agreed
+                    {t('workspace.extra.financeUi.agreedCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    Held in escrow
+                    {t('workspace.extra.financeUi.heldInEscrowCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t('workspace.extra.financeUi.actionsSrOnly')}</span>
                   </th>
                 </tr>
               </thead>
@@ -312,7 +319,7 @@ export function DepositsPage() {
                                 variant="secondary"
                                 onClick={() => setAction({ rental: row, intent: 'deposit' })}
                               >
-                                Collect
+                                {t('workspace.extra.financeUi.collect')}
                               </Button>
                             ) : null}
                             {row.deposit_held_minor > 0 && row.balance_due_minor > 0 ? (
@@ -321,7 +328,7 @@ export function DepositsPage() {
                                 variant="secondary"
                                 onClick={() => setAction({ rental: row, intent: 'retain-deposit' })}
                               >
-                                Apply to balance
+                                {t('workspace.extra.financeUi.applyToBalance')}
                               </Button>
                             ) : null}
                             {row.deposit_held_minor > 0 ? (

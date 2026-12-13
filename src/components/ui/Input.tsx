@@ -29,6 +29,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         ? undefined
         : 'auto')
 
+  const isWidePrefix = typeof prefix === 'string' && prefix.trim().length > 2
+
   const input = (
     <input
       ref={ref}
@@ -39,7 +41,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         controlStateClasses(hasError),
         'h-11 px-3 sm:h-9',
         numeric && 'text-end tabular-nums',
-        prefix && 'ps-9',
+        prefix && (isWidePrefix ? 'ps-12' : 'ps-9'),
         suffix && 'pe-12',
         className,
       )}
@@ -53,7 +55,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   return (
     <div className="relative">
       {prefix ? (
-        <span className="text-ink-subtle pointer-events-none absolute inset-y-0 start-0 flex w-9 items-center justify-center text-sm sm:text-[0.8125rem]">
+        <span
+          className={cn(
+            'text-ink-subtle pointer-events-none absolute inset-y-0 start-0 flex items-center justify-center select-none',
+            isWidePrefix
+              ? 'w-11 text-[0.6875rem] font-semibold tracking-tight'
+              : 'w-9 text-sm sm:text-[0.8125rem]',
+          )}
+        >
           {prefix}
         </span>
       ) : null}

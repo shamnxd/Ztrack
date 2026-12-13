@@ -17,6 +17,7 @@ export interface CustomerTableProps {
   customers: readonly CustomerDirectoryEntry[]
   compliance: ComplianceOptions
   locale: string
+  defaultCurrency?: string
   serialStart?: number
   isLoading?: boolean
 }
@@ -35,6 +36,7 @@ export function CustomerTable({
   customers,
   compliance,
   locale,
+  defaultCurrency,
   serialStart = 1,
   isLoading,
 }: CustomerTableProps) {
@@ -51,22 +53,22 @@ export function CustomerTable({
               {t('workspace.ui.customer')}
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
-              Contact
+              {t('workspace.extra.peopleAndSettingsUi.contactCol')}
             </th>
             <th
               scope="col"
               className="eyebrow hidden px-3 py-2.5 text-start font-semibold xl:table-cell"
             >
-              Nationality
+              {t('workspace.extra.peopleAndSettingsUi.nationalityCol')}
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
-              Driving licence
+              {t('workspace.extra.peopleAndSettingsUi.drivingLicenceCol')}
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
               {t('nav.items.rentals')}
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-end font-semibold">
-              Outstanding
+              {t('workspace.extra.peopleAndSettingsUi.outstandingCol')}
             </th>
             <th scope="col" className="w-10 px-3 py-2.5">
               <span className="sr-only">{t('common.open')}</span>
@@ -200,7 +202,11 @@ export function CustomerTable({
                       data-numeric=""
                       className="px-3 py-3 text-end text-[0.8125rem] whitespace-nowrap"
                     >
-                      <OutstandingCell customer={customer} locale={locale} />
+                      <OutstandingCell
+                        customer={customer}
+                        locale={locale}
+                        defaultCurrency={defaultCurrency}
+                      />
                     </td>
 
                     <td className="px-3 py-3">
@@ -228,12 +234,14 @@ export function CustomerTable({
 export function OutstandingCell({
   customer,
   locale,
+  defaultCurrency,
 }: {
   customer: Pick<
     CustomerDirectoryEntry,
     'outstanding_currency_count' | 'outstanding_minor' | 'outstanding_currency'
   >
   locale: string
+  defaultCurrency?: string
 }) {
   if (customer.outstanding_currency_count === 0) {
     return <span className="text-ink-subtle">—</span>
@@ -249,9 +257,13 @@ export function OutstandingCell({
 
   return (
     <span className="text-ink font-medium">
-      {formatMoney(customer.outstanding_minor ?? 0, customer.outstanding_currency ?? 'USD', {
-        locale,
-      })}
+      {formatMoney(
+        customer.outstanding_minor ?? 0,
+        customer.outstanding_currency ?? defaultCurrency ?? 'USD',
+        {
+          locale,
+        },
+      )}
     </span>
   )
 }

@@ -1,3 +1,4 @@
+import { extraDe } from './extra/de'
 import type { TranslationDictionary } from './types'
 
 export const de: TranslationDictionary = {
@@ -818,5 +819,6 @@ export const de: TranslationDictionary = {
       rentalAgreementBtn: 'Mietvertrag',
       createReceiptBtn: 'Quittung erstellen',
     },
+    extra: extraDe,
   },
 }

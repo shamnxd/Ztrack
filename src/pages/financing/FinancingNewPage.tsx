@@ -40,7 +40,12 @@ import { useOrganization, usePermission } from '@/features/workspace/workspace-c
 import { formatDate } from '@/lib/datetime/format'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { useAppTranslation } from '@/lib/i18n/i18n'
-import { formatMoney, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  formatMoney,
+  getCurrencySymbol,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
 import type { FinancingProjectedInstallment } from '@/types/database'
@@ -443,7 +448,8 @@ export function FinancingNewPage() {
                       <Input
                         value={values.installmentAmount ?? ''}
                         inputMode="decimal"
-                        placeholder="4300.00"
+                        prefix={getCurrencySymbol(currency, locale)}
+                        placeholder={formatCurrencyZeroPlaceholder(currency)}
                         onChange={(event) => patch({ installmentAmount: event.target.value })}
                       />
                     </Field>
@@ -471,7 +477,8 @@ export function FinancingNewPage() {
                       <Input
                         value={values.financedAmount ?? ''}
                         inputMode="decimal"
-                        placeholder="150000.00"
+                        prefix={getCurrencySymbol(currency, locale)}
+                        placeholder={formatCurrencyZeroPlaceholder(currency)}
                         onChange={(event) => patch({ financedAmount: event.target.value })}
                       />
                     </Field>
@@ -518,12 +525,13 @@ export function FinancingNewPage() {
                       <Input
                         value={values.installmentAmount ?? ''}
                         inputMode="decimal"
+                        prefix={getCurrencySymbol(currency, locale)}
                         placeholder={
                           projection.computedPaymentMinor !== null
                             ? formatMoney(projection.computedPaymentMinor, currency, {
                                 locale,
                               })
-                            : '0.00'
+                            : formatCurrencyZeroPlaceholder(currency)
                         }
                         onChange={(event) => patch({ installmentAmount: event.target.value })}
                       />
@@ -536,6 +544,7 @@ export function FinancingNewPage() {
                       <Input
                         value={values.financedAmount ?? ''}
                         inputMode="decimal"
+                        prefix={getCurrencySymbol(currency, locale)}
                         onChange={(event) => patch({ financedAmount: event.target.value })}
                       />
                     </Field>
@@ -548,6 +557,7 @@ export function FinancingNewPage() {
                     <Input
                       value={values.downPayment ?? ''}
                       inputMode="decimal"
+                      prefix={getCurrencySymbol(currency, locale)}
                       onChange={(event) => patch({ downPayment: event.target.value })}
                     />
                   </Field>
@@ -560,6 +570,7 @@ export function FinancingNewPage() {
                     <Input
                       value={values.balloon ?? ''}
                       inputMode="decimal"
+                      prefix={getCurrencySymbol(currency, locale)}
                       onChange={(event) => patch({ balloon: event.target.value })}
                     />
                   </Field>

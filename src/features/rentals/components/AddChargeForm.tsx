@@ -2,7 +2,11 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button, Field, Input, Select } from '@/components/ui'
-import { formatCurrencyZeroPlaceholder, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  getCurrencySymbol,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import type { RentalChargeKind } from '@/types/database'
 
 import { ADDABLE_CHARGE_KINDS, CHARGE_KIND_LABELS, type QuoteLine } from '../pricing'
@@ -44,7 +48,6 @@ export function AddChargeForm({
       setError('Discount cannot exceed total charges.')
       return
     }
-    void locale
 
     setError(null)
     onAdd({
@@ -97,6 +100,7 @@ export function AddChargeForm({
               setAmount(event.target.value)
             }}
             inputMode="decimal"
+            prefix={getCurrencySymbol(currency, locale ?? 'en')}
             placeholder={formatCurrencyZeroPlaceholder(currency)}
           />
         </Field>

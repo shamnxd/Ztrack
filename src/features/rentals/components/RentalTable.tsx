@@ -60,13 +60,13 @@ export function RentalTable({
               scope="col"
               className="eyebrow px-2.5 py-2.5 text-start font-semibold whitespace-nowrap"
             >
-              Out
+              {t('workspace.extra.rentalsUi.outCol')}
             </th>
             <th
               scope="col"
               className="eyebrow px-2.5 py-2.5 text-start font-semibold whitespace-nowrap"
             >
-              Back
+              {t('workspace.extra.rentalsUi.backCol')}
             </th>
             <th
               scope="col"
@@ -78,7 +78,7 @@ export function RentalTable({
               scope="col"
               className="eyebrow px-2.5 py-2.5 text-end font-semibold whitespace-nowrap"
             >
-              Owed
+              {t('workspace.extra.rentalsUi.owedCol')}
             </th>
             <th scope="col" className="w-9 px-2 py-2.5">
               <span className="sr-only">{t('common.open')}</span>
@@ -161,7 +161,10 @@ export function RentalTable({
                     {rental.renter_is_not_driver ? (
                       <p className="text-ink-subtle mt-0.5 flex items-center gap-1 truncate text-xs">
                         <UserRound className="size-3 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{rental.primary_driver_name} driving</span>
+                        <span className="truncate">
+                          {rental.primary_driver_name}{' '}
+                          {t('workspace.extra.rentalsUi.drivingSuffix')}
+                        </span>
                       </p>
                     ) : rental.driver_count > 1 ? (
                       <p className="text-ink-subtle mt-0.5 text-xs">

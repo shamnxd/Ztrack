@@ -246,8 +246,8 @@ export function RentalsPage() {
           isFiltered ? (
             <EmptyState
               icon={SearchX}
-              title="No contracts match this view"
-              description="Try a different search term, or clear the filters to see every open contract."
+              title={t('workspace.extra.rentalsUi.noMatchingTitle')}
+              description={t('workspace.extra.rentalsUi.noMatchingDesc')}
               action={
                 <Button variant="secondary" size="sm" onClick={clearAll}>
                   {t('workspace.ui.clearFilters')}
@@ -257,12 +257,12 @@ export function RentalsPage() {
           ) : (
             <EmptyState
               icon={FileSignature}
-              title="Write your first rental contract"
-              description="Pick the dates, choose a vehicle that is free, name the renter and their driver, and the contract, its pricing and its paperwork follow from there."
+              title={t('workspace.extra.rentalsUi.emptyRentalsTitle')}
+              description={t('workspace.extra.rentalsUi.emptyRentalsDesc')}
               action={
                 canCreate ? (
                   <ButtonLink variant="primary" to={paths.rentalNew}>
-                    New rental
+                    {t('nav.mobile.newRental')}
                   </ButtonLink>
                 ) : (
                   <p className="text-ink-subtle text-[0.8125rem]">

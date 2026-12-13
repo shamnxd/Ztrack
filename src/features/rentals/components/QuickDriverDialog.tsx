@@ -13,8 +13,13 @@ import {
 import { DRIVER_TYPE_OPTIONS } from '@/features/drivers/domain'
 import { useCreateDriver } from '@/features/drivers/queries'
 import { useOrganization } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
-import { formatCurrencyZeroPlaceholder, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  getCurrencySymbol,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { Driver, DriverType } from '@/types/database'
 
@@ -29,7 +34,9 @@ export interface QuickDriverDialogProps {
  * the Create Rental flow without losing entered dates, vehicle, or customer.
  */
 export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriverDialogProps) {
+  const { locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const toast = useToast()
   const createDriver = useCreateDriver()
 
@@ -180,6 +187,7 @@ export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriver
             >
               <Input
                 inputMode="decimal"
+                prefix={getCurrencySymbol(currency, locale)}
                 placeholder={formatCurrencyZeroPlaceholder(currency)}
                 value={dailyRate}
                 onChange={(event) => setDailyRate(event.target.value)}

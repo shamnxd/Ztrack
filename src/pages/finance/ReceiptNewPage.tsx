@@ -33,6 +33,7 @@ import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   formatCurrencyZeroPlaceholder,
   formatMoney,
+  getCurrencySymbol,
   minorToDecimalString,
   parseMoneyToMinor,
 } from '@/lib/money/money'
@@ -90,27 +91,32 @@ function rentalOptionLabel(
   rental: RentalBoardEntry,
   locale: string,
   includeCustomerName: boolean,
+  statusLabel: string,
+  formatDue: (amount: string) => string,
+  formatDepositDue: (amount: string) => string,
 ): string {
   const parts = [
     rental.reference,
     `${rental.vehicle_make} ${rental.vehicle_model} (${rental.vehicle_plate})`,
-    RENTAL_STATUS_LABELS[rental.status],
+    statusLabel,
   ]
   if (includeCustomerName && rental.customer_name) {
     parts.push(rental.customer_name)
   }
   if (rental.balance_due_minor > 0) {
-    parts.push(`Due ${formatMoney(rental.balance_due_minor, rental.currency, { locale })}`)
+    parts.push(formatDue(formatMoney(rental.balance_due_minor, rental.currency, { locale })))
   } else if (rental.deposit_minor > rental.deposit_held_minor) {
     parts.push(
-      `Deposit due ${formatMoney(rental.deposit_minor - rental.deposit_held_minor, rental.currency, { locale })}`,
+      formatDepositDue(
+        formatMoney(rental.deposit_minor - rental.deposit_held_minor, rental.currency, { locale }),
+      ),
     )
   }
   return parts.join(' · ')
 }
 
 export function ReceiptNewPage() {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
   const navigate = useNavigate()
@@ -196,9 +202,28 @@ export function ReceiptNewPage() {
     return suggested > 0 ? minorToDecimalString(suggested, selectedRental.currency) : ''
   }, [amountOverride, selectedRental, purpose])
 
+  const rentalStatusLabel = (status: RentalStatus): string => {
+    switch (status) {
+      case 'draft':
+        return t('workspace.ui.statusDraft')
+      case 'reserved':
+        return t('workspace.ui.statusReserved')
+      case 'active':
+        return t('workspace.ui.statusActive')
+      case 'completed':
+        return t('workspace.ui.statusCompleted')
+      case 'cancelled':
+        return t('workspace.ui.statusCancelled')
+      default:
+        return RENTAL_STATUS_LABELS[status]
+    }
+  }
+
   const customerOptions = useMemo(() => {
     const seen = new Set<string>()
-    const opts: Array<{ value: string; label: string }> = [{ value: '', label: 'Select customer…' }]
+    const opts: Array<{ value: string; label: string }> = [
+      { value: '', label: t('workspace.extra.receipts.selectCustomerOption') },
+    ]
     for (const c of customers) {
       seen.add(c.customer_id)
       opts.push({
@@ -216,7 +241,7 @@ export function ReceiptNewPage() {
       })
     }
     return opts
-  }, [customers, prefillRentalQuery.data])
+  }, [customers, prefillRentalQuery.data, t])
 
   const isPending = createReceipt.isPending || recordRentalPayment.isPending
   const returnPath =
@@ -228,17 +253,17 @@ export function ReceiptNewPage() {
     e.preventDefault()
     setError(null)
     if (!customerId) {
-      setError('Select the customer.')
+      setError(t('workspace.extra.receipts.selectCustomerError'))
       return
     }
     const minor = parseMoneyToMinor(amountInput, currency)
     if (minor === null || minor <= 0) {
-      setError('Enter an amount greater than zero.')
+      setError(t('workspace.extra.receipts.positiveAmountError'))
       return
     }
     const parsedPaid = fromDateTimeLocalValue(paidAtLocal, organization.time_zone)
     if (!parsedPaid) {
-      setError('Enter a valid receipt date and time.')
+      setError(t('workspace.extra.receipts.validDateError'))
       return
     }
 
@@ -266,8 +291,17 @@ export function ReceiptNewPage() {
           })
 
       toast.success(
-        `Receipt ${created.receipt_number || ''} created`.trim(),
-        `${formatMoney(created.amount_minor, created.currency, { locale })} recorded${selectedRental ? ` for ${selectedRental.reference}` : ''}.`,
+        t('workspace.extra.receipts.createdToastTitle', {
+          number: created.receipt_number || '',
+        }).trim(),
+        t('workspace.extra.receipts.createdToastBody', {
+          amount: formatMoney(created.amount_minor, created.currency, { locale }),
+          rentalSuffix: selectedRental
+            ? t('workspace.extra.receipts.createdToastForRental', {
+                reference: selectedRental.reference,
+              })
+            : '',
+        }),
       )
       void navigate(returnPath, { replace: true })
     } catch (err) {
@@ -284,14 +318,14 @@ export function ReceiptNewPage() {
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           {prefillRentalId && selectedRental
-            ? `Back to ${selectedRental.reference}`
-            : 'Payment receipts'}
+            ? t('workspace.extra.receipts.backToRental', { reference: selectedRental.reference })
+            : t('workspace.extra.receipts.backToReceipts')}
         </Link>
       </div>
 
       <PageHeader
-        title="Create payment receipt"
-        description="Record an inbound customer payment or security deposit and generate a sequential receipt number."
+        title={t('workspace.extra.receipts.createTitle')}
+        description={t('workspace.extra.receipts.createDesc')}
       />
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
@@ -299,14 +333,14 @@ export function ReceiptNewPage() {
 
         <Card>
           <CardHeader
-            title="Customer & rental"
-            description="Select the customer and link a rental (Draft, Reserved, Out, or Completed — even before a contract PDF is issued)."
+            title={t('workspace.extra.receipts.customerAndRentalTitle')}
+            description={t('workspace.extra.receipts.customerAndRentalDesc')}
           />
           <CardBody className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Customer" required>
+              <Field label={t('workspace.extra.receipts.customerLabel')} required>
                 <Select
-                  aria-label="Customer"
+                  aria-label={t('workspace.extra.receipts.customerLabel')}
                   value={customerId}
                   onChange={(e) => {
                     const nextCustomerId = e.target.value
@@ -320,11 +354,11 @@ export function ReceiptNewPage() {
               </Field>
 
               <Field
-                label="Rental / contract (optional)"
-                hint="All non-cancelled rentals are shown even without an issued contract PDF."
+                label={t('workspace.extra.receipts.rentalContractLabel')}
+                hint={t('workspace.extra.receipts.rentalContractHint')}
               >
                 <Select
-                  aria-label="Rental / contract"
+                  aria-label={t('workspace.extra.receipts.rentalContractLabel')}
                   value={rentalId}
                   onChange={(e) => {
                     const nextRentalId = e.target.value
@@ -339,10 +373,17 @@ export function ReceiptNewPage() {
                     }
                   }}
                   options={[
-                    { value: '', label: 'Standalone customer receipt (no rental)' },
+                    { value: '', label: t('workspace.extra.receipts.standaloneOption') },
                     ...customerRentals.map((r) => ({
                       value: r.id,
-                      label: rentalOptionLabel(r, locale, !customerId),
+                      label: rentalOptionLabel(
+                        r,
+                        locale,
+                        !customerId,
+                        rentalStatusLabel(r.status),
+                        (amount) => t('workspace.extra.receipts.dueSuffix', { amount }),
+                        (amount) => t('workspace.extra.receipts.depositDuePrefix', { amount }),
+                      ),
                     })),
                   ]}
                 />
@@ -352,6 +393,7 @@ export function ReceiptNewPage() {
             {selectedRental ? (
               <SelectedRentalSummary
                 rental={selectedRental}
+                statusLabel={rentalStatusLabel(selectedRental.status)}
                 purpose={purpose}
                 locale={locale}
                 onFillSuggested={(minor) => {
@@ -360,28 +402,28 @@ export function ReceiptNewPage() {
               />
             ) : customerId && !customerRentalsQuery.isLoading && customerRentals.length === 0 ? (
               <p className="text-ink-subtle text-[0.75rem]">
-                This customer has no non-cancelled rentals yet — saving as a standalone customer
-                receipt.
+                {t('workspace.extra.receipts.noCustomerRentalsNote')}
               </p>
             ) : null}
           </CardBody>
         </Card>
 
         <Card>
-          <CardHeader title="Payment details" />
+          <CardHeader title={t('workspace.extra.receipts.paymentDetailsTitle')} />
           <CardBody className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={`Amount (${currency})`} required>
+              <Field label={t('workspace.extra.receipts.amountLabel', { currency })} required>
                 <Input
                   inputMode="decimal"
+                  prefix={getCurrencySymbol(currency, locale)}
                   placeholder={formatCurrencyZeroPlaceholder(currency)}
                   value={amountInput}
                   onChange={(e) => setAmountOverride(e.target.value)}
                 />
               </Field>
-              <Field label="Method" required>
+              <Field label={t('workspace.extra.receipts.methodLabel')} required>
                 <Select
-                  aria-label="Method"
+                  aria-label={t('workspace.extra.receipts.methodLabel')}
                   value={method}
                   onChange={(e) => setMethod(e.target.value as PaymentMethod)}
                   options={PAYMENT_METHOD_OPTIONS}
@@ -390,20 +432,26 @@ export function ReceiptNewPage() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Purpose">
+              <Field label={t('workspace.extra.receipts.purposeLabel')}>
                 <Select
-                  aria-label="Purpose"
+                  aria-label={t('workspace.extra.receipts.purposeLabel')}
                   value={purpose}
                   onChange={(e) => {
                     setPurpose(e.target.value as PaymentPurpose)
                   }}
                   options={[
-                    { value: 'rental_charge', label: 'Rental charge' },
-                    { value: 'deposit', label: 'Security deposit' },
+                    {
+                      value: 'rental_charge',
+                      label: t('workspace.extra.receipts.rentalChargeOption'),
+                    },
+                    {
+                      value: 'deposit',
+                      label: t('workspace.extra.receipts.securityDepositOption'),
+                    },
                   ]}
                 />
               </Field>
-              <Field label="Received date & time" required>
+              <Field label={t('workspace.extra.receipts.receivedAtLabel')} required>
                 <Input
                   type="datetime-local"
                   value={paidAtLocal}
@@ -412,16 +460,16 @@ export function ReceiptNewPage() {
               </Field>
             </div>
 
-            <Field label="Reference / transaction #">
+            <Field label={t('workspace.extra.receipts.referenceLabel')}>
               <Input
                 maxLength={80}
-                placeholder="Card auth, bank ref, cheque #…"
+                placeholder={t('workspace.extra.receipts.referencePlaceholder')}
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
               />
             </Field>
 
-            <Field label="Notes">
+            <Field label={t('workspace.extra.receipts.notesLabel')}>
               <Textarea
                 rows={3}
                 maxLength={500}
@@ -439,10 +487,10 @@ export function ReceiptNewPage() {
             onClick={() => void navigate(returnPath)}
             disabled={isPending}
           >
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" variant="primary" isLoading={isPending}>
-            Save receipt
+            {t('workspace.extra.receipts.saveReceiptBtn')}
           </Button>
         </div>
       </form>
@@ -452,15 +500,18 @@ export function ReceiptNewPage() {
 
 function SelectedRentalSummary({
   rental,
+  statusLabel,
   purpose,
   locale,
   onFillSuggested,
 }: {
   rental: RentalBoardEntry
+  statusLabel: string
   purpose: PaymentPurpose
   locale: string
   onFillSuggested: (minor: number) => void
 }) {
+  const { t } = useAppTranslation()
   const contractsQuery = useRentalContracts(rental.id)
   const latestContract = contractsQuery.data?.[0] ?? null
   const suggestedMinor = getRentalSuggestedMinor(rental, purpose)
@@ -477,13 +528,16 @@ function SelectedRentalSummary({
             {rental.reference}
             <ExternalLink className="size-3" aria-hidden="true" />
           </Link>
-          <Badge tone="neutral">{RENTAL_STATUS_LABELS[rental.status]}</Badge>
+          <Badge tone="neutral">{statusLabel}</Badge>
           {latestContract ? (
             <Badge tone="positive">
-              Contract {latestContract.contract_number} ({latestContract.status})
+              {t('workspace.extra.receipts.contractBadge', {
+                number: latestContract.contract_number,
+                status: latestContract.status,
+              })}
             </Badge>
           ) : (
-            <Badge tone="neutral">Contract not issued yet</Badge>
+            <Badge tone="neutral">{t('workspace.extra.receipts.contractNotIssuedYet')}</Badge>
           )}
         </div>
         {suggestedMinor > 0 ? (
@@ -493,8 +547,13 @@ function SelectedRentalSummary({
             variant="secondary"
             onClick={() => onFillSuggested(suggestedMinor)}
           >
-            Use {purpose === 'deposit' ? 'remaining deposit' : 'balance due'} (
-            {formatMoney(suggestedMinor, rental.currency, { locale })})
+            {purpose === 'deposit'
+              ? t('workspace.extra.receipts.useRemainingDeposit', {
+                  amount: formatMoney(suggestedMinor, rental.currency, { locale }),
+                })
+              : t('workspace.extra.receipts.useBalanceDue', {
+                  amount: formatMoney(suggestedMinor, rental.currency, { locale }),
+                })}
           </Button>
         ) : null}
       </div>
@@ -505,19 +564,19 @@ function SelectedRentalSummary({
 
       <dl className="mt-2.5 grid grid-cols-2 gap-2 text-[0.75rem] sm:grid-cols-4">
         <div>
-          <dt className="text-ink-subtle">Total charges</dt>
+          <dt className="text-ink-subtle">{t('workspace.extra.receipts.totalCharges')}</dt>
           <dd className="numeric text-ink font-medium">
             {formatMoney(rental.total_minor, rental.currency, { locale })}
           </dd>
         </div>
         <div>
-          <dt className="text-ink-subtle">Paid to date</dt>
+          <dt className="text-ink-subtle">{t('workspace.extra.receipts.paidToDate')}</dt>
           <dd className="numeric text-ink font-medium">
             {formatMoney(rental.amount_paid_minor, rental.currency, { locale })}
           </dd>
         </div>
         <div>
-          <dt className="text-ink-subtle">Balance due</dt>
+          <dt className="text-ink-subtle">{t('workspace.extra.receipts.balanceDue')}</dt>
           <dd
             className={
               rental.balance_due_minor > 0
@@ -529,14 +588,16 @@ function SelectedRentalSummary({
           </dd>
         </div>
         <div>
-          <dt className="text-ink-subtle">Deposit held / agreed</dt>
+          <dt className="text-ink-subtle">{t('workspace.extra.receipts.depositHeldAgreed')}</dt>
           <dd className="numeric text-ink font-medium">
             {formatMoney(rental.deposit_held_minor, rental.currency, { locale })}
             {rental.deposit_minor > 0
               ? ` / ${formatMoney(rental.deposit_minor, rental.currency, { locale })}`
               : ''}
             {remainingDeposit > 0
-              ? ` (${formatMoney(remainingDeposit, rental.currency, { locale })} due)`
+              ? ` (${t('workspace.extra.receipts.dueSuffix', {
+                  amount: formatMoney(remainingDeposit, rental.currency, { locale }),
+                })})`
               : ''}
           </dd>
         </div>

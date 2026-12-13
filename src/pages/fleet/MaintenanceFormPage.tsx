@@ -31,8 +31,10 @@ import {
 } from '@/features/fleet-ops/queries'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   formatCurrencyZeroPlaceholder,
+  getCurrencySymbol,
   minorToDecimalString,
   parseMoneyToMinor,
 } from '@/lib/money/money'
@@ -119,7 +121,9 @@ function MaintenanceFormBody({
   existing: MaintenanceRecord | null
   initialVehicleId?: string
 }) {
+  const { locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const navigate = useNavigate()
   const toast = useToast()
   const canCreateVendor = usePermission('expenses.create')
@@ -371,6 +375,7 @@ function MaintenanceFormBody({
             <Field label={`Est. cost (${currency})`}>
               <Input
                 inputMode="decimal"
+                prefix={getCurrencySymbol(currency, locale)}
                 value={form.estimatedCost}
                 onChange={(e) => setForm((f) => ({ ...f, estimatedCost: e.target.value }))}
                 placeholder={formatCurrencyZeroPlaceholder(currency)}
@@ -379,6 +384,7 @@ function MaintenanceFormBody({
             <Field label={`Actual cost (${currency})`}>
               <Input
                 inputMode="decimal"
+                prefix={getCurrencySymbol(currency, locale)}
                 value={form.actualCost}
                 onChange={(e) => setForm((f) => ({ ...f, actualCost: e.target.value }))}
                 placeholder={formatCurrencyZeroPlaceholder(currency)}

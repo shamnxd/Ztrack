@@ -12,7 +12,12 @@ import {
 } from '@/components/ui'
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
 import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
-import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatMoney,
+  getCurrencySymbol,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 import { billableDays, calculateExcessMileage, type QuoteLine } from '../pricing'
@@ -376,6 +381,7 @@ export function HandoverDialog({
                   <Input
                     value={fuelFeeInput}
                     inputMode="decimal"
+                    prefix={getCurrencySymbol(currency, locale ?? 'en')}
                     placeholder={minorToDecimalString(0, currency)}
                     onChange={(event) => {
                       clearError('fuelFee')

@@ -46,6 +46,7 @@ function NewTicketDialog({
   onCreated: (ticketId: string) => void
   onClose: () => void
 }) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const createTicket = useCreateSupportTicket(organizationId)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -87,13 +88,13 @@ function NewTicketDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        title="New support ticket"
+        title={t('workspace.extra.peopleAndSettingsUi.newSupportTicket')}
         description="Describe what you need help with or attach a screenshot/PDF."
       >
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
           {error ? <Alert tone="critical">{error}</Alert> : null}
 
-          <Field label="Subject" required>
+          <Field label={t('workspace.extra.peopleAndSettingsUi.subjectLabel')} required>
             <Input
               autoFocus
               maxLength={160}
@@ -104,7 +105,7 @@ function NewTicketDialog({
           </Field>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Category">
+            <Field label={t('workspace.extra.peopleAndSettingsUi.categoryLabel')}>
               <Select
                 value={category}
                 options={SUPPORT_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))}
@@ -174,7 +175,7 @@ function NewTicketDialog({
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" variant="primary" isLoading={createTicket.isPending}>
               Submit ticket

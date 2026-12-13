@@ -15,7 +15,8 @@ import {
   Textarea,
 } from '@/components/ui'
 import { useDistanceUnit } from '@/features/workspace/useOrganizationSettings'
-import { getCurrencySymbol } from '@/lib/money/money'
+import { useAppTranslation } from '@/lib/i18n/i18n'
+import { formatCurrencyZeroPlaceholder, getCurrencySymbol } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 
 import {
@@ -53,6 +54,7 @@ export function VehicleForm({
   onSubmit,
   onCancel,
 }: VehicleFormProps) {
+  const { t, locale } = useAppTranslation()
   const distanceUnit = useDistanceUnit()
   const [formError, setFormError] = useState<string | null>(null)
   const [showMore, setShowMore] = useState(() => Boolean(defaultValues))
@@ -127,9 +129,9 @@ export function VehicleForm({
             >
               <Input
                 inputMode="decimal"
-                prefix={getCurrencySymbol(currency)}
+                prefix={getCurrencySymbol(currency, locale)}
                 className="tabular-nums"
-                placeholder="0"
+                placeholder={formatCurrencyZeroPlaceholder(currency)}
                 {...register('dailyRate')}
               />
             </Field>
@@ -165,8 +167,8 @@ export function VehicleForm({
           className="w-full justify-between sm:w-auto"
         >
           {showMore
-            ? 'Hide more details'
-            : 'More details (year, VIN, fuel, compliance dates, notes)'}
+            ? t('workspace.extra.fleetOpsUi.hideMoreDetails')
+            : t('workspace.extra.fleetOpsUi.moreVehicleDetails')}
         </Button>
       </div>
 
@@ -174,12 +176,15 @@ export function VehicleForm({
         <>
           <Card>
             <CardHeader
-              title="Specifications"
-              description="Optional details that help identify and classify the vehicle."
+              title={t('workspace.extra.fleetOpsUi.specifications')}
+              description={t('workspace.extra.fleetOpsUi.specificationsDesc')}
             />
             <CardBody className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <Field label="Model year" error={errors.modelYear?.message}>
+                <Field
+                  label={t('workspace.extra.fleetOpsUi.modelYear')}
+                  error={errors.modelYear?.message}
+                >
                   <Input
                     inputMode="numeric"
                     placeholder="2023"
@@ -189,9 +194,9 @@ export function VehicleForm({
                 </Field>
 
                 <Field
-                  label="VIN or chassis number"
+                  label={t('workspace.extra.fleetOpsUi.vinChassis')}
                   error={errors.vin?.message}
-                  hint="Optional. 17 characters on most modern vehicles."
+                  hint={t('workspace.extra.fleetOpsUi.vinHint')}
                 >
                   <Input
                     autoComplete="off"
@@ -202,26 +207,42 @@ export function VehicleForm({
                   />
                 </Field>
 
-                <Field label="Colour" error={errors.color?.message}>
+                <Field label={t('workspace.extra.fleetOpsUi.colour')} error={errors.color?.message}>
                   <Input placeholder="White" {...register('color')} />
                 </Field>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="Category" error={errors.category?.message} hint="Economy, SUV, Van…">
+                <Field
+                  label={t('workspace.extra.fleetOpsUi.category')}
+                  error={errors.category?.message}
+                  hint="Economy, SUV, Van…"
+                >
                   <Input {...register('category')} />
                 </Field>
 
-                <Field label="Fuel" error={errors.fuelType?.message}>
+                <Field
+                  label={t('workspace.extra.fleetOpsUi.fuel')}
+                  error={errors.fuelType?.message}
+                >
                   <Select
-                    options={[{ value: '', label: 'Not recorded' }, ...FUEL_TYPE_OPTIONS]}
+                    options={[
+                      { value: '', label: t('workspace.extra.fleetOpsUi.notRecorded') },
+                      ...FUEL_TYPE_OPTIONS,
+                    ]}
                     {...register('fuelType', { setValueAs: (value: string) => value || null })}
                   />
                 </Field>
 
-                <Field label="Transmission" error={errors.transmission?.message}>
+                <Field
+                  label={t('workspace.extra.fleetOpsUi.transmission')}
+                  error={errors.transmission?.message}
+                >
                   <Select
-                    options={[{ value: '', label: 'Not recorded' }, ...TRANSMISSION_OPTIONS]}
+                    options={[
+                      { value: '', label: t('workspace.extra.fleetOpsUi.notRecorded') },
+                      ...TRANSMISSION_OPTIONS,
+                    ]}
                     {...register('transmission', { setValueAs: (value: string) => value || null })}
                   />
                 </Field>
@@ -276,7 +297,7 @@ export function VehicleForm({
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={isSubmitting}>
-          Cancel
+          {t('common.cancel')}
         </Button>
         <Button type="submit" variant="primary" isLoading={isSubmitting}>
           {submitLabel}

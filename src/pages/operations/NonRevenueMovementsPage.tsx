@@ -177,7 +177,7 @@ export function NonRevenueMovementsPage() {
       {filteredVehicle ? (
         <div className="border-line bg-surface-muted flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-sm">
           <span>
-            Showing movements for{' '}
+            {t('workspace.extra.fleetOpsUi.showingMovementsFor')}{' '}
             <strong>
               {filteredVehicle.make} {filteredVehicle.model} ({filteredVehicle.registration_plate})
             </strong>
@@ -192,7 +192,7 @@ export function NonRevenueMovementsPage() {
               setPage(1)
             }}
           >
-            Show all vehicles
+            {t('workspace.extra.fleetOpsUi.showAllVehicles')}
           </Button>
         </div>
       ) : null}
@@ -203,8 +203,8 @@ export function NonRevenueMovementsPage() {
           setSearch(value)
           setPage(1)
         }}
-        searchPlaceholder="Search operator, phone, or purpose…"
-        searchAriaLabel="Search non-revenue movements"
+        searchPlaceholder={t('workspace.extra.fleetOpsUi.searchMovementsPlaceholder')}
+        searchAriaLabel={t('workspace.extra.fleetOpsUi.searchMovementsPlaceholder')}
         activeFilterCount={(statusFilter !== 'all' ? 1 : 0) + (typeFilter !== 'all' ? 1 : 0)}
         onClearAll={() => {
           setStatusFilter('all')
@@ -212,32 +212,32 @@ export function NonRevenueMovementsPage() {
           setPage(1)
         }}
       >
-        <Field label="Status">
+        <Field label={t('common.status')}>
           <Select
-            aria-label="Filter by status"
+            aria-label={t('common.status')}
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value as VehicleMovementStatus | 'all')
               setPage(1)
             }}
             options={[
-              { value: 'all', label: 'All statuses' },
-              { value: 'out', label: 'Out now' },
-              { value: 'returned', label: 'Returned' },
-              { value: 'cancelled', label: 'Cancelled' },
+              { value: 'all', label: t('workspace.ui.allStatuses') },
+              { value: 'out', label: t('workspace.extra.fleetOpsUi.statusOutNow') },
+              { value: 'returned', label: t('workspace.extra.rentalsUi.badgeReturned') },
+              { value: 'cancelled', label: t('workspace.ui.statusCancelled') },
             ]}
           />
         </Field>
-        <Field label="Type">
+        <Field label={t('workspace.extra.fleetOpsUi.typeLabel')}>
           <Select
-            aria-label="Filter by type"
+            aria-label={t('workspace.extra.fleetOpsUi.typeLabel')}
             value={typeFilter}
             onChange={(e) => {
               setTypeFilter(e.target.value as VehicleMovementType | 'all')
               setPage(1)
             }}
             options={[
-              { value: 'all', label: 'All trip types' },
+              { value: 'all', label: t('workspace.extra.fleetOpsUi.allTripTypes') },
               ...MOVEMENT_TYPE_OPTIONS.map((opt) => ({
                 value: opt.value,
                 label: opt.label,
@@ -258,8 +258,8 @@ export function NonRevenueMovementsPage() {
       ) : (movementsQuery.data?.rows ?? []).length === 0 ? (
         <EmptyState
           icon={Route}
-          title="No non-revenue movements recorded"
-          description="Log staff errands, personal use, workshop visits, or transfers so you always know who took a car outside rental contracts."
+          title={t('workspace.extra.fleetOpsUi.noMovementsTitle')}
+          description={t('workspace.extra.fleetOpsUi.noMovementsDesc')}
           action={
             canCreate ? (
               <Button
@@ -267,7 +267,7 @@ export function NonRevenueMovementsPage() {
                 leadingIcon={<Plus />}
                 onClick={() => setEditing({ mode: 'create' })}
               >
-                Log first movement
+                {t('workspace.extra.fleetOpsUi.logFirstMovement')}
               </Button>
             ) : undefined
           }

@@ -71,7 +71,13 @@ import {
 import { formatDate } from '@/lib/datetime/format'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { useAppTranslation } from '@/lib/i18n/i18n'
-import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  formatMoney,
+  getCurrencySymbol,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useNow } from '@/lib/utils/useNow'
 import type { ApBill, ApBillPayment, ApBillStatus, PaymentMethod } from '@/types/database'
@@ -87,7 +93,7 @@ function ApBillPaymentsDialog({
   canUpdate: boolean
   onClose: () => void
 }) {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
   const toast = useToast()
@@ -212,7 +218,7 @@ function ApBillPaymentsDialog({
         footer={
           <>
             <Button variant="ghost" onClick={onClose}>
-              Close
+              {t('common.close')}
             </Button>
             {canPay ? (
               <Button
@@ -221,7 +227,7 @@ function ApBillPaymentsDialog({
                 variant="primary"
                 isLoading={recordPayment.isPending}
               >
-                Record payout
+                {t('workspace.extra.financeUi.recordPayout')}
               </Button>
             ) : null}
           </>
@@ -230,13 +236,17 @@ function ApBillPaymentsDialog({
         <div className="space-y-4">
           <div className="bg-surface-muted border-line grid grid-cols-1 gap-3 rounded-md border px-3.5 py-2.5 text-[0.8125rem] sm:grid-cols-3">
             <div>
-              <p className="text-ink-subtle text-[0.75rem]">Total bill</p>
+              <p className="text-ink-subtle text-[0.75rem]">
+                {t('workspace.extra.financeUi.totalBill')}
+              </p>
               <p className="numeric font-semibold">
                 {formatMoney(bill.total_minor, bill.currency, { locale })}
               </p>
             </div>
             <div>
-              <p className="text-ink-subtle text-[0.75rem]">Paid</p>
+              <p className="text-ink-subtle text-[0.75rem]">
+                {t('workspace.extra.financeUi.paidPrefix')}
+              </p>
               <p className="numeric text-positive-700 font-semibold">
                 {formatMoney(bill.amount_paid_minor, bill.currency, {
                   locale,
@@ -244,7 +254,9 @@ function ApBillPaymentsDialog({
               </p>
             </div>
             <div>
-              <p className="text-ink-subtle text-[0.75rem]">Remaining balance</p>
+              <p className="text-ink-subtle text-[0.75rem]">
+                {t('workspace.extra.financeUi.remainingBalance')}
+              </p>
               <p className="numeric text-critical-600 font-semibold">
                 {formatMoney(bill.balance_due_minor, bill.currency, {
                   locale,
@@ -257,17 +269,22 @@ function ApBillPaymentsDialog({
             <form id="ap-payment-form" onSubmit={(e) => void submit(e)} className="space-y-3">
               {error ? <Alert tone="critical">{error}</Alert> : null}
               <div className="grid gap-3 sm:grid-cols-3">
-                <Field label={`Amount (${bill.currency})`} required>
+                <Field
+                  label={t('workspace.extra.receipts.amountLabel', { currency: bill.currency })}
+                  required
+                >
                   <Input
                     inputMode="decimal"
+                    prefix={getCurrencySymbol(bill.currency, locale)}
+                    placeholder={formatCurrencyZeroPlaceholder(bill.currency)}
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                   />
                 </Field>
-                <Field label="Paid on" required>
+                <Field label={t('workspace.extra.financeUi.paidOnCol')} required>
                   <Input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
                 </Field>
-                <Field label="Method" required>
+                <Field label={t('workspace.extra.receipts.methodLabel')} required>
                   <Select
                     value={method}
                     options={PAYMENT_METHOD_VALUES.map((m) => ({
@@ -279,14 +296,14 @@ function ApBillPaymentsDialog({
                 </Field>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Reference / UTR">
+                <Field label={t('workspace.extra.financeUi.referenceUtr')}>
                   <Input
                     maxLength={96}
                     value={reference}
                     onChange={(e) => setReference(e.target.value)}
                   />
                 </Field>
-                <Field label="Notes">
+                <Field label={t('workspace.extra.receipts.notesLabel')}>
                   <Input maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
                 </Field>
               </div>
@@ -539,7 +556,7 @@ export function PayablesPage() {
             </Link>
             {canCreate ? (
               <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.payableNew}>
-                New payable bill
+                {t('workspace.extra.financeUi.newPayable')}
               </ButtonLink>
             ) : null}
           </div>
@@ -659,28 +676,28 @@ export function PayablesPage() {
                     #
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Payee &amp; bill
+                    {t('workspace.extra.financeUi.payeeCol')}
                   </th>
                   <th
                     scope="col"
                     className="hidden px-3 py-2.5 text-start font-medium 2xl:table-cell"
                   >
-                    Description
+                    {t('workspace.extra.financeUi.descriptionCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Due date
+                    {t('workspace.extra.financeUi.dueDate')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    Total / Paid
+                    {t('workspace.extra.financeUi.totalPaidCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    Balance due
+                    {t('workspace.extra.financeUi.balanceDueCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Status
+                    {t('workspace.extra.financeUi.statusCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t('workspace.extra.financeUi.actionsSrOnly')}</span>
                   </th>
                 </tr>
               </thead>

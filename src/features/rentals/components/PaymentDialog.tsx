@@ -12,7 +12,14 @@ import {
   useToast,
 } from '@/components/ui'
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
-import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import { useAppTranslation } from '@/lib/i18n/i18n'
+import {
+  formatCurrencyZeroPlaceholder,
+  formatMoney,
+  getCurrencySymbol,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { PaymentMethod, PaymentPurpose } from '@/types/database'
 
@@ -55,6 +62,7 @@ export function PaymentDialog({
   depositAgreedMinor,
   intent,
 }: PaymentDialogProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const recordPayment = useRecordPayment(rentalId)
   const retainDeposit = useRetainDeposit(rentalId)
@@ -208,14 +216,14 @@ export function PaymentDialog({
 
   const isPending = recordPayment.isPending || retainDeposit.isPending
   const title = isRetain
-    ? 'Apply deposit to charges'
+    ? t('workspace.extra.financeUi.applyToBalance')
     : intent === 'refund-deposit'
-      ? 'Return the deposit'
+      ? t('workspace.extra.rentalsUi.returnDeposit')
       : intent === 'refund-charge'
-        ? 'Refund overpayment'
+        ? t('workspace.extra.rentalsUi.refundOverpayment')
         : purpose === 'deposit'
-          ? 'Take a deposit'
-          : 'Record a payment'
+          ? t('workspace.extra.rentalsUi.takeDeposit')
+          : t('workspace.extra.rentalsUi.recordPayment')
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -226,7 +234,7 @@ export function PaymentDialog({
         footer={
           <>
             <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isPending}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button variant="primary" onClick={() => void submit()} isLoading={isPending}>
               {title}
@@ -288,13 +296,19 @@ export function PaymentDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label={intent === 'charge' && chargeKind === 'advance' ? 'Advance' : 'Amount'}
+              label={
+                intent === 'charge' && chargeKind === 'advance'
+                  ? t('workspace.extra.rentalsUi.advanceBadge')
+                  : t('workspace.ui.amount')
+              }
               required
               {...(error ? { error } : {})}
             >
               <Input
                 value={amount}
                 inputMode="decimal"
+                prefix={getCurrencySymbol(currency, locale)}
+                placeholder={formatCurrencyZeroPlaceholder(currency)}
                 onChange={(event) => {
                   setError(null)
                   setConfirmExcess(false)
@@ -304,7 +318,7 @@ export function PaymentDialog({
             </Field>
 
             {!isRetain ? (
-              <Field label="Method" required>
+              <Field label={t('workspace.ui.method')} required>
                 <Select
                   value={method}
                   onChange={(event) => setMethod(event.target.value as PaymentMethod)}

@@ -28,8 +28,10 @@ import {
 import { useApBill, useCreateApBill, useUpdateApBill } from '@/features/finance/queries'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   formatCurrencyZeroPlaceholder,
+  getCurrencySymbol,
   minorToDecimalString,
   parseMoneyToMinor,
 } from '@/lib/money/money'
@@ -83,7 +85,9 @@ function billToForm(bill: ApBill, currency: string): BillFormValues {
 }
 
 function PayableFormBody({ existing }: { existing: ApBill | null }) {
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const navigate = useNavigate()
   const toast = useToast()
   const canCreateVendor = usePermission('expenseVendors.manage')
@@ -184,12 +188,12 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
 
       <Card>
         <CardHeader
-          title="Payee & supplier"
-          description="Choose a supplier from your vendor list or enter an ad-hoc payee."
+          title={t('workspace.extra.financeUi.payeeAndSupplier')}
+          description={t('workspace.extra.financeUi.payeeAndSupplierDesc')}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Vendor (optional)">
+            <Field label={t('workspace.extra.financeUi.vendorOptional')}>
               <VendorPicker
                 value={form.vendorId}
                 onChange={onVendorChange}
@@ -197,17 +201,17 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
                 currentVendor={currentVendor}
               />
             </Field>
-            <Field label="Payee name" required>
+            <Field label={t('workspace.extra.financeUi.payeeName')} required>
               <Input
                 autoFocus
                 maxLength={160}
                 value={form.payeeName}
                 onChange={(e) => setForm((f) => ({ ...f, payeeName: e.target.value }))}
-                placeholder="Workshop, insurer, or driver name"
+                placeholder={t('workspace.extra.financeUi.payeePlaceholder')}
               />
             </Field>
           </div>
-          <Field label="Description" required>
+          <Field label={t('workspace.extra.financeUi.descriptionLabel')} required>
             <Input
               maxLength={500}
               value={form.description}
@@ -219,10 +223,10 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
       </Card>
 
       <Card>
-        <CardHeader title="Dates & amount" />
+        <CardHeader title={t('workspace.extra.financeUi.datesAndAmount')} />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Bill / Invoice #">
+            <Field label={t('workspace.extra.financeUi.billInvoiceNumber')}>
               <Input
                 maxLength={80}
                 value={form.billNumber}
@@ -230,14 +234,14 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
                 placeholder="INV-2026-041"
               />
             </Field>
-            <Field label="Bill date" required>
+            <Field label={t('workspace.extra.financeUi.billDate')} required>
               <Input
                 type="date"
                 value={form.issuedOn}
                 onChange={(e) => setForm((f) => ({ ...f, issuedOn: e.target.value }))}
               />
             </Field>
-            <Field label="Due date" required>
+            <Field label={t('workspace.extra.financeUi.dueDate')} required>
               <Input
                 type="date"
                 value={form.dueOn}
@@ -250,6 +254,7 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
             <Field label={`Bill total (${currency})`} required>
               <Input
                 inputMode="decimal"
+                prefix={getCurrencySymbol(currency, locale)}
                 placeholder={formatCurrencyZeroPlaceholder(currency)}
                 value={form.total}
                 onChange={(e) => setForm((f) => ({ ...f, total: e.target.value }))}

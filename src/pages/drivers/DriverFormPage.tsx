@@ -26,6 +26,7 @@ import { useAppTranslation } from '@/lib/i18n/i18n'
 import { listCountries } from '@/lib/i18n/regions'
 import {
   formatCurrencyZeroPlaceholder,
+  getCurrencySymbol,
   minorToDecimalString,
   parseMoneyToMinor,
 } from '@/lib/money/money'
@@ -97,7 +98,7 @@ function driverToForm(driver: Driver, currency: string): DriverFormValues {
 }
 
 function DriverFormBody({ existing }: { existing: Driver | null }) {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const navigate = useNavigate()
   const toast = useToast()
@@ -228,8 +229,8 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
 
       <Card>
         <CardHeader
-          title="Driver profile"
-          description="Contact details, driver classification, and default fleet assignment."
+          title={t('workspace.extra.peopleAndSettingsUi.driverProfile')}
+          description={t('workspace.extra.peopleAndSettingsUi.driverProfileDesc')}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
@@ -411,6 +412,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
             >
               <Input
                 inputMode="decimal"
+                prefix={getCurrencySymbol(currency, activeLocale || organization.locale)}
                 placeholder={formatCurrencyZeroPlaceholder(currency)}
                 value={form.dailyAllowance}
                 onChange={(e) => {

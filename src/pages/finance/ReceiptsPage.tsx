@@ -135,7 +135,7 @@ export function ReceiptsPage() {
         await openPaymentReceiptPdfForPrint(data)
       }
     } catch (error) {
-      toast.error('Could not produce receipt PDF', toErrorMessage(error))
+      toast.error(t('workspace.extra.receipts.pdfFailedToast'), toErrorMessage(error))
     } finally {
       setBusyReceiptId(null)
     }
@@ -158,6 +158,27 @@ export function ReceiptsPage() {
     }
   }
 
+  const rentalStatusBadgeLabel = (status: string | null): string | null => {
+    switch (status) {
+      case 'draft':
+        return t('workspace.ui.statusDraft')
+      case 'reserved':
+        return t('workspace.ui.statusReserved')
+      case 'active':
+        return t('workspace.ui.statusActive')
+      case 'completed':
+        return t('workspace.ui.statusCompleted')
+      case 'cancelled':
+        return t('workspace.ui.statusCancelled')
+      case null:
+        return null
+      default:
+        return status && status in RENTAL_STATUS_LABELS
+          ? RENTAL_STATUS_LABELS[status as RentalStatus]
+          : null
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -176,12 +197,13 @@ export function ReceiptsPage() {
         <Alert tone="info">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              Showing receipts linked to rental{' '}
+              {t('workspace.extra.receipts.filteringRentalPrefix')}{' '}
               <Link
                 to={rentalDetailPath(rentalIdFilter)}
                 className="font-semibold underline hover:no-underline"
               >
-                {receiptsQuery.data?.rows[0]?.rental_reference || 'selected rental'}
+                {receiptsQuery.data?.rows[0]?.rental_reference ||
+                  t('workspace.extra.receipts.selectedRentalFallback')}
               </Link>
               .
             </span>
@@ -193,7 +215,7 @@ export function ReceiptsPage() {
                 setSearchParams(new URLSearchParams(), { replace: true })
               }}
             >
-              Show all receipts
+              {t('workspace.extra.receipts.showAllReceipts')}
             </Button>
           </div>
         </Alert>
@@ -240,17 +262,17 @@ export function ReceiptsPage() {
             ]}
           />
         </Field>
-        <Field label="Voided entries">
+        <Field label={t('workspace.extra.receipts.voidedEntriesLabel')}>
           <Select
-            aria-label="Voided entries"
+            aria-label={t('workspace.extra.receipts.voidedEntriesLabel')}
             value={includeVoided ? 'include' : 'active'}
             onChange={(e) => {
               setIncludeVoided(e.target.value === 'include')
               setPage(1)
             }}
             options={[
-              { value: 'active', label: 'Active receipts only' },
-              { value: 'include', label: 'Include voided receipts' },
+              { value: 'active', label: t('workspace.extra.receipts.activeReceiptsOnly') },
+              { value: 'include', label: t('workspace.extra.receipts.includeVoidedReceipts') },
             ]}
           />
         </Field>
@@ -272,7 +294,7 @@ export function ReceiptsPage() {
           action={
             activeFilterCount > 0 || search.trim() !== '' ? (
               <Button variant="secondary" onClick={clearAllFilters}>
-                Clear filters
+                {t('workspace.ui.clearFilters')}
               </Button>
             ) : canCreate ? (
               <ButtonLink variant="primary" leadingIcon={<Plus />} to={createHref}>
@@ -286,10 +308,7 @@ export function ReceiptsPage() {
           <ul className="divide-line divide-y md:hidden">
             {(receiptsQuery.data?.rows ?? []).map((row) => {
               const isVoided = row.voided_at !== null
-              const rentalStatusLabel =
-                row.rental_status && row.rental_status in RENTAL_STATUS_LABELS
-                  ? RENTAL_STATUS_LABELS[row.rental_status as RentalStatus]
-                  : null
+              const rentalStatusLabel = rentalStatusBadgeLabel(row.rental_status)
               return (
                 <li key={row.id} className={cn('space-y-2 p-4', isVoided && 'opacity-65')}>
                   <div className="flex items-start justify-between gap-2">
@@ -299,9 +318,13 @@ export function ReceiptsPage() {
                           {row.receipt_number || `RCP-${row.id.slice(0, 6).toUpperCase()}`}
                         </span>
                         <Badge tone={row.purpose === 'deposit' ? 'info' : 'neutral'}>
-                          {row.purpose === 'deposit' ? 'Deposit' : 'Rental'}
+                          {row.purpose === 'deposit'
+                            ? t('workspace.extra.receipts.depositBadge')
+                            : t('workspace.extra.receipts.rentalBadge')}
                         </Badge>
-                        {isVoided ? <Badge tone="critical">Voided</Badge> : null}
+                        {isVoided ? (
+                          <Badge tone="critical">{t('workspace.extra.receipts.voidedBadge')}</Badge>
+                        ) : null}
                       </p>
                       <p className="text-ink-subtle mt-0.5 text-xs">
                         {formatDateTime(new Date(row.paid_at), {
@@ -378,12 +401,16 @@ export function ReceiptsPage() {
             <table className="w-full min-w-[48rem] text-start text-[0.8125rem]">
               <thead className="bg-surface-inset text-ink-subtle border-line border-b text-[0.75rem]">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Receipt #</th>
+                  <th className="px-4 py-2.5 font-medium">
+                    {t('workspace.extra.receipts.receiptNumberCol')}
+                  </th>
                   <th className="px-4 py-2.5 font-medium">{t('workspace.ui.date')}</th>
                   <th className="px-4 py-2.5 font-medium">{t('workspace.ui.customer')}</th>
-                  <th className="px-4 py-2.5 font-medium">Rental</th>
                   <th className="px-4 py-2.5 font-medium">
-                    {t('workspace.ui.method')} &amp; {t('workspace.ui.purpose')}
+                    {t('workspace.extra.receipts.rentalCol')}
+                  </th>
+                  <th className="px-4 py-2.5 font-medium">
+                    {t('workspace.extra.receipts.methodAndPurpose')}
                   </th>
                   <th className="px-4 py-2.5 text-end font-medium">{t('workspace.ui.amount')}</th>
                   <th className="px-4 py-2.5 text-end font-medium">{t('common.actions')}</th>
@@ -392,10 +419,7 @@ export function ReceiptsPage() {
               <tbody className="divide-line divide-y">
                 {(receiptsQuery.data?.rows ?? []).map((row) => {
                   const isVoided = row.voided_at !== null
-                  const rentalStatusLabel =
-                    row.rental_status && row.rental_status in RENTAL_STATUS_LABELS
-                      ? RENTAL_STATUS_LABELS[row.rental_status as RentalStatus]
-                      : null
+                  const rentalStatusLabel = rentalStatusBadgeLabel(row.rental_status)
                   return (
                     <tr
                       key={row.id}
@@ -406,7 +430,11 @@ export function ReceiptsPage() {
                           <span className="identifier text-ink">
                             {row.receipt_number || `RCP-${row.id.slice(0, 6).toUpperCase()}`}
                           </span>
-                          {isVoided ? <Badge tone="critical">Voided</Badge> : null}
+                          {isVoided ? (
+                            <Badge tone="critical">
+                              {t('workspace.extra.receipts.voidedBadge')}
+                            </Badge>
+                          ) : null}
                         </div>
                         {row.reference ? (
                           <p className="text-ink-subtle text-xs font-normal">{row.reference}</p>
@@ -458,7 +486,9 @@ export function ReceiptsPage() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span>{METHOD_LABEL[row.method]}</span>
                           <Badge tone={row.purpose === 'deposit' ? 'info' : 'neutral'}>
-                            {row.purpose === 'deposit' ? 'Deposit' : 'Rental'}
+                            {row.purpose === 'deposit'
+                              ? t('workspace.extra.receipts.depositBadge')
+                              : t('workspace.extra.receipts.rentalBadge')}
                           </Badge>
                         </div>
                       </td>
@@ -533,8 +563,8 @@ export function ReceiptsPage() {
             setVoidReason('')
           }
         }}
-        title="Void this receipt?"
-        description="Voided receipts stay on the audit trail and are excluded from rental balances."
+        title={t('workspace.extra.receipts.voidDialogTitle')}
+        description={t('workspace.extra.receipts.voidDialogDesc')}
         confirmLabel={t('workspace.ui.voidReceipt')}
         tone="danger"
         isPending={voidPayment.isPending}
@@ -545,19 +575,19 @@ export function ReceiptsPage() {
               paymentId: voidTarget.id,
               reason: voidReason.trim() || null,
             })
-            toast.success('Receipt voided')
+            toast.success(t('workspace.extra.receipts.receiptVoidedToast'))
             setVoidTarget(null)
             setVoidReason('')
           } catch (error) {
-            toast.error('Could not void receipt', toErrorMessage(error))
+            toast.error(t('workspace.extra.receipts.voidReceiptFailedToast'), toErrorMessage(error))
           }
         }}
       >
-        <Field label="Reason (optional)">
+        <Field label={t('workspace.extra.receipts.voidReasonLabel')}>
           <Input
             value={voidReason}
             onChange={(e) => setVoidReason(e.target.value)}
-            placeholder="Entered twice / wrong amount…"
+            placeholder={t('workspace.extra.receipts.voidReasonPlaceholder')}
           />
         </Field>
       </ConfirmDialog>

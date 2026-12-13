@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react'
 
+import { CurrencyIcon } from '@/lib/money/CurrencyIcon'
 import { cn } from '@/lib/utils/cn'
 import type { NotificationKind, NotificationSeverity } from '@/types/database'
 
@@ -32,7 +33,15 @@ const SEVERITY_TONE: Record<NotificationSeverity, string> = {
   info: 'text-ink-subtle bg-surface-inset',
 }
 
-function Glyph({ kind }: { kind: NotificationKind }) {
+function Glyph({
+  kind,
+  currency,
+  locale,
+}: {
+  kind: NotificationKind
+  currency?: string | null
+  locale?: string
+}) {
   const className = 'size-4'
 
   switch (kind) {
@@ -42,7 +51,11 @@ function Glyph({ kind }: { kind: NotificationKind }) {
     case 'rental_return_overdue':
       return <AlertTriangle className={className} />
     case 'rental_balance_outstanding':
-      return <CircleDollarSign className={className} />
+      return currency ? (
+        <CurrencyIcon currency={currency} locale={locale} className={className} />
+      ) : (
+        <CircleDollarSign className={className} />
+      )
     case 'vehicle_compliance_due':
     case 'vehicle_compliance_expired':
       return <CarFront className={className} />
@@ -74,9 +87,13 @@ function Glyph({ kind }: { kind: NotificationKind }) {
 export function NotificationIcon({
   kind,
   severity,
+  currency,
+  locale,
 }: {
   kind: NotificationKind
   severity: NotificationSeverity
+  currency?: string | null
+  locale?: string
 }) {
   return (
     <span
@@ -86,7 +103,7 @@ export function NotificationIcon({
         SEVERITY_TONE[severity],
       )}
     >
-      <Glyph kind={kind} />
+      <Glyph kind={kind} currency={currency} locale={locale} />
     </span>
   )
 }

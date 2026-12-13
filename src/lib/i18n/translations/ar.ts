@@ -1,3 +1,4 @@
+import { extraAr } from './extra/ar'
 import type { TranslationDictionary } from './types'
 
 export const ar: TranslationDictionary = {
@@ -839,5 +840,6 @@ export const ar: TranslationDictionary = {
       rentalAgreementBtn: 'عقد الإيجار',
       createReceiptBtn: 'إنشاء سند قبض',
     },
+    extra: extraAr,
   },
 }

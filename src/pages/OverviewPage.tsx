@@ -6,7 +6,6 @@ import {
   CarFront,
   CheckCircle2,
   FileSignature,
-  IndianRupee,
   Info,
   Plus,
   ReceiptText,
@@ -52,6 +51,7 @@ import {
   usePermission,
   usePlanFeature,
 } from '@/features/workspace/workspace-context'
+import { getCurrencyIconComponent } from '@/lib/money/currency-icon'
 import { formatMoney } from '@/lib/money/money'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { queryKeys } from '@/lib/query/keys'
@@ -89,11 +89,10 @@ export function OverviewPage() {
   const dateRange = useMemo(() => periodToDateRange(period, timeZone), [period, timeZone])
 
   const overviewQuery = useQuery({
-    queryKey: queryKeys.overview(
-      organization.id,
-      period.from.toISOString(),
-      period.to.toISOString(),
-    ),
+    queryKey: [
+      ...queryKeys.overview(organization.id, period.from.toISOString(), period.to.toISOString()),
+      organization.default_currency,
+    ],
     queryFn: () => fetchOverview(organization.id, period.from, period.to),
     staleTime: 30_000,
   })
@@ -102,18 +101,22 @@ export function OverviewPage() {
     queryKey: [
       ...queryKeys.overview(organization.id, period.from.toISOString(), period.to.toISOString()),
       'tax-summary',
+      organization.default_currency,
     ],
     queryFn: () => fetchOverviewTaxSummary(organization.id, period.from, period.to),
     staleTime: 30_000,
   })
 
   const seriesQuery = useQuery({
-    queryKey: queryKeys.financialSeries(
-      organization.id,
-      dateRange.from,
-      dateRange.to,
-      period.granularity,
-    ),
+    queryKey: [
+      ...queryKeys.financialSeries(
+        organization.id,
+        dateRange.from,
+        dateRange.to,
+        period.granularity,
+      ),
+      organization.default_currency,
+    ],
     queryFn: () =>
       fetchFinancialSeries(organization.id, dateRange.from, dateRange.to, period.granularity),
     staleTime: 30_000,
@@ -121,6 +124,10 @@ export function OverviewPage() {
 
   const overview = overviewQuery.data
   const currency = overview?.currency ?? organization.default_currency
+  const RevenueCurrencyIcon = useMemo(
+    () => getCurrencyIconComponent(currency, locale),
+    [currency, locale],
+  )
   const money = (amountMinor: number) => formatMoney(amountMinor, currency, { locale })
 
   const isSetupComplete =
@@ -238,7 +245,7 @@ export function OverviewPage() {
                   label={t('workspace.overview.revenue')}
                   value={money(overview?.revenue_minor ?? 0)}
                   caption={t('workspace.overview.paymentsReceived', { period: periodLabel })}
-                  icon={IndianRupee}
+                  icon={RevenueCurrencyIcon}
                   iconColor="#16a34a"
                   isHero
                   isLoading={overviewQuery.isPending}

@@ -1,3 +1,4 @@
+import { extraHi } from './extra/hi'
 import type { TranslationDictionary } from './types'
 
 export const hi: TranslationDictionary = {
@@ -814,5 +815,6 @@ export const hi: TranslationDictionary = {
       rentalAgreementBtn: 'रेंटल एग्रीमेंट',
       createReceiptBtn: 'रसीद बनाएं',
     },
+    extra: extraHi,
   },
 }

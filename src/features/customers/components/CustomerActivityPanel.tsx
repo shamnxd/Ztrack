@@ -5,6 +5,7 @@ import { rentalDetailPath } from '@/app/routes/paths'
 import { CardBody, CardHeader, EmptyState, Skeleton } from '@/components/ui'
 import type { ComplianceOptions } from '@/lib/compliance/expiry'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import type { CustomerDirectoryEntry } from '@/types/database'
 
@@ -29,6 +30,7 @@ export function CustomerActivityPanel({
   compliance,
   locale,
 }: CustomerActivityPanelProps) {
+  const { t } = useAppTranslation()
   const financeQuery = useCustomerFinancialSummary(customer.customer_id)
   const finance = financeQuery.data ?? []
 
@@ -36,15 +38,18 @@ export function CustomerActivityPanel({
 
   return (
     <>
-      <CardHeader title="Rental activity" description="Contracts and balances for this customer." />
+      <CardHeader
+        title={t('workspace.extra.peopleAndSettingsUi.rentalActivity')}
+        description={t('workspace.extra.peopleAndSettingsUi.rentalActivityDesc')}
+      />
 
       <CardBody className="p-0">
         {!hasHistory ? (
           <EmptyState
             size="sm"
             icon={CalendarClock}
-            title="No rentals yet"
-            description="Contracts involving this customer will appear here once the first one is created."
+            title={t('workspace.extra.peopleAndSettingsUi.noCustomerRentalsTitle')}
+            description={t('workspace.extra.peopleAndSettingsUi.noCustomerRentalsDesc')}
           />
         ) : (
           <>

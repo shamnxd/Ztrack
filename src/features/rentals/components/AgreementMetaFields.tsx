@@ -4,7 +4,7 @@ import { Field, Input, Select } from '@/components/ui'
 import { WorkspaceContext } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { isRtlLocale } from '@/lib/i18n/regions'
-import { formatCurrencyZeroPlaceholder } from '@/lib/money/money'
+import { formatCurrencyZeroPlaceholder, getCurrencySymbol } from '@/lib/money/money'
 
 import type { AgreementMetaDraft } from '../commission'
 
@@ -51,6 +51,7 @@ export function AgreementMetaFields({
             <Field label={`Excess km rate (${currency})`}>
               <Input
                 inputMode="decimal"
+                prefix={getCurrencySymbol(currency, uiLocale)}
                 disabled={disabled}
                 value={value.excessKmRate}
                 placeholder={formatCurrencyZeroPlaceholder(currency)}

@@ -305,8 +305,7 @@ describe('a row', () => {
         }),
       ],
     })
-    expect(screen.getByText(/MAD/)).toBeInTheDocument()
-    expect(screen.getByText(/1,250\.00/)).toBeInTheDocument()
+    expect(screen.getByText(/MAD\s*1,250\.00/)).toBeInTheDocument()
   })
 
   it('renders a plate that looks like markup as text', () => {

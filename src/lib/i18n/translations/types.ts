@@ -1,3 +1,5 @@
+import type { ExtraWorkspaceTranslations } from './extra/types'
+
 export interface TranslationDictionary {
   readonly common: {
     readonly appName: string
@@ -806,5 +808,6 @@ export interface TranslationDictionary {
       readonly rentalAgreementBtn: string
       readonly createReceiptBtn: string
     }
+    readonly extra: ExtraWorkspaceTranslations
   }
 }

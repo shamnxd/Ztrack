@@ -1,5 +1,5 @@
 import { Field, Input, Select } from '@/components/ui'
-import { formatCurrencyZeroPlaceholder, formatMoney } from '@/lib/money/money'
+import { formatCurrencyZeroPlaceholder, formatMoney, getCurrencySymbol } from '@/lib/money/money'
 import type { CommissionMode } from '@/types/database'
 
 import { type CommissionDraftState, computeCommissionBreakdown } from '../commission'
@@ -66,6 +66,7 @@ export function CommissionFields({
           <Input
             disabled={disabled}
             inputMode="decimal"
+            prefix={getCurrencySymbol(currency, locale)}
             value={value.amountInput}
             placeholder={formatCurrencyZeroPlaceholder(currency)}
             onChange={(e) => onChange({ ...value, amountInput: e.target.value })}

@@ -101,7 +101,13 @@ import {
 } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
-import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  formatMoney,
+  getCurrencySymbol,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
 import type { RentalRatePlan } from '@/types/database'
@@ -357,7 +363,7 @@ export function RentalDetailPage() {
     canUpdate || canRecordPayment || canDelete ? (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="secondary" aria-label="More actions">
+          <Button variant="secondary" aria-label={t('workspace.extra.rentalsUi.moreActions')}>
             <MoreHorizontal className="size-4" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
@@ -365,13 +371,13 @@ export function RentalDetailPage() {
           {canRecordPayment && state('record-payment').available ? (
             <DropdownMenuItem onSelect={() => setPayment('charge')}>
               <Wallet aria-hidden="true" />
-              Record payment
+              {t('workspace.extra.rentalsUi.recordPayment')}
             </DropdownMenuItem>
           ) : null}
           {canRecordPayment && state('refund-deposit').available ? (
             <DropdownMenuItem onSelect={() => setPayment('refund-deposit')}>
               <RotateCcw aria-hidden="true" />
-              Refund deposit
+              {t('workspace.extra.rentalsUi.refundDeposit')}
             </DropdownMenuItem>
           ) : null}
           {canUpdate
@@ -488,7 +494,7 @@ export function RentalDetailPage() {
       ) : null}
 
       {rental.status === 'cancelled' && rental.cancellation_reason ? (
-        <Alert tone="info" title="Cancelled">
+        <Alert tone="info" title={t('workspace.ui.statusCancelled')}>
           {rental.cancellation_reason}
         </Alert>
       ) : null}
@@ -497,11 +503,13 @@ export function RentalDetailPage() {
         <div className="min-w-0 space-y-6">
           <div className={cn('space-y-6 lg:block', mobileTab !== 'overview' && 'hidden')}>
             <Card>
-              <CardHeader title="The hire" />
+              <CardHeader title={t('workspace.extra.rentalsUi.theHire')} />
               <CardBody>
                 <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                  <Detail label="Collection">{when(rental.starts_at)}</Detail>
-                  <Detail label="Return">
+                  <Detail label={t('workspace.extra.rentalsUi.collection')}>
+                    {when(rental.starts_at)}
+                  </Detail>
+                  <Detail label={t('workspace.extra.rentalsUi.returnLabel')}>
                     {when(rental.ends_at)}
                     {rental.original_ends_at && rental.original_ends_at !== rental.ends_at ? (
                       <span className="text-ink-subtle block text-[0.75rem]">
@@ -509,13 +517,17 @@ export function RentalDetailPage() {
                       </span>
                     ) : null}
                   </Detail>
-                  <Detail label="Collected from">{rental.pickup_location ?? '—'}</Detail>
-                  <Detail label="Returned to">{rental.return_location ?? '—'}</Detail>
-                  <Detail label="Days charged">
+                  <Detail label={t('workspace.extra.rentalsUi.collectedFrom')}>
+                    {rental.pickup_location ?? '—'}
+                  </Detail>
+                  <Detail label={t('workspace.extra.rentalsUi.returnedTo')}>
+                    {rental.return_location ?? '—'}
+                  </Detail>
+                  <Detail label={t('workspace.extra.rentalsUi.daysCharged')}>
                     {rental.billable_days ?? '—'} (
                     {RENTAL_RATE_PLAN_LABELS[rental.rate_plan ?? 'daily']})
                   </Detail>
-                  <Detail label="Vehicle">
+                  <Detail label={t('workspace.ui.vehicle')}>
                     {board ? (
                       <Link to={vehicleDetailPath(board.vehicle_id)} className="hover:underline">
                         {vehicleLabel}
@@ -524,14 +536,14 @@ export function RentalDetailPage() {
                       '—'
                     )}
                   </Detail>
-                  <Detail label="Allowed distance">
+                  <Detail label={t('workspace.extra.rentalsUi.allowedDistance')}>
                     {rental.kms_allowed !== null && rental.kms_allowed !== undefined
                       ? `${rental.kms_allowed.toLocaleString(locale)} ${distanceUnit}${
                           (rental.excess_km_rate_minor ?? 0) > 0
                             ? ` · Excess ${formatMoney(rental.excess_km_rate_minor ?? 0, rental.currency, { locale })}/${distanceUnit}`
                             : ''
                         }`
-                      : 'Unlimited / not set'}
+                      : t('workspace.extra.rentalsUi.unlimitedNotSet')}
                   </Detail>
                 </dl>
 
@@ -596,7 +608,7 @@ export function RentalDetailPage() {
 
                 {rental.notes ? (
                   <div className="border-line mt-4 border-t pt-3">
-                    <p className="text-ink-subtle text-[0.75rem]">Notes</p>
+                    <p className="text-ink-subtle text-[0.75rem]">{t('workspace.ui.notes')}</p>
                     <p className="text-ink mt-1 text-[0.8125rem] whitespace-pre-wrap">
                       {rental.notes}
                     </p>
@@ -606,13 +618,16 @@ export function RentalDetailPage() {
             </Card>
 
             <Card>
-              <CardHeader title="People" description="Customer and assigned driver." />
+              <CardHeader
+                title={t('workspace.extra.rentalsUi.peopleTitle')}
+                description={t('workspace.extra.rentalsUi.peopleDesc')}
+              />
               <CardBody className="space-y-3">
                 {board ? (
                   <Person
                     name={board.customer_name}
                     nameAr={board.customer_name_ar}
-                    role="Customer"
+                    role={t('workspace.extra.rentalsUi.customerRole')}
                     to={customerDetailPath(board.customer_id)}
                   />
                 ) : null}
@@ -621,7 +636,7 @@ export function RentalDetailPage() {
                   <Person
                     name={board.assigned_driver_name}
                     nameAr={board.assigned_driver_name_ar}
-                    role="Assigned driver"
+                    role={t('workspace.extra.rentalsUi.assignedDriverRole')}
                     to={driverEditPath(board.assigned_driver_id)}
                     detail={
                       (board.assigned_driver_daily_minor ?? 0) > 0
@@ -637,7 +652,7 @@ export function RentalDetailPage() {
                     <Person
                       key={driver.id}
                       name={driver.customer?.display_name ?? 'Unknown'}
-                      role="Authorised driver"
+                      role={t('workspace.extra.rentalsUi.authorisedDriverRole')}
                       to={customerDetailPath(driver.customer_id)}
                       detail={
                         driver.license_number
@@ -751,7 +766,9 @@ export function RentalDetailPage() {
                           setEditingCommission((prev) => !prev)
                         }}
                       >
-                        {editingCommission ? 'Cancel' : 'Edit commission'}
+                        {editingCommission
+                          ? t('common.cancel')
+                          : t('workspace.extra.rentalsUi.editCommission')}
                       </Button>
                     ) : undefined
                   }
@@ -759,13 +776,17 @@ export function RentalDetailPage() {
                 <CardBody className="space-y-3">
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div>
-                      <p className="text-ink-subtle text-xs">Customer rate total</p>
+                      <p className="text-ink-subtle text-xs">
+                        {t('workspace.extra.rentalsUi.customerRateTotal')}
+                      </p>
                       <p className="text-ink numeric text-sm font-semibold">
                         {formatMoney(rental.total_minor, rental.currency, { locale })}
                       </p>
                     </div>
                     <div>
-                      <p className="text-ink-subtle text-xs">Agency net after commission</p>
+                      <p className="text-ink-subtle text-xs">
+                        {t('workspace.extra.rentalsUi.agencyNetAfterCommission')}
+                      </p>
                       <p className="text-ink numeric text-sm font-semibold">
                         {formatMoney(
                           Math.max(0, rental.total_minor - (rental.commission_amount_minor ?? 0)),
@@ -776,7 +797,7 @@ export function RentalDetailPage() {
                     </div>
                     <div>
                       <p className="text-ink-subtle text-xs">
-                        Agent commission
+                        {t('workspace.extra.rentalsUi.agentCommission')}
                         {rental.commission_payee_name ? ` (${rental.commission_payee_name})` : ''}
                       </p>
                       <p className="text-brand-700 numeric text-sm font-semibold">
@@ -793,7 +814,7 @@ export function RentalDetailPage() {
                         Synced automatically to Accounts Payable under Agent commission.
                       </span>
                       <ButtonLink variant="ghost" size="sm" to={paths.payables}>
-                        View Payables
+                        {t('workspace.extra.rentalsUi.viewPayables')}
                       </ButtonLink>
                     </div>
                   ) : null}
@@ -1184,8 +1205,9 @@ export function RentalDetailPage() {
                       <Field label={`Excess KM rate (${rental.currency})`}>
                         <Input
                           inputMode="decimal"
+                          prefix={getCurrencySymbol(rental.currency, locale)}
                           value={agreementMetaDraft.excessKmRate}
-                          placeholder="0.000"
+                          placeholder={formatCurrencyZeroPlaceholder(rental.currency)}
                           onChange={(e) =>
                             setAgreementMetaDraft({
                               ...agreementMetaDraft,

@@ -250,7 +250,7 @@ export function TeamPage() {
 
       <Card>
         <CardHeader
-          title="Members"
+          title={t('workspace.extra.peopleAndSettingsUi.membersTitle')}
           description={
             membersQuery.isPending
               ? undefined
@@ -265,8 +265,8 @@ export function TeamPage() {
                     aria-hidden="true"
                   />
                   <Input
-                    aria-label="Search members"
-                    placeholder="Name or email"
+                    aria-label={t('workspace.extra.peopleAndSettingsUi.searchMembers')}
+                    placeholder={t('workspace.extra.peopleAndSettingsUi.nameOrEmail')}
                     className="h-8 ps-8 text-[0.8125rem]"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}

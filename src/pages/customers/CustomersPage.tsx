@@ -171,10 +171,10 @@ export function CustomersPage() {
                 leadingIcon={<Upload />}
                 onClick={() => setIsImportOpen(true)}
               >
-                Import
+                {t('workspace.extra.financeUi.importLabel')}
               </Button>
               <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.customerNew}>
-                Add customer
+                {t('workspace.extra.peopleAndSettingsUi.addCustomer')}
               </ButtonLink>
             </div>
           ) : null
@@ -187,14 +187,14 @@ export function CustomersPage() {
           items={[
             {
               key: 'total',
-              label: 'Customers',
+              label: t('workspace.extra.peopleAndSettingsUi.customersKpi'),
               value: kpis?.total ?? total,
               icon: Users,
               tone: 'brand',
             },
             {
               key: 'active-rental',
-              label: 'On active rental',
+              label: t('workspace.extra.peopleAndSettingsUi.onActiveRentalKpi'),
               value: kpis?.withActiveRental ?? 0,
               icon: CarFront,
               tone: 'info',
@@ -204,7 +204,7 @@ export function CustomersPage() {
             },
             {
               key: 'balance-due',
-              label: 'With balance due',
+              label: t('workspace.extra.peopleAndSettingsUi.withBalanceDueKpi'),
               value: kpis?.withBalanceDue ?? 0,
               icon: Wallet,
               tone: (kpis?.withBalanceDue ?? 0) > 0 ? 'caution' : 'default',
@@ -256,8 +256,8 @@ export function CustomersPage() {
           isFiltered ? (
             <EmptyState
               icon={SearchX}
-              title="No customers match these filters"
-              description="Try a different search term, or clear the filters to see everyone."
+              title={t('workspace.extra.peopleAndSettingsUi.noMatchingCustomersTitle')}
+              description={t('workspace.extra.peopleAndSettingsUi.noMatchingCustomersDesc')}
               action={
                 <Button variant="secondary" size="sm" onClick={clearAll}>
                   {t('workspace.ui.clearFilters')}
@@ -267,13 +267,13 @@ export function CustomersPage() {
           ) : (
             <EmptyState
               icon={Users}
-              title="Add your first customer"
-              description="Record who is renting, keep their identification and licence on file, and put them on a contract."
+              title={t('workspace.extra.peopleAndSettingsUi.addFirstCustomerTitle')}
+              description={t('workspace.extra.peopleAndSettingsUi.addFirstCustomerDesc')}
               action={
                 canCreate ? (
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <ButtonLink variant="primary" to={paths.customerNew}>
-                      Add customer
+                      {t('workspace.extra.peopleAndSettingsUi.addCustomer')}
                     </ButtonLink>
                     <Button variant="secondary" onClick={() => setIsImportOpen(true)}>
                       Import from a spreadsheet
@@ -293,6 +293,7 @@ export function CustomersPage() {
               customers={customers}
               compliance={compliance}
               locale={activeLocale}
+              defaultCurrency={organization.default_currency}
               serialStart={serialStart}
             />
             <CustomerCardList

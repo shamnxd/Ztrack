@@ -6,6 +6,7 @@ import { evaluateVehicleCompliance, type ComplianceOptions } from '@/lib/complia
 import { billableDays } from '@/features/rentals/pricing'
 import { formatDateTime } from '@/lib/datetime/format'
 import { fromDateTimeLocalValue } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import type { VehicleFleetEntry } from '@/types/database'
 
@@ -45,6 +46,7 @@ export function AvailabilitySearch({
   initialStartsAt,
   initialEndsAt,
 }: AvailabilitySearchProps) {
+  const { t } = useAppTranslation()
   const [startsAtLocal, setStartsAtLocal] = useState(initialStartsAt)
   const [endsAtLocal, setEndsAtLocal] = useState(initialEndsAt)
 
@@ -74,7 +76,7 @@ export function AvailabilitySearch({
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="From" required>
+        <Field label={t('workspace.extra.fleetOpsUi.fromLabel')} required>
           <Input
             type="datetime-local"
             value={startsAtLocal}
@@ -82,7 +84,7 @@ export function AvailabilitySearch({
           />
         </Field>
         <Field
-          label="Until"
+          label={t('workspace.extra.fleetOpsUi.untilLabel')}
           required
           {...(isValid ? {} : { error: 'The end must be after the start.' })}
         >

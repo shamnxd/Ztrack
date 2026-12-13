@@ -241,9 +241,13 @@ export function CustomerDetailPage() {
                     <span dir="rtl">{customer.name_ar}</span>
                   </DetailRow>
                 ) : null}
-                <DetailRow label="Phone">{customer.phone ?? '—'}</DetailRow>
+                <DetailRow label={t('workspace.settingsGeneral.phone')}>
+                  {customer.phone ?? '—'}
+                </DetailRow>
                 <DetailRow label="Second phone">{customer.secondary_phone ?? '—'}</DetailRow>
-                <DetailRow label="Email">{customer.email ?? '—'}</DetailRow>
+                <DetailRow label={t('workspace.settingsGeneral.email')}>
+                  {customer.email ?? '—'}
+                </DetailRow>
                 <DetailRow label="Date of birth">
                   {customer.date_of_birth
                     ? formatDate(new Date(`${customer.date_of_birth}T00:00:00Z`), {
@@ -252,15 +256,17 @@ export function CustomerDetailPage() {
                       })
                     : '—'}
                 </DetailRow>
-                <DetailRow label="Nationality">
+                <DetailRow label={t('workspace.extra.peopleAndSettingsUi.nationalityCol')}>
                   {customer.nationality_country_code
                     ? getCountryName(customer.nationality_country_code, locale)
                     : '—'}
                 </DetailRow>
-                <DetailRow label="Address country">
+                <DetailRow label={t('workspace.settingsGeneral.country')}>
                   {customer.country_code ? getCountryName(customer.country_code, locale) : '—'}
                 </DetailRow>
-                <DetailRow label="City">{customer.city ?? '—'}</DetailRow>
+                <DetailRow label={t('workspace.settingsGeneral.city')}>
+                  {customer.city ?? '—'}
+                </DetailRow>
                 <DetailRow label="Customer since">
                   {formatDate(new Date(customer.created_at), {
                     locale,

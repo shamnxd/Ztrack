@@ -27,22 +27,6 @@ export interface RentalToolbarProps {
   onClearAll: () => void
 }
 
-const STATUS_OPTIONS: { value: RentalStatusFilter; label: string }[] = [
-  { value: 'live', label: 'Open contracts' },
-  { value: 'draft', label: 'Drafts' },
-  { value: 'reserved', label: 'Reserved' },
-  { value: 'active', label: 'Out with a customer' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'cancelled', label: 'Cancelled' },
-  { value: 'all', label: 'Everything' },
-]
-
-const PAYMENT_OPTIONS: { value: RentalPaymentFilter; label: string }[] = [
-  { value: 'any', label: 'Any balance' },
-  { value: 'outstanding', label: 'Money still owed' },
-  { value: 'settled', label: 'Settled' },
-]
-
 /**
  * Search, filters and sort for the rentals board.
  *
@@ -87,8 +71,8 @@ export function RentalToolbar({
             type="search"
             value={searchDraft}
             onChange={(event) => setSearchDraft(event.target.value)}
-            placeholder="Search rentals"
-            aria-label="Search rentals"
+            placeholder={t('workspace.extra.rentalsUi.searchRentals')}
+            aria-label={t('workspace.extra.rentalsUi.searchRentals')}
             className="ps-9"
           />
         </div>
@@ -100,7 +84,7 @@ export function RentalToolbar({
           aria-expanded={showFilters}
           aria-controls="rental-filters"
         >
-          Filters
+          {t('common.filters')}
           {activeFilterCount > 0 ? (
             <Badge tone="brand" className="ms-1">
               {activeFilterCount}
@@ -110,7 +94,7 @@ export function RentalToolbar({
 
         <div className="ms-auto w-full sm:w-52">
           <Select
-            aria-label="Sort rentals"
+            aria-label={t('workspace.extra.rentalsUi.sortRentals')}
             value={filters.sort}
             onChange={(event) => onChange({ sort: event.target.value as RentalSort })}
             options={Object.entries(RENTAL_SORTS).map(([value, config]) => ({
@@ -127,25 +111,46 @@ export function RentalToolbar({
           className="border-line bg-surface grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4"
         >
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Contract status</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.rentalsUi.contractStatus')}
+            </span>
             <Select
               value={filters.status}
               onChange={(event) => onChange({ status: event.target.value as RentalStatusFilter })}
-              options={STATUS_OPTIONS}
+              options={[
+                { value: 'live', label: t('workspace.extra.rentalsUi.filterOpenContracts') },
+                { value: 'draft', label: t('workspace.extra.rentalsUi.filterDrafts') },
+                { value: 'reserved', label: t('workspace.ui.statusReserved') },
+                { value: 'active', label: t('workspace.extra.rentalsUi.filterOutWithCustomer') },
+                { value: 'completed', label: t('workspace.ui.statusCompleted') },
+                { value: 'cancelled', label: t('workspace.ui.statusCancelled') },
+                { value: 'all', label: t('workspace.extra.rentalsUi.filterEverything') },
+              ]}
             />
           </label>
 
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Payment state</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.rentalsUi.paymentState')}
+            </span>
             <Select
               value={filters.payment}
               onChange={(event) => onChange({ payment: event.target.value as RentalPaymentFilter })}
-              options={PAYMENT_OPTIONS}
+              options={[
+                { value: 'any', label: t('workspace.extra.rentalsUi.filterAnyBalance') },
+                {
+                  value: 'outstanding',
+                  label: t('workspace.extra.rentalsUi.filterMoneyStillOwed'),
+                },
+                { value: 'settled', label: t('workspace.extra.rentalsUi.filterSettled') },
+              ]}
             />
           </label>
 
           <div className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Return time</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.rentalsUi.returnTime')}
+            </span>
             <label
               className={cn(
                 'border-line-strong bg-surface flex h-9 cursor-pointer items-center gap-2.5 rounded-md border px-3',
@@ -158,7 +163,9 @@ export function RentalToolbar({
                 onChange={(event) => onChange({ overdueOnly: event.target.checked })}
                 className="accent-brand-700 size-3.5"
               />
-              <span className="text-[0.8125rem]">Past its return time only</span>
+              <span className="text-[0.8125rem]">
+                {t('workspace.extra.rentalsUi.pastReturnOnly')}
+              </span>
             </label>
           </div>
 

@@ -91,6 +91,7 @@ export function SettingsPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
+  const queryClient = useQueryClient()
   const [formError, setFormError] = useState<string | null>(null)
   const [isTermsDirty, setIsTermsDirty] = useState(false)
   const [isInvoiceDirty, setIsInvoiceDirty] = useState(false)
@@ -173,6 +174,7 @@ export function SettingsPage() {
         await setLocalePreference('auto')
       }
       await refresh()
+      await queryClient.invalidateQueries()
       // Re-baseline the form so `isDirty` reflects the saved state.
       reset({
         name: updated.name,
@@ -749,11 +751,13 @@ function ReceiptNumberingCard({ canEdit }: { canEdit: boolean }) {
 
         <div className="border-line bg-surface-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5">
           <div className="min-w-0 flex-1">
-            <p className="text-ink text-xs font-medium">Include year in receipt number</p>
+            <p className="text-ink text-xs font-medium">
+              {t('workspace.extra.peopleAndSettingsUi.includeYearReceipt')}
+            </p>
             <p className="text-ink-subtle text-xs">Formats receipts as {preview}.</p>
           </div>
           <Switch
-            aria-label="Include year in receipt number"
+            aria-label={t('workspace.extra.peopleAndSettingsUi.includeYearReceipt')}
             disabled={!canEdit}
             checked={currentIncludeYear}
             onChange={(e) => setIncludeYear(e.target.checked)}

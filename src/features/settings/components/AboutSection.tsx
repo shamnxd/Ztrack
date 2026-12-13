@@ -3,6 +3,7 @@ import { ArrowUpRight, Download, Smartphone } from 'lucide-react'
 import { Badge, Button, Card, CardBody, CardHeader } from '@/components/ui'
 import { PRODUCT_BRAND } from '@/lib/config/brand'
 import { getAppName } from '@/lib/config/env'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { promptPwaInstall, usePwaStatus } from '@/lib/pwa/pwa'
 
 /**
@@ -19,6 +20,7 @@ import { promptPwaInstall, usePwaStatus } from '@/lib/pwa/pwa'
  * the business is, and only the latter reaches a renter.
  */
 export function AboutSection() {
+  const { t } = useAppTranslation()
   const appName = getAppName()
   const isRenamed = appName !== PRODUCT_BRAND.name
   const { isStandalone, canInstall, isIosInstallHint } = usePwaStatus()
@@ -26,12 +28,12 @@ export function AboutSection() {
   return (
     <Card>
       <CardHeader
-        title={`About ${appName}`}
-        description="What this software is, and which build you are running."
+        title={t('workspace.extra.peopleAndSettingsUi.aboutTitle', { appName })}
+        description={t('workspace.extra.peopleAndSettingsUi.aboutDesc')}
       />
       <CardBody>
         <dl className="divide-line divide-y">
-          <Row label="Product">
+          <Row label={t('workspace.extra.peopleAndSettingsUi.productLabel')}>
             {/*
               A deployment may rename the running application. When it has, both
               names are shown: hiding the original would make the version number
@@ -42,16 +44,18 @@ export function AboutSection() {
             </span>
           </Row>
 
-          <Row label="Version">
+          <Row label={t('workspace.extra.peopleAndSettingsUi.versionLabel')}>
             <span data-numeric="" className="identifier text-ink">
               {__APP_VERSION__}
             </span>
           </Row>
 
-          <Row label="App installation">
+          <Row label={t('workspace.extra.peopleAndSettingsUi.appInstallation')}>
             {isStandalone ? (
               <span className="inline-flex items-center gap-2">
-                <Badge tone="positive">Installed</Badge>
+                <Badge tone="positive">
+                  {t('workspace.extra.peopleAndSettingsUi.installedBadge')}
+                </Badge>
                 <span className="text-ink-subtle">Running in standalone app mode</span>
               </span>
             ) : canInstall ? (
@@ -80,7 +84,7 @@ export function AboutSection() {
             )}
           </Row>
 
-          <Row label="Created by">
+          <Row label={t('workspace.extra.peopleAndSettingsUi.createdBy')}>
             <a
               href={PRODUCT_BRAND.creatorUrl}
               target="_blank"

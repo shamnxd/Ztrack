@@ -151,7 +151,7 @@ export function DriversPage() {
         actions={
           canCreate ? (
             <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.driverNew}>
-              Add driver
+              {t('workspace.extra.peopleAndSettingsUi.addDriver')}
             </ButtonLink>
           ) : undefined
         }
@@ -160,21 +160,25 @@ export function DriversPage() {
       <KpiStrip
         isLoading={driversQuery.isLoading}
         items={[
-          { label: 'Active drivers', value: String(summary.total), icon: Users },
           {
-            label: 'Available now',
+            label: t('workspace.extra.peopleAndSettingsUi.activeDrivers'),
+            value: String(summary.total),
+            icon: Users,
+          },
+          {
+            label: t('workspace.extra.peopleAndSettingsUi.availableNow'),
             value: String(summary.available),
             tone: 'positive',
             icon: UserCheck,
           },
           {
-            label: 'Expiring within 30d',
+            label: t('workspace.extra.peopleAndSettingsUi.expiringWithin30d'),
             value: String(summary.dueSoon),
             tone: summary.dueSoon > 0 ? 'caution' : 'default',
             icon: ShieldAlert,
           },
           {
-            label: 'Expired licences',
+            label: t('workspace.extra.peopleAndSettingsUi.expiredLicences'),
             value: String(summary.expired),
             tone: summary.expired > 0 ? 'critical' : 'default',
             icon: ShieldCheck,
@@ -188,16 +192,19 @@ export function DriversPage() {
           setSearch(value)
           if (page !== 1) setPage(1)
         }}
-        searchPlaceholder="Search name, phone, or licence…"
-        searchAriaLabel="Search drivers"
+        searchPlaceholder={t('workspace.extra.peopleAndSettingsUi.searchDriversPlaceholder')}
+        searchAriaLabel={t('workspace.extra.peopleAndSettingsUi.searchDriversPlaceholder')}
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}
       >
-        <Field label="Driver type">
+        <Field label={t('workspace.extra.peopleAndSettingsUi.driverTypeLabel')}>
           <Select
-            aria-label="Filter by driver type"
+            aria-label={t('workspace.extra.peopleAndSettingsUi.driverTypeLabel')}
             value={typeFilter}
-            options={[{ value: '', label: 'All driver types' }, ...DRIVER_TYPE_OPTIONS]}
+            options={[
+              { value: '', label: t('workspace.extra.peopleAndSettingsUi.allDriverTypes') },
+              ...DRIVER_TYPE_OPTIONS,
+            ]}
             onChange={(e) => {
               setTypeFilter(e.target.value as '' | DriverType)
               if (page !== 1) setPage(1)

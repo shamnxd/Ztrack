@@ -57,8 +57,10 @@ import {
   toDateTimeLocalValue,
   toIsoDateInTimeZone,
 } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   formatCurrencyZeroPlaceholder,
+  getCurrencySymbol,
   minorToDecimalString,
   parseMoneyToMinor,
 } from '@/lib/money/money'
@@ -145,7 +147,9 @@ function TollFineFormBody({
   initialVehicleId?: string
   initialRentalId?: string
 }) {
+  const { locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -617,6 +621,7 @@ function TollFineFormBody({
             <Field label={`Amount (${currency})`} required>
               <Input
                 inputMode="decimal"
+                prefix={getCurrencySymbol(currency, locale)}
                 value={form.amount}
                 onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
                 placeholder={formatCurrencyZeroPlaceholder(currency)}

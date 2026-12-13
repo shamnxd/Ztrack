@@ -338,7 +338,7 @@ export function TollsFinesPage() {
         actions={
           canCreate ? (
             <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newTollHref}>
-              Log toll or fine
+              {t('workspace.extra.fleetOpsUi.logTollOrFine')}
             </ButtonLink>
           ) : undefined
         }
@@ -391,12 +391,12 @@ export function TollsFinesPage() {
         onClearAll={clearAllFilters}
         filterGridClassName="lg:grid-cols-2"
       >
-        <Field label="Entry type">
+        <Field label={t('workspace.extra.fleetOpsUi.entryType')}>
           <Select
-            aria-label="Filter by entry type"
+            aria-label={t('workspace.extra.fleetOpsUi.entryType')}
             value={kindFilter}
             options={[
-              { value: '', label: 'All types' },
+              { value: '', label: t('workspace.extra.fleetOpsUi.allTripTypes') },
               ...TOLL_KIND_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
             ]}
             onChange={(e) => {
@@ -405,12 +405,12 @@ export function TollsFinesPage() {
             }}
           />
         </Field>
-        <Field label="Status">
+        <Field label={t('common.status')}>
           <Select
-            aria-label="Filter by toll status"
+            aria-label={t('common.status')}
             value={statusFilter}
             options={[
-              { value: '', label: 'All statuses' },
+              { value: '', label: t('workspace.ui.allStatuses') },
               ...TOLL_STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
             ]}
             onChange={(e) => {

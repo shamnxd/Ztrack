@@ -323,7 +323,7 @@ export function MaintenancePage() {
         actions={
           canCreate ? (
             <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newJobHref}>
-              Log service
+              {t('workspace.extra.fleetOpsUi.newMaintenanceJob')}
             </ButtonLink>
           ) : undefined
         }

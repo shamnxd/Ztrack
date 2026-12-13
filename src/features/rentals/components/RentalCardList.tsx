@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { rentalDetailPath } from '@/app/routes/paths'
 import { Skeleton } from '@/components/ui'
 import { formatDateTime } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type { RentalBoardEntry } from '@/types/database'
@@ -24,6 +25,7 @@ export function RentalCardList({
   timeZone,
   isLoading = false,
 }: RentalCardListProps) {
+  const { t } = useAppTranslation()
   const when = (iso: string) => formatDateTime(new Date(iso), { locale, timeZone })
 
   if (isLoading) {
@@ -78,7 +80,7 @@ export function RentalCardList({
               {rental.renter_is_not_driver ? (
                 <p className="text-ink-subtle mt-2 flex items-center gap-1 text-xs">
                   <UserRound className="size-3" aria-hidden="true" />
-                  {rental.primary_driver_name} is driving
+                  {rental.primary_driver_name} {t('workspace.extra.rentalsUi.drivingSuffix')}
                 </p>
               ) : null}
 
@@ -110,7 +112,7 @@ export function RentalCardList({
                     className="border-line bg-surface text-ink hover:bg-surface-muted inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
                   >
                     <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                    Check out
+                    {t('workspace.extra.rentalsUi.checkOut')}
                   </Link>
                 ) : null}
                 {needsReturn ? (
@@ -119,7 +121,7 @@ export function RentalCardList({
                     className="border-line bg-surface text-ink hover:bg-surface-muted inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
                   >
                     <RotateCcw className="size-3.5" aria-hidden="true" />
-                    Record return
+                    {t('workspace.extra.rentalsUi.recordReturn')}
                   </Link>
                 ) : null}
                 {hasBalance ? (
@@ -128,7 +130,7 @@ export function RentalCardList({
                     className="border-line bg-surface text-brand-700 hover:bg-surface-muted inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
                   >
                     <Wallet className="size-3.5" aria-hidden="true" />
-                    Collect payment
+                    {t('workspace.extra.financeUi.collectPayment')}
                   </Link>
                 ) : null}
               </div>

@@ -49,6 +49,7 @@ import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   formatCurrencyZeroPlaceholder,
   formatMoney,
+  getCurrencySymbol,
   minorToDecimalString,
   parseMoneyToMinor,
 } from '@/lib/money/money'
@@ -230,7 +231,7 @@ function InvoiceFormBody({
   initialRentalId?: string
   initialCustomerId?: string
 }) {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
   const navigate = useNavigate()
@@ -660,22 +661,22 @@ function InvoiceFormBody({
         <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader
-              title="Document & customer"
-              description="Numbered tax invoices and credit notes can prefill directly from a contract."
+              title={t('workspace.extra.financeUi.documentAndCustomer')}
+              description={t('workspace.extra.financeUi.documentAndCustomerDesc')}
             />
             <CardBody className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-3">
-                <Field label="Document type" required>
+                <Field label={t('workspace.extra.financeUi.documentType')} required>
                   <Select
                     value={form.documentType}
                     options={[
-                      { value: 'tax_invoice', label: 'Tax invoice' },
-                      { value: 'credit_note', label: 'Credit note' },
+                      { value: 'tax_invoice', label: t('workspace.extra.financeUi.taxInvoice') },
+                      { value: 'credit_note', label: t('workspace.extra.financeUi.creditNote') },
                     ]}
                     onChange={(e) => onTypeChange(e.target.value as InvoiceDocumentType)}
                   />
                 </Field>
-                <Field label="Document #" required>
+                <Field label={t('workspace.extra.financeUi.documentNumberCol')} required>
                   <Input
                     maxLength={40}
                     value={form.invoiceNumber}
@@ -686,14 +687,14 @@ function InvoiceFormBody({
                   />
                 </Field>
                 <Field
-                  label="Status"
+                  label={t('workspace.extra.financeUi.statusCol')}
                   required
                   hint={
                     form.rentalId &&
                     matchedRental &&
                     matchedRental.balance_due_minor > 0 &&
                     !allowPaidStatus
-                      ? 'Collect payment on the contract before marking Paid.'
+                      ? t('workspace.extra.financeUi.collectBeforePaidHint')
                       : undefined
                   }
                 >
@@ -709,11 +710,11 @@ function InvoiceFormBody({
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Prefill from rental (optional)">
+                <Field label={t('workspace.extra.financeUi.prefillFromRental')}>
                   <Select
                     value={form.rentalId}
                     options={[
-                      { value: '', label: 'Standalone document (no contract)' },
+                      { value: '', label: t('workspace.extra.financeUi.standaloneDocument') },
                       ...rentals.map((r) => ({
                         value: r.id,
                         label: `${r.reference} — ${r.customer_name} (${r.vehicle_plate})`,
@@ -722,11 +723,11 @@ function InvoiceFormBody({
                     onChange={(e) => onRentalChange(e.target.value)}
                   />
                 </Field>
-                <Field label="Customer" required>
+                <Field label={t('workspace.extra.receipts.customerLabel')} required>
                   <Select
                     value={form.customerId}
                     options={[
-                      { value: '', label: 'Select customer' },
+                      { value: '', label: t('workspace.extra.financeUi.selectCustomer') },
                       ...customers.map((c) => ({
                         value: c.customer_id,
                         label: c.display_name,
@@ -745,12 +746,12 @@ function InvoiceFormBody({
 
           <Card>
             <CardHeader
-              title="Amounts, tax & GST compliance"
-              description="Taxes calculate live on taxable amounts, or itemize individual lines below."
+              title={t('workspace.extra.financeUi.amountsAndTaxTitle')}
+              description={t('workspace.extra.financeUi.amountsAndTaxDesc')}
             />
             <CardBody className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="Issued on" required>
+                <Field label={t('workspace.extra.financeUi.issuedOn')} required>
                   <Input
                     type="date"
                     value={form.issuedOn}
@@ -760,7 +761,7 @@ function InvoiceFormBody({
                     }}
                   />
                 </Field>
-                <Field label="Due on">
+                <Field label={t('workspace.extra.financeUi.dueOn')}>
                   <Input
                     type="date"
                     value={form.dueOn}
@@ -771,12 +772,15 @@ function InvoiceFormBody({
                   />
                 </Field>
                 <Field
-                  label={`Subtotal (${currency})`}
+                  label={t('workspace.extra.financeUi.subtotalLabel', { currency })}
                   required
-                  hint={hasStructuredLines ? 'Sum of itemized lines below.' : undefined}
+                  hint={
+                    hasStructuredLines ? t('workspace.extra.financeUi.sumItemizedHint') : undefined
+                  }
                 >
                   <Input
                     inputMode="decimal"
+                    prefix={getCurrencySymbol(currency, locale)}
                     disabled={hasStructuredLines}
                     value={
                       hasStructuredLines
@@ -791,7 +795,7 @@ function InvoiceFormBody({
                   />
                 </Field>
                 {showTaxControls && form.gstMode !== 'none' ? (
-                  <Field label="Tax rate (%)">
+                  <Field label={t('workspace.extra.financeUi.taxRatePercent')}>
                     <Input
                       inputMode="decimal"
                       value={form.taxRatePercent}
@@ -806,7 +810,7 @@ function InvoiceFormBody({
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="GST / Tax mode">
+                <Field label={t('workspace.extra.financeUi.gstTaxMode')}>
                   <Select
                     value={form.gstMode}
                     options={GST_MODE_OPTIONS}
@@ -815,7 +819,10 @@ function InvoiceFormBody({
                     }
                   />
                 </Field>
-                <Field label="SAC / HSN code" hint="996601 for vehicle rental">
+                <Field
+                  label={t('workspace.extra.financeUi.sacHsnCode')}
+                  hint={t('workspace.extra.financeUi.sacHsnHint')}
+                >
                   <Input
                     maxLength={16}
                     value={form.sacCode}
@@ -823,17 +830,17 @@ function InvoiceFormBody({
                     placeholder="996601"
                   />
                 </Field>
-                <Field label="Place of supply">
+                <Field label={t('workspace.extra.financeUi.placeOfSupply')}>
                   <Input
                     maxLength={80}
                     value={form.placeOfSupply}
                     onChange={(e) => setForm((f) => ({ ...f, placeOfSupply: e.target.value }))}
-                    placeholder="State / Region"
+                    placeholder={t('workspace.extra.financeUi.placeOfSupplyPlaceholder')}
                   />
                 </Field>
                 {showTaxControls && form.gstMode !== 'none' ? (
                   <Field
-                    label="Tax label"
+                    label={t('workspace.extra.financeUi.taxLabel')}
                     hint={
                       form.gstMode === 'cgst_sgst' ||
                       (form.gstMode === 'auto' &&
@@ -860,7 +867,7 @@ function InvoiceFormBody({
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Seller GSTIN / Tax ID">
+                <Field label={t('workspace.extra.financeUi.sellerGstin')}>
                   <Input
                     maxLength={32}
                     value={form.sellerGstin}
@@ -868,12 +875,12 @@ function InvoiceFormBody({
                     placeholder="e.g. 27AAACA1234A1Z5"
                   />
                 </Field>
-                <Field label="Customer GSTIN / Tax ID">
+                <Field label={t('workspace.extra.financeUi.customerGstin')}>
                   <Input
                     maxLength={32}
                     value={form.customerGstin}
                     onChange={(e) => setForm((f) => ({ ...f, customerGstin: e.target.value }))}
-                    placeholder="Optional B2B customer GSTIN"
+                    placeholder={t('workspace.extra.financeUi.customerGstinPlaceholder')}
                   />
                 </Field>
               </div>
@@ -883,10 +890,12 @@ function InvoiceFormBody({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-ink text-[0.8125rem] font-semibold">
-                        Itemized schedule ({formLines.length})
+                        {t('workspace.extra.financeUi.itemizedScheduleTitle', {
+                          count: formLines.length,
+                        })}
                       </p>
                       <p className="text-ink-subtle text-xs">
-                        Separates taxable rental fees from non-taxable adjustments or passes.
+                        {t('workspace.extra.financeUi.itemizedScheduleDesc')}
                       </p>
                     </div>
                     <Button
@@ -908,7 +917,7 @@ function InvoiceFormBody({
                       }
                     >
                       <Plus className="size-3.5" aria-hidden="true" />
-                      Add line item
+                      {t('workspace.extra.financeUi.addLineItem')}
                     </Button>
                   </div>
 
@@ -968,6 +977,7 @@ function InvoiceFormBody({
                           <Field label="Rate" hideLabel={index > 0}>
                             <Input
                               inputMode="decimal"
+                              prefix={getCurrencySymbol(currency, locale)}
                               value={line.unitAmount}
                               placeholder={formatCurrencyZeroPlaceholder(currency)}
                               onChange={(e) =>

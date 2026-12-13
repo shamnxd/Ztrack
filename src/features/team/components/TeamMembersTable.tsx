@@ -11,6 +11,7 @@ import {
   SkeletonTable,
 } from '@/components/ui'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { ROLE_LABELS } from '@/lib/authz/permissions'
 import { cn } from '@/lib/utils/cn'
 import type { OrgRole, TeamMemberRow } from '@/types/database'
@@ -163,6 +164,7 @@ export function TeamMembersTable({
   onTransferOwnership,
   onLeave,
 }: TeamMembersTableProps) {
+  const { t } = useAppTranslation()
   if (isLoading) {
     return (
       <div className="p-4">
@@ -185,19 +187,19 @@ export function TeamMembersTable({
                 #
               </th>
               <th scope="col" className="px-4 py-2 text-start font-medium">
-                Member
+                {t('workspace.extra.peopleAndSettingsUi.memberCol')}
               </th>
               <th scope="col" className="px-4 py-2 text-start font-medium">
-                Email
+                {t('workspace.extra.peopleAndSettingsUi.emailCol')}
               </th>
               <th scope="col" className="px-4 py-2 text-start font-medium">
-                Role
+                {t('workspace.extra.peopleAndSettingsUi.roleCol')}
               </th>
               <th scope="col" className="px-4 py-2 text-start font-medium">
-                Joined
+                {t('workspace.extra.peopleAndSettingsUi.joinedCol')}
               </th>
               <th scope="col" className="px-4 py-2 text-end font-medium">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t('common.actions')}</span>
               </th>
             </tr>
           </thead>

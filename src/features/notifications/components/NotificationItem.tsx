@@ -87,7 +87,12 @@ export function NotificationItem({
         isUnread ? 'bg-brand-50/40' : 'hover:bg-surface-inset/60',
       )}
     >
-      <NotificationIcon kind={notification.kind} severity={notification.severity} />
+      <NotificationIcon
+        kind={notification.kind}
+        severity={notification.severity}
+        currency={notification.currency}
+        locale={locale}
+      />
 
       <div className="min-w-0 flex-1">
         <Link

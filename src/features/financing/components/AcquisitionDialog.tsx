@@ -12,7 +12,12 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
-import { formatCurrencyZeroPlaceholder, minorToDecimalString } from '@/lib/money/money'
+import { useAppTranslation } from '@/lib/i18n/i18n'
+import {
+  formatCurrencyZeroPlaceholder,
+  getCurrencySymbol,
+  minorToDecimalString,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { VehicleAcquisitionMethod } from '@/types/database'
 
@@ -54,6 +59,7 @@ export function AcquisitionDialog({
   defaultCurrency,
   current,
 }: AcquisitionDialogProps) {
+  const { locale } = useAppTranslation()
   const toast = useToast()
   const update = useUpdateAcquisition(vehicleId)
 
@@ -154,6 +160,7 @@ export function AcquisitionDialog({
               <Input
                 value={values.acquisitionPrice ?? ''}
                 inputMode="decimal"
+                prefix={getCurrencySymbol(currency, locale)}
                 placeholder={formatCurrencyZeroPlaceholder(
                   values.acquisitionCurrency || defaultCurrency,
                 )}

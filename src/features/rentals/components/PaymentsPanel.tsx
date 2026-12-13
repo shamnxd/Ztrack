@@ -24,6 +24,7 @@ import { downloadPaymentReceiptPdf } from '@/features/finance/receipt-pdf'
 import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
@@ -93,6 +94,7 @@ export function PaymentsPanel({
 }: PaymentsPanelProps) {
   const organization = useOrganization()
   const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
+  const { t } = useAppTranslation()
   const toast = useToast()
   const inRouter = useInRouterContext()
   const paymentsQuery = useRentalPayments(rentalId)
@@ -172,13 +174,13 @@ export function PaymentsPanel({
   return (
     <Card>
       <CardHeader
-        title="Money"
-        description="Deposits are held, not earned. They never reduce what is owed."
+        title={t('workspace.extra.rentalsUi.moneyTitle')}
+        description={t('workspace.extra.rentalsUi.moneyDesc')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {inRouter && payments.some((p) => p.direction === 'inbound') ? (
               <ButtonLink variant="ghost" size="sm" leadingIcon={<Receipt />} to={receiptsHref}>
-                Receipts
+                {t('workspace.extra.rentalsUi.receiptsBtn')}
               </ButtonLink>
             ) : null}
             {canRecord ? (
@@ -192,7 +194,7 @@ export function PaymentsPanel({
                         leadingIcon={<ShieldCheck />}
                         onClick={onRetainDeposit}
                       >
-                        Apply to balance
+                        {t('workspace.extra.financeUi.applyToBalance')}
                       </Button>
                     ) : null}
                     <Button
@@ -201,7 +203,7 @@ export function PaymentsPanel({
                       leadingIcon={<Undo2 />}
                       onClick={onRefundDeposit}
                     >
-                      Return deposit
+                      {t('workspace.extra.rentalsUi.returnDeposit')}
                     </Button>
                   </>
                 ) : canTakeDeposit && depositAgreedMinor > 0 ? (
@@ -211,7 +213,7 @@ export function PaymentsPanel({
                     leadingIcon={<ShieldCheck />}
                     onClick={onTakeDeposit}
                   >
-                    Take deposit
+                    {t('workspace.extra.rentalsUi.takeDeposit')}
                   </Button>
                 ) : null}
                 {balanceDueMinor < 0 && onRefundCharge ? (
@@ -221,7 +223,7 @@ export function PaymentsPanel({
                     leadingIcon={<Undo2 />}
                     onClick={onRefundCharge}
                   >
-                    Refund overpayment
+                    {t('workspace.extra.rentalsUi.refundOverpayment')}
                   </Button>
                 ) : null}
                 {inRouter ? (
@@ -231,11 +233,11 @@ export function PaymentsPanel({
                     leadingIcon={<Receipt />}
                     to={newReceiptHref}
                   >
-                    New receipt
+                    {t('workspace.extra.rentalsUi.newReceiptBtn')}
                   </ButtonLink>
                 ) : null}
                 <Button variant="primary" size="sm" leadingIcon={<Plus />} onClick={onRecordCharge}>
-                  Record payment
+                  {t('workspace.extra.rentalsUi.recordPayment')}
                 </Button>
               </>
             ) : null}
@@ -246,7 +248,11 @@ export function PaymentsPanel({
       <CardBody className="space-y-4">
         <dl className="grid gap-3 sm:grid-cols-3">
           <Figure
-            label={balanceDueMinor < 0 ? 'Customer credit' : 'Still owed'}
+            label={
+              balanceDueMinor < 0
+                ? t('workspace.extra.rentalsUi.customerCredit')
+                : t('workspace.extra.rentalsUi.stillOwed')
+            }
             value={formatMoney(Math.abs(balanceDueMinor), currency, { locale })}
             tone={
               balanceDueMinor > 0
@@ -257,12 +263,12 @@ export function PaymentsPanel({
             }
           />
           <Figure
-            label="Deposit held"
+            label={t('workspace.extra.rentalsUi.depositHeld')}
             value={formatMoney(depositHeldMinor, currency, { locale })}
             tone="text-ink"
           />
           <Figure
-            label="Deposit agreed"
+            label={t('workspace.extra.rentalsUi.depositAgreed')}
             value={formatMoney(depositAgreedMinor, currency, { locale })}
             tone="text-ink-muted"
           />
@@ -271,8 +277,8 @@ export function PaymentsPanel({
         {payments.length === 0 ? (
           <EmptyState
             icon={ShieldCheck}
-            title="Nothing recorded yet"
-            description="Payments and deposits taken against this contract will be listed here."
+            title={t('workspace.extra.rentalsUi.nothingRecordedTitle')}
+            description={t('workspace.extra.rentalsUi.nothingRecordedDesc')}
           />
         ) : (
           <ul className="divide-line divide-y">
@@ -300,13 +306,15 @@ export function PaymentsPanel({
                         {formatMoney(payment.amount_minor, payment.currency, { locale })}
                       </span>
                       {payment.purpose === 'deposit' ? (
-                        <Badge tone="info">Deposit</Badge>
+                        <Badge tone="info">{t('workspace.extra.receipts.depositBadge')}</Badge>
                       ) : isAdvance ? (
-                        <Badge tone="brand">Advance</Badge>
+                        <Badge tone="brand">{t('workspace.extra.rentalsUi.advanceBadge')}</Badge>
                       ) : (
-                        <Badge tone="neutral">Rental</Badge>
+                        <Badge tone="neutral">{t('workspace.extra.receipts.rentalBadge')}</Badge>
                       )}
-                      {isVoided ? <Badge tone="critical">Voided</Badge> : null}
+                      {isVoided ? (
+                        <Badge tone="critical">{t('workspace.extra.receipts.voidedBadge')}</Badge>
+                      ) : null}
                     </p>
                     <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
                       {payment.receipt_number ? (
@@ -353,7 +361,7 @@ export function PaymentsPanel({
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem tone="critical" onSelect={() => setVoiding(payment)}>
                           <Ban aria-hidden="true" />
-                          Void payment
+                          {t('workspace.extra.rentalsUi.voidPayment')}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -373,13 +381,13 @@ export function PaymentsPanel({
             setReason('')
           }
         }}
-        title="Void this payment"
-        description="The entry stays on the record, marked as voided, and stops counting towards what has been paid."
-        confirmLabel="Void payment"
+        title={t('workspace.extra.rentalsUi.voidPaymentTitle')}
+        description={t('workspace.extra.rentalsUi.voidPaymentDesc')}
+        confirmLabel={t('workspace.extra.rentalsUi.voidPayment')}
         isPending={voidPayment.isPending}
         onConfirm={() => void confirmVoid()}
       >
-        <Field label="Why" hint="Kept with the entry so the reason survives the correction.">
+        <Field label={t('workspace.extra.rentalsUi.voidReasonLabel')}>
           <Input
             value={reason}
             onChange={(event) => setReason(event.target.value)}

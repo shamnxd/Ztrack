@@ -19,9 +19,11 @@ import {
   useShowArabicFields,
 } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { isAgencyTaxEnabled, resolveDefaultTaxLabel, shouldSplitIndiaGst } from '@/lib/money/tax'
 import {
   formatCurrencyZeroPlaceholder,
+  getCurrencySymbol,
   minorToDecimalString,
   parseMoneyToMinor,
 } from '@/lib/money/money'
@@ -89,7 +91,9 @@ const POLICIES = [
  * retroactively change what somebody signed.
  */
 export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSectionProps) {
+  const { locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const settingsQuery = useOrganizationSettings()
   const showArabicFields = useShowArabicFields()
   const client = useQueryClient()
@@ -374,6 +378,7 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
           >
             <Input
               inputMode="decimal"
+              prefix={getCurrencySymbol(organization.default_currency, locale)}
               disabled={!canEdit}
               value={excessKmRateInput}
               placeholder={formatCurrencyZeroPlaceholder(organization.default_currency)}
@@ -422,6 +427,8 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
             >
               <Input
                 inputMode="decimal"
+                prefix={getCurrencySymbol(organization.default_currency, locale)}
+                placeholder={formatCurrencyZeroPlaceholder(organization.default_currency)}
                 disabled={!canEdit}
                 value={excessInput}
                 onChange={(event) => setExcessAmount(event.target.value)}

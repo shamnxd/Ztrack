@@ -3,7 +3,13 @@ import { useMemo, useState } from 'react'
 import { Alert, Button, Dialog, DialogContent, Field, Input, useToast } from '@/components/ui'
 import { formatDateTime } from '@/lib/datetime/format'
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
-import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  formatMoney,
+  getCurrencySymbol,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 import { billableDays } from '../pricing'
@@ -178,6 +184,8 @@ export function ExtendDialog({
             <Input
               value={charge}
               inputMode="decimal"
+              prefix={getCurrencySymbol(currency, locale)}
+              placeholder={formatCurrencyZeroPlaceholder(currency)}
               onChange={(event) => {
                 setHasTouchedCharge(true)
                 setCharge(event.target.value)

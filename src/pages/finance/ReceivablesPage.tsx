@@ -157,22 +157,22 @@ export function ReceivablesPage() {
           setSearch(value)
           if (page !== 1) setPage(1)
         }}
-        searchPlaceholder="Contract #, customer, or plate…"
-        searchAriaLabel="Search receivables"
+        searchPlaceholder={t('workspace.extra.financeUi.receivablesSearchPlaceholder')}
+        searchAriaLabel={t('workspace.extra.financeUi.receivablesSearchPlaceholder')}
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}
         filterGridClassName="lg:grid-cols-2"
       >
-        <Field label="Aging bucket">
+        <Field label={t('workspace.extra.financeUi.agingBucket')}>
           <Select
-            aria-label="Filter by aging bucket"
+            aria-label={t('workspace.extra.financeUi.agingBucket')}
             value={bucketFilter}
             options={[
-              { value: '', label: 'All aging buckets' },
-              { value: 'current', label: 'Current' },
-              { value: '1_30', label: '1–30d overdue' },
-              { value: '31_60', label: '31–60d overdue' },
-              { value: '61_plus', label: '60+d overdue' },
+              { value: '', label: t('workspace.extra.financeUi.allAgingBuckets') },
+              { value: 'current', label: t('workspace.extra.financeUi.agingCurrent') },
+              { value: '1_30', label: t('workspace.extra.financeUi.aging1to30') },
+              { value: '31_60', label: t('workspace.extra.financeUi.aging31to60') },
+              { value: '61_plus', label: t('workspace.extra.financeUi.aging60Plus') },
             ]}
             onChange={(e) => {
               setBucketFilter(e.target.value as '' | ArAgingBucket)
@@ -180,15 +180,15 @@ export function ReceivablesPage() {
             }}
           />
         </Field>
-        <Field label="Contract status">
+        <Field label={t('workspace.extra.financeUi.contractStatus')}>
           <Select
-            aria-label="Filter by contract status"
+            aria-label={t('workspace.extra.financeUi.contractStatus')}
             value={statusFilter}
             options={[
-              { value: '', label: 'All open contracts' },
-              { value: 'completed', label: 'Completed (unpaid)' },
-              { value: 'active', label: 'Active' },
-              { value: 'reserved', label: 'Reserved' },
+              { value: '', label: t('workspace.extra.financeUi.allOpenContracts') },
+              { value: 'completed', label: t('workspace.extra.financeUi.completedUnpaid') },
+              { value: 'active', label: t('workspace.extra.financeUi.activeLabel') },
+              { value: 'reserved', label: t('workspace.extra.financeUi.reservedLabel') },
             ]}
             onChange={(e) => {
               setStatusFilter(e.target.value as '' | RentalStatus)
@@ -205,7 +205,7 @@ export function ReceivablesPage() {
           <CardBody>
             <ErrorState
               error={pagedQuery.error}
-              title="Receivables could not be loaded"
+              title={t('workspace.extra.financeUi.receivablesLoadError')}
               onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
@@ -216,12 +216,14 @@ export function ReceivablesPage() {
             <EmptyState
               icon={Banknote}
               title={
-                rows.length === 0 ? 'No open customer balances' : 'No receivables match filters'
+                rows.length === 0
+                  ? t('workspace.extra.financeUi.noOpenBalancesTitle')
+                  : t('workspace.extra.financeUi.noMatchingReceivablesTitle')
               }
               description={
                 rows.length === 0
-                  ? 'All active, reserved, and completed rental contracts are currently settled.'
-                  : 'Try another search or aging filter.'
+                  ? t('workspace.extra.financeUi.noOpenBalancesDesc')
+                  : t('workspace.extra.financeUi.noMatchingReceivablesDesc')
               }
             />
           </CardBody>
@@ -236,28 +238,28 @@ export function ReceivablesPage() {
                     scope="col"
                     className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
                   >
-                    #
+                    {t('workspace.extra.financeUi.numberCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Contract
+                    {t('workspace.extra.financeUi.contractCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Customer &amp; vehicle
+                    {t('workspace.extra.financeUi.customerAndVehicleCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Aging
+                    {t('workspace.extra.financeUi.agingCol')}
                   </th>
                   <th
                     scope="col"
                     className="hidden px-3 py-2.5 text-end font-medium whitespace-nowrap xl:table-cell"
                   >
-                    Total / Paid
+                    {t('workspace.extra.financeUi.totalPaidCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    Balance due
+                    {t('workspace.extra.financeUi.balanceDueCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    <span className="sr-only">Action</span>
+                    <span className="sr-only">{t('workspace.extra.financeUi.actionsSrOnly')}</span>
                   </th>
                 </tr>
               </thead>
@@ -342,14 +344,14 @@ export function ReceivablesPage() {
                             variant="secondary"
                             onClick={() => setCollectTarget(row)}
                           >
-                            Collect payment
+                            {t('workspace.extra.financeUi.collectPayment')}
                           </Button>
                         ) : (
                           <Link
                             to={rentalDetailPath(row.id)}
                             className="text-brand-600 text-xs font-medium hover:underline"
                           >
-                            View
+                            {t('common.view')}
                           </Link>
                         )}
                       </td>
@@ -421,14 +423,14 @@ export function ReceivablesPage() {
                     </span>
                     {canCollect ? (
                       <Button size="sm" variant="secondary" onClick={() => setCollectTarget(row)}>
-                        Collect payment
+                        {t('workspace.extra.financeUi.collectPayment')}
                       </Button>
                     ) : (
                       <Link
                         to={rentalDetailPath(row.id)}
                         className="text-brand-700 text-xs font-medium hover:underline"
                       >
-                        View
+                        {t('common.view')}
                       </Link>
                     )}
                   </div>

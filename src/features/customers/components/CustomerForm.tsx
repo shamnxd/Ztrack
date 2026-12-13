@@ -67,7 +67,7 @@ export function CustomerForm({
   onSubmit,
   onCancel,
 }: CustomerFormProps) {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const [formError, setFormError] = useState<string | null>(null)
   const [showMore, setShowMore] = useState(() => Boolean(defaultValues))
   const [documentDraft, setDocumentDraft] = useState<InitialCustomerDocumentDraft>(() =>
@@ -153,12 +153,12 @@ export function CustomerForm({
 
       <Card>
         <CardHeader
-          title="Personal information"
-          description="Who the contract will be in the name of."
+          title={t('workspace.extra.peopleAndSettingsUi.personalInfo')}
+          description={t('workspace.extra.peopleAndSettingsUi.personalInfoDesc')}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Customer type" required>
+            <Field label={t('workspace.extra.peopleAndSettingsUi.customerType')} required>
               <Select options={CUSTOMER_TYPE_OPTIONS} {...register('customerType')} />
             </Field>
           </div>
@@ -180,11 +180,11 @@ export function CustomerForm({
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Phone" error={errors.phone?.message}>
+            <Field label={t('workspace.settingsGeneral.phone')} error={errors.phone?.message}>
               <Input type="tel" autoComplete="tel" {...register('phone')} />
             </Field>
 
-            <Field label="Email" error={errors.email?.message}>
+            <Field label={t('workspace.settingsGeneral.email')} error={errors.email?.message}>
               <Input type="email" autoComplete="email" {...register('email')} />
             </Field>
           </div>
