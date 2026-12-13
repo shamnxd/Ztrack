@@ -39,6 +39,7 @@ import { useVehicleOptions } from '@/features/expenses/queries'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate } from '@/lib/datetime/format'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
@@ -68,7 +69,9 @@ const STEPS: readonly { key: Step; label: string }[] = [
 ]
 
 export function FinancingNewPage() {
+  const { locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const navigate = useNavigate()
   const toast = useToast()
   const [searchParams] = useSearchParams()
@@ -518,7 +521,7 @@ export function FinancingNewPage() {
                         placeholder={
                           projection.computedPaymentMinor !== null
                             ? formatMoney(projection.computedPaymentMinor, currency, {
-                                locale: organization.locale,
+                                locale,
                               })
                             : '0.00'
                         }
@@ -566,11 +569,11 @@ export function FinancingNewPage() {
                   <Alert tone="info" title="The contract’s payment differs from the calculation">
                     Our arithmetic gives{' '}
                     {formatMoney(projection.computedPaymentMinor ?? 0, currency, {
-                      locale: organization.locale,
+                      locale,
                     })}
                     ; the contract says{' '}
                     {formatMoney(toMinor(values.installmentAmount) ?? 0, currency, {
-                      locale: organization.locale,
+                      locale,
                     })}
                     . That happens for entirely ordinary reasons — the lender’s rounding, a fee
                     folded in, an irregular first period. The contract is what you pay, so the
@@ -582,7 +585,7 @@ export function FinancingNewPage() {
                   <Alert tone="critical" title="These terms do not repay the loan">
                     A payment of{' '}
                     {formatMoney(toMinor(values.installmentAmount) ?? 0, currency, {
-                      locale: organization.locale,
+                      locale,
                     })}{' '}
                     does not cover the interest at this rate, so the balance would never fall. Check
                     the rate, the term or the payment.
@@ -601,7 +604,7 @@ export function FinancingNewPage() {
               <SchedulePreview
                 rows={projection.rows}
                 currency={currency}
-                locale={organization.locale}
+                locale={locale}
                 totals={totals}
               />
             ) : null}
@@ -630,13 +633,13 @@ export function FinancingNewPage() {
                     {totals.installmentCount} · {FREQUENCY_LABELS[values.paymentFrequency]}
                   </Fact>
                   <Fact label="Total scheduled">
-                    {formatMoney(totals.totalMinor, currency, { locale: organization.locale })}
+                    {formatMoney(totals.totalMinor, currency, { locale })}
                   </Fact>
                   {values.mode === 'amortizing' ? (
                     <>
                       <Fact label="Amount financed">
                         {formatMoney(toMinor(values.financedAmount) ?? 0, currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </Fact>
                       <Fact label="Rate">{formatRate(values.rateBps) ?? 'Not recorded'}</Fact>

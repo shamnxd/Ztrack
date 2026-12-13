@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 
 export interface ListToolbarProps {
@@ -41,6 +42,7 @@ export function ListToolbar({
   filterGridClassName,
   className,
 }: ListToolbarProps) {
+  const { t } = useAppTranslation()
   const filtersId = useId()
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [searchDraft, setSearchDraft] = useState(search)
@@ -92,7 +94,7 @@ export function ListToolbar({
                 onClick={() => setFiltersOpen((open) => !open)}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                Filters
+                {t('common.filters')}
                 {activeFilterCount > 0 && (
                   <Badge tone="brand" className="ms-1 px-1.5 py-0 text-xs">
                     {activeFilterCount}
@@ -125,7 +127,7 @@ export function ListToolbar({
                 className="text-ink-muted"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
-                Clear all filters
+                {t('common.clearAllFilters')}
               </Button>
             </div>
           )}

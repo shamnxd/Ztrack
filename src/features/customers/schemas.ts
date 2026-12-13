@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
 import { isCountryCode, isSupportedLocale } from '@/lib/i18n/regions'
 
 import { normaliseDocumentNumber } from './identity'
@@ -42,7 +43,7 @@ function optionalPhone(label: string) {
   return z
     .string()
     .trim()
-    .transform((value) => (value === '' ? null : value))
+    .transform((value) => (value === '' ? null : normalizeUnicodeNumerals(value)))
     .nullable()
     .refine(
       (value) => value === null || /^[\d\s+().-]+$/.test(value),
@@ -249,7 +250,7 @@ export const customerDocumentSchema = z
       })
     }
 
-    if (values.documentNumber.replace(/[^A-Za-z0-9]/g, '').length === 0) {
+    if (values.documentNumber.replace(/[^\p{L}\p{M}\p{N}]/gu, '').length === 0) {
       ctx.addIssue({
         code: 'custom',
         path: ['documentNumber'],

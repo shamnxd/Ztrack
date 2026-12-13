@@ -1,8 +1,10 @@
-import { CarFront, Check, TriangleAlert } from 'lucide-react'
+import { CarFront, Check, Search, TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
 
-import { Alert, Badge, Skeleton } from '@/components/ui'
+import { Alert, Badge, Input, Skeleton } from '@/components/ui'
 import { useVehicleList } from '@/features/vehicles/queries'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { matchesArabicSearch } from '@/lib/i18n/arabic'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type { VehicleFleetEntry } from '@/types/database'
@@ -36,6 +38,7 @@ export function VehiclePicker({
   locale,
   excludeRentalId,
 }: VehiclePickerProps) {
+  const [search, setSearch] = useState('')
   const availabilityQuery = useAvailableVehicles(from, to, excludeRentalId)
   const fleetQuery = useVehicleList({ sort: 'newest', pageSize: 100 })
 
@@ -61,11 +64,11 @@ export function VehiclePicker({
   }
 
   const availableIds = new Set(availabilityQuery.data ?? [])
-  const vehicles = (fleetQuery.data?.rows ?? []).filter(
+  const availableVehicles = (fleetQuery.data?.rows ?? []).filter(
     (vehicle) => availableIds.has(vehicle.vehicle_id) && vehicle.archived_at === null,
   )
 
-  if (vehicles.length === 0) {
+  if (availableVehicles.length === 0) {
     return (
       <Alert tone="caution" title="Nothing is free for these dates">
         Every vehicle in service is either committed to another contract over this period or off the
@@ -74,64 +77,98 @@ export function VehiclePicker({
     )
   }
 
-  return (
-    <ul className="grid gap-2 sm:grid-cols-2">
-      {vehicles.map((vehicle) => {
-        const isSelected = vehicle.vehicle_id === selectedId
-        const todayIso = toIsoDateInTimeZone(new Date(), 'UTC')
-        const expiredDocs = [
-          vehicle.insurance_expires_on && vehicle.insurance_expires_on < todayIso
-            ? 'Insurance'
-            : null,
-          vehicle.inspection_expires_on && vehicle.inspection_expires_on < todayIso
-            ? 'Inspection'
-            : null,
-          vehicle.registration_expires_on && vehicle.registration_expires_on < todayIso
-            ? 'Registration'
-            : null,
-        ].filter((v): v is string => v !== null)
+  const vehicles = availableVehicles.filter((vehicle) =>
+    matchesArabicSearch(search, [
+      vehicle.make,
+      vehicle.model,
+      vehicle.registration_plate,
+      vehicle.category,
+    ]),
+  )
 
-        return (
-          <li key={vehicle.vehicle_id}>
-            <button
-              type="button"
-              onClick={() => onSelect(vehicle)}
-              aria-pressed={isSelected}
-              className={cn(
-                'border-line hover:border-line-strong flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-start transition-colors',
-                'focus-visible:outline-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2',
-                isSelected && 'border-brand-400 bg-brand-50/40',
-              )}
-            >
-              <CarFront className="text-ink-subtle size-4 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1">
-                <span className="text-ink flex flex-wrap items-center gap-1.5 text-[0.8125rem] font-medium">
-                  <span className="truncate">
-                    {vehicle.make} {vehicle.model}
-                    {vehicle.model_year ? ` ${vehicle.model_year}` : ''}
+  return (
+    <div className="space-y-3">
+      {availableVehicles.length > 6 ? (
+        <div className="relative">
+          <Search
+            className="text-ink-subtle pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search vehicles by make, model, or plate…"
+            aria-label="Search available vehicles"
+            className="ps-9"
+          />
+        </div>
+      ) : null}
+
+      {vehicles.length === 0 ? (
+        <p className="text-ink-subtle border-line rounded-md border border-dashed px-4 py-5 text-center text-[0.8125rem]">
+          No available vehicles match "{search.trim()}".
+        </p>
+      ) : (
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {vehicles.map((vehicle) => {
+            const isSelected = vehicle.vehicle_id === selectedId
+            const todayIso = toIsoDateInTimeZone(new Date(), 'UTC')
+            const expiredDocs = [
+              vehicle.insurance_expires_on && vehicle.insurance_expires_on < todayIso
+                ? 'Insurance'
+                : null,
+              vehicle.inspection_expires_on && vehicle.inspection_expires_on < todayIso
+                ? 'Inspection'
+                : null,
+              vehicle.registration_expires_on && vehicle.registration_expires_on < todayIso
+                ? 'Registration'
+                : null,
+            ].filter((v): v is string => v !== null)
+
+            return (
+              <li key={vehicle.vehicle_id}>
+                <button
+                  type="button"
+                  onClick={() => onSelect(vehicle)}
+                  aria-pressed={isSelected}
+                  className={cn(
+                    'border-line hover:border-line-strong flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-start transition-colors',
+                    'focus-visible:outline-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2',
+                    isSelected && 'border-brand-400 bg-brand-50/40',
+                  )}
+                >
+                  <CarFront className="text-ink-subtle size-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="text-ink flex flex-wrap items-center gap-1.5 text-[0.8125rem] font-medium">
+                      <span className="truncate">
+                        {vehicle.make} {vehicle.model}
+                        {vehicle.model_year ? ` ${vehicle.model_year}` : ''}
+                      </span>
+                      {expiredDocs.length > 0 ? (
+                        <Badge tone="critical" className="gap-1 px-1.5 py-0 text-[0.6875rem]">
+                          <TriangleAlert className="size-3" aria-hidden="true" />
+                          {expiredDocs[0]} expired
+                        </Badge>
+                      ) : null}
+                    </span>
+                    <span className="identifier text-ink-subtle block truncate text-xs">
+                      {vehicle.registration_plate}
+                    </span>
                   </span>
-                  {expiredDocs.length > 0 ? (
-                    <Badge tone="critical" className="gap-1 px-1.5 py-0 text-[0.6875rem]">
-                      <TriangleAlert className="size-3" aria-hidden="true" />
-                      {expiredDocs[0]} expired
-                    </Badge>
+                  <span data-numeric="" className="text-ink shrink-0 text-[0.8125rem]">
+                    {formatMoney(vehicle.daily_rate_minor, vehicle.currency, { locale })}
+                    <span className="text-ink-subtle text-xs">/day</span>
+                  </span>
+                  {isSelected ? (
+                    <Check className="text-brand-600 size-4 shrink-0" aria-hidden="true" />
                   ) : null}
-                </span>
-                <span className="identifier text-ink-subtle block truncate text-xs">
-                  {vehicle.registration_plate}
-                </span>
-              </span>
-              <span data-numeric="" className="text-ink shrink-0 text-[0.8125rem]">
-                {formatMoney(vehicle.daily_rate_minor, vehicle.currency, { locale })}
-                <span className="text-ink-subtle text-xs">/day</span>
-              </span>
-              {isSelected ? (
-                <Check className="text-brand-600 size-4 shrink-0" aria-hidden="true" />
-              ) : null}
-            </button>
-          </li>
-        )
-      })}
-    </ul>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
   )
 }

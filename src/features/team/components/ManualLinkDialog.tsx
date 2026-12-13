@@ -24,6 +24,7 @@ export interface ManualLinkDialogProps {
   roleLabel: string
   email: string | null
   detail: string | null
+  emailSent?: boolean
   onClose: () => void
 }
 
@@ -32,6 +33,7 @@ export function ManualLinkDialog({
   roleLabel,
   email,
   detail,
+  emailSent = false,
   onClose,
 }: ManualLinkDialogProps) {
   const [copied, setCopied] = useState(false)
@@ -58,8 +60,12 @@ export function ManualLinkDialog({
       }}
     >
       <DialogContent
-        title="Send this link yourself"
-        description="The invitation is valid. No email was sent."
+        title={emailSent ? 'Share team invite link' : 'Send this link yourself'}
+        description={
+          emailSent
+            ? 'Invitation created and emailed. Copy this link to send it directly too.'
+            : 'The invitation is valid. No email was sent.'
+        }
         size="md"
         footer={
           <Button variant="primary" onClick={onClose}>

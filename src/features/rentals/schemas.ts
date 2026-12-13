@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
 import { parseMoneyToMinor } from '@/lib/money/money'
 
 /**
@@ -167,7 +168,7 @@ export function buildChargeSchema(currency: string) {
     quantity: z
       .string()
       .trim()
-      .transform((value) => (value === '' ? '1' : value))
+      .transform((value) => (value === '' ? '1' : normalizeUnicodeNumerals(value)))
       .refine(
         (value) => Number(value) > 0 && Number(value) <= 100000,
         'Enter a quantity above zero.',
@@ -233,7 +234,8 @@ export const handoverSchema = z.object({
   odometer: z
     .string()
     .trim()
-    .min(1, 'Record the odometer reading.')
+    .transform((value) => normalizeUnicodeNumerals(value))
+    .refine((value) => value.length > 0, 'Record the odometer reading.')
     .refine(
       (value) => /^\d+$/.test(value.replace(/[\s,]/g, '')),
       'Enter the reading in whole units.',
@@ -243,7 +245,7 @@ export const handoverSchema = z.object({
   fuelPercent: z
     .string()
     .trim()
-    .transform((value) => (value === '' ? null : Number(value)))
+    .transform((value) => (value === '' ? null : Number(normalizeUnicodeNumerals(value))))
     .nullable()
     .refine(
       (value) => value === null || (Number.isFinite(value) && value >= 0 && value <= 100),

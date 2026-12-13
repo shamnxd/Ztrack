@@ -5,6 +5,7 @@ import { paths } from '@/app/routes/paths'
 import { Badge, ButtonLink, Skeleton } from '@/components/ui'
 import { evaluateVehicleCompliance, type ComplianceOptions } from '@/lib/compliance/expiry'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type { VehicleFleetEntry } from '@/types/database'
@@ -58,6 +59,7 @@ export function VehicleTable({
   isLoading = false,
   showAgreementsShortcut = false,
 }: VehicleTableProps) {
+  const { t } = useAppTranslation()
   return (
     <div className="hidden overflow-x-auto lg:block">
       <table className="w-full min-w-[740px] border-collapse text-start">
@@ -67,28 +69,28 @@ export function VehicleTable({
               #
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
-              Vehicle
+              {t('workspace.ui.vehicle')}
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
-              Plate
+              {t('workspace.ui.plate')}
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
-              Status
+              {t('common.status')}
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-end font-semibold">
-              Odometer
+              {t('workspace.ui.odometer')}
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-end font-semibold">
-              Daily rate
+              {t('workspace.ui.dailyRate')}
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
-              Compliance
+              {t('workspace.ui.compliance')}
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-end font-semibold">
-              Quick links
+              {t('workspace.ui.quickLinks')}
             </th>
             <th scope="col" className="w-10 px-3 py-2.5">
-              <span className="sr-only">Open</span>
+              <span className="sr-only">{t('common.open')}</span>
             </th>
           </tr>
         </thead>
@@ -224,9 +226,9 @@ export function VehicleTable({
                           variant="ghost"
                           to={`${paths.vehicles}/${vehicle.vehicle_id}`}
                           leadingIcon={<Eye className="size-3.5" aria-hidden="true" />}
-                          title="View vehicle details"
+                          title={t('common.view')}
                         >
-                          View
+                          {t('common.view')}
                         </ButtonLink>
                         {showAgreementsShortcut ? (
                           <ButtonLink
@@ -234,9 +236,9 @@ export function VehicleTable({
                             variant="ghost"
                             to={`${paths.agreements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`}
                             leadingIcon={<FileSignature className="size-3.5" aria-hidden="true" />}
-                            title="View vehicle agreements"
+                            title={t('nav.items.agreements')}
                           >
-                            Agreements
+                            {t('nav.items.agreements')}
                           </ButtonLink>
                         ) : null}
                       </div>
@@ -244,7 +246,7 @@ export function VehicleTable({
 
                     <td className="px-3 py-3">
                       <ChevronRight
-                        className="text-ink-subtle group-hover:text-ink size-4 transition-colors"
+                        className="text-ink-subtle group-hover:text-ink size-4 transition-colors rtl:rotate-180"
                         aria-hidden="true"
                       />
                     </td>

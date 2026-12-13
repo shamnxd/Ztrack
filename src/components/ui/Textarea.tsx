@@ -8,13 +8,14 @@ import { useFieldControlProps } from './field-context'
 export const Textarea = forwardRef<
   HTMLTextAreaElement,
   TextareaHTMLAttributes<HTMLTextAreaElement>
->(function Textarea({ className, id, rows = 4, ...props }, ref) {
+>(function Textarea({ className, id, rows = 4, dir, ...props }, ref) {
   const { hasError, ...aria } = useFieldControlProps(id)
 
   return (
     <textarea
       ref={ref}
       rows={rows}
+      dir={dir ?? 'auto'}
       className={cn(
         controlBaseClasses,
         controlStateClasses(hasError),

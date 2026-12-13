@@ -84,8 +84,9 @@ import type {
 } from '@/types/database'
 
 export function InvoicesPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const { data: settings } = useOrganizationSettings()
   const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
   const navigate = useNavigate()
@@ -181,10 +182,10 @@ export function InvoicesPage() {
 
   const formatMultiCurrency = (map: ReadonlyMap<string, number>) => {
     if (map.size === 0) {
-      return formatMoney(0, organization.default_currency, { locale: organization.locale })
+      return formatMoney(0, organization.default_currency, { locale })
     }
     return Array.from(map.entries())
-      .map(([currency, amount]) => formatMoney(amount, currency, { locale: organization.locale }))
+      .map(([currency, amount]) => formatMoney(amount, currency, { locale }))
       .join(' · ')
   }
 
@@ -302,7 +303,7 @@ export function InvoicesPage() {
       })
       toast.success(
         'Synced with contract',
-        `${inv.invoice_number} updated to ${formatMoney(fullRental.total_minor, fullRental.currency, { locale: organization.locale })}.`,
+        `${inv.invoice_number} updated to ${formatMoney(fullRental.total_minor, fullRental.currency, { locale })}.`,
       )
     } catch (cause) {
       toast.error('Could not sync invoice', toErrorMessage(cause))
@@ -564,7 +565,7 @@ export function InvoicesPage() {
                             parseIsoDate(inv.issued_on, organization.time_zone) ??
                               new Date(inv.issued_on),
                             {
-                              locale: organization.locale,
+                              locale,
                               timeZone: organization.time_zone,
                             },
                           )}
@@ -598,7 +599,7 @@ export function InvoicesPage() {
                             <Badge tone="caution">
                               Contract {rec.contractDriftMinor > 0 ? '+' : ''}
                               {formatMoney(rec.contractDriftMinor, inv.currency, {
-                                locale: organization.locale,
+                                locale,
                               })}
                             </Badge>
                           ) : null}
@@ -609,7 +610,7 @@ export function InvoicesPage() {
                             <Badge tone="caution">
                               Contract owes{' '}
                               {formatMoney(rental.balance_due_minor, rental.currency, {
-                                locale: organization.locale,
+                                locale,
                               })}
                             </Badge>
                           ) : null}
@@ -618,7 +619,7 @@ export function InvoicesPage() {
                       <td className="numeric px-3 py-2.5 text-end whitespace-nowrap">
                         <p className="text-ink font-medium">
                           {formatMoney(inv.total_minor, inv.currency, {
-                            locale: organization.locale,
+                            locale,
                           })}
                         </p>
                         {inv.tax_minor > 0 ? (
@@ -633,7 +634,7 @@ export function InvoicesPage() {
                               .map(
                                 (line) =>
                                   `${line.label} ${formatMoney(line.amountMinor, inv.currency, {
-                                    locale: organization.locale,
+                                    locale,
                                   })}`,
                               )
                               .join(' · ')}
@@ -646,10 +647,10 @@ export function InvoicesPage() {
                           <p className="text-ink-subtle text-xs">
                             Paid{' '}
                             {formatMoney(rec.livePaidMinor, inv.currency, {
-                              locale: organization.locale,
+                              locale,
                             })}
                             {rec.liveDueMinor > 0
-                              ? ` · Due ${formatMoney(rec.liveDueMinor, inv.currency, { locale: organization.locale })}`
+                              ? ` · Due ${formatMoney(rec.liveDueMinor, inv.currency, { locale })}`
                               : ' · Settled'}
                           </p>
                         ) : null}
@@ -838,7 +839,7 @@ export function InvoicesPage() {
                         className="text-ink text-[0.9375rem] font-semibold whitespace-nowrap"
                       >
                         {formatMoney(inv.total_minor, inv.currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </span>
                       <Badge tone={INVOICE_STATUS_TONES[inv.status]}>
@@ -852,7 +853,7 @@ export function InvoicesPage() {
                     {formatDate(
                       parseIsoDate(inv.issued_on, organization.time_zone) ??
                         new Date(inv.issued_on),
-                      { locale: organization.locale, timeZone: organization.time_zone },
+                      { locale, timeZone: organization.time_zone },
                     )}
                     {inv.line_summary ? ` · ${inv.line_summary}` : ''}
                   </p>
@@ -864,10 +865,10 @@ export function InvoicesPage() {
                     <p className="text-ink-muted text-xs">
                       Paid{' '}
                       {formatMoney(rec.livePaidMinor, inv.currency, {
-                        locale: organization.locale,
+                        locale,
                       })}
                       {rec.liveDueMinor > 0
-                        ? ` · Due ${formatMoney(rec.liveDueMinor, inv.currency, { locale: organization.locale })}`
+                        ? ` · Due ${formatMoney(rec.liveDueMinor, inv.currency, { locale })}`
                         : ' · Settled'}
                     </p>
                   ) : null}
@@ -1038,7 +1039,7 @@ export function InvoicesPage() {
           onOpenChange={(open) => !open && setCollectRental(null)}
           rentalId={collectRental.id}
           currency={collectRental.currency}
-          locale={organization.locale}
+          locale={locale}
           timeZone={organization.time_zone}
           balanceDueMinor={collectRental.balance_due_minor}
           depositHeldMinor={collectRental.deposit_held_minor}

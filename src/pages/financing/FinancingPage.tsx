@@ -52,7 +52,7 @@ function isSort(value: string): value is AgreementSort {
 }
 
 export function FinancingPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const canCreate = usePermission('financing.create')
   const canManageLenders = usePermission('lenders.manage')
@@ -61,7 +61,7 @@ export function FinancingPage() {
   const [showLenders, setShowLenders] = useState(false)
 
   const timeZone = organization.time_zone
-  const locale = organization.locale
+  const locale = activeLocale || organization.locale
   const today = toIsoDateInTimeZone(now, timeZone)
 
   // Cash paid is reported for a period; everything else is a position.

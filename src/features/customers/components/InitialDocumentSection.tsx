@@ -3,6 +3,7 @@ import { useMemo, useRef } from 'react'
 
 import { Button, Card, CardBody, CardHeader, Field, Input, Select } from '@/components/ui'
 import { useFieldControlProps } from '@/components/ui/field-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { listCountries } from '@/lib/i18n/regions'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
@@ -42,7 +43,8 @@ export function InitialDocumentSection({
   disabled = false,
   compact = false,
 }: InitialDocumentSectionProps) {
-  const countries = useMemo(() => listCountries(), [])
+  const { locale: activeLocale } = useAppTranslation()
+  const countries = useMemo(() => listCountries(activeLocale), [activeLocale])
   const isLicence = draft.documentType === 'driver_license'
   const numberLabel = isLicence ? 'Driving licence number' : 'Document number'
 

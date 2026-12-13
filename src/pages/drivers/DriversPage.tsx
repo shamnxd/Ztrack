@@ -63,7 +63,7 @@ import { useNow } from '@/lib/utils/useNow'
 import type { Driver, DriverStatus, DriverType } from '@/types/database'
 
 export function DriversPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const navigate = useNavigate()
   const toast = useToast()
@@ -285,7 +285,7 @@ export function DriversPage() {
                     #
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Driver
+                    {t('workspace.ui.driver')}
                   </th>
                   <th
                     scope="col"
@@ -303,10 +303,10 @@ export function DriversPage() {
                     Daily allowance
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Status
+                    {t('common.status')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t('common.actions')}</span>
                   </th>
                 </tr>
               </thead>
@@ -356,7 +356,7 @@ export function DriversPage() {
                           <p className="text-ink-subtle mt-0.5 text-xs">
                             Expires{' '}
                             {formatDate(new Date(`${driver.license_expires_on}T00:00:00Z`), {
-                              locale: organization.locale,
+                              locale: activeLocale,
                               timeZone: 'UTC',
                             })}
                           </p>
@@ -365,7 +365,7 @@ export function DriversPage() {
                       <td className="numeric hidden px-3 py-2.5 text-end whitespace-nowrap xl:table-cell">
                         {driver.daily_allowance_minor > 0
                           ? formatMoney(driver.daily_allowance_minor, driver.currency, {
-                              locale: organization.locale,
+                              locale: activeLocale,
                             })
                           : '—'}
                       </td>
@@ -552,7 +552,7 @@ export function DriversPage() {
                       <span className="text-ink-muted">
                         ·{' '}
                         {formatMoney(driver.daily_allowance_minor, driver.currency, {
-                          locale: organization.locale,
+                          locale: activeLocale,
                         })}
                         /day
                       </span>
@@ -564,7 +564,7 @@ export function DriversPage() {
                       {driver.license_number ?? 'No licence #'}
                     </span>
                     {driver.license_expires_on
-                      ? ` · Expires ${formatDate(new Date(`${driver.license_expires_on}T00:00:00Z`), { locale: organization.locale, timeZone: 'UTC' })}`
+                      ? ` · Expires ${formatDate(new Date(`${driver.license_expires_on}T00:00:00Z`), { locale: activeLocale, timeZone: 'UTC' })}`
                       : ''}
                     {vehicle ? ` · ${vehicle.registration_plate}` : ''}
                   </p>

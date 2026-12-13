@@ -149,7 +149,7 @@ const STEPS: ReadonlyArray<{ key: Step; label: string; hint: string }> = [
 ]
 
 export function RentalNewPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const canRecordPayment = usePermission('payments.create')
   const canCreateCustomer = usePermission('customers.create')
@@ -162,7 +162,7 @@ export function RentalNewPage() {
   const createRental = useCreateRental()
 
   const zone = organization.time_zone
-  const locale = organization.locale
+  const locale = activeLocale || organization.locale
   const currency = organization.default_currency
 
   const [searchParams] = useSearchParams()

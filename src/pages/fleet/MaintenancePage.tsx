@@ -74,8 +74,9 @@ import { useNow } from '@/lib/utils/useNow'
 import type { MaintenanceRecord, MaintenanceServiceType, MaintenanceStatus } from '@/types/database'
 
 export function MaintenancePage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const navigate = useNavigate()
   const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -165,10 +166,10 @@ export function MaintenancePage() {
 
   const formatMultiCurrency = (map: ReadonlyMap<string, number>) => {
     if (map.size === 0) {
-      return formatMoney(0, organization.default_currency, { locale: organization.locale })
+      return formatMoney(0, organization.default_currency, { locale })
     }
     return Array.from(map.entries())
-      .map(([currency, amount]) => formatMoney(amount, currency, { locale: organization.locale }))
+      .map(([currency, amount]) => formatMoney(amount, currency, { locale }))
       .join(' · ')
   }
 
@@ -269,7 +270,7 @@ export function MaintenancePage() {
       })
       toast.success(
         'Expense recorded',
-        `${formatMoney(record.actual_cost_minor, record.currency, { locale: organization.locale })} logged for ${record.title}.`,
+        `${formatMoney(record.actual_cost_minor, record.currency, { locale })} logged for ${record.title}.`,
       )
     } catch (cause) {
       toast.error('Could not log expense', toErrorMessage(cause))
@@ -546,7 +547,7 @@ export function MaintenancePage() {
                           {MAINTENANCE_SERVICE_TYPE_LABELS[record.service_type]}
                           {record.workshop_name ? ` · ${record.workshop_name}` : ''}
                           {record.odometer_km !== null
-                            ? ` · ${record.odometer_km.toLocaleString()} km`
+                            ? ` · ${record.odometer_km.toLocaleString(locale)} km`
                             : ''}
                         </p>
                       </td>
@@ -558,7 +559,7 @@ export function MaintenancePage() {
                               parseIsoDate(record.completed_on, organization.time_zone) ??
                                 new Date(record.completed_on),
                               {
-                                locale: organization.locale,
+                                locale,
                                 timeZone: organization.time_zone,
                               },
                             )}
@@ -570,7 +571,7 @@ export function MaintenancePage() {
                               parseIsoDate(record.scheduled_on, organization.time_zone) ??
                                 new Date(record.scheduled_on),
                               {
-                                locale: organization.locale,
+                                locale,
                                 timeZone: organization.time_zone,
                               },
                             )}
@@ -586,7 +587,7 @@ export function MaintenancePage() {
                                   parseIsoDate(record.next_service_on, organization.time_zone) ??
                                     new Date(record.next_service_on),
                                   {
-                                    locale: organization.locale,
+                                    locale,
                                     timeZone: organization.time_zone,
                                   },
                                 )
@@ -595,7 +596,7 @@ export function MaintenancePage() {
                               ? ' or '
                               : ''}
                             {record.next_service_odometer_km !== null
-                              ? `${record.next_service_odometer_km.toLocaleString()} km`
+                              ? `${record.next_service_odometer_km.toLocaleString(locale)} km`
                               : ''}
                           </p>
                         ) : null}
@@ -603,7 +604,7 @@ export function MaintenancePage() {
                       <td className="numeric px-3 py-2.5 text-end whitespace-nowrap">
                         <p className="text-ink font-medium">
                           {formatMoney(displayCostMinor, record.currency, {
-                            locale: organization.locale,
+                            locale,
                           })}
                         </p>
                         <p className="text-ink-subtle text-xs">
@@ -787,7 +788,7 @@ export function MaintenancePage() {
                         className="text-ink text-[0.9375rem] font-semibold whitespace-nowrap"
                       >
                         {formatMoney(displayCostMinor, record.currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </span>
                       <Badge tone={MAINTENANCE_STATUS_TONES[record.status]}>
@@ -802,13 +803,13 @@ export function MaintenancePage() {
                       ? `Completed ${formatDate(
                           parseIsoDate(record.completed_on, organization.time_zone) ??
                             new Date(record.completed_on),
-                          { locale: organization.locale, timeZone: organization.time_zone },
+                          { locale, timeZone: organization.time_zone },
                         )}`
                       : record.scheduled_on
                         ? `Scheduled ${formatDate(
                             parseIsoDate(record.scheduled_on, organization.time_zone) ??
                               new Date(record.scheduled_on),
-                            { locale: organization.locale, timeZone: organization.time_zone },
+                            { locale, timeZone: organization.time_zone },
                           )}`
                         : 'Unscheduled'}
                   </p>

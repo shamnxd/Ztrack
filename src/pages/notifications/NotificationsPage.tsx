@@ -61,8 +61,9 @@ const TABS: ReadonlyArray<{ scope: NotificationScope; label: string; empty: [str
 ]
 
 export function NotificationsPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const [scope, setScope] = useState<NotificationScope>('active')
   const [page, setPage] = useState(0)
   const [verifyDialogOpen, setVerifyDialogOpen] = useState(false)
@@ -152,7 +153,7 @@ export function NotificationsPage() {
             isLoading={feed.isPending}
             error={feed.error}
             onRetry={() => void feed.refetch()}
-            locale={organization.locale}
+            locale={locale}
             timeZone={organization.time_zone}
             emptyTitle={tab.empty[0]}
             emptyDescription={tab.empty[1]}

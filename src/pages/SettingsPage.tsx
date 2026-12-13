@@ -27,10 +27,7 @@ import { LogoUploader } from '@/features/settings/components/LogoUploader'
 import { SettingsNav } from '@/features/settings/components/SettingsNav'
 import { type AgencySettingsInput, agencySettingsSchema } from '@/features/settings/schemas'
 import { updateOrganization, updateOrganizationSettings } from '@/features/workspace/api'
-import {
-  useOrganizationSettings,
-  useShowArabicFields,
-} from '@/features/workspace/useOrganizationSettings'
+import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { queryKeys } from '@/lib/query/keys'
 import {
   useOrganization,
@@ -91,7 +88,6 @@ export function SettingsPage() {
   const hasCustomBranding = usePlanFeature('custom_branding')
   const hasBilingualAgreement = usePlanFeature('bilingual_arabic_agreement')
   const canEditBranding = canEdit && hasCustomBranding
-  const showArabicFieldsFromWorkspace = useShowArabicFields()
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
@@ -127,7 +123,7 @@ export function SettingsPage() {
     resolver: zodResolver(agencySettingsSchema),
     defaultValues: {
       name: organization.name,
-      nameAr: organization.name_ar ?? '',
+      nameAr: '',
       legalName: organization.legal_name ?? '',
       taxIdentifier: organization.tax_identifier ?? '',
       commercialRegistrationNo: organization.commercial_registration_no ?? '',
@@ -136,7 +132,7 @@ export function SettingsPage() {
       website: organization.website ?? '',
       addressLine1: organization.address_line1 ?? '',
       addressLine2: organization.address_line2 ?? '',
-      addressAr: organization.address_ar ?? '',
+      addressAr: '',
       city: organization.city ?? '',
       region: organization.region ?? '',
       postalCode: organization.postal_code ?? '',
@@ -152,7 +148,7 @@ export function SettingsPage() {
       const parsed = agencySettingsSchema.parse(values)
       return updateOrganization(organization.id, {
         name: parsed.name,
-        name_ar: parsed.nameAr,
+        name_ar: null,
         legal_name: parsed.legalName,
         tax_identifier: parsed.taxIdentifier,
         commercial_registration_no: parsed.commercialRegistrationNo,
@@ -161,7 +157,7 @@ export function SettingsPage() {
         website: parsed.website,
         address_line1: parsed.addressLine1,
         address_line2: parsed.addressLine2,
-        address_ar: parsed.addressAr,
+        address_ar: null,
         city: parsed.city,
         region: parsed.region,
         postal_code: parsed.postalCode,
@@ -180,7 +176,7 @@ export function SettingsPage() {
       // Re-baseline the form so `isDirty` reflects the saved state.
       reset({
         name: updated.name,
-        nameAr: updated.name_ar ?? '',
+        nameAr: '',
         legalName: updated.legal_name ?? '',
         taxIdentifier: updated.tax_identifier ?? '',
         commercialRegistrationNo: updated.commercial_registration_no ?? '',
@@ -189,7 +185,7 @@ export function SettingsPage() {
         website: updated.website ?? '',
         addressLine1: updated.address_line1 ?? '',
         addressLine2: updated.address_line2 ?? '',
-        addressAr: updated.address_ar ?? '',
+        addressAr: '',
         city: updated.city ?? '',
         region: updated.region ?? '',
         postalCode: updated.postal_code ?? '',
@@ -198,7 +194,7 @@ export function SettingsPage() {
         timeZone: updated.time_zone,
         locale: updated.locale,
       })
-      toast.success('Settings saved')
+      toast.success(t('workspace.settingsGeneral.settingsSaved'))
     },
     onError: (error: unknown) => {
       setFormError(toErrorMessage(error))
@@ -206,11 +202,6 @@ export function SettingsPage() {
   })
 
   const isRegional = (key: string) => (REGIONAL_FIELDS as readonly string[]).includes(key)
-  const selectedLocale = useWatch({ control, name: 'locale' })
-  const showArabicFields =
-    showArabicFieldsFromWorkspace || (selectedLocale ?? '').toLowerCase().startsWith('ar')
-  const showArabicNameField = showArabicFields
-  const showArabicAddressField = showArabicFields
 
   const onSubmit = handleSubmit(
     (values) => {
@@ -312,52 +303,41 @@ export function SettingsPage() {
             <Section
               id="general"
               isActive={activeSection === 'general'}
-              title="General"
-              description="Who the agency is on the paperwork it issues."
+              title={t('workspace.settingsGeneral.generalTitle')}
+              description={t('workspace.settingsGeneral.generalDesc')}
             >
               <Card>
                 <CardHeader
-                  title="Agency details"
-                  description="Used across the workspace and on the documents you issue."
+                  title={t('workspace.settingsGeneral.agencyCardTitle')}
+                  description={t('workspace.settingsGeneral.agencyCardDesc')}
                 />
                 <CardBody className="space-y-5">
-                  <div className={showArabicNameField ? 'grid gap-5 sm:grid-cols-2' : 'grid gap-5'}>
-                    <Field label="Agency name" error={errors.name?.message} required>
+                  <div className="grid gap-5">
+                    <Field
+                      label={t('workspace.settingsGeneral.agencyName')}
+                      error={errors.name?.message}
+                      required
+                    >
                       <Input disabled={!canEdit} {...register('name')} />
                     </Field>
-
-                    {showArabicNameField ? (
-                      <Field
-                        label="Agency name in Arabic (اسم الشركة بالعربية)"
-                        error={errors.nameAr?.message}
-                        hint="Printed on Arabic & bilingual agreements and receipts."
-                      >
-                        <Input
-                          dir="rtl"
-                          disabled={!canEdit}
-                          placeholder="مثال: العربية الدولية للتجارة والاستثمار"
-                          {...register('nameAr')}
-                        />
-                      </Field>
-                    ) : null}
                   </div>
 
                   <div
                     className={hasBilingualAgreement ? 'grid gap-5 sm:grid-cols-2' : 'grid gap-5'}
                   >
                     <Field
-                      label="Registered legal name"
+                      label={t('workspace.settingsGeneral.legalName')}
                       error={errors.legalName?.message}
-                      hint="If it differs from the trading name."
+                      hint={t('workspace.settingsGeneral.legalNameHint')}
                     >
                       <Input disabled={!canEdit} {...register('legalName')} />
                     </Field>
 
                     {hasBilingualAgreement ? (
                       <Field
-                        label="C.R. No. / Commercial registration"
+                        label={t('workspace.settingsGeneral.commercialReg')}
                         error={errors.commercialRegistrationNo?.message}
-                        hint="Shown on contracts (e.g. 1477503, Ruwi, Muscat)."
+                        hint={t('workspace.settingsGeneral.commercialRegHint')}
                       >
                         <Input disabled={!canEdit} {...register('commercialRegistrationNo')} />
                       </Field>
@@ -365,11 +345,17 @@ export function SettingsPage() {
                   </div>
 
                   <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <Field label="Tax identifier" error={errors.taxIdentifier?.message}>
+                    <Field
+                      label={t('workspace.settingsGeneral.taxIdentifier')}
+                      error={errors.taxIdentifier?.message}
+                    >
                       <Input disabled={!canEdit} {...register('taxIdentifier')} />
                     </Field>
 
-                    <Field label="Email" error={errors.email?.message}>
+                    <Field
+                      label={t('workspace.settingsGeneral.email')}
+                      error={errors.email?.message}
+                    >
                       <Input
                         type="email"
                         autoComplete="email"
@@ -378,7 +364,10 @@ export function SettingsPage() {
                       />
                     </Field>
 
-                    <Field label="Phone" error={errors.phone?.message}>
+                    <Field
+                      label={t('workspace.settingsGeneral.phone')}
+                      error={errors.phone?.message}
+                    >
                       <Input
                         type="tel"
                         autoComplete="tel"
@@ -389,9 +378,9 @@ export function SettingsPage() {
                   </div>
 
                   <Field
-                    label="Website"
+                    label={t('workspace.settingsGeneral.website')}
                     error={errors.website?.message}
-                    hint="For example, agency.com"
+                    hint={t('workspace.settingsGeneral.websiteHint')}
                     className="sm:max-w-md"
                   >
                     <Input
@@ -407,12 +396,15 @@ export function SettingsPage() {
 
               <Card>
                 <CardHeader
-                  title="Business address"
-                  description="Appears on contracts and receipts."
+                  title={t('workspace.settingsGeneral.addressCardTitle')}
+                  description={t('workspace.settingsGeneral.addressCardDesc')}
                 />
                 <CardBody className="space-y-5">
                   <div className="grid gap-5 sm:grid-cols-2">
-                    <Field label="Address line 1" error={errors.addressLine1?.message}>
+                    <Field
+                      label={t('workspace.settingsGeneral.addressLine1')}
+                      error={errors.addressLine1?.message}
+                    >
                       <Input
                         disabled={!canEdit}
                         autoComplete="address-line1"
@@ -420,7 +412,10 @@ export function SettingsPage() {
                       />
                     </Field>
 
-                    <Field label="Address line 2" error={errors.addressLine2?.message}>
+                    <Field
+                      label={t('workspace.settingsGeneral.addressLine2')}
+                      error={errors.addressLine2?.message}
+                    >
                       <Input
                         disabled={!canEdit}
                         autoComplete="address-line2"
@@ -429,23 +424,8 @@ export function SettingsPage() {
                     </Field>
                   </div>
 
-                  {showArabicAddressField ? (
-                    <Field
-                      label="Address in Arabic (العنوان بالعربية)"
-                      error={errors.addressAr?.message}
-                      hint="Optional Arabic branch address printed on bilingual contracts."
-                    >
-                      <Input
-                        dir="rtl"
-                        disabled={!canEdit}
-                        placeholder="مثال: روي، مسقط، سلطنة عُمان"
-                        {...register('addressAr')}
-                      />
-                    </Field>
-                  ) : null}
-
                   <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                    <Field label="City" error={errors.city?.message}>
+                    <Field label={t('workspace.settingsGeneral.city')} error={errors.city?.message}>
                       <Input
                         disabled={!canEdit}
                         autoComplete="address-level2"
@@ -453,7 +433,10 @@ export function SettingsPage() {
                       />
                     </Field>
 
-                    <Field label="Region" error={errors.region?.message}>
+                    <Field
+                      label={t('workspace.settingsGeneral.region')}
+                      error={errors.region?.message}
+                    >
                       <Input
                         disabled={!canEdit}
                         autoComplete="address-level1"
@@ -461,7 +444,10 @@ export function SettingsPage() {
                       />
                     </Field>
 
-                    <Field label="Postal code" error={errors.postalCode?.message}>
+                    <Field
+                      label={t('workspace.settingsGeneral.postalCode')}
+                      error={errors.postalCode?.message}
+                    >
                       <Input
                         disabled={!canEdit}
                         autoComplete="postal-code"
@@ -469,11 +455,14 @@ export function SettingsPage() {
                       />
                     </Field>
 
-                    <Field label="Country" error={errors.countryCode?.message}>
+                    <Field
+                      label={t('workspace.settingsGeneral.country')}
+                      error={errors.countryCode?.message}
+                    >
                       <Select
                         disabled={!canEdit}
                         options={countries}
-                        placeholder="Choose a country"
+                        placeholder={t('workspace.settingsGeneral.chooseCountry')}
                         {...register('countryCode')}
                       />
                     </Field>
@@ -543,10 +532,10 @@ export function SettingsPage() {
               </Card>
 
               {currencyChanged ? (
-                <Alert tone="caution" title="Existing records keep their currency">
-                  Contracts, payments and expenses already recorded in{' '}
-                  {organization.default_currency} stay in {organization.default_currency}. Only new
-                  records will default to the currency you choose here.
+                <Alert tone="caution" title={t('workspace.settingsGeneral.currencyChangedTitle')}>
+                  {t('workspace.settingsGeneral.currencyChangedBody', {
+                    currency: organization.default_currency,
+                  })}
                 </Alert>
               ) : null}
 
@@ -557,19 +546,16 @@ export function SettingsPage() {
           <Section
             id="branding"
             isActive={activeSection === 'branding'}
-            title="Branding"
-            description="The mark that appears in the workspace and at the head of every document."
+            title={t('workspace.settingsGeneral.brandingTitle')}
+            description={t('workspace.settingsGeneral.brandingDesc')}
           >
             {!hasCustomBranding ? (
-              <Alert tone="info">
-                Custom agency branding is not included in your current plan. Upgrade on Billing to
-                upload a custom logo.
-              </Alert>
+              <Alert tone="info">{t('workspace.settingsGeneral.brandingUpgrade')}</Alert>
             ) : null}
             <Card>
               <CardHeader
-                title="Agency logo"
-                description="Shown in the sidebar, on contracts and on receipts."
+                title={t('workspace.settingsGeneral.logoCardTitle')}
+                description={t('workspace.settingsGeneral.logoCardDesc')}
               />
               <CardBody>
                 <LogoUploader organization={organization} canEdit={canEditBranding} />
@@ -580,8 +566,8 @@ export function SettingsPage() {
           <Section
             id="contract"
             isActive={activeSection === 'contract'}
-            title="Contract terms"
-            description="Your own wording and tax rate, printed on every contract you issue."
+            title={t('workspace.settingsGeneral.contractTitle')}
+            description={t('workspace.settingsGeneral.contractDesc')}
           >
             <ContractTermsSection canEdit={canEdit} onDirtyChange={setIsTermsDirty} />
           </Section>
@@ -589,8 +575,8 @@ export function SettingsPage() {
           <Section
             id="invoices"
             isActive={activeSection === 'invoices'}
-            title="Invoice templates"
-            description="Choose the standard PDF invoice layout and default payment details printed on every invoice and credit note."
+            title={t('workspace.settingsGeneral.invoicesTitle')}
+            description={t('workspace.settingsGeneral.invoicesDesc')}
           >
             <InvoiceTemplatesSection canEdit={canEdit} onDirtyChange={setIsInvoiceDirty} />
             <ReceiptNumberingCard canEdit={canEdit} />
@@ -672,6 +658,7 @@ function Section({ id, isActive, title, description, children }: SectionProps) {
 }
 
 function ReceiptNumberingCard({ canEdit }: { canEdit: boolean }) {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const { data: settings } = useOrganizationSettings()
   const client = useQueryClient()
@@ -715,7 +702,7 @@ function ReceiptNumberingCard({ canEdit }: { canEdit: boolean }) {
       setNextRaw(null)
       setIncludeYear(null)
       await client.invalidateQueries({ queryKey: queryKeys.organizationSettings(organization.id) })
-      toast.success('Receipt numbering saved')
+      toast.success(t('workspace.settingsGeneral.receiptSaved'))
     } catch (error) {
       toast.error('Could not save receipt numbering', toErrorMessage(error))
     } finally {
@@ -727,15 +714,20 @@ function ReceiptNumberingCard({ canEdit }: { canEdit: boolean }) {
     <Card>
       <CardBody className="space-y-4">
         <div>
-          <h3 className="text-ink text-sm font-semibold">Payment receipt numbering</h3>
+          <h3 className="text-ink text-sm font-semibold">
+            {t('workspace.settingsGeneral.receiptCardTitle')}
+          </h3>
           <p className="text-ink-subtle text-xs">
-            Sequential reference assigned automatically when recording inbound rental and customer
-            payment receipts. Preview: <code className="text-ink font-semibold">{preview}</code>
+            {t('workspace.settingsGeneral.receiptCardDesc')}{' '}
+            <code className="text-ink font-semibold">{preview}</code>
           </p>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Receipt prefix" hint="Letters, digits or hyphens (e.g. RCP, RV).">
+          <Field
+            label={t('workspace.settingsGeneral.receiptPrefix')}
+            hint="Letters, digits or hyphens (e.g. RCP, RV)."
+          >
             <Input
               disabled={!canEdit}
               maxLength={12}
@@ -743,7 +735,7 @@ function ReceiptNumberingCard({ canEdit }: { canEdit: boolean }) {
               onChange={(e) => setPrefix(e.target.value.toUpperCase())}
             />
           </Field>
-          <Field label="Next receipt sequence">
+          <Field label={t('workspace.settingsGeneral.receiptStartNumber')}>
             <Input
               type="number"
               min={1}
@@ -781,7 +773,7 @@ function ReceiptNumberingCard({ canEdit }: { canEdit: boolean }) {
                 setIncludeYear(null)
               }}
             >
-              Discard
+              {t('common.discard')}
             </Button>
             <Button
               type="button"
@@ -790,7 +782,7 @@ function ReceiptNumberingCard({ canEdit }: { canEdit: boolean }) {
               isLoading={saving}
               onClick={() => void save()}
             >
-              Save receipt numbering
+              {t('workspace.settingsGeneral.saveNumbering')}
             </Button>
           </div>
         ) : null}

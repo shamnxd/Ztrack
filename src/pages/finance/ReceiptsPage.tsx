@@ -1,10 +1,11 @@
 import { Ban, Download, Plus, Printer, Receipt } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { customerDetailPath, paths, rentalDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
+  Alert,
   Badge,
   Button,
   ButtonLink,
@@ -27,15 +28,17 @@ import {
 } from '@/features/finance/receipt-pdf'
 import type { PaymentReceiptPdfData } from '@/features/finance/receipt-document'
 import { type ReceiptListRow, useReceiptsPage } from '@/features/finance/receipts'
+import { RENTAL_STATUS_LABELS } from '@/features/rentals/lifecycle'
 import { useVoidPayment } from '@/features/rentals/queries'
 import { PAYMENT_METHOD_OPTIONS } from '@/features/rentals/schemas'
 import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
-import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatDateTime } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import type { PaymentMethod, PaymentPurpose } from '@/types/database'
+import { cn } from '@/lib/utils/cn'
+import type { PaymentMethod, PaymentPurpose, RentalStatus } from '@/types/database'
 
 const METHOD_LABEL: Record<PaymentMethod, string> = {
   cash: 'Cash',
@@ -47,24 +50,40 @@ const METHOD_LABEL: Record<PaymentMethod, string> = {
 }
 
 export function ReceiptsPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
   const toast = useToast()
 
   const canCreate = usePermission('payments.create')
   const canVoid = usePermission('payments.delete')
 
-  const [search, setSearch] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const rentalIdFilter = searchParams.get('rentalId')?.trim() || ''
+
+  const [search, setSearch] = useState(() => searchParams.get('search') ?? '')
   const [purpose, setPurpose] = useState<PaymentPurpose | 'all'>('all')
   const [method, setMethod] = useState<PaymentMethod | 'all'>('all')
+  const [includeVoided, setIncludeVoided] = useState(false)
   const [page, setPage] = useState(1)
   const [voidTarget, setVoidTarget] = useState<ReceiptListRow | null>(null)
   const [voidReason, setVoidReason] = useState('')
   const [busyReceiptId, setBusyReceiptId] = useState<string | null>(null)
 
-  const receiptsQuery = useReceiptsPage({ search, purpose, method, page, pageSize: 25 })
+  const receiptsQuery = useReceiptsPage({
+    search,
+    purpose,
+    method,
+    rentalId: rentalIdFilter || null,
+    includeVoided,
+    page,
+    pageSize: 25,
+  })
   const voidPayment = useVoidPayment()
+  const createHref = rentalIdFilter
+    ? `${paths.receiptNew}?rentalId=${encodeURIComponent(rentalIdFilter)}`
+    : paths.receiptNew
 
   const buildPdfData = (row: ReceiptListRow): PaymentReceiptPdfData => {
     const address = [
@@ -99,7 +118,7 @@ export function ReceiptsPage() {
         email: organization.email,
         addressLine: address || null,
         addressAr: organization.address_ar ?? null,
-        locale: organization.locale,
+        locale,
         timeZone: organization.time_zone,
         logoUrl: logoUrl ?? null,
       },
@@ -122,6 +141,23 @@ export function ReceiptsPage() {
     }
   }
 
+  const activeFilterCount =
+    (purpose !== 'all' ? 1 : 0) +
+    (method !== 'all' ? 1 : 0) +
+    (includeVoided ? 1 : 0) +
+    (rentalIdFilter ? 1 : 0)
+
+  const clearAllFilters = () => {
+    setPurpose('all')
+    setMethod('all')
+    setIncludeVoided(false)
+    setSearch('')
+    setPage(1)
+    if (rentalIdFilter || searchParams.has('search')) {
+      setSearchParams(new URLSearchParams(), { replace: true })
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -129,12 +165,39 @@ export function ReceiptsPage() {
         description={t('workspace.pages.receiptsDesc')}
         actions={
           canCreate ? (
-            <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.receiptNew}>
+            <ButtonLink variant="primary" leadingIcon={<Plus />} to={createHref}>
               {t('workspace.pages.createReceiptBtn')}
             </ButtonLink>
           ) : undefined
         }
       />
+
+      {rentalIdFilter ? (
+        <Alert tone="info">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Showing receipts linked to rental{' '}
+              <Link
+                to={rentalDetailPath(rentalIdFilter)}
+                className="font-semibold underline hover:no-underline"
+              >
+                {receiptsQuery.data?.rows[0]?.rental_reference || 'selected rental'}
+              </Link>
+              .
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setPage(1)
+                setSearchParams(new URLSearchParams(), { replace: true })
+              }}
+            >
+              Show all receipts
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
 
       <ListToolbar
         search={search}
@@ -142,39 +205,53 @@ export function ReceiptsPage() {
           setSearch(value)
           setPage(1)
         }}
-        searchPlaceholder="Search receipt #, reference, or notes…"
-        searchAriaLabel="Search payment receipts"
-        activeFilterCount={(purpose !== 'all' ? 1 : 0) + (method !== 'all' ? 1 : 0)}
-        onClearAll={() => {
-          setPurpose('all')
-          setMethod('all')
-          setPage(1)
-        }}
+        searchPlaceholder={t('workspace.ui.searchReceipts')}
+        searchAriaLabel={t('workspace.ui.searchReceipts')}
+        activeFilterCount={activeFilterCount}
+        onClearAll={clearAllFilters}
+        filterGridClassName="sm:grid-cols-3 lg:grid-cols-3"
       >
-        <Field label="Purpose">
+        <Field label={t('workspace.ui.purpose')}>
           <Select
-            aria-label="Filter by purpose"
+            aria-label={t('workspace.ui.purpose')}
             value={purpose}
             onChange={(e) => {
               setPurpose(e.target.value as PaymentPurpose | 'all')
               setPage(1)
             }}
             options={[
-              { value: 'all', label: 'All purposes' },
-              { value: 'rental_charge', label: 'Rental charges' },
-              { value: 'deposit', label: 'Security deposits' },
+              { value: 'all', label: t('workspace.ui.allPurposes') },
+              { value: 'rental_charge', label: t('workspace.ui.rentalCharges') },
+              { value: 'deposit', label: t('workspace.ui.securityDeposits') },
             ]}
           />
         </Field>
-        <Field label="Method">
+        <Field label={t('workspace.ui.method')}>
           <Select
-            aria-label="Filter by payment method"
+            aria-label={t('workspace.ui.method')}
             value={method}
             onChange={(e) => {
               setMethod(e.target.value as PaymentMethod | 'all')
               setPage(1)
             }}
-            options={[{ value: 'all', label: 'All methods' }, ...PAYMENT_METHOD_OPTIONS]}
+            options={[
+              { value: 'all', label: t('workspace.ui.allMethods') },
+              ...PAYMENT_METHOD_OPTIONS,
+            ]}
+          />
+        </Field>
+        <Field label="Voided entries">
+          <Select
+            aria-label="Voided entries"
+            value={includeVoided ? 'include' : 'active'}
+            onChange={(e) => {
+              setIncludeVoided(e.target.value === 'include')
+              setPage(1)
+            }}
+            options={[
+              { value: 'active', label: 'Active receipts only' },
+              { value: 'include', label: 'Include voided receipts' },
+            ]}
           />
         </Field>
       </ListToolbar>
@@ -190,125 +267,247 @@ export function ReceiptsPage() {
       ) : (receiptsQuery.data?.rows ?? []).length === 0 ? (
         <EmptyState
           icon={Receipt}
-          title="No payment receipts yet"
-          description="Receipts created here or recorded on rental contracts appear with printable voucher PDFs."
+          title={t('workspace.ui.noReceiptsTitle')}
+          description={t('workspace.ui.noReceiptsDesc')}
           action={
-            canCreate ? (
-              <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.receiptNew}>
-                Create first receipt
+            activeFilterCount > 0 || search.trim() !== '' ? (
+              <Button variant="secondary" onClick={clearAllFilters}>
+                Clear filters
+              </Button>
+            ) : canCreate ? (
+              <ButtonLink variant="primary" leadingIcon={<Plus />} to={createHref}>
+                {t('workspace.ui.createFirstReceipt')}
               </ButtonLink>
             ) : undefined
           }
         />
       ) : (
         <Card>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[48rem] text-start text-[0.8125rem]">
-              <thead className="bg-surface-inset text-ink-subtle border-line border-b text-[0.75rem]">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Receipt #</th>
-                  <th className="px-4 py-2.5 font-medium">Paid at</th>
-                  <th className="px-4 py-2.5 font-medium">Customer</th>
-                  <th className="px-4 py-2.5 font-medium">Rental</th>
-                  <th className="px-4 py-2.5 font-medium">Method &amp; purpose</th>
-                  <th className="px-4 py-2.5 text-end font-medium">Amount</th>
-                  <th className="px-4 py-2.5 text-end font-medium">Voucher</th>
-                </tr>
-              </thead>
-              <tbody className="divide-line divide-y">
-                {(receiptsQuery.data?.rows ?? []).map((row) => (
-                  <tr key={row.id} className="hover:bg-surface-muted/40">
-                    <td className="px-4 py-3 font-medium">
-                      <span className="identifier text-ink">
-                        {row.receipt_number || `RCP-${row.id.slice(0, 6).toUpperCase()}`}
-                      </span>
-                      {row.reference ? (
-                        <p className="text-ink-subtle text-xs font-normal">{row.reference}</p>
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      {formatDateTime(new Date(row.paid_at), {
-                        locale: organization.locale,
-                        timeZone: organization.time_zone,
-                      })}
-                    </td>
-                    <td className="px-4 py-3">
-                      {row.customer_id ? (
-                        <Link
-                          to={customerDetailPath(row.customer_id)}
-                          className="text-ink font-medium hover:underline"
-                        >
-                          {row.customer_name}
-                        </Link>
-                      ) : (
-                        row.customer_name
+          <ul className="divide-line divide-y md:hidden">
+            {(receiptsQuery.data?.rows ?? []).map((row) => {
+              const isVoided = row.voided_at !== null
+              const rentalStatusLabel =
+                row.rental_status && row.rental_status in RENTAL_STATUS_LABELS
+                  ? RENTAL_STATUS_LABELS[row.rental_status as RentalStatus]
+                  : null
+              return (
+                <li key={row.id} className={cn('space-y-2 p-4', isVoided && 'opacity-65')}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-1.5 font-medium">
+                        <span className="identifier text-ink">
+                          {row.receipt_number || `RCP-${row.id.slice(0, 6).toUpperCase()}`}
+                        </span>
+                        <Badge tone={row.purpose === 'deposit' ? 'info' : 'neutral'}>
+                          {row.purpose === 'deposit' ? 'Deposit' : 'Rental'}
+                        </Badge>
+                        {isVoided ? <Badge tone="critical">Voided</Badge> : null}
+                      </p>
+                      <p className="text-ink-subtle mt-0.5 text-xs">
+                        {formatDateTime(new Date(row.paid_at), {
+                          locale,
+                          timeZone: organization.time_zone,
+                        })}{' '}
+                        · {METHOD_LABEL[row.method]}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        'numeric text-ink font-semibold whitespace-nowrap',
+                        isVoided && 'line-through',
                       )}
-                      {row.customer_name_ar ? (
-                        <p dir="rtl" className="text-ink-subtle text-xs">
-                          {row.customer_name_ar}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-3">
-                      {row.rental_id && row.rental_reference ? (
+                    >
+                      {formatMoney(row.amount_minor, row.currency, { locale })}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                    {row.customer_id ? (
+                      <Link
+                        to={customerDetailPath(row.customer_id)}
+                        className="text-ink font-medium hover:underline"
+                      >
+                        {row.customer_name}
+                      </Link>
+                    ) : (
+                      <span className="text-ink font-medium">{row.customer_name}</span>
+                    )}
+                    {row.rental_id && row.rental_reference ? (
+                      <span className="inline-flex items-center gap-1">
                         <Link
                           to={rentalDetailPath(row.rental_id)}
                           className="text-brand-700 font-medium hover:underline"
                         >
                           {row.rental_reference}
                         </Link>
-                      ) : (
-                        <span className="text-ink-subtle text-xs">Standalone</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span>{METHOD_LABEL[row.method]}</span>
-                        <Badge tone={row.purpose === 'deposit' ? 'info' : 'neutral'}>
-                          {row.purpose === 'deposit' ? 'Deposit' : 'Rental'}
-                        </Badge>
-                      </div>
-                    </td>
-                    <td className="numeric px-4 py-3 text-end font-semibold whitespace-nowrap">
-                      {formatMoney(row.amount_minor, row.currency, { locale: organization.locale })}
-                    </td>
-                    <td className="px-4 py-3 text-end whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label="Download receipt PDF"
-                          isLoading={busyReceiptId === row.id}
-                          onClick={() => void handlePdf(row, 'download')}
-                          title="Download receipt PDF"
-                        >
-                          <Download className="size-3.5" aria-hidden="true" />
-                          PDF
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label="Print receipt PDF"
-                          onClick={() => void handlePdf(row, 'print')}
-                          title="Open printable receipt"
-                        >
-                          <Printer className="size-3.5" aria-hidden="true" />
-                        </Button>
-                        {canVoid ? (
+                        {rentalStatusLabel ? (
+                          <span className="text-ink-subtle">({rentalStatusLabel})</span>
+                        ) : null}
+                      </span>
+                    ) : (
+                      <span className="text-ink-subtle">{t('workspace.ui.standalone')}</span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      isLoading={busyReceiptId === row.id}
+                      onClick={() => void handlePdf(row, 'download')}
+                    >
+                      <Download className="size-3.5" aria-hidden="true" />
+                      PDF
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => void handlePdf(row, 'print')}>
+                      <Printer className="size-3.5" aria-hidden="true" />
+                      {t('common.print')}
+                    </Button>
+                    {canVoid && !isVoided ? (
+                      <Button size="sm" variant="ghost" onClick={() => setVoidTarget(row)}>
+                        <Ban className="size-3.5" aria-hidden="true" />
+                      </Button>
+                    ) : null}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[48rem] text-start text-[0.8125rem]">
+              <thead className="bg-surface-inset text-ink-subtle border-line border-b text-[0.75rem]">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Receipt #</th>
+                  <th className="px-4 py-2.5 font-medium">{t('workspace.ui.date')}</th>
+                  <th className="px-4 py-2.5 font-medium">{t('workspace.ui.customer')}</th>
+                  <th className="px-4 py-2.5 font-medium">Rental</th>
+                  <th className="px-4 py-2.5 font-medium">
+                    {t('workspace.ui.method')} &amp; {t('workspace.ui.purpose')}
+                  </th>
+                  <th className="px-4 py-2.5 text-end font-medium">{t('workspace.ui.amount')}</th>
+                  <th className="px-4 py-2.5 text-end font-medium">{t('common.actions')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-line divide-y">
+                {(receiptsQuery.data?.rows ?? []).map((row) => {
+                  const isVoided = row.voided_at !== null
+                  const rentalStatusLabel =
+                    row.rental_status && row.rental_status in RENTAL_STATUS_LABELS
+                      ? RENTAL_STATUS_LABELS[row.rental_status as RentalStatus]
+                      : null
+                  return (
+                    <tr
+                      key={row.id}
+                      className={cn('hover:bg-surface-muted/40', isVoided && 'opacity-65')}
+                    >
+                      <td className="px-4 py-3 font-medium">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="identifier text-ink">
+                            {row.receipt_number || `RCP-${row.id.slice(0, 6).toUpperCase()}`}
+                          </span>
+                          {isVoided ? <Badge tone="critical">Voided</Badge> : null}
+                        </div>
+                        {row.reference ? (
+                          <p className="text-ink-subtle text-xs font-normal">{row.reference}</p>
+                        ) : null}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {formatDateTime(new Date(row.paid_at), {
+                          locale,
+                          timeZone: organization.time_zone,
+                        })}
+                      </td>
+                      <td className="px-4 py-3">
+                        {row.customer_id ? (
+                          <Link
+                            to={customerDetailPath(row.customer_id)}
+                            className="text-ink font-medium hover:underline"
+                          >
+                            {row.customer_name}
+                          </Link>
+                        ) : (
+                          row.customer_name
+                        )}
+                        {row.customer_name_ar && row.customer_name_ar !== row.customer_name ? (
+                          <p dir="rtl" className="text-ink-subtle text-xs">
+                            {row.customer_name_ar}
+                          </p>
+                        ) : null}
+                      </td>
+                      <td className="px-4 py-3">
+                        {row.rental_id && row.rental_reference ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Link
+                              to={rentalDetailPath(row.rental_id)}
+                              className="text-brand-700 font-medium hover:underline"
+                            >
+                              {row.rental_reference}
+                            </Link>
+                            {rentalStatusLabel ? (
+                              <Badge tone="neutral">{rentalStatusLabel}</Badge>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <span className="text-ink-subtle text-xs">
+                            {t('workspace.ui.standalone')}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{METHOD_LABEL[row.method]}</span>
+                          <Badge tone={row.purpose === 'deposit' ? 'info' : 'neutral'}>
+                            {row.purpose === 'deposit' ? 'Deposit' : 'Rental'}
+                          </Badge>
+                        </div>
+                      </td>
+                      <td
+                        className={cn(
+                          'numeric px-4 py-3 text-end font-semibold whitespace-nowrap',
+                          isVoided && 'line-through',
+                        )}
+                      >
+                        {formatMoney(row.amount_minor, row.currency, { locale })}
+                      </td>
+                      <td className="px-4 py-3 text-end whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
                           <Button
                             size="sm"
                             variant="ghost"
-                            aria-label="Void receipt"
-                            onClick={() => setVoidTarget(row)}
-                            title="Void receipt"
+                            aria-label={t('common.downloadPdf')}
+                            isLoading={busyReceiptId === row.id}
+                            onClick={() => void handlePdf(row, 'download')}
+                            title={t('common.downloadPdf')}
                           >
-                            <Ban className="size-3.5" aria-hidden="true" />
+                            <Download className="size-3.5" aria-hidden="true" />
+                            PDF
                           </Button>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={t('common.print')}
+                            onClick={() => void handlePdf(row, 'print')}
+                            title={t('common.print')}
+                          >
+                            <Printer className="size-3.5" aria-hidden="true" />
+                          </Button>
+                          {canVoid && !isVoided ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={t('workspace.ui.voidReceipt')}
+                              onClick={() => setVoidTarget(row)}
+                              title={t('workspace.ui.voidReceipt')}
+                            >
+                              <Ban className="size-3.5" aria-hidden="true" />
+                            </Button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -336,7 +535,7 @@ export function ReceiptsPage() {
         }}
         title="Void this receipt?"
         description="Voided receipts stay on the audit trail and are excluded from rental balances."
-        confirmLabel="Void receipt"
+        confirmLabel={t('workspace.ui.voidReceipt')}
         tone="danger"
         isPending={voidPayment.isPending}
         onConfirm={async () => {

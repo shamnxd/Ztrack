@@ -1,3 +1,5 @@
+import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
+
 /**
  * Monetary arithmetic and formatting.
  *
@@ -166,7 +168,7 @@ export function minorToDecimalString(amountMinor: number, currency: CurrencyCode
  * validation message rather than guessing.
  */
 export function parseMoneyToMinor(input: string, currency: CurrencyCode): number | null {
-  const raw = input.trim()
+  const raw = normalizeUnicodeNumerals(input.trim())
   if (raw === '') return null
 
   const negative = /^[-(]/.test(raw) || raw.endsWith('-')

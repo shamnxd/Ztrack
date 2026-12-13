@@ -2,6 +2,7 @@ import * as Primitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 
 /**
@@ -40,6 +41,7 @@ export function DialogContent({
   size = 'md',
   className,
 }: DialogContentProps) {
+  const { t } = useAppTranslation()
   return (
     <Primitive.Portal>
       <Primitive.Overlay className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]" />
@@ -66,7 +68,7 @@ export function DialogContent({
           </div>
           <Primitive.Close
             className="text-ink-subtle hover:bg-surface-inset hover:text-ink -me-1.5 -mt-1 shrink-0 rounded-md p-1.5 transition-colors"
-            aria-label="Close"
+            aria-label={t('common.close')}
           >
             <X className="size-4" aria-hidden="true" />
           </Primitive.Close>

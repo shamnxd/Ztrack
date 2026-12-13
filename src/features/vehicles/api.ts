@@ -1,3 +1,4 @@
+import { normalizeArabicSearch } from '@/lib/i18n/arabic'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { AppError, toAppError } from '@/lib/supabase/errors'
 import type {
@@ -93,14 +94,18 @@ export async function fetchVehicles(query: VehicleQuery): Promise<VehiclePage> {
   const search = escapeForOrFilter(query.search ?? '')
   if (search.length > 0) {
     const pattern = `%${search}%`
-    request = request.or(
-      [
-        `make.ilike.${pattern}`,
-        `model.ilike.${pattern}`,
-        `registration_plate.ilike.${pattern}`,
-        `vin.ilike.${pattern}`,
-      ].join(','),
-    )
+    const normalized = normalizeArabicSearch(search)
+    const clauses = [
+      `make.ilike.${pattern}`,
+      `model.ilike.${pattern}`,
+      `registration_plate.ilike.${pattern}`,
+      `vin.ilike.${pattern}`,
+    ]
+    if (normalized && normalized !== search.toLowerCase()) {
+      const np = `%${normalized}%`
+      clauses.push(`make.ilike.${np}`, `model.ilike.${np}`, `registration_plate.ilike.${np}`)
+    }
+    request = request.or(clauses.join(','))
   }
 
   if (query.statuses && query.statuses.length > 0) {

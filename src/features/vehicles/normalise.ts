@@ -1,3 +1,5 @@
+import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
+
 /**
  * Normalisation for the two identifiers a fleet is searched and deduplicated by.
  *
@@ -14,7 +16,9 @@
  * and only the comparison is normalised.
  */
 export function plateComparisonKey(plate: string): string {
-  return plate.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return normalizeUnicodeNumerals(plate)
+    .toUpperCase()
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, '')
 }
 
 /** Storage form: trimmed, uppercased, internal whitespace collapsed. */

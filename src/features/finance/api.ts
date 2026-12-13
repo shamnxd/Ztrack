@@ -275,9 +275,20 @@ export async function fetchApBillsPage(query: ApBillsPageQuery): Promise<PagedRe
   const search = escapeForOrFilter(query.search ?? '')
   if (search.length > 0) {
     const pattern = `%${search}%`
-    request = request.or(
-      `payee_name.ilike.${pattern},bill_number.ilike.${pattern},description.ilike.${pattern}`,
-    )
+    const normalized = normalizeArabicSearch(search)
+    const clauses = [
+      `payee_name.ilike.${pattern}`,
+      `bill_number.ilike.${pattern}`,
+      `description.ilike.${pattern}`,
+    ]
+    if (normalized && normalized !== search.toLowerCase()) {
+      const normalizedPattern = `%${normalized}%`
+      clauses.push(
+        `payee_name.ilike.${normalizedPattern}`,
+        `description.ilike.${normalizedPattern}`,
+      )
+    }
+    request = request.or(clauses.join(','))
   }
 
   const { data, error, count } = await request

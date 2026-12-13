@@ -87,7 +87,9 @@ function ApBillPaymentsDialog({
   canUpdate: boolean
   onClose: () => void
 }) {
+  const { locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const toast = useToast()
   const hasExpenses = usePlanFeature('expenses')
   const canCreateExpense = usePermission('expenses.create') && hasExpenses
@@ -142,7 +144,7 @@ function ApBillPaymentsDialog({
     if (minor > bill.balance_due_minor) {
       setError(
         `Amount exceeds remaining balance (${formatMoney(bill.balance_due_minor, bill.currency, {
-          locale: organization.locale,
+          locale,
         })}).`,
       )
       return
@@ -230,14 +232,14 @@ function ApBillPaymentsDialog({
             <div>
               <p className="text-ink-subtle text-[0.75rem]">Total bill</p>
               <p className="numeric font-semibold">
-                {formatMoney(bill.total_minor, bill.currency, { locale: organization.locale })}
+                {formatMoney(bill.total_minor, bill.currency, { locale })}
               </p>
             </div>
             <div>
               <p className="text-ink-subtle text-[0.75rem]">Paid</p>
               <p className="numeric text-positive-700 font-semibold">
                 {formatMoney(bill.amount_paid_minor, bill.currency, {
-                  locale: organization.locale,
+                  locale,
                 })}
               </p>
             </div>
@@ -245,7 +247,7 @@ function ApBillPaymentsDialog({
               <p className="text-ink-subtle text-[0.75rem]">Remaining balance</p>
               <p className="numeric text-critical-600 font-semibold">
                 {formatMoney(bill.balance_due_minor, bill.currency, {
-                  locale: organization.locale,
+                  locale,
                 })}
               </p>
             </div>
@@ -343,14 +345,14 @@ function ApBillPaymentsDialog({
                     <div>
                       <span className="numeric font-medium">
                         {formatMoney(payment.amount_minor, payment.currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </span>{' '}
                       · {PAYMENT_METHOD_LABELS[payment.method]}
                       {payment.reference ? ` · ${payment.reference}` : ''}
                       <p className="text-ink-subtle">
                         {formatDate(new Date(`${payment.paid_on}T00:00:00Z`), {
-                          locale: organization.locale,
+                          locale,
                           timeZone: 'UTC',
                         })}
                       </p>
@@ -439,8 +441,9 @@ function ApBillPaymentsDialog({
 }
 
 export function PayablesPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const navigate = useNavigate()
   const toast = useToast()
   const nowMs = useNow()
@@ -496,10 +499,10 @@ export function PayablesPage() {
 
   const formatMultiCurrency = (map: ReadonlyMap<string, number>) => {
     if (map.size === 0) {
-      return formatMoney(0, organization.default_currency, { locale: organization.locale })
+      return formatMoney(0, organization.default_currency, { locale })
     }
     return Array.from(map.entries())
-      .map(([currency, amount]) => formatMoney(amount, currency, { locale: organization.locale }))
+      .map(([currency, amount]) => formatMoney(amount, currency, { locale }))
       .join(' · ')
   }
 
@@ -720,7 +723,7 @@ export function PayablesPage() {
                           ) : null}
                           Issued{' '}
                           {formatDate(new Date(`${bill.issued_on}T00:00:00Z`), {
-                            locale: organization.locale,
+                            locale,
                             timeZone: 'UTC',
                           })}
                         </p>
@@ -734,7 +737,7 @@ export function PayablesPage() {
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <p className="text-ink">
                           {formatDate(new Date(`${bill.due_on}T00:00:00Z`), {
-                            locale: organization.locale,
+                            locale,
                             timeZone: 'UTC',
                           })}
                         </p>
@@ -743,13 +746,13 @@ export function PayablesPage() {
                       <td className="numeric px-3 py-2.5 text-end whitespace-nowrap">
                         <p>
                           {formatMoney(bill.total_minor, bill.currency, {
-                            locale: organization.locale,
+                            locale,
                           })}
                         </p>
                         <p className="text-ink-subtle text-xs">
                           Paid{' '}
                           {formatMoney(bill.amount_paid_minor, bill.currency, {
-                            locale: organization.locale,
+                            locale,
                           })}
                         </p>
                       </td>
@@ -764,7 +767,7 @@ export function PayablesPage() {
                           {formatMoney(
                             bill.status === 'voided' ? 0 : bill.balance_due_minor,
                             bill.currency,
-                            { locale: organization.locale },
+                            { locale },
                           )}
                         </span>
                       </td>
@@ -870,7 +873,7 @@ export function PayablesPage() {
                         ) : null}
                         Due{' '}
                         {formatDate(new Date(`${bill.due_on}T00:00:00Z`), {
-                          locale: organization.locale,
+                          locale,
                           timeZone: 'UTC',
                         })}
                       </p>
@@ -887,7 +890,7 @@ export function PayablesPage() {
                         {formatMoney(
                           bill.status === 'voided' ? 0 : bill.balance_due_minor,
                           bill.currency,
-                          { locale: organization.locale },
+                          { locale },
                         )}
                       </span>
                       <Badge tone={AP_STATUS_TONES[bill.status]}>
@@ -905,11 +908,11 @@ export function PayablesPage() {
                     <span className="text-ink-subtle">
                       Total{' '}
                       {formatMoney(bill.total_minor, bill.currency, {
-                        locale: organization.locale,
+                        locale,
                       })}{' '}
                       · Paid{' '}
                       {formatMoney(bill.amount_paid_minor, bill.currency, {
-                        locale: organization.locale,
+                        locale,
                       })}
                     </span>
                   </div>

@@ -13,6 +13,7 @@ import {
 } from '@react-pdf/renderer'
 
 import { formatDate, formatTime } from '@/lib/datetime/format'
+import { formatDistinctBilingualName } from '@/lib/i18n/arabic'
 import { isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import {
@@ -702,7 +703,7 @@ export function BilingualContractDocument({
             <View style={styles.box}>
               <BilingualLabel en="Renter's Name" ar="إسم المستأجر" />
               <Text style={styles.valueStrong}>
-                {[renter.display_name, renter.name_ar].filter(Boolean).join('  /  ')}
+                {formatDistinctBilingualName(renter.display_name, renter.name_ar)}
               </Text>
             </View>
 
@@ -710,9 +711,7 @@ export function BilingualContractDocument({
               <BilingualLabel en="User's Name" ar="إسم المستخدم" />
               <Text style={styles.valueNormal}>
                 {primaryDriver
-                  ? [primaryDriver.display_name, primaryDriver.name_ar]
-                      .filter(Boolean)
-                      .join('  /  ')
+                  ? formatDistinctBilingualName(primaryDriver.display_name, primaryDriver.name_ar)
                   : '—'}
               </Text>
             </View>
@@ -780,9 +779,11 @@ export function BilingualContractDocument({
                 <BilingualLabel en="Name" ar="الإسم" />
                 <Text style={styles.valueNormal}>
                   {additionalDriver
-                    ? [additionalDriver.display_name, additionalDriver.name_ar]
-                        .filter(Boolean)
-                        .join(' / ')
+                    ? formatDistinctBilingualName(
+                        additionalDriver.display_name,
+                        additionalDriver.name_ar,
+                        ' / ',
+                      )
                     : ' '}
                 </Text>
               </View>

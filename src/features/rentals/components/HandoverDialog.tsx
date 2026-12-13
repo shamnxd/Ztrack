@@ -11,6 +11,7 @@ import {
   useToast,
 } from '@/components/ui'
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
+import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
 import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
@@ -104,7 +105,8 @@ export function HandoverDialog({
       ? pickupFuelPercent - parsedFuelNow
       : 0
 
-  const parsedOdometerNow = odometer.trim() === '' ? null : Number(odometer.trim())
+  const normalizedOdometer = normalizeUnicodeNumerals(odometer.trim()).replace(/[\s,]/g, '')
+  const parsedOdometerNow = normalizedOdometer === '' ? null : Number(normalizedOdometer)
   const currentLegKm =
     phase === 'return' &&
     currentOdometer !== null &&
@@ -267,7 +269,9 @@ export function HandoverDialog({
               required
               {...(errors.odometer ? { error: errors.odometer } : {})}
               {...(currentOdometer !== null
-                ? { hint: `Last recorded: ${currentOdometer.toLocaleString()} ${distanceUnit}` }
+                ? {
+                    hint: `Last recorded: ${currentOdometer.toLocaleString(locale || 'en')} ${distanceUnit}`,
+                  }
                 : {})}
             >
               <Input

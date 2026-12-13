@@ -1,3 +1,4 @@
+import { matchesArabicSearch } from '@/lib/i18n/arabic'
 import type { RentalScheduleEntry, RentalStatus } from '@/types/database'
 
 /**
@@ -229,17 +230,14 @@ export function dayOperations(
  * question than the one they asked.
  */
 export function matchesSearch(rental: RentalScheduleEntry, term: string): boolean {
-  const needle = term.trim().toLowerCase()
-  if (needle === '') return true
-
-  return [
+  return matchesArabicSearch(term, [
     rental.reference,
     rental.customer_name,
     rental.primary_driver_name,
     rental.vehicle_plate,
     rental.vehicle_make,
     rental.vehicle_model,
-  ].some((value) => value !== null && value.toLowerCase().includes(needle))
+  ])
 }
 
 /**

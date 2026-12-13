@@ -12,6 +12,7 @@ import {
   Skeleton,
 } from '@/components/ui'
 import { evaluateVehicleCompliance, type ComplianceOptions } from '@/lib/compliance/expiry'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type { VehicleFleetEntry } from '@/types/database'
@@ -49,6 +50,7 @@ export function VehicleCardList({
   showMovementsShortcut = false,
 }: VehicleCardListProps) {
   const navigate = useNavigate()
+  const { t } = useAppTranslation()
 
   if (isLoading) {
     return (
@@ -125,7 +127,7 @@ export function VehicleCardList({
                     variant="secondary"
                     trailingIcon={<ChevronDown className="size-3.5" aria-hidden="true" />}
                   >
-                    Actions
+                    {t('common.actions')}
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -133,7 +135,7 @@ export function VehicleCardList({
                     onSelect={() => void navigate(`${paths.vehicles}/${vehicle.vehicle_id}`)}
                   >
                     <Eye className="size-4" aria-hidden="true" />
-                    View
+                    {t('common.view')}
                   </DropdownMenuItem>
                   {showAgreementsShortcut ? (
                     <DropdownMenuItem
@@ -144,7 +146,7 @@ export function VehicleCardList({
                       }
                     >
                       <FileSignature className="size-4" aria-hidden="true" />
-                      Agreements
+                      {t('nav.items.agreements')}
                     </DropdownMenuItem>
                   ) : null}
                   {showMovementsShortcut ? (
@@ -156,7 +158,7 @@ export function VehicleCardList({
                       }
                     >
                       <Route className="size-4" aria-hidden="true" />
-                      Non-revenue movements
+                      {t('workspace.ui.nonRevenueMovements')}
                     </DropdownMenuItem>
                   ) : null}
                 </DropdownMenuContent>

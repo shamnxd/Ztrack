@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { matchesArabicSearch, normalizeArabicSearch } from './arabic'
+import {
+  formatDistinctBilingualName,
+  hasArabicScript,
+  matchesArabicSearch,
+  normalizeArabicSearch,
+} from './arabic'
 
 describe('Arabic search normalization', () => {
   it('normalizes hamza, alef maksura, ta marbuta, harakat, tatweel, and Eastern digits', () => {
@@ -17,5 +22,14 @@ describe('Arabic search normalization', () => {
     expect(matchesArabicSearch('شركه', ['Elite Fleet LLC', 'شركة النخبة'])).toBe(true)
     expect(matchesArabicSearch('1234', ['Amina', 'أمينة', '١٢٣٤'])).toBe(true)
     expect(matchesArabicSearch('خالد', ['Ahmed Al-Harthy', 'أحمد الحارثي'])).toBe(false)
+  })
+
+  it('detects Arabic script and deduplicates identical bilingual names', () => {
+    expect(hasArabicScript('أحمد الحارثي')).toBe(true)
+    expect(hasArabicScript('Rajesh Kumar')).toBe(false)
+    expect(hasArabicScript('राजेश कुमार')).toBe(false)
+    expect(formatDistinctBilingualName('أحمد الحارثي', null)).toBe('أحمد الحارثي')
+    expect(formatDistinctBilingualName('أحمد', 'أحمد')).toBe('أحمد')
+    expect(formatDistinctBilingualName('Ahmed', 'أحمد')).toBe('Ahmed  /  أحمد')
   })
 })

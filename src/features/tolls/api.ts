@@ -1,4 +1,5 @@
 import { addCharge } from '@/features/rentals/api'
+import { normalizeArabicSearch } from '@/lib/i18n/arabic'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
 import {
@@ -71,19 +72,28 @@ export async function fetchTollsPage(query: TollsPageQuery): Promise<PagedResult
 
   const search = escapeForOrFilter(query.search ?? '')
   if (search.length > 0) {
+    const normalized = normalizeArabicSearch(search)
     const pattern = `%${search}%`
+    const normalizedPattern =
+      normalized && normalized !== search.toLowerCase() ? `%${normalized}%` : null
+    const rentalOrClauses = [
+      `reference.ilike.${pattern}`,
+      `customer_name.ilike.${pattern}`,
+      `customer_name_ar.ilike.${pattern}`,
+      ...(normalizedPattern ? [`customer_name_ar.ilike.${normalizedPattern}`] : []),
+    ].join(',')
     const [vehiclesRes, rentalsRes] = await Promise.all([
       supabase
         .from('vehicles')
         .select('id')
         .eq('organization_id', query.organizationId)
-        .ilike('registration_plate', pattern)
+        .ilike('registration_plate', normalizedPattern ?? pattern)
         .limit(200),
       supabase
         .from('rental_board')
         .select('id')
         .eq('organization_id', query.organizationId)
-        .or(`reference.ilike.${pattern},customer_name.ilike.${pattern}`)
+        .or(rentalOrClauses)
         .limit(200),
     ])
 
@@ -94,6 +104,12 @@ export async function fetchTollsPage(query: TollsPageQuery): Promise<PagedResult
       `description.ilike.${pattern}`,
       `reference_number.ilike.${pattern}`,
       `authority_or_plaza.ilike.${pattern}`,
+      ...(normalizedPattern
+        ? [
+            `description.ilike.${normalizedPattern}`,
+            `authority_or_plaza.ilike.${normalizedPattern}`,
+          ]
+        : []),
     ]
     const vehicleIds = (vehiclesRes.data ?? []).map((v) => v.id)
     if (vehicleIds.length > 0) {

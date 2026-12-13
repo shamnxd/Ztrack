@@ -1,3 +1,4 @@
+import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
 import type { CustomerDocumentType } from '@/types/database'
 
 /**
@@ -21,7 +22,9 @@ import type { CustomerDocumentType } from '@/types/database'
  * agree with the unique index or it will accept what the save then rejects.
  */
 export function documentNumberKey(value: string): string {
-  return value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return normalizeUnicodeNumerals(value)
+    .toUpperCase()
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, '')
 }
 
 /** Storage form: trimmed, internal whitespace collapsed, left as presented otherwise. */
@@ -38,7 +41,7 @@ export function normaliseDocumentNumber(value: string): string {
  * code would corrupt more numbers than it would tidy.
  */
 export function phoneKey(value: string): string {
-  return value.replace(/[^0-9]/g, '')
+  return normalizeUnicodeNumerals(value).replace(/[^0-9]/g, '')
 }
 
 /**

@@ -38,6 +38,7 @@ import {
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate, formatDateTime } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney, minorToDecimalString } from '@/lib/money/money'
 import { computeTaxBreakdown, isAgencyTaxEnabled } from '@/lib/money/tax'
 import { toErrorMessage } from '@/lib/supabase/errors'
@@ -50,6 +51,7 @@ import { toErrorMessage } from '@/lib/supabase/errors'
  * question a manager actually has.
  */
 export function ExpenseDetailPage() {
+  const { locale: activeLocale } = useAppTranslation()
   const { expenseId } = useParams<{ expenseId: string }>()
   const organization = useOrganization()
   const toast = useToast()
@@ -73,7 +75,7 @@ export function ExpenseDetailPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
 
   const expense = expenseQuery.data
-  const locale = organization.locale
+  const locale = activeLocale || organization.locale
   const timeZone = organization.time_zone
 
   const asFormValues = useMemo((): ExpenseFormInput | null => {

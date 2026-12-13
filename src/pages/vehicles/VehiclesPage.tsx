@@ -50,8 +50,9 @@ function isVehicleSort(value: string): value is VehicleSort {
  * "every car whose insurance has expired".
  */
 export function VehiclesPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const canCreate = usePermission('vehicles.create')
   const canViewRentals = usePermission('rentals.view')
   const canViewMovements = usePermission('movements.view')
@@ -243,7 +244,7 @@ export function VehiclesPage() {
               vehicles={[]}
               thumbnails={thumbnails}
               compliance={compliance}
-              locale={organization.locale}
+              locale={locale}
               distanceUnit={distanceUnit}
               isLoading
             />
@@ -251,7 +252,7 @@ export function VehiclesPage() {
               vehicles={[]}
               thumbnails={thumbnails}
               compliance={compliance}
-              locale={organization.locale}
+              locale={locale}
               distanceUnit={distanceUnit}
               isLoading
             />
@@ -297,7 +298,7 @@ export function VehiclesPage() {
               vehicles={vehicles}
               thumbnails={thumbnails}
               compliance={compliance}
-              locale={organization.locale}
+              locale={locale}
               distanceUnit={distanceUnit}
               serialStart={serialStart}
               showAgreementsShortcut={canViewRentals}
@@ -306,7 +307,7 @@ export function VehiclesPage() {
               vehicles={vehicles}
               thumbnails={thumbnails}
               compliance={compliance}
-              locale={organization.locale}
+              locale={locale}
               distanceUnit={distanceUnit}
               showAgreementsShortcut={canViewRentals}
               showMovementsShortcut={hasMovementsFeature && canViewMovements}

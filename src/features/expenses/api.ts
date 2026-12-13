@@ -1,3 +1,4 @@
+import { normalizeArabicSearch } from '@/lib/i18n/arabic'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
 import type {
@@ -103,18 +104,26 @@ export async function fetchExpenses(query: ExpenseQuery): Promise<ExpensePage> {
   const search = escapeForOrFilter(query.search ?? '')
   if (search.length > 0) {
     const pattern = `%${search}%`
+    const normalized = normalizeArabicSearch(search)
+    const clauses = [
+      `description.ilike.${pattern}`,
+      `vendor_name.ilike.${pattern}`,
+      `reference.ilike.${pattern}`,
+      `vehicle_plate.ilike.${pattern}`,
+      `rental_reference.ilike.${pattern}`,
+      `category_name.ilike.${pattern}`,
+    ]
+    if (normalized && normalized !== search.toLowerCase()) {
+      const np = `%${normalized}%`
+      clauses.push(
+        `description.ilike.${np}`,
+        `vendor_name.ilike.${np}`,
+        `category_name.ilike.${np}`,
+      )
+    }
     // Deliberately not the customer's name: a cost is the agency's business,
     // and the renter's identity has no place in a spend search.
-    request = request.or(
-      [
-        `description.ilike.${pattern}`,
-        `vendor_name.ilike.${pattern}`,
-        `reference.ilike.${pattern}`,
-        `vehicle_plate.ilike.${pattern}`,
-        `rental_reference.ilike.${pattern}`,
-        `category_name.ilike.${pattern}`,
-      ].join(','),
-    )
+    request = request.or(clauses.join(','))
   }
 
   const fromRow = (page - 1) * pageSize

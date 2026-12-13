@@ -102,7 +102,7 @@ export function AppShell() {
           <Dialog.Root open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
             <Dialog.Trigger
               className="text-ink-muted hover:bg-surface-inset hover:text-ink -ms-1 flex size-11 shrink-0 items-center justify-center rounded-md transition-colors"
-              aria-label="Open navigation"
+              aria-label={t('common.openNavigation')}
             >
               <Menu className="size-5" aria-hidden="true" />
             </Dialog.Trigger>
@@ -111,10 +111,10 @@ export function AppShell() {
               <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm" />
               <Dialog.Content
                 className="fixed inset-y-0 start-0 z-50 h-dvh outline-none"
-                aria-label="Navigation"
+                aria-label={t('common.navigation')}
                 aria-describedby={undefined}
               >
-                <Dialog.Title className="sr-only">Navigation</Dialog.Title>
+                <Dialog.Title className="sr-only">{t('common.navigation')}</Dialog.Title>
                 <div className="relative h-full">
                   <Sidebar
                     isCollapsed={false}

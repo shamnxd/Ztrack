@@ -22,6 +22,7 @@ import {
   Textarea,
 } from '@/components/ui'
 import { formatDateTime } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
 import type {
@@ -84,6 +85,7 @@ export function TicketThread({
   onClose,
   timeZone = 'UTC',
 }: TicketThreadProps) {
+  const { locale: ticketLocale } = useAppTranslation()
   const [replyBody, setReplyBody] = useState('')
   const [attachment, setAttachment] = useState<File | null>(null)
   const [replyError, setReplyError] = useState<string | null>(null)
@@ -148,7 +150,12 @@ export function TicketThread({
               {ticket.creator_email ? ` (${ticket.creator_email})` : ''}
             </span>
             <span>·</span>
-            <span>{formatDateTime(new Date(ticket.created_at), { locale: 'en', timeZone })}</span>
+            <span>
+              {formatDateTime(new Date(ticket.created_at), {
+                locale: ticketLocale,
+                timeZone,
+              })}
+            </span>
           </span>
         }
         actions={
@@ -243,7 +250,10 @@ export function TicketThread({
                       </Badge>
                     </div>
                     <time className="text-ink-subtle text-[0.75rem]">
-                      {formatDateTime(new Date(comment.created_at), { locale: 'en', timeZone })}
+                      {formatDateTime(new Date(comment.created_at), {
+                        locale: ticketLocale,
+                        timeZone,
+                      })}
                     </time>
                   </div>
 

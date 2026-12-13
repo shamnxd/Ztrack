@@ -1,3 +1,4 @@
+import { plateComparisonKey } from '@/features/vehicles/normalise'
 import { buildCsv, normaliseImportedDate } from '@/lib/import/csv'
 import type { ParsedCsv } from '@/lib/import/csv'
 import type { ColumnMapping, ImportField } from '@/lib/import/mapping'
@@ -170,7 +171,7 @@ function nameKey(value: string): string {
 
 /** Plates differ across systems in punctuation only; compare on the characters. */
 function plateKey(value: string): string {
-  return value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return plateComparisonKey(value)
 }
 
 export interface ImportLookups {

@@ -10,6 +10,7 @@ import { useAuth } from '@/features/auth/auth-context'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { clearPendingConfirmEmail } from '@/features/auth/confirm-email'
 import { emailVerificationKeys } from '@/features/auth/verification-queries'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toErrorMessage } from '@/lib/supabase/errors'
@@ -48,7 +49,8 @@ function readCallbackParams(
  * their workspace.
  */
 export function AuthCallbackPage() {
-  useDocumentSeo({ title: 'Completing sign in', noIndex: true })
+  const { t } = useAppTranslation()
+  useDocumentSeo({ title: t('workspace.guards.completingSignIn'), noIndex: true })
   const { status, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -85,7 +87,7 @@ export function AuthCallbackPage() {
         await queryClient.invalidateQueries({
           queryKey: emailVerificationKeys.byUser(user?.id ?? null),
         })
-        toast.success('Email address verified')
+        toast.success(t('workspace.guards.emailVerified'))
       })
       .catch((cause) => {
         setExchangeError(toErrorMessage(cause))
@@ -93,7 +95,7 @@ export function AuthCallbackPage() {
       .finally(() => {
         void navigate(paths.overview, { replace: true })
       })
-  }, [status, needsExchange, params.verifyEmail, navigate, queryClient, toast, user?.id])
+  }, [status, needsExchange, params.verifyEmail, navigate, queryClient, toast, user?.id, t])
 
   useEffect(() => {
     const canExchange =
@@ -174,7 +176,7 @@ export function AuthCallbackPage() {
           className="rounded-full font-semibold"
           onClick={() => void navigate(paths.signIn)}
         >
-          Go to sign in
+          {t('common.signIn')}
         </Button>
         <Button
           variant="secondary"

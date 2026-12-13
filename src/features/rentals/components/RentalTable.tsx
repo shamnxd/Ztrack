@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { rentalDetailPath } from '@/app/routes/paths'
 import { Skeleton } from '@/components/ui'
 import { formatDateTime } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type { RentalBoardEntry } from '@/types/database'
@@ -32,6 +33,7 @@ export function RentalTable({
   serialStart = 1,
   isLoading = false,
 }: RentalTableProps) {
+  const { t } = useAppTranslation()
   const when = (iso: string) => formatDateTime(new Date(iso), { locale, timeZone })
 
   return (
@@ -52,7 +54,7 @@ export function RentalTable({
               Renter
             </th>
             <th scope="col" className="eyebrow px-2.5 py-2.5 text-start font-semibold">
-              Vehicle
+              {t('workspace.ui.vehicle')}
             </th>
             <th
               scope="col"
@@ -70,7 +72,7 @@ export function RentalTable({
               scope="col"
               className="eyebrow px-2.5 py-2.5 text-end font-semibold whitespace-nowrap"
             >
-              Total
+              {t('workspace.ui.total')}
             </th>
             <th
               scope="col"
@@ -79,7 +81,7 @@ export function RentalTable({
               Owed
             </th>
             <th scope="col" className="w-9 px-2 py-2.5">
-              <span className="sr-only">Open</span>
+              <span className="sr-only">{t('common.open')}</span>
             </th>
           </tr>
         </thead>
@@ -212,7 +214,7 @@ export function RentalTable({
 
                   <td className="px-2 py-3">
                     <ChevronRight
-                      className="text-ink-subtle group-hover:text-ink size-4 transition-colors"
+                      className="text-ink-subtle group-hover:text-ink size-4 transition-colors rtl:rotate-180"
                       aria-hidden="true"
                     />
                   </td>

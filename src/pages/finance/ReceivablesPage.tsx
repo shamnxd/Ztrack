@@ -38,8 +38,9 @@ import { useNow } from '@/lib/utils/useNow'
 import type { RentalBoardEntry, RentalStatus } from '@/types/database'
 
 export function ReceivablesPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const nowMs = useNow()
   const now = useMemo(() => new Date(nowMs), [nowMs])
   const nowMinuteIso = useMemo(
@@ -89,10 +90,10 @@ export function ReceivablesPage() {
 
   const formatMultiCurrency = (map: ReadonlyMap<string, number>) => {
     if (map.size === 0) {
-      return formatMoney(0, organization.default_currency, { locale: organization.locale })
+      return formatMoney(0, organization.default_currency, { locale })
     }
     return Array.from(map.entries())
-      .map(([currency, amount]) => formatMoney(amount, currency, { locale: organization.locale }))
+      .map(([currency, amount]) => formatMoney(amount, currency, { locale }))
       .join(' · ')
   }
 
@@ -286,7 +287,7 @@ export function ReceivablesPage() {
                         <p className="text-ink-subtle mt-0.5 text-xs">
                           End{' '}
                           {formatDate(new Date(row.ends_at), {
-                            locale: organization.locale,
+                            locale,
                             timeZone: organization.time_zone,
                           })}
                         </p>
@@ -309,27 +310,27 @@ export function ReceivablesPage() {
                       <td className="numeric hidden px-3 py-2.5 text-end whitespace-nowrap xl:table-cell">
                         <p className="text-ink">
                           {formatMoney(row.total_minor, row.currency, {
-                            locale: organization.locale,
+                            locale,
                           })}
                         </p>
                         <p className="text-ink-subtle text-xs">
                           Paid{' '}
                           {formatMoney(row.amount_paid_minor, row.currency, {
-                            locale: organization.locale,
+                            locale,
                           })}
                         </p>
                       </td>
                       <td className="numeric px-3 py-2.5 text-end whitespace-nowrap">
                         <p className="text-critical-600 font-semibold">
                           {formatMoney(row.balance_due_minor, row.currency, {
-                            locale: organization.locale,
+                            locale,
                           })}
                         </p>
                         {row.deposit_held_minor > 0 ? (
                           <p className="text-ink-subtle text-xs">
                             Escrow{' '}
                             {formatMoney(row.deposit_held_minor, row.currency, {
-                              locale: organization.locale,
+                              locale,
                             })}
                           </p>
                         ) : null}
@@ -388,7 +389,7 @@ export function ReceivablesPage() {
                         className="text-critical-600 text-[0.9375rem] font-semibold whitespace-nowrap"
                       >
                         {formatMoney(row.balance_due_minor, row.currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </span>
                       <Badge tone={AR_BUCKET_TONES[bucket]}>{AR_BUCKET_LABELS[bucket]}</Badge>
@@ -400,7 +401,7 @@ export function ReceivablesPage() {
                     <span className="text-ink-subtle">
                       End{' '}
                       {formatDate(new Date(row.ends_at), {
-                        locale: organization.locale,
+                        locale,
                         timeZone: organization.time_zone,
                       })}
                       {daysPast > 0 ? ` · ${daysPast}d overdue` : ''}
@@ -411,11 +412,11 @@ export function ReceivablesPage() {
                     <span className="text-ink-subtle text-xs">
                       Paid{' '}
                       {formatMoney(row.amount_paid_minor, row.currency, {
-                        locale: organization.locale,
+                        locale,
                       })}{' '}
                       of{' '}
                       {formatMoney(row.total_minor, row.currency, {
-                        locale: organization.locale,
+                        locale,
                       })}
                     </span>
                     {canCollect ? (
@@ -512,20 +513,20 @@ export function ReceivablesPage() {
                     <td className="numeric hidden px-3 py-2.5 text-end whitespace-nowrap xl:table-cell">
                       <p className="text-ink">
                         {formatMoney(row.total_minor, row.currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </p>
                       <p className="text-ink-subtle text-xs">
                         Paid{' '}
                         {formatMoney(row.amount_paid_minor, row.currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </p>
                     </td>
                     <td className="numeric px-3 py-2.5 text-end whitespace-nowrap">
                       <p className="text-caution-700 font-semibold">
                         {formatMoney(Math.abs(row.balance_due_minor), row.currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </p>
                     </td>
@@ -579,7 +580,7 @@ export function ReceivablesPage() {
                       className="text-caution-700 text-[0.9375rem] font-semibold whitespace-nowrap"
                     >
                       {formatMoney(Math.abs(row.balance_due_minor), row.currency, {
-                        locale: organization.locale,
+                        locale,
                       })}
                     </span>
                     <RentalStatusBadge status={row.status} />
@@ -589,7 +590,7 @@ export function ReceivablesPage() {
                   <span className="text-ink-subtle text-xs">
                     Paid{' '}
                     {formatMoney(row.amount_paid_minor, row.currency, {
-                      locale: organization.locale,
+                      locale,
                     })}
                   </span>
                   {canCollect ? (
@@ -630,7 +631,7 @@ export function ReceivablesPage() {
           onOpenChange={(open) => !open && setCollectTarget(null)}
           rentalId={collectTarget.id}
           currency={collectTarget.currency}
-          locale={organization.locale}
+          locale={locale}
           timeZone={organization.time_zone}
           balanceDueMinor={collectTarget.balance_due_minor}
           depositHeldMinor={collectTarget.deposit_held_minor}
@@ -646,7 +647,7 @@ export function ReceivablesPage() {
           onOpenChange={(open) => !open && setRefundTarget(null)}
           rentalId={refundTarget.id}
           currency={refundTarget.currency}
-          locale={organization.locale}
+          locale={locale}
           timeZone={organization.time_zone}
           balanceDueMinor={refundTarget.balance_due_minor}
           depositHeldMinor={refundTarget.deposit_held_minor}

@@ -67,9 +67,10 @@ import { toErrorMessage } from '@/lib/supabase/errors'
  * benefit.
  */
 export function CustomerDetailPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const { customerId } = useParams<{ customerId: string }>()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const compliance = useComplianceOptions()
   const navigate = useNavigate()
   const toast = useToast()
@@ -174,7 +175,7 @@ export function CustomerDetailPage() {
           They stay on every contract they appear on, and remain findable when you include archived
           customers in the list. Archived{' '}
           {formatDate(new Date(customer.archived_at!), {
-            locale: organization.locale,
+            locale,
             timeZone: compliance.timeZone,
           })}
           .
@@ -246,25 +247,23 @@ export function CustomerDetailPage() {
                 <DetailRow label="Date of birth">
                   {customer.date_of_birth
                     ? formatDate(new Date(`${customer.date_of_birth}T00:00:00Z`), {
-                        locale: organization.locale,
+                        locale,
                         timeZone: 'UTC',
                       })
                     : '—'}
                 </DetailRow>
                 <DetailRow label="Nationality">
                   {customer.nationality_country_code
-                    ? getCountryName(customer.nationality_country_code, organization.locale)
+                    ? getCountryName(customer.nationality_country_code, locale)
                     : '—'}
                 </DetailRow>
                 <DetailRow label="Address country">
-                  {customer.country_code
-                    ? getCountryName(customer.country_code, organization.locale)
-                    : '—'}
+                  {customer.country_code ? getCountryName(customer.country_code, locale) : '—'}
                 </DetailRow>
                 <DetailRow label="City">{customer.city ?? '—'}</DetailRow>
                 <DetailRow label="Customer since">
                   {formatDate(new Date(customer.created_at), {
-                    locale: organization.locale,
+                    locale,
                     timeZone: compliance.timeZone,
                   })}
                 </DetailRow>
@@ -277,7 +276,7 @@ export function CustomerDetailPage() {
               organizationId={organization.id}
               customerId={customer.customer_id}
               compliance={compliance}
-              locale={organization.locale}
+              locale={locale}
               canEdit={canManageDocuments && !isArchived}
               canDelete={canDeleteDocuments && !isArchived}
             />
@@ -286,11 +285,7 @@ export function CustomerDetailPage() {
 
         <div className="min-w-0 space-y-6">
           <Card>
-            <CustomerActivityPanel
-              customer={customer}
-              compliance={compliance}
-              locale={organization.locale}
-            />
+            <CustomerActivityPanel customer={customer} compliance={compliance} locale={locale} />
           </Card>
 
           {hasInvoices && canViewInvoices ? (
@@ -343,7 +338,7 @@ export function CustomerDetailPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="numeric text-ink-muted">
                               {formatMoney(inv.total_minor, inv.currency, {
-                                locale: organization.locale,
+                                locale,
                               })}
                             </span>
                             <Badge tone={INVOICE_STATUS_TONES[inv.status]}>

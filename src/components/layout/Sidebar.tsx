@@ -16,6 +16,7 @@ import { isPlanFeatureEnabled } from '@/features/subscription/features'
 import { useAgencySupportAlert } from '@/features/support/useSupportAlertWatcher'
 import { useWorkspace } from '@/features/workspace/workspace-context'
 import { ROLE_LABELS, can } from '@/lib/authz/permissions'
+import { matchesArabicSearch } from '@/lib/i18n/arabic'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { type ThemeStyle, useThemeStyle } from '@/lib/theme/theme'
 import { cn } from '@/lib/utils/cn'
@@ -95,11 +96,13 @@ export function Sidebar({
         ? permittedItems.filter((item) => {
             const translatedItemLabel = t(item.labelKey)
             const translatedGroupLabel = group.labelKey ? t(group.labelKey) : ''
-            if (translatedItemLabel.toLowerCase().includes(normalizedQuery)) return true
-            if (item.label.toLowerCase().includes(normalizedQuery)) return true
-            if (translatedGroupLabel.toLowerCase().includes(normalizedQuery)) return true
-            if (group.label?.toLowerCase().includes(normalizedQuery)) return true
-            return item.keywords?.some((kw) => kw.toLowerCase().includes(normalizedQuery)) ?? false
+            return matchesArabicSearch(searchQuery, [
+              translatedItemLabel,
+              item.label,
+              translatedGroupLabel,
+              group.label,
+              ...(item.keywords ?? []),
+            ])
           })
         : permittedItems
 
@@ -137,7 +140,7 @@ export function Sidebar({
                   'hover:bg-surface-inset flex min-w-0 items-center rounded-md p-1.5 transition-colors',
                   isCollapsed ? 'justify-center' : 'flex-1 gap-2.5 text-start',
                 )}
-                aria-label="Switch agency"
+                aria-label={t('common.switchAgency')}
               >
                 <OrganizationAvatar organization={organization} />
                 {!isCollapsed && (
@@ -259,7 +262,7 @@ export function Sidebar({
                 }
               }}
               placeholder={t('nav.searchPlaceholder')}
-              aria-label="Search sidebar"
+              aria-label={t('nav.searchSidebar')}
               className="text-ink placeholder:text-ink-subtle min-w-0 flex-1 bg-transparent text-[0.75rem] outline-none [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery ? (
@@ -269,7 +272,7 @@ export function Sidebar({
                   setSearchQuery('')
                   searchInputRef.current?.focus()
                 }}
-                aria-label="Clear sidebar search"
+                aria-label={t('nav.clearSearch')}
                 className="text-ink-subtle hover:text-ink rounded p-0.5 transition-colors"
               >
                 <X className="size-3" aria-hidden="true" />
@@ -290,8 +293,8 @@ export function Sidebar({
                   ? 'rounded-lg'
                   : 'rounded-md',
             )}
-            aria-label="Search sidebar"
-            title="Search sidebar"
+            aria-label={t('nav.searchSidebar')}
+            title={t('nav.searchSidebar')}
           >
             <Search className="size-4" aria-hidden="true" />
           </button>
@@ -303,7 +306,7 @@ export function Sidebar({
         {filteredGroups.length === 0 ? (
           <div className="px-2.5 py-6 text-center">
             <p className="text-ink-muted text-[0.75rem]">
-              No pages match &ldquo;{searchQuery.trim()}&rdquo;.
+              {t('nav.noPagesMatch', { query: searchQuery.trim() })}
             </p>
             <button
               type="button"
@@ -313,7 +316,7 @@ export function Sidebar({
               }}
               className="text-brand-700 mt-1.5 text-[0.75rem] font-medium hover:underline"
             >
-              Clear search
+              {t('common.reset')}
             </button>
           </div>
         ) : (

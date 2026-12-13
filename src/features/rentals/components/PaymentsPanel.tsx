@@ -1,9 +1,12 @@
-import { Ban, Download, MoreHorizontal, Plus, ShieldCheck, Undo2 } from 'lucide-react'
+import { Ban, Download, MoreHorizontal, Plus, Receipt, ShieldCheck, Undo2 } from 'lucide-react'
 import { useState } from 'react'
+import { useInRouterContext } from 'react-router-dom'
 
+import { paths } from '@/app/routes/paths'
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardBody,
   CardHeader,
@@ -30,6 +33,7 @@ import { useRentalPayments, useVoidPayment } from '../queries'
 
 export interface PaymentsPanelProps {
   rentalId: string
+  customerId?: string
   currency: string
   locale: string
   timeZone: string
@@ -68,6 +72,7 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
  */
 export function PaymentsPanel({
   rentalId,
+  customerId,
   currency,
   locale,
   timeZone,
@@ -89,6 +94,7 @@ export function PaymentsPanel({
   const organization = useOrganization()
   const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
   const toast = useToast()
+  const inRouter = useInRouterContext()
   const paymentsQuery = useRentalPayments(rentalId)
   const voidPayment = useVoidPayment()
   const [voiding, setVoiding] = useState<Payment | null>(null)
@@ -158,60 +164,82 @@ export function PaymentsPanel({
     }
   }
 
+  const receiptsHref = `${paths.receipts}?rentalId=${encodeURIComponent(rentalId)}`
+  const newReceiptHref = `${paths.receiptNew}?rentalId=${encodeURIComponent(rentalId)}${
+    customerId ? `&customerId=${encodeURIComponent(customerId)}` : ''
+  }`
+
   return (
     <Card>
       <CardHeader
         title="Money"
         description="Deposits are held, not earned. They never reduce what is owed."
         actions={
-          canRecord ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {depositHeldMinor > 0 ? (
-                <>
-                  {onRetainDeposit ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {inRouter && payments.some((p) => p.direction === 'inbound') ? (
+              <ButtonLink variant="ghost" size="sm" leadingIcon={<Receipt />} to={receiptsHref}>
+                Receipts
+              </ButtonLink>
+            ) : null}
+            {canRecord ? (
+              <>
+                {depositHeldMinor > 0 ? (
+                  <>
+                    {onRetainDeposit ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={<ShieldCheck />}
+                        onClick={onRetainDeposit}
+                      >
+                        Apply to balance
+                      </Button>
+                    ) : null}
                     <Button
                       variant="secondary"
                       size="sm"
-                      leadingIcon={<ShieldCheck />}
-                      onClick={onRetainDeposit}
+                      leadingIcon={<Undo2 />}
+                      onClick={onRefundDeposit}
                     >
-                      Apply to balance
+                      Return deposit
                     </Button>
-                  ) : null}
+                  </>
+                ) : canTakeDeposit && depositAgreedMinor > 0 ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon={<ShieldCheck />}
+                    onClick={onTakeDeposit}
+                  >
+                    Take deposit
+                  </Button>
+                ) : null}
+                {balanceDueMinor < 0 && onRefundCharge ? (
                   <Button
                     variant="secondary"
                     size="sm"
                     leadingIcon={<Undo2 />}
-                    onClick={onRefundDeposit}
+                    onClick={onRefundCharge}
                   >
-                    Return deposit
+                    Refund overpayment
                   </Button>
-                </>
-              ) : canTakeDeposit && depositAgreedMinor > 0 ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  leadingIcon={<ShieldCheck />}
-                  onClick={onTakeDeposit}
-                >
-                  Take deposit
+                ) : null}
+                {inRouter ? (
+                  <ButtonLink
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon={<Receipt />}
+                    to={newReceiptHref}
+                  >
+                    New receipt
+                  </ButtonLink>
+                ) : null}
+                <Button variant="primary" size="sm" leadingIcon={<Plus />} onClick={onRecordCharge}>
+                  Record payment
                 </Button>
-              ) : null}
-              {balanceDueMinor < 0 && onRefundCharge ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  leadingIcon={<Undo2 />}
-                  onClick={onRefundCharge}
-                >
-                  Refund overpayment
-                </Button>
-              ) : null}
-              <Button variant="primary" size="sm" leadingIcon={<Plus />} onClick={onRecordCharge}>
-                Record payment
-              </Button>
-            </div>
-          ) : null
+              </>
+            ) : null}
+          </div>
         }
       />
 

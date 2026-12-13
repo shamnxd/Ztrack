@@ -25,6 +25,7 @@ import {
   evaluateCompliance,
 } from '@/lib/compliance/expiry'
 import { formatDate, parseIsoDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { getCountryName, listCountries } from '@/lib/i18n/regions'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { CustomerDocument } from '@/types/database'
@@ -342,7 +343,8 @@ interface AddDocumentDialogProps {
 }
 
 function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocumentDialogProps) {
-  const countries = listCountries()
+  const { locale: activeLocale } = useAppTranslation()
+  const countries = listCountries(activeLocale)
 
   const {
     control,

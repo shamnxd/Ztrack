@@ -107,8 +107,9 @@ function movementToForm(m: VehicleMovement, timeZone: string): MovementFormState
 }
 
 export function NonRevenueMovementsPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const distanceUnit = useDistanceUnit()
   const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -319,24 +320,24 @@ export function NonRevenueMovementsPage() {
                       <td className="px-4 py-3">{MOVEMENT_TYPE_LABELS[row.movement_type]}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {formatDateTime(new Date(row.started_at), {
-                          locale: organization.locale,
+                          locale,
                           timeZone: organization.time_zone,
                         })}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {row.ended_at
                           ? formatDateTime(new Date(row.ended_at), {
-                              locale: organization.locale,
+                              locale,
                               timeZone: organization.time_zone,
                             })
                           : '—'}
                       </td>
                       <td className="numeric px-4 py-3 whitespace-nowrap">
                         {row.odometer_out !== null
-                          ? `${row.odometer_out.toLocaleString(organization.locale)}`
+                          ? `${row.odometer_out.toLocaleString(locale)}`
                           : '—'}
                         {row.odometer_in !== null
-                          ? ` → ${row.odometer_in.toLocaleString(organization.locale)} ${distanceUnit}`
+                          ? ` → ${row.odometer_in.toLocaleString(locale)} ${distanceUnit}`
                           : row.odometer_out !== null
                             ? ` ${distanceUnit}`
                             : ''}

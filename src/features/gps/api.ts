@@ -20,6 +20,7 @@
  * to resolve, never off the request.
  */
 
+import { normalizeArabicSearch } from '@/lib/i18n/arabic'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { AppError, toAppError } from '@/lib/supabase/errors'
 import { escapeForOrFilter } from '@/lib/supabase/pagination'
@@ -82,14 +83,22 @@ export async function fetchFleet(query: FleetQuery): Promise<GpsFleetRow[]> {
     .replace(/%/g, ' ')
     .trim()
   if (term !== '') {
-    request = request.or(
-      [
-        `vehicle_plate.ilike.*${term}*`,
-        `vehicle_make.ilike.*${term}*`,
-        `vehicle_model.ilike.*${term}*`,
-        `unit_name.ilike.*${term}*`,
-      ].join(','),
-    )
+    const normalized = normalizeArabicSearch(term)
+    const clauses = [
+      `vehicle_plate.ilike.*${term}*`,
+      `vehicle_make.ilike.*${term}*`,
+      `vehicle_model.ilike.*${term}*`,
+      `unit_name.ilike.*${term}*`,
+    ]
+    if (normalized && normalized !== term.toLowerCase()) {
+      clauses.push(
+        `vehicle_plate.ilike.*${normalized}*`,
+        `vehicle_make.ilike.*${normalized}*`,
+        `vehicle_model.ilike.*${normalized}*`,
+        `unit_name.ilike.*${normalized}*`,
+      )
+    }
+    request = request.or(clauses.join(','))
   }
 
   const { data, error } = await request.limit(1000)

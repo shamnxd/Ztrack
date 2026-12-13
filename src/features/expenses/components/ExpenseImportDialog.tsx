@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload } from '
 import { useMemo, useRef, useState } from 'react'
 
 import { Alert, Badge, Button, Dialog, DialogContent, Select, useToast } from '@/components/ui'
+import { plateComparisonKey } from '@/features/vehicles/normalise'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
@@ -127,10 +128,7 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
 
     const vehiclesByPlate = new Map<string, string>()
     for (const vehicle of vehiclesQuery.data ?? []) {
-      vehiclesByPlate.set(
-        vehicle.registration_plate.toUpperCase().replace(/[^A-Z0-9]/g, ''),
-        vehicle.id,
-      )
+      vehiclesByPlate.set(plateComparisonKey(vehicle.registration_plate), vehicle.id)
     }
 
     const rentalsByReference = new Map<string, string>()

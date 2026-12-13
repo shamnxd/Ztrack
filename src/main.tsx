@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 
 import '@fontsource-variable/inter'
 import '@fontsource-variable/noto-sans-arabic'
+import '@fontsource/noto-sans-devanagari/400.css'
+import '@fontsource/noto-sans-devanagari/500.css'
+import '@fontsource/noto-sans-devanagari/700.css'
 
 import { App } from './App'
 import './lib/i18n/i18n'

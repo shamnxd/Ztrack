@@ -33,26 +33,21 @@ import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { ContractStatus, RentalContract } from '@/types/database'
 
-const STATUS_OPTIONS: ReadonlyArray<{ value: ContractStatus | 'all'; label: string }> = [
-  { value: 'all', label: 'All statuses' },
-  { value: 'signed', label: 'Signed' },
-  { value: 'issued', label: 'Issued' },
-  { value: 'superseded', label: 'Superseded' },
-  { value: 'voided', label: 'Voided' },
-]
-
 const STATUS_BADGES: Record<
   ContractStatus,
-  { label: string; tone: 'positive' | 'info' | 'neutral' | 'critical' }
+  {
+    key: 'statusSigned' | 'statusIssued' | 'statusSuperseded' | 'statusVoided'
+    tone: 'positive' | 'info' | 'neutral' | 'critical'
+  }
 > = {
-  signed: { label: 'Signed', tone: 'positive' },
-  issued: { label: 'Issued', tone: 'info' },
-  superseded: { label: 'Superseded', tone: 'neutral' },
-  voided: { label: 'Voided', tone: 'critical' },
+  signed: { key: 'statusSigned', tone: 'positive' },
+  issued: { key: 'statusIssued', tone: 'info' },
+  superseded: { key: 'statusSuperseded', tone: 'neutral' },
+  voided: { key: 'statusVoided', tone: 'critical' },
 }
 
 export function AgreementsPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const { timeZone } = useComplianceOptions()
   const showArabicFields = useShowArabicFields()
@@ -84,13 +79,24 @@ export function AgreementsPage() {
 
   const vehicleOptions = useMemo(
     () => [
-      { value: '', label: 'All vehicles' },
+      { value: '', label: t('workspace.ui.allVehicles') },
       ...(vehiclesQuery.data ?? []).map((v) => ({
         value: v.id,
         label: `${v.make} ${v.model} (${v.registration_plate})`,
       })),
     ],
-    [vehiclesQuery.data],
+    [t, vehiclesQuery.data],
+  )
+
+  const statusOptions = useMemo(
+    () => [
+      { value: 'all', label: t('workspace.ui.allStatuses') },
+      { value: 'signed', label: t('workspace.ui.statusSigned') },
+      { value: 'issued', label: t('workspace.ui.statusIssued') },
+      { value: 'superseded', label: t('workspace.ui.statusSuperseded') },
+      { value: 'voided', label: t('workspace.ui.statusVoided') },
+    ],
+    [t],
   )
 
   const selectedVehicle = useMemo(
@@ -171,7 +177,7 @@ export function AgreementsPage() {
         actions={
           selectedVehicle ? (
             <ButtonLink variant="secondary" size="sm" to={paths.agreements}>
-              All agreements
+              {t('workspace.ui.allAgreements')}
             </ButtonLink>
           ) : undefined
         }
@@ -182,27 +188,27 @@ export function AgreementsPage() {
         onSearchChange={handleSearchChange}
         searchPlaceholder={
           showArabicFields
-            ? 'Search contract #, customer, Arabic name, or plate…'
-            : 'Search contract #, customer, or plate…'
+            ? t('workspace.ui.searchAgreementsAr')
+            : t('workspace.ui.searchAgreements')
         }
-        searchAriaLabel="Search agreements"
+        searchAriaLabel={t('workspace.ui.searchAgreements')}
         activeFilterCount={activeFilterCount}
         onClearAll={clearFilters}
         filterGridClassName="sm:grid-cols-2 lg:grid-cols-2"
       >
-        <Field label="Vehicle">
+        <Field label={t('workspace.ui.vehicle')}>
           <Select
-            aria-label="Filter by vehicle"
+            aria-label={t('workspace.ui.vehicle')}
             value={vehicleId}
             options={vehicleOptions}
             onChange={(event) => updateParam('vehicleId', event.target.value)}
           />
         </Field>
-        <Field label="Status">
+        <Field label={t('common.status')}>
           <Select
-            aria-label="Filter by agreement status"
+            aria-label={t('common.status')}
             value={status}
-            options={STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+            options={statusOptions}
             onChange={(event) => updateParam('status', event.target.value)}
           />
         </Field>
@@ -225,22 +231,22 @@ export function AgreementsPage() {
             icon={FileText}
             title={
               selectedVehicle
-                ? 'No agreements issued for this vehicle yet'
-                : 'No agreements match these filters'
+                ? t('workspace.ui.noVehicleAgreementsTitle')
+                : t('workspace.ui.noAgreementsTitle')
             }
             description={
               isFiltered
-                ? 'Try clearing filters or issuing an agreement from a rental contract.'
-                : 'Issued and signed rental agreements will appear here automatically.'
+                ? t('workspace.ui.noAgreementsFilteredDesc')
+                : t('workspace.ui.noAgreementsEmptyDesc')
             }
             action={
               isFiltered ? (
                 <Button variant="secondary" size="sm" onClick={clearFilters}>
-                  Clear filters
+                  {t('workspace.ui.clearFilters')}
                 </Button>
               ) : (
                 <ButtonLink variant="primary" size="sm" to={paths.rentals}>
-                  Open rentals
+                  {t('workspace.ui.openRentals')}
                 </ButtonLink>
               )
             }
@@ -258,22 +264,22 @@ export function AgreementsPage() {
                       #
                     </th>
                     <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
-                      Agreement
+                      {t('workspace.ui.agreement')}
                     </th>
                     <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
-                      Customer
+                      {t('workspace.ui.customer')}
                     </th>
                     <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
-                      Vehicle
+                      {t('workspace.ui.vehicle')}
                     </th>
                     <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
-                      Period
+                      {t('workspace.ui.period')}
                     </th>
                     <th scope="col" className="eyebrow px-3 py-2.5 text-end font-semibold">
-                      Total
+                      {t('workspace.ui.total')}
                     </th>
                     <th scope="col" className="eyebrow px-4 py-2.5 text-end font-semibold">
-                      Actions
+                      {t('common.actions')}
                     </th>
                   </tr>
                 </thead>
@@ -298,12 +304,12 @@ export function AgreementsPage() {
                               {contract.contract_number}
                             </Link>
                             <Badge tone="neutral">v{contract.version}</Badge>
-                            <Badge tone={badge.tone}>{badge.label}</Badge>
+                            <Badge tone={badge.tone}>{t(`workspace.ui.${badge.key}`)}</Badge>
                           </div>
                           <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
-                            Issued{' '}
+                            {t('workspace.ui.statusIssued')}{' '}
                             {formatDateTime(new Date(contract.issued_at), {
-                              locale: organization.locale,
+                              locale: activeLocale,
                               timeZone,
                             })}
                           </p>
@@ -332,12 +338,12 @@ export function AgreementsPage() {
                         </td>
                         <td className="text-ink-muted px-3 py-3 text-[0.75rem] whitespace-nowrap">
                           {formatDate(new Date(snap.rental.starts_at), {
-                            locale: organization.locale,
+                            locale: activeLocale,
                             timeZone,
                           })}{' '}
                           →{' '}
                           {formatDate(new Date(snap.rental.ends_at), {
-                            locale: organization.locale,
+                            locale: activeLocale,
                             timeZone,
                           })}
                         </td>
@@ -346,7 +352,7 @@ export function AgreementsPage() {
                           className="text-ink px-3 py-3 text-end text-[0.8125rem] font-medium whitespace-nowrap"
                         >
                           {formatMoney(snap.pricing.total_minor, snap.pricing.currency, {
-                            locale: organization.locale,
+                            locale: activeLocale,
                           })}
                         </td>
                         <td className="px-4 py-3 text-end whitespace-nowrap">
@@ -366,7 +372,7 @@ export function AgreementsPage() {
                               to={rentalDetailPath(contract.rental_id)}
                               leadingIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
                             >
-                              Open
+                              {t('common.open')}
                             </ButtonLink>
                           </div>
                         </td>
@@ -394,7 +400,7 @@ export function AgreementsPage() {
                               {contract.contract_number}
                             </Link>
                             <Badge tone="neutral">v{contract.version}</Badge>
-                            <Badge tone={badge.tone}>{badge.label}</Badge>
+                            <Badge tone={badge.tone}>{t(`workspace.ui.${badge.key}`)}</Badge>
                           </div>
                           <p className="text-ink truncate text-[0.875rem] font-medium">
                             {snap.renter.display_name}
@@ -411,7 +417,7 @@ export function AgreementsPage() {
                           className="text-ink shrink-0 text-[0.875rem] font-semibold tabular-nums"
                         >
                           {formatMoney(snap.pricing.total_minor, snap.pricing.currency, {
-                            locale: organization.locale,
+                            locale: activeLocale,
                           })}
                         </span>
                       </div>
@@ -428,12 +434,12 @@ export function AgreementsPage() {
                         </p>
                         <p>
                           {formatDate(new Date(snap.rental.starts_at), {
-                            locale: organization.locale,
+                            locale: activeLocale,
                             timeZone,
                           })}{' '}
                           →{' '}
                           {formatDate(new Date(snap.rental.ends_at), {
-                            locale: organization.locale,
+                            locale: activeLocale,
                             timeZone,
                           })}
                         </p>
@@ -448,7 +454,7 @@ export function AgreementsPage() {
                           isLoading={downloadingId === contract.id}
                           onClick={() => void handleDownloadPdf(contract)}
                         >
-                          Download PDF
+                          {t('common.downloadPdf')}
                         </Button>
                         <ButtonLink
                           size="sm"
@@ -457,7 +463,7 @@ export function AgreementsPage() {
                           to={rentalDetailPath(contract.rental_id)}
                           leadingIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
                         >
-                          Open rental
+                          {t('workspace.ui.openRental')}
                         </ButtonLink>
                       </div>
                     </div>

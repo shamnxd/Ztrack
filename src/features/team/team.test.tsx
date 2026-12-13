@@ -545,6 +545,23 @@ describe('the one-time link', () => {
 
     expect(screen.queryByText('Send this link yourself')).not.toBeInTheDocument()
   })
+
+  it('also lets an admin copy a direct link when an email invitation was sent', () => {
+    render(
+      <ManualLinkDialog
+        link="https://app.test/accept-invite#token=xyz"
+        roleLabel="Staff"
+        email="staff@agency.test"
+        detail="Email accepted by provider."
+        emailSent
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Share team invite link')).toBeInTheDocument()
+    expect(screen.getByText('https://app.test/accept-invite#token=xyz')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Copy link/i })).toBeInTheDocument()
+  })
 })
 
 // -----------------------------------------------------------------------------

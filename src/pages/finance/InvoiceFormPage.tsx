@@ -45,6 +45,7 @@ import {
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { addDaysInTimeZone, toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   formatCurrencyZeroPlaceholder,
   formatMoney,
@@ -229,7 +230,9 @@ function InvoiceFormBody({
   initialRentalId?: string
   initialCustomerId?: string
 }) {
+  const { locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -551,9 +554,9 @@ function InvoiceFormBody({
         const remainingMinor = Math.max(capMinor - otherCreditsMinor, 0)
         setError(
           `Credit notes for this contract cannot exceed ${formatMoney(capMinor, currency, {
-            locale: organization.locale,
+            locale,
           })}. Remaining allowable credit: ${formatMoney(remainingMinor, currency, {
-            locale: organization.locale,
+            locale,
           })}.`,
         )
         return
@@ -1076,7 +1079,7 @@ function InvoiceFormBody({
               <div className="flex items-center justify-between">
                 <span className="text-ink-muted">Subtotal</span>
                 <span className="numeric text-ink font-medium">
-                  {formatMoney(parsedSubtotalMinor, currency, { locale: organization.locale })}
+                  {formatMoney(parsedSubtotalMinor, currency, { locale })}
                 </span>
               </div>
               {taxBreakdown.map((line) => (
@@ -1085,14 +1088,14 @@ function InvoiceFormBody({
                     {line.label} ({line.rateText})
                   </span>
                   <span className="numeric text-ink font-medium">
-                    {formatMoney(line.amountMinor, currency, { locale: organization.locale })}
+                    {formatMoney(line.amountMinor, currency, { locale })}
                   </span>
                 </div>
               ))}
               <div className="border-line flex items-center justify-between border-t pt-3">
                 <span className="text-ink font-semibold">Document total</span>
                 <span className="numeric text-ink text-base font-semibold">
-                  {formatMoney(totals.totalMinor, currency, { locale: organization.locale })}
+                  {formatMoney(totals.totalMinor, currency, { locale })}
                 </span>
               </div>
               {matchedRental ? (
@@ -1101,11 +1104,11 @@ function InvoiceFormBody({
                   <p className="text-ink-subtle">
                     Total:{' '}
                     {formatMoney(matchedRental.total_minor, matchedRental.currency, {
-                      locale: organization.locale,
+                      locale,
                     })}{' '}
                     · Paid:{' '}
                     {formatMoney(matchedRental.amount_paid_minor, matchedRental.currency, {
-                      locale: organization.locale,
+                      locale,
                     })}
                   </p>
                 </div>

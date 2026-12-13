@@ -2,6 +2,7 @@ import { Search, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Badge, Button, Input, Select } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { getCountryName } from '@/lib/i18n/regions'
 import { cn } from '@/lib/utils/cn'
 
@@ -54,6 +55,7 @@ export function CustomerToolbar({
   activeFilterCount,
   onClearAll,
 }: CustomerToolbarProps) {
+  const { t } = useAppTranslation()
   const [searchDraft, setSearchDraft] = useState(filters.search)
   const [lastApplied, setLastApplied] = useState(filters.search)
   const [showFilters, setShowFilters] = useState(false)
@@ -97,7 +99,7 @@ export function CustomerToolbar({
           aria-expanded={showFilters}
           aria-controls="customer-filters"
         >
-          Filters
+          {t('common.filters')}
           {activeFilterCount > 0 ? (
             <Badge tone="brand" className="ms-1">
               {activeFilterCount}
@@ -179,7 +181,7 @@ export function CustomerToolbar({
           {activeFilterCount > 0 ? (
             <div className="flex justify-end sm:col-span-2 lg:col-span-4">
               <Button variant="ghost" size="sm" leadingIcon={<X />} onClick={onClearAll}>
-                Clear all filters
+                {t('common.clearAllFilters')}
               </Button>
             </div>
           ) : null}

@@ -109,7 +109,7 @@ import type { RentalRatePlan } from '@/types/database'
 type RentalDetailTab = 'overview' | 'money' | 'photos' | 'documents'
 
 export function RentalDetailPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const { rentalId } = useParams<{ rentalId: string }>()
   const rentalDetailTabs: ReadonlyArray<{ id: RentalDetailTab; label: string }> = [
     { id: 'overview', label: t('workspace.pages.rentalTabOverview') },
@@ -188,7 +188,7 @@ export function RentalDetailPage() {
   const drivers = driversQuery.data ?? []
   const assignments = useMemo(() => assignmentsQuery.data ?? [], [assignmentsQuery.data])
 
-  const locale = organization.locale
+  const locale = activeLocale || organization.locale
   const timeZone = organization.time_zone
   const when = (iso: string) => formatDateTime(new Date(iso), { locale, timeZone })
 
@@ -851,6 +851,7 @@ export function RentalDetailPage() {
 
             <PaymentsPanel
               rentalId={rentalId}
+              customerId={rental.customer_id}
               currency={rental.currency}
               locale={locale}
               timeZone={timeZone}

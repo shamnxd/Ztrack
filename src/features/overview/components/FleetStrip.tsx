@@ -2,6 +2,7 @@ import { CarFront } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { EmptyState } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 import type { VehicleStatus } from '@/types/database'
 
@@ -40,32 +41,39 @@ export function FleetStrip({
   unavailable,
   emptyAction,
 }: FleetStripProps) {
+  const { t } = useAppTranslation()
   const segments: FleetSegment[] = [
     {
       status: 'available',
-      label: 'Available',
+      label: t('workspace.overview.available'),
       count: available,
       bar: 'bg-positive-600',
       dot: 'bg-positive-600',
     },
-    { status: 'rented', label: 'Rented', count: rented, bar: 'bg-info-600', dot: 'bg-info-600' },
+    {
+      status: 'rented',
+      label: t('workspace.overview.rented'),
+      count: rented,
+      bar: 'bg-info-600',
+      dot: 'bg-info-600',
+    },
     {
       status: 'reserved',
-      label: 'Reserved',
+      label: t('workspace.overview.reserved'),
       count: reserved,
       bar: 'bg-caution-600',
       dot: 'bg-caution-600',
     },
     {
       status: 'maintenance',
-      label: 'Maintenance',
+      label: t('workspace.overview.maintenance'),
       count: maintenance,
       bar: 'bg-critical-600',
       dot: 'bg-critical-600',
     },
     {
       status: 'unavailable',
-      label: 'Unavailable',
+      label: t('workspace.overview.unavailable'),
       count: unavailable,
       bar: 'bg-neutral-badge-600',
       dot: 'bg-neutral-badge-600',
@@ -79,8 +87,8 @@ export function FleetStrip({
       <EmptyState
         size="sm"
         icon={CarFront}
-        title="No vehicles yet"
-        description="Add your first vehicle and this strip will show what is on the lot, what is out, and what is off the road."
+        title={t('workspace.overview.noVehiclesTitle')}
+        description={t('workspace.overview.noVehiclesDesc')}
         action={emptyAction}
       />
     )

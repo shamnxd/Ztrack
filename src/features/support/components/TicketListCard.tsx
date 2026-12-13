@@ -3,6 +3,7 @@ import { MessageSquare } from 'lucide-react'
 import { Badge, Card } from '@/components/ui'
 import { PRIORITY_LABEL, PRIORITY_TONE, STATUS_TONE, statusLabel } from '@/features/support/domain'
 import { formatDateTime } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 import type { AgencySupportTicketRow, PlatformSupportTicketRow } from '@/types/database'
 
@@ -35,6 +36,7 @@ export function TicketListCard({
   timeZone,
   onSelect,
 }: TicketListCardProps) {
+  const { locale } = useAppTranslation()
   return (
     <Card>
       <ul className="divide-line divide-y" aria-label={ariaLabel}>
@@ -49,7 +51,7 @@ export function TicketListCard({
             ticket.status !== 'closed'
           const unreadLabel = viewer === 'admin' ? 'Unread agency message' : 'Unread reply'
           const timestamp = formatDateTime(new Date(ticket.last_reply_at), {
-            locale: 'en',
+            locale,
             timeZone,
           })
 

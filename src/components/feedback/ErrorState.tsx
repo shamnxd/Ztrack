@@ -1,5 +1,6 @@
 import { AlertOctagon } from 'lucide-react'
 
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toAppError } from '@/lib/supabase/errors'
 
 import { Button } from '../ui/Button'
@@ -19,18 +20,19 @@ export interface ErrorStateProps {
  * as a permission failure rather than as a Postgres policy violation.
  */
 export function ErrorState({ error, onRetry, title, className }: ErrorStateProps) {
+  const { t } = useAppTranslation()
   const appError = toAppError(error)
 
   return (
     <EmptyState
       className={className}
       icon={AlertOctagon}
-      title={title ?? 'This could not be loaded'}
+      title={title ?? t('common.loadFailed')}
       description={appError.message}
       action={
         onRetry && appError.kind !== 'notFound' ? (
           <Button variant="secondary" size="sm" onClick={onRetry}>
-            Try again
+            {t('common.tryAgain')}
           </Button>
         ) : undefined
       }

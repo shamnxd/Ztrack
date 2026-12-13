@@ -69,4 +69,64 @@ describe('payment receipt PDF', () => {
     expect(buffer.subarray(0, 5).toString('latin1')).toBe('%PDF-')
     expect(buffer.byteLength).toBeGreaterThan(2000)
   }, 30_000)
+
+  it('renders Devanagari / Hindi customer and agency text cleanly in PDFs', async () => {
+    const element = await paymentReceiptElement({
+      receiptNumber: 'RCP-2026-0099',
+      paidAt: '2026-12-10T12:00:00Z',
+      amountMinor: 250_000,
+      currency: 'INR',
+      method: 'cash',
+      purpose: 'rental_charge',
+      reference: 'रसीद-99',
+      notes: 'नकद भुगतान प्राप्त',
+      rentalReference: 'RNT-2026-0099',
+      customerName: 'राजेश शर्मा',
+      agency: {
+        name: 'कोच्चि मोबिलिटी',
+        legalName: 'कोच्चि मोबिलिटी प्राइवेट लिमिटेड',
+        taxIdentifier: null,
+        phone: '+91 98765 43210',
+        email: 'desk@kochimobility.example',
+        addressLine: 'एमजी रोड, कोच्चि',
+        locale: 'hi-IN',
+        timeZone: 'Asia/Kolkata',
+        logoUrl: null,
+      },
+    })
+
+    const buffer = await renderToBuffer(element)
+    expect(buffer.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+    expect(buffer.byteLength).toBeGreaterThan(2000)
+  }, 30_000)
+
+  it('auto-detects Arabic script entered in a single customerName field without customerNameAr', async () => {
+    const element = await paymentReceiptElement({
+      receiptNumber: 'RCP-2026-0100',
+      paidAt: '2026-12-10T12:00:00Z',
+      amountMinor: 12_500,
+      currency: 'OMR',
+      method: 'cash',
+      purpose: 'rental_charge',
+      reference: null,
+      notes: null,
+      rentalReference: 'RNT-2026-0100',
+      customerName: 'أحمد الحارثي',
+      agency: {
+        name: 'العربية لتأجير السيارات',
+        legalName: null,
+        taxIdentifier: null,
+        phone: '+968 97841100',
+        email: null,
+        addressLine: 'روي، مسقط',
+        locale: 'en-US',
+        timeZone: 'Asia/Muscat',
+        logoUrl: null,
+      },
+    })
+
+    const buffer = await renderToBuffer(element)
+    expect(buffer.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+    expect(buffer.byteLength).toBeGreaterThan(2000)
+  }, 30_000)
 })

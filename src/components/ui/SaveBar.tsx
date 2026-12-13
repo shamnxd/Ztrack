@@ -1,5 +1,7 @@
-import { Button } from './Button'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
+
+import { Button } from './Button'
 
 export interface SaveBarProps {
   /** The bar exists only while there is something to save. */
@@ -28,31 +30,32 @@ export function SaveBar({
   isSaving = false,
   onDiscard,
   onSave,
-  saveLabel = 'Save changes',
-  discardLabel = 'Discard',
-  message = 'You have unsaved changes.',
+  saveLabel,
+  discardLabel,
+  message,
   className,
 }: SaveBarProps) {
+  const { t } = useAppTranslation()
   if (!isDirty) return null
 
   return (
     <div
       role="region"
-      aria-label="Unsaved changes"
+      aria-label={t('common.unsavedChanges')}
       className={cn(
         'bg-surface border-line sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center justify-between lg:bottom-4',
         'gap-x-4 gap-y-2 rounded-lg border px-4 py-3 shadow-overlay',
         className,
       )}
     >
-      <p className="text-ink-muted text-[0.8125rem]">{message}</p>
+      <p className="text-ink-muted text-[0.8125rem]">{message ?? t('common.unsavedChanges')}</p>
 
       <div className="ms-auto flex items-center gap-2">
         <Button variant="ghost" size="sm" disabled={isSaving} onClick={onDiscard}>
-          {discardLabel}
+          {discardLabel ?? t('common.discard')}
         </Button>
         <Button variant="primary" size="sm" isLoading={isSaving} onClick={onSave}>
-          {saveLabel}
+          {saveLabel ?? t('common.saveChanges')}
         </Button>
       </div>
     </div>

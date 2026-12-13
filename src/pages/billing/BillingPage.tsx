@@ -50,13 +50,13 @@ import { useOrganization, useWorkspace } from '@/features/workspace/workspace-co
 import { getAppName } from '@/lib/config/env'
 import { formatDate } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
-import { useAppTranslation } from '@/lib/i18n/i18n'
+import { getActiveI18nLanguage, useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { AgencyPlanOverviewRow, AgencyPlanRow } from '@/types/database'
 
-function shortDate(value: string): string {
-  return formatDate(new Date(value), { locale: 'en', timeZone: 'UTC' })
+function shortDate(value: string, locale = getActiveI18nLanguage()): string {
+  return formatDate(new Date(value), { locale, timeZone: 'UTC' })
 }
 
 function isOverviewExpired(overview: AgencyPlanOverviewRow): boolean {

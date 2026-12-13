@@ -2,6 +2,7 @@ import { Check } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatTimeZoneLabel } from '@/lib/i18n/regions'
 import { cn } from '@/lib/utils/cn'
 import type { Organization, OrganizationOverviewRow } from '@/types/database'
@@ -30,6 +31,7 @@ export interface SetupChecklistProps {
  * open yet are listed without a button rather than given one that leads nowhere.
  */
 export function SetupChecklist({ organization, overview, canEditSettings }: SetupChecklistProps) {
+  const { t } = useAppTranslation()
   const hasContactDetails =
     Boolean(organization.phone) ||
     Boolean(organization.email) ||
@@ -38,43 +40,60 @@ export function SetupChecklist({ organization, overview, canEditSettings }: Setu
   const steps: ChecklistStep[] = [
     {
       id: 'agency',
-      title: 'Create your agency',
-      detail: `${organization.name} is set up in ${organization.default_currency}, ${formatTimeZoneLabel(organization.time_zone)}.`,
+      title: t('workspace.overview.stepAgencyTitle'),
+      detail: t('workspace.overview.stepAgencyDetail', {
+        name: organization.name,
+        currency: organization.default_currency,
+        zone: formatTimeZoneLabel(organization.time_zone),
+      }),
       isComplete: true,
-      ...(canEditSettings ? { actionLabel: 'Change', actionTo: `${paths.settings}#regional` } : {}),
+      ...(canEditSettings
+        ? {
+            actionLabel: t('workspace.overview.changeAction'),
+            actionTo: `${paths.settings}#regional`,
+          }
+        : {}),
     },
     {
       id: 'contact',
-      title: 'Add your business details',
-      detail: 'Address, phone and email appear on contracts and receipts.',
+      title: t('workspace.overview.stepContactTitle'),
+      detail: t('workspace.overview.stepContactDetail'),
       isComplete: hasContactDetails,
       ...(canEditSettings
-        ? { actionLabel: 'Add details', actionTo: `${paths.settings}#general` }
+        ? {
+            actionLabel: t('workspace.overview.stepContactAction'),
+            actionTo: `${paths.settings}#general`,
+          }
         : {}),
     },
     {
       id: 'logo',
-      title: 'Upload your logo',
-      detail: 'Used across the workspace and on the documents you issue.',
+      title: t('workspace.overview.stepLogoTitle'),
+      detail: t('workspace.overview.stepLogoDetail'),
       isComplete: organization.logo_path !== null,
-      ...(canEditSettings ? { actionLabel: 'Upload', actionTo: `${paths.settings}#branding` } : {}),
+      ...(canEditSettings
+        ? {
+            actionLabel: t('workspace.overview.stepLogoAction'),
+            actionTo: `${paths.settings}#branding`,
+          }
+        : {}),
     },
     {
       id: 'fleet',
-      title: 'Add your first vehicle',
-      detail: 'Fleet records open next. Nothing to prepare in the meantime.',
+      title: t('workspace.overview.stepFleetTitle'),
+      detail: t('workspace.overview.stepFleetDetail'),
       isComplete: overview.fleet_total > 0,
     },
     {
       id: 'customers',
-      title: 'Record your first customer',
-      detail: 'Renter and driver details, for residents and visitors alike.',
+      title: t('workspace.overview.stepCustomersTitle'),
+      detail: t('workspace.overview.stepCustomersDetail'),
       isComplete: overview.customers_total > 0,
     },
     {
       id: 'contract',
-      title: 'Create your first contract',
-      detail: 'Availability, pricing and payments, from booking to return.',
+      title: t('workspace.overview.stepContractTitle'),
+      detail: t('workspace.overview.stepContractDetail'),
       isComplete: overview.rentals_total > 0,
     },
   ]
@@ -85,13 +104,15 @@ export function SetupChecklist({ organization, overview, canEditSettings }: Setu
     <div>
       <div className="border-line flex items-baseline justify-between border-b px-5 py-4">
         <div>
-          <h2 className="text-[0.9375rem] leading-5 font-semibold">Getting set up</h2>
+          <h2 className="text-[0.9375rem] leading-5 font-semibold">
+            {t('workspace.overview.gettingSetUp')}
+          </h2>
           <p className="text-ink-muted mt-0.5 text-[0.8125rem]">
-            A few things to finish before your first rental.
+            {t('workspace.overview.setupSubtitle')}
           </p>
         </div>
         <p data-numeric="" className="text-ink-subtle text-[0.8125rem] font-medium">
-          {completed} of {steps.length}
+          {t('workspace.overview.stepsCompleted', { done: completed, total: steps.length })}
         </p>
       </div>
 

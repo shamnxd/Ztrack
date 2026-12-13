@@ -5,6 +5,7 @@ import { paths } from '@/app/routes/paths'
 import { Badge, Skeleton } from '@/components/ui'
 import type { ComplianceOptions } from '@/lib/compliance/expiry'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { getCountryName } from '@/lib/i18n/regions'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
@@ -37,6 +38,7 @@ export function CustomerTable({
   serialStart = 1,
   isLoading,
 }: CustomerTableProps) {
+  const { t } = useAppTranslation()
   return (
     <div className="hidden overflow-x-auto lg:block">
       <table className="w-full min-w-[740px] border-collapse text-start">
@@ -46,7 +48,7 @@ export function CustomerTable({
               #
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
-              Customer
+              {t('workspace.ui.customer')}
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
               Contact
@@ -61,13 +63,13 @@ export function CustomerTable({
               Driving licence
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
-              Rentals
+              {t('nav.items.rentals')}
             </th>
             <th scope="col" className="eyebrow px-3 py-2.5 text-end font-semibold">
               Outstanding
             </th>
             <th scope="col" className="w-10 px-3 py-2.5">
-              <span className="sr-only">Open</span>
+              <span className="sr-only">{t('common.open')}</span>
             </th>
           </tr>
         </thead>
@@ -203,7 +205,7 @@ export function CustomerTable({
 
                     <td className="px-3 py-3">
                       <ChevronRight
-                        className="text-ink-subtle group-hover:text-ink size-4 transition-colors"
+                        className="text-ink-subtle group-hover:text-ink size-4 transition-colors rtl:rotate-180"
                         aria-hidden="true"
                       />
                     </td>

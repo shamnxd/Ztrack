@@ -17,6 +17,7 @@ import {
   SkeletonTable,
 } from '@/components/ui'
 import { setAgencyPlan, toAdminPlanSelectOptions } from '@/features/platform/api'
+import { matchesArabicSearch } from '@/lib/i18n/arabic'
 import { usePlatformDirectory, usePlatformPlans } from '@/features/platform/queries'
 import {
   ASSIGNABLE_STATUSES,
@@ -162,13 +163,10 @@ export function AdminAgenciesPage() {
   const refresh = () => client.invalidateQueries({ queryKey: ['platform'] })
 
   const agencies = useMemo(() => {
-    const needle = query.trim().toLowerCase()
     return (directory.data ?? []).filter(
       (agency) =>
         matchesFilter(agency, filter) &&
-        (needle === '' ||
-          agency.name.toLowerCase().includes(needle) ||
-          (agency.owner_email ?? '').toLowerCase().includes(needle)),
+        matchesArabicSearch(query, [agency.name, agency.owner_email]),
     )
   }, [directory.data, filter, query])
 

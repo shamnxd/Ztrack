@@ -6,6 +6,7 @@ import { paths } from '@/app/routes/paths'
 import { ButtonLink, Card, CardHeader, EmptyState, Skeleton } from '@/components/ui'
 import type { RentalDeskView } from '@/features/rentals/api'
 import { useRentalSummary } from '@/features/rentals/queries'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 import { addDaysInTimeZone, startOfDayInTimeZone } from '@/lib/datetime/timezone'
 
@@ -88,6 +89,7 @@ export function TodayOperations({
   hasContracts,
   canCreateRentals,
 }: TodayOperationsProps) {
+  const { t } = useAppTranslation()
   const now = new Date()
   const dayStart = startOfDayInTimeZone(now, timeZone)
   const summaryQuery = useRentalSummary(
@@ -106,12 +108,12 @@ export function TodayOperations({
   return (
     <Card>
       <CardHeader
-        title="Today"
+        title={t('workspace.overview.today')}
         description={dateLabel}
         actions={
           hasContracts ? (
             <ButtonLink variant="secondary" size="sm" to={paths.calendar}>
-              Open the calendar
+              {t('workspace.overview.openCalendar')}
             </ButtonLink>
           ) : null
         }
@@ -121,12 +123,12 @@ export function TodayOperations({
         <EmptyState
           size="sm"
           icon={FileSignature}
-          title="Nothing on the desk yet"
-          description="Collections, returns and anything past its return time appear here as soon as the first contract is running."
+          title={t('workspace.overview.nothingOnDeskTitle')}
+          description={t('workspace.overview.nothingOnDeskDesc')}
           action={
             canCreateRentals ? (
               <ButtonLink variant="primary" size="sm" to={paths.rentalNew}>
-                Write a contract
+                {t('workspace.overview.writeContract')}
               </ButtonLink>
             ) : null
           }
@@ -136,6 +138,14 @@ export function TodayOperations({
           {ITEMS.map((item) => {
             const value = summary ? item.count(summary) : null
             const Icon = item.icon
+            const label =
+              item.key === 'collecting'
+                ? t('workspace.overview.collectingToday')
+                : item.key === 'returning'
+                  ? t('workspace.overview.dueBackToday')
+                  : item.key === 'overdue'
+                    ? t('workspace.overview.pastReturnTime')
+                    : t('workspace.overview.contractsOwingMoney')
 
             return (
               <li key={item.key} className="min-w-0">
@@ -149,7 +159,7 @@ export function TodayOperations({
                 >
                   <span className="text-ink-muted flex items-center gap-2 text-[0.8125rem] lg:text-[0.75rem]">
                     <Icon className={cn('size-4 shrink-0', item.tone)} aria-hidden="true" />
-                    {item.label}
+                    {label}
                   </span>
 
                   {summaryQuery.isPending || value === null ? (

@@ -48,7 +48,7 @@ function isSort(value: string): value is CustomerSort {
  * are never placed there, because those are.
  */
 export function CustomersPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const canCreate = usePermission('customers.create')
   const compliance = useComplianceOptions()
@@ -233,7 +233,7 @@ export function CustomersPage() {
           filters={filters}
           onChange={handleFilterChange}
           availableCountries={countriesQuery.data ?? []}
-          locale={organization.locale}
+          locale={activeLocale}
           activeFilterCount={activeFilterCount}
           onClearAll={clearAll}
         />
@@ -244,16 +244,11 @@ export function CustomersPage() {
           <ErrorState error={listQuery.error} onRetry={() => void listQuery.refetch()} />
         ) : listQuery.isPending ? (
           <>
-            <CustomerTable
-              customers={[]}
-              compliance={compliance}
-              locale={organization.locale}
-              isLoading
-            />
+            <CustomerTable customers={[]} compliance={compliance} locale={activeLocale} isLoading />
             <CustomerCardList
               customers={[]}
               compliance={compliance}
-              locale={organization.locale}
+              locale={activeLocale}
               isLoading
             />
           </>
@@ -265,7 +260,7 @@ export function CustomersPage() {
               description="Try a different search term, or clear the filters to see everyone."
               action={
                 <Button variant="secondary" size="sm" onClick={clearAll}>
-                  Clear filters
+                  {t('workspace.ui.clearFilters')}
                 </Button>
               }
             />
@@ -297,13 +292,13 @@ export function CustomersPage() {
             <CustomerTable
               customers={customers}
               compliance={compliance}
-              locale={organization.locale}
+              locale={activeLocale}
               serialStart={serialStart}
             />
             <CustomerCardList
               customers={customers}
               compliance={compliance}
-              locale={organization.locale}
+              locale={activeLocale}
               defaultCurrency={organization.default_currency}
             />
           </>

@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
+import { useAppTranslation } from '@/lib/i18n/i18n'
+
 import { Button } from './Button'
 
 export interface ListPaginationProps {
@@ -32,6 +34,7 @@ export function ListPagination({
   pluralNoun,
   onPageChange,
 }: ListPaginationProps) {
+  const { t } = useAppTranslation()
   if (pageCount <= 1) return null
 
   const label = total === 1 ? noun : (pluralNoun ?? `${noun}s`)
@@ -39,26 +42,26 @@ export function ListPagination({
   return (
     <div className="border-line flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t px-5 py-3">
       <p className="text-ink-subtle text-[0.75rem]">
-        Page {page} of {pageCount} · {total} {label}
+        {t('common.pageOf', { page, pageCount, total })} {label}
       </p>
       <div className="flex items-center gap-2">
         <Button
           size="sm"
           variant="secondary"
-          leadingIcon={<ChevronLeft />}
+          leadingIcon={<ChevronLeft className="rtl:rotate-180" />}
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
-          Previous
+          {t('common.previous')}
         </Button>
         <Button
           size="sm"
           variant="secondary"
-          trailingIcon={<ChevronRight />}
+          trailingIcon={<ChevronRight className="rtl:rotate-180" />}
           disabled={page >= pageCount}
           onClick={() => onPageChange(page + 1)}
         >
-          Next
+          {t('common.next')}
         </Button>
       </div>
     </div>

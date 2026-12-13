@@ -44,7 +44,7 @@ function isRentalSort(value: string): value is RentalSort {
  * "everything due back today".
  */
 export function RentalsPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const canCreate = usePermission('rentals.create')
   const [searchParams, setSearchParams] = useSearchParams()
@@ -231,13 +231,13 @@ export function RentalsPage() {
           <>
             <RentalTable
               rentals={[]}
-              locale={organization.locale}
+              locale={activeLocale}
               timeZone={organization.time_zone}
               isLoading
             />
             <RentalCardList
               rentals={[]}
-              locale={organization.locale}
+              locale={activeLocale}
               timeZone={organization.time_zone}
               isLoading
             />
@@ -250,7 +250,7 @@ export function RentalsPage() {
               description="Try a different search term, or clear the filters to see every open contract."
               action={
                 <Button variant="secondary" size="sm" onClick={clearAll}>
-                  Clear filters
+                  {t('workspace.ui.clearFilters')}
                 </Button>
               }
             />
@@ -276,13 +276,13 @@ export function RentalsPage() {
           <>
             <RentalTable
               rentals={rentals}
-              locale={organization.locale}
+              locale={activeLocale}
               timeZone={organization.time_zone}
               serialStart={serialStart}
             />
             <RentalCardList
               rentals={rentals}
-              locale={organization.locale}
+              locale={activeLocale}
               timeZone={organization.time_zone}
             />
           </>

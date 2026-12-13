@@ -23,6 +23,7 @@ import {
   usePlanFeature,
 } from '@/features/workspace/workspace-context'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { isAgencyTaxEnabled } from '@/lib/money/tax'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { ExpenseAllocation } from '@/types/database'
@@ -36,7 +37,9 @@ import type { ExpenseAllocation } from '@/types/database'
  * and the same constraints as one created from scratch.
  */
 export function ExpenseNewPage() {
+  const { locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const navigate = useNavigate()
   const toast = useToast()
   const [searchParams] = useSearchParams()
@@ -169,7 +172,7 @@ export function ExpenseNewPage() {
           errors={errors}
           categories={categories}
           canManageVendors={canManageVendors}
-          locale={organization.locale}
+          locale={locale}
           agencyCurrency={organization.default_currency}
           countryCode={organization.country_code}
           taxEnabled={isAgencyTaxEnabled(settingsQuery.data)}

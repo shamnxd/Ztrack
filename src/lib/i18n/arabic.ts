@@ -32,6 +32,26 @@ export function normalizeArabicSearch(input: string): string {
     .toLowerCase()
 }
 
+/** Checks whether `input` contains any Arabic/RTL script characters. */
+const ARABIC_SCRIPT_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/
+
+export function hasArabicScript(input: string | null | undefined): boolean {
+  return Boolean(input && ARABIC_SCRIPT_RE.test(input))
+}
+
+/** Joins an optional secondary name with `primary` only when it is distinct. */
+export function formatDistinctBilingualName(
+  primary: string | null | undefined,
+  secondary?: string | null,
+  separator = '  /  ',
+): string {
+  const first = primary?.trim() ?? ''
+  const second = secondary?.trim() ?? ''
+  if (!first) return second
+  if (!second || second === first) return first
+  return `${first}${separator}${second}`
+}
+
 /** Checks whether any of `fields` matches `query` after Arabic/case normalization. */
 export function matchesArabicSearch(
   query: string,

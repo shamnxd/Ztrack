@@ -17,14 +17,23 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { className, prefix, suffix, numeric = false, id, ...props },
+  { className, prefix, suffix, numeric = false, id, type, dir, ...props },
   ref,
 ) {
   const { hasError, ...aria } = useFieldControlProps(id)
+  const resolvedDir =
+    dir ??
+    (type === 'email' || type === 'url' || type === 'tel'
+      ? 'ltr'
+      : type === 'number' || type === 'date' || type === 'datetime-local' || type === 'time'
+        ? undefined
+        : 'auto')
 
   const input = (
     <input
       ref={ref}
+      type={type}
+      dir={resolvedDir}
       className={cn(
         controlBaseClasses,
         controlStateClasses(hasError),

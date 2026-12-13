@@ -25,7 +25,6 @@ import {
   emptyInitialDocumentDraft,
   parseInitialCustomerDocument,
 } from '@/features/customers/schemas'
-import { useShowArabicFields } from '@/features/workspace/useOrganizationSettings'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { Customer, CustomerDirectoryEntry, CustomerDocument } from '@/types/database'
 
@@ -94,7 +93,6 @@ export interface QuickCustomerDialogProps {
  */
 export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCustomerDialogProps) {
   const toast = useToast()
-  const showArabicName = useShowArabicFields()
   const createCustomer = useCreateCustomer()
   const attachDocument = useAttachInitialCustomerDocument()
   const [formError, setFormError] = useState<string | null>(null)
@@ -153,7 +151,8 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
       setFormError(null)
 
       try {
-        const created = savedCustomer ?? (await createCustomer.mutateAsync(values))
+        const created =
+          savedCustomer ?? (await createCustomer.mutateAsync({ ...values, nameAr: null }))
         if (!savedCustomer) setSavedCustomer(created)
 
         let createdDocument: CustomerDocument | null = null
@@ -253,16 +252,6 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
               </Field>
             </div>
           )}
-
-          {showArabicName ? (
-            <Field
-              label="Name in Arabic (الاسم بالعربية)"
-              error={errors.nameAr?.message}
-              hint="Optional. Appears on bilingual rental agreements."
-            >
-              <Input dir="rtl" placeholder="مثال: أحمد الحارثي" {...register('nameAr')} />
-            </Field>
-          ) : null}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Phone" error={errors.phone?.message}>

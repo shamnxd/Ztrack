@@ -13,6 +13,7 @@ import {
 import { DRIVER_TYPE_OPTIONS } from '@/features/drivers/domain'
 import { useCreateDriver } from '@/features/drivers/queries'
 import { useOrganization } from '@/features/workspace/workspace-context'
+import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
 import { formatCurrencyZeroPlaceholder, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { Driver, DriverType } from '@/types/database'
@@ -66,7 +67,7 @@ export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriver
       nextErrors.fullName = 'Enter the driver name.'
     }
 
-    const trimmedPhone = phone.trim()
+    const trimmedPhone = normalizeUnicodeNumerals(phone.trim())
     if (trimmedPhone) {
       const digits = trimmedPhone.replace(/\D/g, '')
       if (!/^[\d\s+().-]+$/.test(trimmedPhone) || digits.length < 6) {

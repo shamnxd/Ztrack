@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
 import { isValidCurrencyCode } from '@/lib/i18n/regions'
 import { parseMoneyToMinor } from '@/lib/money/money'
 
@@ -124,7 +125,9 @@ export function buildExpenseSchema(currency: string) {
       odometer: z
         .string()
         .trim()
-        .transform((value) => (value === '' ? null : Number(value.replace(/[\s,]/g, ''))))
+        .transform((value) =>
+          value === '' ? null : Number(normalizeUnicodeNumerals(value).replace(/[\s,]/g, '')),
+        )
         .nullable()
         .refine(
           (value) =>

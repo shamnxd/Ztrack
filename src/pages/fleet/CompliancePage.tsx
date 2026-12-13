@@ -33,6 +33,7 @@ import {
 import { useDrivers } from '@/features/drivers/queries'
 import { useVehicleOptions } from '@/features/expenses/queries'
 import { KpiStrip } from '@/features/finance/components/KpiStrip'
+import { matchesArabicSearch } from '@/lib/i18n/arabic'
 import {
   type ComplianceItem,
   buildUnifiedComplianceItems,
@@ -144,8 +145,9 @@ function RenewVehicleDocumentDialog({
 const COMPLIANCE_PAGE_SIZE = 25
 
 export function CompliancePage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const nowMs = useNow()
   const now = useMemo(() => new Date(nowMs), [nowMs])
   const [searchParams, setSearchParams] = useSearchParams()
@@ -191,17 +193,15 @@ export function CompliancePage() {
   }, [items])
 
   const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase()
     return items.filter((item) => {
       if (scopeFilter !== 'all' && item.scope !== scopeFilter) return false
       if (stateFilter !== 'all' && item.state !== stateFilter) return false
-      if (!needle) return true
-      return (
-        item.entityLabel.toLowerCase().includes(needle) ||
-        (item.subLabel ?? '').toLowerCase().includes(needle) ||
-        item.documentLabel.toLowerCase().includes(needle) ||
-        (item.documentNumber ?? '').toLowerCase().includes(needle)
-      )
+      return matchesArabicSearch(search, [
+        item.entityLabel,
+        item.subLabel,
+        item.documentLabel,
+        item.documentNumber,
+      ])
     })
   }, [items, search, scopeFilter, stateFilter])
 
@@ -415,7 +415,7 @@ export function CompliancePage() {
                             parseIsoDate(item.expiresOn, organization.time_zone) ??
                               new Date(item.expiresOn),
                             {
-                              locale: organization.locale,
+                              locale,
                               timeZone: organization.time_zone,
                             },
                           )}
@@ -495,7 +495,7 @@ export function CompliancePage() {
                         ? `Expires ${formatDate(
                             parseIsoDate(item.expiresOn, organization.time_zone) ??
                               new Date(item.expiresOn),
-                            { locale: organization.locale, timeZone: organization.time_zone },
+                            { locale, timeZone: organization.time_zone },
                           )}`
                         : 'Expiry not set'}
                     </span>

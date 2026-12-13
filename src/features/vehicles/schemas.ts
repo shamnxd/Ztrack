@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
 import { isValidCurrencyCode, parseMoneyToMinor } from '@/lib/money/money'
 
 import { modelYearRange, normalisePlate, normaliseVin } from './normalise'
@@ -39,7 +40,7 @@ const optionalWholeNumber = (min: number, max: number, label: string) =>
   z
     .string()
     .trim()
-    .transform((value) => (value === '' ? null : value))
+    .transform((value) => (value === '' ? null : normalizeUnicodeNumerals(value)))
     .nullable()
     .refine((value) => value === null || /^-?\d+$/.test(value), `${label} must be a whole number.`)
     .refine((value) => value === null || Number(value) >= min, `${label} must be ${min} or more.`)
@@ -102,7 +103,7 @@ export function buildVehicleSchema(currency: string, now: Date = new Date()) {
       modelYear: z
         .string()
         .trim()
-        .transform((value) => (value === '' ? null : value))
+        .transform((value) => (value === '' ? null : normalizeUnicodeNumerals(value)))
         .nullable()
         .refine((value) => value === null || /^\d{4}$/.test(value), 'Enter a four-digit year.')
         .refine((value) => {
@@ -144,7 +145,8 @@ export function buildVehicleSchema(currency: string, now: Date = new Date()) {
       odometer: z
         .string()
         .trim()
-        .min(1, 'Enter the current odometer reading.')
+        .transform((value) => normalizeUnicodeNumerals(value))
+        .refine((value) => value.length > 0, 'Enter the current odometer reading.')
         .refine(
           (value) => /^\d+$/.test(value),
           'The odometer must be a whole number, with no sign.',
@@ -166,7 +168,7 @@ export function buildVehicleSchema(currency: string, now: Date = new Date()) {
     .superRefine((values, ctx) => {
       // Mirrors the vehicles_acquisition_currency_required spirit: a plate must
       // stay distinguishable once normalised.
-      if (values.registrationPlate.replace(/[^A-Z0-9]/g, '').length === 0) {
+      if (values.registrationPlate.replace(/[^\p{L}\p{M}\p{N}]/gu, '').length === 0) {
         ctx.addIssue({
           code: 'custom',
           path: ['registrationPlate'],

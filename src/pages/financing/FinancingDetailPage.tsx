@@ -55,6 +55,7 @@ import {
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate } from '@/lib/datetime/format'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { FinancingInstallmentStatus, FinancingPayment } from '@/types/database'
@@ -70,6 +71,7 @@ import type { FinancingInstallmentStatus, FinancingPayment } from '@/types/datab
  * of the page — it is the product's position on financing, and it is visible.
  */
 export function FinancingDetailPage() {
+  const { locale: activeLocale } = useAppTranslation()
   const { financingId } = useParams<{ financingId: string }>()
   const organization = useOrganization()
   const navigate = useNavigate()
@@ -99,7 +101,7 @@ export function FinancingDetailPage() {
   const [closeReason, setCloseReason] = useState('')
   const [deleting, setDeleting] = useState(false)
 
-  const locale = organization.locale
+  const locale = activeLocale || organization.locale
   const timeZone = organization.time_zone
   const todayIso = toIsoDateInTimeZone(new Date(), timeZone)
 

@@ -21,7 +21,6 @@ import {
 import { DRIVER_STATUS_OPTIONS, DRIVER_TYPE_OPTIONS } from '@/features/drivers/domain'
 import { useCreateDriver, useDriver, useUpdateDriver } from '@/features/drivers/queries'
 import { useVehicleOptions } from '@/features/expenses/queries'
-import { useShowArabicFields } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { listCountries } from '@/lib/i18n/regions'
@@ -35,7 +34,6 @@ import type { Driver, DriverStatus, DriverType } from '@/types/database'
 
 interface DriverFormValues {
   fullName: string
-  nameAr: string
   dateOfBirth: string
   phone: string
   email: string
@@ -56,7 +54,6 @@ interface DriverFormValues {
 function emptyDriverForm(defaultCountry: string): DriverFormValues {
   return {
     fullName: '',
-    nameAr: '',
     dateOfBirth: '',
     phone: '',
     email: '',
@@ -78,7 +75,6 @@ function emptyDriverForm(defaultCountry: string): DriverFormValues {
 function driverToForm(driver: Driver, currency: string): DriverFormValues {
   return {
     fullName: driver.full_name,
-    nameAr: driver.name_ar ?? '',
     dateOfBirth: driver.date_of_birth ?? '',
     phone: driver.phone ?? '',
     email: driver.email ?? '',
@@ -101,14 +97,14 @@ function driverToForm(driver: Driver, currency: string): DriverFormValues {
 }
 
 function DriverFormBody({ existing }: { existing: Driver | null }) {
+  const { locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
-  const showArabicName = useShowArabicFields()
   const navigate = useNavigate()
   const toast = useToast()
   const createDriver = useCreateDriver()
   const updateDriver = useUpdateDriver()
   const vehiclesQuery = useVehicleOptions(true)
-  const countries = useMemo(() => listCountries(organization.locale), [organization.locale])
+  const countries = useMemo(() => listCountries(activeLocale), [activeLocale])
 
   const currency = existing?.currency ?? organization.default_currency
   const [form, setForm] = useState<DriverFormValues>(() =>
@@ -193,7 +189,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
 
     const payload = {
       fullName,
-      nameAr: form.nameAr.trim() || null,
+      nameAr: null,
       dateOfBirth: form.dateOfBirth || null,
       phone: trimmedPhone || null,
       email: trimmedEmail || null,
@@ -253,17 +249,6 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
                 placeholder="e.g. Rajesh Kumar"
               />
             </Field>
-            {showArabicName ? (
-              <Field label="Name in Arabic (الاسم بالعربية)">
-                <Input
-                  dir="rtl"
-                  maxLength={160}
-                  value={form.nameAr}
-                  onChange={(e) => setForm((f) => ({ ...f, nameAr: e.target.value }))}
-                  placeholder="مثال: خالد البلوشي"
-                />
-              </Field>
-            ) : null}
             <Field
               label="Date of birth"
               {...(fieldErrors.dateOfBirth ? { error: fieldErrors.dateOfBirth } : {})}

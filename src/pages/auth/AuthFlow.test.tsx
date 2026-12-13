@@ -16,6 +16,7 @@ import { CreateAgencyPage } from '@/pages/onboarding/CreateAgencyPage'
 import { SelectPlanPage } from '@/pages/onboarding/SelectPlanPage'
 import type { Organization } from '@/types/database'
 
+import { AcceptInvitePage } from './AcceptInvitePage'
 import { ConfirmEmailPage } from './ConfirmEmailPage'
 import { ForgotPasswordPage } from './ForgotPasswordPage'
 import { ResetPasswordPage } from './ResetPasswordPage'
@@ -603,5 +604,68 @@ describe('Auth & onboarding pages', () => {
       confirmPassword: 'abcdefgh',
     })
     expect(await screen.findByText('Create Agency Step')).toBeInTheDocument()
+  })
+
+  it('lets an invited team member open their link, create a password, auto-log in, and join', async () => {
+    const authApi = await import('@/features/auth/api')
+    const teamApi = await import('@/features/team/api')
+    const user = userEvent.setup()
+
+    const token = 't'.repeat(32)
+    window.history.replaceState(null, '', `${paths.acceptInvite}#token=${token}`)
+
+    vi.spyOn(teamApi, 'previewInvitation').mockResolvedValue({
+      organizationName: 'Muscat Rent A Car',
+      role: 'staff',
+      roleLabel: 'Staff',
+      expiresAt: '2026-12-31T00:00:00Z',
+      state: 'pending',
+      invitedByName: 'Sara Bennani',
+      emailMasked: 'a•••••@muscat.test',
+    })
+    const signupSpy = vi
+      .spyOn(teamApi, 'acceptInvitationWithPassword')
+      .mockResolvedValue({ email: 'ali@muscat.test' })
+    const signInSpy = vi.spyOn(authApi, 'signIn').mockResolvedValue(undefined)
+    const acceptSpy = vi.spyOn(teamApi, 'acceptInvitation').mockResolvedValue({
+      organization_id: 'org-1',
+      organization_name: 'Muscat Rent A Car',
+      role: 'staff',
+      outcome: 'joined',
+    })
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthContext.Provider value={authValue}>
+          <MemoryRouter initialEntries={[paths.acceptInvite]}>
+            <Routes>
+              <Route path={paths.acceptInvite} element={<AcceptInvitePage />} />
+              <Route path={paths.overview} element={<p>Agency Dashboard</p>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Muscat Rent A Car')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Set up your password')
+
+    await user.type(screen.getByLabelText(/Your name/i), 'Ali Al-Harthy')
+    await user.type(screen.getByLabelText(/Create password/i), 'MySecret123')
+    await user.type(screen.getByLabelText(/Confirm password/i), 'MySecret123')
+    await user.click(screen.getByRole('button', { name: /Create password & join/i }))
+
+    expect(signupSpy).toHaveBeenCalledWith({
+      token,
+      fullName: 'Ali Al-Harthy',
+      password: 'MySecret123',
+    })
+    expect(signInSpy).toHaveBeenCalledWith({
+      email: 'ali@muscat.test',
+      password: 'MySecret123',
+    })
+    expect(acceptSpy).toHaveBeenCalledWith(token)
+    expect(await screen.findByText('Agency Dashboard')).toBeInTheDocument()
   })
 })

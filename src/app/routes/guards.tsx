@@ -17,6 +17,7 @@ import { WorkspaceProvider } from '@/features/workspace/WorkspaceProvider'
 import { useWorkspace } from '@/features/workspace/workspace-context'
 import type { Permission } from '@/lib/authz/permissions'
 import { can } from '@/lib/authz/permissions'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { AppError } from '@/lib/supabase/errors'
 
 import { paths } from './paths'
@@ -34,10 +35,11 @@ import { paths } from './paths'
  * URL sees an empty screen, never another agency's records.
  */
 export function RequireAuth({ publicHome }: { publicHome?: ReactNode } = {}) {
+  const { t } = useAppTranslation()
   const { status } = useAuth()
   const location = useLocation()
 
-  if (status === 'loading') return <FullPageLoader label="Restoring your session" />
+  if (status === 'loading') return <FullPageLoader label={t('common.restoringSession')} />
 
   if (status === 'unauthenticated') {
     if (location.pathname === paths.admin || location.pathname.startsWith(`${paths.admin}/`)) {
@@ -87,9 +89,10 @@ export function RequireAnonymous() {
  * sends them to the admin sign-in page first.
  */
 export function RequirePlatformAdmin() {
+  const { t } = useAppTranslation()
   const operator = usePlatformOperator()
 
-  if (operator.isLoading) return <FullPageLoader label="Checking access" />
+  if (operator.isLoading) return <FullPageLoader label={t('common.checkingAccess')} />
 
   if (operator.isError) return <OperatorCheckError operator={operator} />
 
@@ -115,13 +118,14 @@ export function WithWorkspace() {
  * being removed from the last agency they belonged to.
  */
 export function RequireOrganization() {
+  const { t } = useAppTranslation()
   const { signOut } = useAuth()
   const { pathname } = useLocation()
   const { status, error, refresh, role, planSelected, isSubscriptionExpired } = useWorkspace()
   const operator = usePlatformOperator()
 
   if (status === 'loading' || operator.isLoading) {
-    return <FullPageLoader label="Loading your agency" />
+    return <FullPageLoader label={t('common.loadingAgency')} />
   }
 
   if (operator.isError) return <OperatorCheckError operator={operator} />
@@ -133,7 +137,7 @@ export function RequireOrganization() {
       <div className="bg-canvas flex min-h-dvh items-center justify-center px-4">
         <ErrorState
           error={error}
-          title="Your agency could not be loaded"
+          title={t('workspace.guards.agencyLoadFailed')}
           onRetry={() => void refresh()}
         />
       </div>
@@ -148,13 +152,8 @@ export function RequireOrganization() {
     return (
       <div className="bg-canvas flex min-h-dvh items-center justify-center px-4">
         <ErrorState
-          title="Agency setup is incomplete"
-          error={
-            new AppError(
-              'permission',
-              'The agency owner must select a subscription plan before opening this workspace.',
-            )
-          }
+          title={t('workspace.guards.setupIncompleteTitle')}
+          error={new AppError('permission', t('workspace.guards.setupIncompleteBody'))}
           onRetry={() => void refresh()}
         />
       </div>
@@ -175,15 +174,15 @@ export function RequireOrganization() {
         <div className="w-full max-w-md space-y-4">
           <EmptyState
             icon={Lock}
-            title="Subscription expired"
-            description="Your agency’s subscription has expired or payment stopped. Ask your agency owner to renew or choose an active plan on Billing to restore access."
+            title={t('workspace.guards.subscriptionExpiredTitle')}
+            description={t('workspace.guards.subscriptionExpiredBody')}
             action={
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button variant="primary" size="sm" onClick={() => void refresh()}>
-                  Check again
+                  {t('workspace.guards.checkAgain')}
                 </Button>
                 <Button variant="secondary" size="sm" onClick={() => void signOut()}>
-                  Sign out
+                  {t('common.signOut')}
                 </Button>
               </div>
             }
@@ -202,11 +201,12 @@ export function RequireOrganization() {
  * to the appropriate route.
  */
 export function RequirePlanPending() {
+  const { t } = useAppTranslation()
   const { status, error, refresh, role, planSelected } = useWorkspace()
   const operator = usePlatformOperator()
 
   if (status === 'loading' || operator.isLoading) {
-    return <FullPageLoader label="Loading your agency" />
+    return <FullPageLoader label={t('common.loadingAgency')} />
   }
 
   if (operator.isError) return <OperatorCheckError operator={operator} />
@@ -218,7 +218,7 @@ export function RequirePlanPending() {
       <div className="bg-canvas flex min-h-dvh items-center justify-center px-4">
         <ErrorState
           error={error}
-          title="Your agency could not be loaded"
+          title={t('workspace.guards.agencyLoadFailed')}
           onRetry={() => void refresh()}
         />
       </div>
@@ -276,18 +276,14 @@ function OperatorCheckError({
  * a clear message.
  */
 export function RequirePermission({ permission }: { permission: Permission }) {
+  const { t } = useAppTranslation()
   const { role } = useWorkspace()
 
   if (!can(role, permission)) {
     return (
       <ErrorState
-        title="You do not have access to this section"
-        error={
-          new AppError(
-            'permission',
-            'Ask an owner or administrator of your agency to grant you access.',
-          )
-        }
+        title={t('workspace.guards.noAccessTitle')}
+        error={new AppError('permission', t('workspace.guards.noAccessBody'))}
       />
     )
   }
@@ -299,6 +295,7 @@ export function RequirePermission({ permission }: { permission: Permission }) {
  * Gates a module route on the agency's active subscription plan.
  */
 export function RequirePlanFeature({ feature }: { feature: PlanFeatureKey }) {
+  const { t } = useAppTranslation()
   const { planLimits, role } = useWorkspace()
 
   if (isPlanFeatureEnabled(planLimits, feature)) {
@@ -311,16 +308,12 @@ export function RequirePlanFeature({ feature }: { feature: PlanFeatureKey }) {
   return (
     <EmptyState
       icon={Lock}
-      title={`${label} is not included in your plan`}
-      description={
-        canManageBilling
-          ? `Upgrade your subscription plan on Billing to enable ${label.toLowerCase()}.`
-          : `Ask your agency owner to upgrade the subscription plan to enable ${label.toLowerCase()}.`
-      }
+      title={t('workspace.guards.planRequiredTitle', { feature: label })}
+      description={t('workspace.guards.planRequiredBody')}
       action={
         canManageBilling ? (
           <ButtonLink to={paths.billing} variant="primary" size="sm">
-            View plans &amp; upgrade
+            {t('workspace.guards.viewPlans')}
           </ButtonLink>
         ) : undefined
       }

@@ -35,8 +35,9 @@ import { formatMoney } from '@/lib/money/money'
 import type { RentalBoardEntry } from '@/types/database'
 
 export function DepositsPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const [searchParams, setSearchParams] = useSearchParams()
   const canRecord = usePermission('payments.create')
 
@@ -78,10 +79,10 @@ export function DepositsPage() {
 
   const formatMultiCurrency = (map: ReadonlyMap<string, number>) => {
     if (map.size === 0) {
-      return formatMoney(0, organization.default_currency, { locale: organization.locale })
+      return formatMoney(0, organization.default_currency, { locale })
     }
     return Array.from(map.entries())
-      .map(([currency, amount]) => formatMoney(amount, currency, { locale: organization.locale }))
+      .map(([currency, amount]) => formatMoney(amount, currency, { locale }))
       .join(' · ')
   }
 
@@ -257,7 +258,7 @@ export function DepositsPage() {
                         <p className="text-ink-subtle mt-0.5 text-xs">
                           End{' '}
                           {formatDate(new Date(row.ends_at), {
-                            locale: organization.locale,
+                            locale,
                             timeZone: organization.time_zone,
                           })}
                         </p>
@@ -277,26 +278,26 @@ export function DepositsPage() {
                           <p className="text-caution-700 mt-0.5 text-xs">
                             Rent due:{' '}
                             {formatMoney(row.balance_due_minor, row.currency, {
-                              locale: organization.locale,
+                              locale,
                             })}
                           </p>
                         ) : null}
                       </td>
                       <td className="numeric hidden px-3 py-2.5 text-end whitespace-nowrap xl:table-cell">
                         {formatMoney(row.deposit_minor, row.currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </td>
                       <td className="numeric px-3 py-2.5 text-end whitespace-nowrap">
                         <span className="text-ink font-semibold">
                           {formatMoney(row.deposit_held_minor, row.currency, {
-                            locale: organization.locale,
+                            locale,
                           })}
                         </span>
                         <p className="text-ink-subtle text-xs xl:hidden">
                           Agreed{' '}
                           {formatMoney(row.deposit_minor, row.currency, {
-                            locale: organization.locale,
+                            locale,
                           })}
                         </p>
                       </td>
@@ -384,7 +385,7 @@ export function DepositsPage() {
                       >
                         Held{' '}
                         {formatMoney(row.deposit_held_minor, row.currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </span>
                       <Badge tone={DEPOSIT_ESCROW_TONES[state]}>
@@ -398,14 +399,14 @@ export function DepositsPage() {
                     <span className="text-ink-subtle">
                       Agreed{' '}
                       {formatMoney(row.deposit_minor, row.currency, {
-                        locale: organization.locale,
+                        locale,
                       })}
                     </span>
                     {row.balance_due_minor > 0 ? (
                       <span className="text-caution-700">
                         · Rent due{' '}
                         {formatMoney(row.balance_due_minor, row.currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </span>
                     ) : null}
@@ -472,7 +473,7 @@ export function DepositsPage() {
           onOpenChange={(open) => !open && setAction(null)}
           rentalId={action.rental.id}
           currency={action.rental.currency}
-          locale={organization.locale}
+          locale={locale}
           timeZone={organization.time_zone}
           balanceDueMinor={action.rental.balance_due_minor}
           depositHeldMinor={action.rental.deposit_held_minor}

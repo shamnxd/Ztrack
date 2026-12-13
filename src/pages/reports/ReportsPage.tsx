@@ -87,7 +87,7 @@ import type { ReportExpenseDimension } from '@/types/database'
  */
 
 export function ReportsPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const toast = useToast()
   const canSeeCustomers = usePermission('customers.view')
@@ -98,7 +98,7 @@ export function ReportsPage() {
   // every render and change the query key underneath the request.
   const [now] = useState(() => new Date())
   const timeZone = organization.time_zone
-  const locale = organization.locale
+  const locale = activeLocale || organization.locale
 
   const sectionParam = searchParams.get('section') ?? ''
   const section: ReportSection = isReportSection(sectionParam) ? sectionParam : 'business'

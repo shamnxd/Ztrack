@@ -81,8 +81,9 @@ import type {
 } from '@/types/database'
 
 export function TollsFinesPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const navigate = useNavigate()
   const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -171,10 +172,10 @@ export function TollsFinesPage() {
 
   const formatMultiCurrency = (map: ReadonlyMap<string, number>) => {
     if (map.size === 0) {
-      return formatMoney(0, organization.default_currency, { locale: organization.locale })
+      return formatMoney(0, organization.default_currency, { locale })
     }
     return Array.from(map.entries())
-      .map(([currency, amount]) => formatMoney(amount, currency, { locale: organization.locale }))
+      .map(([currency, amount]) => formatMoney(amount, currency, { locale }))
       .join(' · ')
   }
 
@@ -200,7 +201,7 @@ export function TollsFinesPage() {
       }
       toast.success(
         'Billed to rental',
-        `${formatMoney(record.amount_minor, record.currency, { locale: organization.locale })} added to ${matched.reference}.`,
+        `${formatMoney(record.amount_minor, record.currency, { locale })} added to ${matched.reference}.`,
       )
     } catch (cause) {
       toast.error('Could not bill charge to rental', toErrorMessage(cause))
@@ -279,7 +280,7 @@ export function TollsFinesPage() {
       })
       toast.success(
         'Expense recorded',
-        `${formatMoney(record.amount_minor, record.currency, { locale: organization.locale })} logged to Fleet Expenses.`,
+        `${formatMoney(record.amount_minor, record.currency, { locale })} logged to Fleet Expenses.`,
       )
     } catch (cause) {
       toast.error('Could not log expense', toErrorMessage(cause))
@@ -540,7 +541,7 @@ export function TollsFinesPage() {
                         )}
                         <p className="text-ink-subtle text-xs">
                           {formatDate(new Date(record.occurred_at), {
-                            locale: organization.locale,
+                            locale,
                             timeZone: organization.time_zone,
                           })}
                         </p>
@@ -633,7 +634,7 @@ export function TollsFinesPage() {
                       </td>
                       <td className="numeric px-3 py-2.5 text-end font-medium whitespace-nowrap">
                         {formatMoney(record.amount_minor, record.currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
@@ -786,7 +787,7 @@ export function TollsFinesPage() {
                         )}{' '}
                         ·{' '}
                         {formatDate(new Date(record.occurred_at), {
-                          locale: organization.locale,
+                          locale,
                           timeZone: organization.time_zone,
                         })}
                       </p>
@@ -797,7 +798,7 @@ export function TollsFinesPage() {
                         className="text-ink text-[0.9375rem] font-semibold whitespace-nowrap"
                       >
                         {formatMoney(record.amount_minor, record.currency, {
-                          locale: organization.locale,
+                          locale,
                         })}
                       </span>
                       <Badge tone={TOLL_STATUS_TONES[record.status]}>

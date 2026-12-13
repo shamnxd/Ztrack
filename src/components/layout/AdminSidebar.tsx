@@ -123,7 +123,7 @@ export function AdminSidebar({
         ) : null}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 pb-3" aria-label="Admin">
+      <nav className="flex-1 overflow-y-auto px-3 pb-3" aria-label={t('nav.adminLabel')}>
         <ul className="space-y-0.5">
           {NAV_ITEMS.map((item) => {
             const label = t(item.labelKey)
@@ -192,7 +192,7 @@ export function AdminSidebar({
             type="button"
             onClick={onToggleCollapsed}
             className="text-ink-subtle hover:bg-surface-inset hover:text-ink flex w-full items-center justify-center rounded-md p-2 transition-colors"
-            aria-label="Expand sidebar"
+            aria-label={t('common.expandSidebar')}
           >
             <PanelLeftOpen className="size-4" aria-hidden="true" />
           </button>
@@ -219,7 +219,7 @@ export function AdminSidebar({
           variant="secondary"
           size="sm"
           fullWidth
-          aria-label="Sign out"
+          aria-label={t('common.signOut')}
           leadingIcon={<LogOut aria-hidden="true" />}
           onClick={() => {
             void signOut().then(() => {
@@ -227,7 +227,11 @@ export function AdminSidebar({
             })
           }}
         >
-          {isCollapsed ? <span className="sr-only">Sign out</span> : 'Sign out'}
+          {isCollapsed ? (
+            <span className="sr-only">{t('common.signOut')}</span>
+          ) : (
+            t('common.signOut')
+          )}
         </Button>
       </div>
     </div>

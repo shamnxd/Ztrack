@@ -82,8 +82,9 @@ function isTab(value: string | null): value is TabKey {
 }
 
 export function GpsTrackingPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const toast = useToast()
   const canAdminister = usePermission('gps.connect')
   const canAssign = usePermission('gps.assign')
@@ -473,7 +474,7 @@ export function GpsTrackingPage() {
                     rows={rows}
                     selectedVehicleId={selectedVehicleId}
                     onSelect={(vehicleId) => patchParams({ v: vehicleId })}
-                    locale={organization.locale}
+                    locale={locale}
                     timeZone={organization.time_zone}
                   />
                 )}
@@ -505,7 +506,7 @@ export function GpsTrackingPage() {
                 <div className="border-line min-h-0 border-t lg:border-t-0 lg:border-s">
                   <VehicleTrackingPanel
                     row={selected}
-                    locale={organization.locale}
+                    locale={locale}
                     timeZone={organization.time_zone}
                     onClose={() => patchParams({ v: null })}
                     onShowHistory={() => setHistoryFor(selected)}
@@ -530,7 +531,7 @@ export function GpsTrackingPage() {
                       size="sm"
                       onClick={() => patchParams({ q: null, state: null, hire: null })}
                     >
-                      Clear filters
+                      {t('workspace.ui.clearFilters')}
                     </Button>
                   }
                 />
@@ -541,11 +542,7 @@ export function GpsTrackingPage() {
       ) : null}
 
       {tab === 'devices' ? (
-        <DeviceInventory
-          locale={organization.locale}
-          timeZone={organization.time_zone}
-          canAssign={canAssign}
-        />
+        <DeviceInventory locale={locale} timeZone={organization.time_zone} canAssign={canAssign} />
       ) : null}
 
       {tab === 'connection' && canAdminister ? (
@@ -555,7 +552,7 @@ export function GpsTrackingPage() {
               key={entry.id}
               connection={entry}
               runs={entry.id === connection?.id ? (runs.data ?? []) : []}
-              locale={organization.locale}
+              locale={locale}
               timeZone={organization.time_zone}
               canAdminister={canAdminister}
               onReplaceCredential={() => setConnectionDialog({ open: true, connection: entry })}
@@ -588,7 +585,7 @@ export function GpsTrackingPage() {
             <HistoryPanel
               vehicleId={historyFor.vehicle_id}
               plate={historyFor.vehicle_plate}
-              locale={organization.locale}
+              locale={locale}
               timeZone={organization.time_zone}
             />
           </DialogContent>

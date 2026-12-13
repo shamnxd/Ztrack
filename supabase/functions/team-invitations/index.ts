@@ -147,6 +147,9 @@ Deno.serve(
         if (action === 'preview') {
           return await handlePreview(request, body, supabaseUrl)
         }
+        if (action === 'accept_signup') {
+          return await handleAcceptSignup(request, body, supabaseUrl)
+        }
 
         /*
          * Everything below needs a real person. `verify_jwt` is off for this
@@ -352,12 +355,9 @@ async function handleIssue(
   await recordDelivery(asUser, invitationId!, result.state, result.detail)
 
   /*
-   * The token goes back to the browser only when nothing else will carry it.
-   * When a provider took the message, the administrator has no reason to hold a
-   * bearer capability and does not get one.
+   * Return the one-time token/link alongside delivery status so administrators
+   * always have a direct setup link they can share manually with the invitee.
    */
-  const needsManualDelivery = result.state === 'not_configured' || result.state === 'failed'
-
   return json({
     ok: true,
     outcome,
@@ -365,7 +365,8 @@ async function handleIssue(
     delivery: result.state,
     deliveryDetail: result.detail,
     expiresAt,
-    ...(needsManualDelivery ? { token, acceptUrl } : {}),
+    ...(token ? { token } : {}),
+    ...(acceptUrl ? { acceptUrl } : {}),
   })
 }
 
@@ -380,6 +381,111 @@ async function recordDelivery(
     p_state: state,
     p_detail: detail,
   })
+}
+
+/**
+ * Lets an invited person open their one-time link, choose a name & password,
+ * and provision a confirmed Auth user bound strictly to the invitation's email.
+ */
+async function handleAcceptSignup(
+  request: Request,
+  body: Record<string, unknown>,
+  supabaseUrl: string,
+): Promise<Response> {
+  const token = typeof body.token === 'string' ? body.token : ''
+  if (token.length < 20 || token.length > 200) {
+    return failure('not_found', 'That invitation link is not valid.', 404)
+  }
+
+  const fullName = typeof body.fullName === 'string' ? body.fullName.trim().slice(0, 120) : ''
+  if (fullName.length < 2) {
+    return failure('malformed_request', 'Enter your name (at least 2 characters).')
+  }
+
+  const password = typeof body.password === 'string' ? body.password : ''
+  if (password.length < 8) {
+    return failure('malformed_request', 'Use at least 8 characters for the password.')
+  }
+  if (password.length > 72) {
+    return failure('malformed_request', 'Password cannot be longer than 72 characters.')
+  }
+
+  if (!previewAllowed(`signup:${callerKey(request)}`, Date.now())) {
+    return failure('rate_limited', 'Too many attempts. Wait a minute and try again.', 429)
+  }
+
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (!serviceKey) {
+    return failure('not_configured', 'Invitation signup is not available right now.', 500)
+  }
+
+  const digestBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
+  const digestHex =
+    '\\x' +
+    Array.from(new Uint8Array(digestBuf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+
+  const asService = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+
+  const { data: inviteRow, error: lookupError } = await asService
+    .from('organization_invitations')
+    .select('id, email, email_normalized, accepted_at, revoked_at, expires_at')
+    .eq('token_digest', digestHex)
+    .maybeSingle()
+
+  if (lookupError || !inviteRow) {
+    return failure('not_found', 'That invitation link is not valid.', 404)
+  }
+
+  const row = inviteRow as {
+    id: string
+    email: string
+    email_normalized: string
+    accepted_at: string | null
+    revoked_at: string | null
+    expires_at: string | null
+  }
+
+  if (row.revoked_at) {
+    return failure('rejected', 'That invitation was withdrawn.', 403)
+  }
+  if (row.accepted_at) {
+    return failure('rejected', 'That invitation has already been used.', 403)
+  }
+  if (!row.expires_at || new Date(row.expires_at).getTime() <= Date.now()) {
+    return failure('rejected', 'That invitation has expired. Ask for a new one.', 403)
+  }
+
+  const invitedEmail = String(row.email_normalized || row.email || '')
+    .trim()
+    .toLowerCase()
+  if (!invitedEmail || !invitedEmail.includes('@')) {
+    return failure('unexpected', 'That invitation does not have a valid email.', 500)
+  }
+
+  const created = await asService.auth.admin.createUser({
+    email: invitedEmail,
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: fullName },
+  })
+
+  if (created.error || !created.data.user) {
+    const message = created.error?.message ?? ''
+    if (/already|registered|exists/i.test(message)) {
+      return failure(
+        'conflict',
+        'An account already exists for this email address. Sign in with your password instead.',
+        409,
+      )
+    }
+    return failure('unexpected', 'The account could not be created right now.', 500)
+  }
+
+  return json({ ok: true, email: invitedEmail })
 }
 
 /**

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
 import { parseMoneyToMinor } from '@/lib/money/money'
 
 /**
@@ -148,7 +149,9 @@ export function buildAgreementSchema(currency: string) {
       installmentsCount: z
         .string()
         .trim()
-        .transform((value) => (value === '' ? null : Number(value.replace(/[\s,]/g, ''))))
+        .transform((value) =>
+          value === '' ? null : Number(normalizeUnicodeNumerals(value).replace(/[\s,]/g, '')),
+        )
         .nullable()
         .refine(
           (value) => value === null || (Number.isInteger(value) && value >= 1 && value <= 600),

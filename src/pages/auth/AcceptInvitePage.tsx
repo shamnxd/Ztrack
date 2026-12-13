@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, MailCheck } from 'lucide-react'
+import { Building2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
@@ -9,15 +9,16 @@ import { z } from 'zod'
 import { paths } from '@/app/routes/paths'
 import { FullPageLoader } from '@/components/feedback/FullPageLoader'
 import { Alert, Badge, Button, Field, Input } from '@/components/ui'
-import { signIn, signUp } from '@/features/auth/api'
+import { signIn } from '@/features/auth/api'
 import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { useAuth } from '@/features/auth/auth-context'
-import { previewInvitation } from '@/features/team/api'
+import { acceptInvitationWithPassword, previewInvitation } from '@/features/team/api'
 import { useAcceptInvitation } from '@/features/team/queries'
 import { rememberWorkspaceSelection } from '@/features/workspace/workspace-selection'
 import { ROLE_LABELS } from '@/lib/authz/permissions'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
+import { getSupabaseClient } from '@/lib/supabase/client'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 /**
@@ -54,10 +55,9 @@ const signInSchema = z.object({
   password: z.string().min(1, 'Enter your password.'),
 })
 
-const signUpSchema = z
+const createPasswordSchema = z
   .object({
     fullName: z.string().trim().min(2, 'Enter your name.').max(120, 'That name is too long.'),
-    email: z.string().trim().min(1, 'Enter your email address.').email('Enter a valid address.'),
     password: z.string().min(8, 'Use at least 8 characters.').max(72, 'That is too long.'),
     confirmPassword: z.string(),
   })
@@ -67,7 +67,7 @@ const signUpSchema = z
   })
 
 type SignInValues = z.infer<typeof signInSchema>
-type SignUpValues = z.infer<typeof signUpSchema>
+type CreatePasswordValues = z.infer<typeof createPasswordSchema>
 
 /** Reads the token out of the fragment and clears it from the address bar. */
 function useInvitationToken(): string | null {
@@ -86,16 +86,16 @@ function useInvitationToken(): string | null {
 }
 
 export function AcceptInvitePage() {
-  const { t } = useAppTranslation()
+  const { t, locale } = useAppTranslation()
   useDocumentSeo({ title: t('auth.acceptInvite.seoTitle'), noIndex: true })
   const token = useInvitationToken()
   const { status, user, signOut } = useAuth()
   const navigate = useNavigate()
   const accept = useAcceptInvitation()
 
-  const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in')
+  const [mode, setMode] = useState<'create-account' | 'sign-in'>('create-account')
   const [formError, setFormError] = useState<string | null>(null)
-  const [awaitingConfirmation, setAwaitingConfirmation] = useState<string | null>(null)
+  const [isAutoJoining, setIsAutoJoining] = useState(false)
 
   const preview = useQuery({
     // Deliberately not keyed on the token: a cache entry keyed by a bearer
@@ -118,9 +118,9 @@ export function AcceptInvitePage() {
     resolver: zodResolver(signInSchema),
     defaultValues: { email: '', password: '' },
   })
-  const signUpForm = useForm<SignUpValues>({
-    resolver: zodResolver(signUpSchema),
-    defaultValues: { fullName: '', email: '', password: '', confirmPassword: '' },
+  const createPasswordForm = useForm<CreatePasswordValues>({
+    resolver: zodResolver(createPasswordSchema),
+    defaultValues: { fullName: '', password: '', confirmPassword: '' },
   })
 
   if (!token) {
@@ -187,7 +187,7 @@ export function AcceptInvitePage() {
           <p className="text-ink-subtle mt-1.5 text-[0.75rem] leading-4">
             Sent to {invitation.emailMasked}
             {invitation.expiresAt
-              ? ` · expires ${new Date(invitation.expiresAt).toLocaleDateString()}`
+              ? ` · expires ${new Date(invitation.expiresAt).toLocaleDateString(locale)}`
               : ''}
           </p>
         </div>
@@ -225,6 +225,10 @@ export function AcceptInvitePage() {
 
   // -------------------------------------------------------------- signed in
   if (status === 'authenticated' && user) {
+    if (isAutoJoining) {
+      return <FullPageLoader label="Signing you in and opening your workspace…" />
+    }
+
     const join = () => {
       setFormError(null)
       accept.mutate(token, {
@@ -276,95 +280,71 @@ export function AcceptInvitePage() {
     )
   }
 
-  // ------------------------------------------------------- awaiting confirm
-  if (awaitingConfirmation) {
-    return (
-      <AuthLayout
-        title="Confirm your email"
-        description="One step before you can join."
-        fullScreenOnMobile
-        footer={
-          <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
-            Go to sign in
-          </Link>
-        }
-      >
-        <div className="space-y-4">
-          {summary}
-          <div className="border-line flex items-start gap-3 rounded-lg border p-4">
-            <MailCheck className="text-brand-600 mt-0.5 size-5 shrink-0" aria-hidden="true" />
-            <div className="text-[0.8125rem] leading-5">
-              <p>
-                We sent a confirmation link to{' '}
-                <span className="font-medium">{awaitingConfirmation}</span>. Open it to activate
-                your account.
-              </p>
-              {/*
-                The invitation email is the durable copy of the token, so the way
-                back in is to open it again — no bearer secret has to survive in
-                browser storage for this flow to work.
-              */}
-              <p className="text-ink-muted mt-2">
-                Then come back to the invitation email and open its link again. Your invitation to{' '}
-                {invitation.organizationName} is still waiting.
-              </p>
-            </div>
-          </div>
-        </div>
-      </AuthLayout>
-    )
+  // -------------------------------------------------------------- signed out
+  const completeJoinAfterAuth = async () => {
+    const result = await accept.mutateAsync(token)
+    try {
+      const { data } = await getSupabaseClient().auth.getUser()
+      if (data.user) {
+        rememberWorkspaceSelection(data.user.id, result.organization_id)
+      }
+    } catch {
+      // Fallback safely if auth user lookup lags; workspace provider still resolves membership.
+    }
+    void navigate(paths.overview, { replace: true })
   }
 
-  // -------------------------------------------------------------- signed out
-  const submitSignIn = signInForm.handleSubmit(async (values) => {
+  const submitCreatePassword = createPasswordForm.handleSubmit(async (values) => {
     setFormError(null)
+    setIsAutoJoining(true)
     try {
-      await signIn(values)
-      // The session arrives through the auth listener and this component
-      // re-renders into the signed-in branch above, token still in state.
+      const { email } = await acceptInvitationWithPassword({
+        token,
+        fullName: values.fullName,
+        password: values.password,
+      })
+      await signIn({ email, password: values.password })
+      await completeJoinAfterAuth()
     } catch (error) {
-      setFormError(toErrorMessage(error))
+      setIsAutoJoining(false)
+      const message = toErrorMessage(error)
+      if (/already exists/i.test(message)) {
+        setMode('sign-in')
+      }
+      setFormError(message)
     }
   })
 
-  const submitSignUp = signUpForm.handleSubmit(async (values) => {
+  const submitSignIn = signInForm.handleSubmit(async (values) => {
     setFormError(null)
+    setIsAutoJoining(true)
     try {
-      const result = await signUp(
-        {
-          fullName: values.fullName,
-          email: values.email,
-          password: values.password,
-          confirmPassword: values.confirmPassword,
-        },
-        // Back here after confirming, rather than to the generic callback that
-        // would route somebody with no membership yet into "create an agency".
-        paths.acceptInvite,
-      )
-      if (!result.hasSession) setAwaitingConfirmation(result.email)
+      await signIn(values)
+      await completeJoinAfterAuth()
     } catch (error) {
+      setIsAutoJoining(false)
       setFormError(toErrorMessage(error))
     }
   })
 
   return (
     <AuthLayout
-      title={mode === 'sign-in' ? 'Sign in to join' : 'Create your account'}
+      title={mode === 'create-account' ? 'Set up your password' : 'Sign in to join'}
       description={`You have been invited to ${invitation.organizationName}.`}
       fullScreenOnMobile
       footer={
         mode === 'sign-in' ? (
           <>
-            New here?{' '}
+            Need to create your password?{' '}
             <button
               type="button"
               onClick={() => {
-                setMode('sign-up')
+                setMode('create-account')
                 setFormError(null)
               }}
               className="text-brand-700 font-medium hover:underline"
             >
-              Create an account
+              Create password
             </button>
           </>
         ) : (
@@ -412,47 +392,47 @@ export function AcceptInvitePage() {
               variant="primary"
               size="lg"
               fullWidth
-              isLoading={signInForm.formState.isSubmitting}
+              isLoading={signInForm.formState.isSubmitting || isAutoJoining}
               className="rounded-full font-semibold"
             >
               Sign in and join
             </Button>
           </form>
         ) : (
-          <form onSubmit={(event) => void submitSignUp(event)} className="space-y-4" noValidate>
-            <Field label="Your name" error={signUpForm.formState.errors.fullName?.message} required>
-              <Input autoComplete="name" autoFocus {...signUpForm.register('fullName')} />
-            </Field>
+          <form
+            onSubmit={(event) => void submitCreatePassword(event)}
+            className="space-y-4"
+            noValidate
+          >
             <Field
-              label="Email"
-              error={signUpForm.formState.errors.email?.message}
-              hint="Use the address the invitation was sent to."
+              label="Your name"
+              error={createPasswordForm.formState.errors.fullName?.message}
               required
             >
-              <Input type="email" autoComplete="email" {...signUpForm.register('email')} />
+              <Input autoComplete="name" autoFocus {...createPasswordForm.register('fullName')} />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                label="Password"
-                error={signUpForm.formState.errors.password?.message}
+                label="Create password"
+                error={createPasswordForm.formState.errors.password?.message}
                 hint="At least 8 characters."
                 required
               >
                 <Input
                   type="password"
                   autoComplete="new-password"
-                  {...signUpForm.register('password')}
+                  {...createPasswordForm.register('password')}
                 />
               </Field>
               <Field
                 label="Confirm password"
-                error={signUpForm.formState.errors.confirmPassword?.message}
+                error={createPasswordForm.formState.errors.confirmPassword?.message}
                 required
               >
                 <Input
                   type="password"
                   autoComplete="new-password"
-                  {...signUpForm.register('confirmPassword')}
+                  {...createPasswordForm.register('confirmPassword')}
                 />
               </Field>
             </div>
@@ -461,14 +441,15 @@ export function AcceptInvitePage() {
               variant="primary"
               size="lg"
               fullWidth
-              isLoading={signUpForm.formState.isSubmitting}
+              isLoading={createPasswordForm.formState.isSubmitting || isAutoJoining}
               className="rounded-full font-semibold"
             >
-              Create account
+              Create password &amp; join
             </Button>
             <p className="text-ink-subtle text-[0.75rem] leading-4">
-              This creates an account and nothing else. You are joining{' '}
-              {invitation.organizationName}, not starting an agency of your own.
+              Creates your account for {invitation.emailMasked}, logs you straight into{' '}
+              {invitation.organizationName}, and lets you sign in anytime with that email and
+              password.
             </p>
           </form>
         )}

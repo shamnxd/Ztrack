@@ -32,7 +32,21 @@ export function ensureArabicPdfFontsRegistered(): void {
       },
     ],
   })
+
+  Font.register({
+    family: 'NotoDevanagari',
+    fonts: [
+      {
+        src: resolveFontSource('../../assets/fonts/noto-sans-devanagari-400.woff'),
+        fontWeight: 400,
+      },
+      {
+        src: resolveFontSource('../../assets/fonts/noto-sans-devanagari-700.woff'),
+        fontWeight: 700,
+      },
+    ],
+  })
 }
 
-export const PDF_MIXED_FONT: string[] = ['Helvetica', 'NotoArabic']
-export const PDF_MIXED_BOLD_FONT: string[] = ['Helvetica-Bold', 'NotoArabic']
+export const PDF_MIXED_FONT: string[] = ['Helvetica', 'NotoArabic', 'NotoDevanagari']
+export const PDF_MIXED_BOLD_FONT: string[] = ['Helvetica-Bold', 'NotoArabic', 'NotoDevanagari']

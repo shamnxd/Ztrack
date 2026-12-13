@@ -14,7 +14,7 @@ import {
   Select,
   Textarea,
 } from '@/components/ui'
-import { useShowArabicFields } from '@/features/workspace/useOrganizationSettings'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { SUPPORTED_LOCALES, listCountries } from '@/lib/i18n/regions'
 import { cn } from '@/lib/utils/cn'
 
@@ -67,6 +67,7 @@ export function CustomerForm({
   onSubmit,
   onCancel,
 }: CustomerFormProps) {
+  const { locale: activeLocale } = useAppTranslation()
   const [formError, setFormError] = useState<string | null>(null)
   const [showMore, setShowMore] = useState(() => Boolean(defaultValues))
   const [documentDraft, setDocumentDraft] = useState<InitialCustomerDocumentDraft>(() =>
@@ -77,7 +78,7 @@ export function CustomerForm({
     message: string
   } | null>(null)
   const [docFileError, setDocFileError] = useState<string | null>(null)
-  const countries = useMemo(() => listCountries(), [])
+  const countries = useMemo(() => listCountries(activeLocale), [activeLocale])
 
   const {
     control,
@@ -93,10 +94,10 @@ export function CustomerForm({
   const email = useWatch({ control, name: 'email' })
   const phone = useWatch({ control, name: 'phone' })
   const isCompany = customerType === 'company'
-  const showArabicName = useShowArabicFields()
 
   const submit = handleSubmit(
     (values) => {
+      const unifiedValues: CustomerFormValues = { ...values, nameAr: null }
       if (docFileError) {
         setFormError(docFileError)
         return
@@ -111,7 +112,7 @@ export function CustomerForm({
         setDocFieldError(null)
         setFormError(null)
         onSubmit(
-          values,
+          unifiedValues,
           parsedDoc.kind === 'valid'
             ? { values: parsedDoc.values, file: parsedDoc.file }
             : undefined,
@@ -119,7 +120,7 @@ export function CustomerForm({
         return
       }
       setFormError(null)
-      onSubmit(values)
+      onSubmit(unifiedValues)
     },
     () => {
       setShowMore(true)
@@ -177,16 +178,6 @@ export function CustomerForm({
               </Field>
             </div>
           )}
-
-          {showArabicName ? (
-            <Field
-              label="Name in Arabic (الاسم بالعربية)"
-              error={errors.nameAr?.message}
-              hint="Optional. Appears on Arabic & bilingual agreements."
-            >
-              <Input dir="rtl" placeholder="مثال: أحمد الحارثي" {...register('nameAr')} />
-            </Field>
-          ) : null}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Phone" error={errors.phone?.message}>

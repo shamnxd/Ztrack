@@ -18,6 +18,7 @@ export interface ReceiptListRow extends Payment {
   readonly customer_name: string
   readonly customer_name_ar: string | null
   readonly rental_reference: string | null
+  readonly rental_status: string | null
 }
 
 export interface ReceiptsPageQuery {
@@ -25,6 +26,8 @@ export interface ReceiptsPageQuery {
   readonly search?: string
   readonly purpose?: PaymentPurpose | 'all'
   readonly method?: PaymentMethod | 'all'
+  readonly rentalId?: string | null
+  readonly customerId?: string | null
   readonly includeVoided?: boolean
   readonly page?: number
   readonly pageSize?: number
@@ -36,7 +39,7 @@ export async function fetchReceiptsPage(
   const { page, pageSize, from, to } = resolvePaginationRange(query.page, query.pageSize)
   let request = getSupabaseClient()
     .from('payments')
-    .select('*, customer:customers(display_name, name_ar), rental:rentals(reference)', {
+    .select('*, customer:customers(display_name, name_ar), rental:rentals(reference, status)', {
       count: 'exact',
     })
     .eq('organization_id', query.organizationId)
@@ -44,6 +47,12 @@ export async function fetchReceiptsPage(
 
   if (!query.includeVoided) {
     request = request.is('voided_at', null)
+  }
+  if (query.rentalId) {
+    request = request.eq('rental_id', query.rentalId)
+  }
+  if (query.customerId) {
+    request = request.eq('customer_id', query.customerId)
   }
   if (query.purpose && query.purpose !== 'all') {
     request = request.eq('purpose', query.purpose)
@@ -106,13 +115,14 @@ export async function fetchReceiptsPage(
   const rows: ReceiptListRow[] = (data ?? []).map((raw) => {
     const row = raw as Payment & {
       customer?: { display_name?: string; name_ar?: string | null } | null
-      rental?: { reference?: string } | null
+      rental?: { reference?: string; status?: string | null } | null
     }
     return {
       ...row,
       customer_name: row.customer?.display_name ?? 'Customer',
       customer_name_ar: row.customer?.name_ar ?? null,
       rental_reference: row.rental?.reference ?? null,
+      rental_status: row.rental?.status ?? null,
     }
   })
 
@@ -133,7 +143,12 @@ export interface CreateReceiptInput {
 }
 
 export async function createPaymentReceipt(input: CreateReceiptInput): Promise<Payment> {
-  const { data, error } = await getSupabaseClient()
+  const supabase = getSupabaseClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  const { data, error } = await supabase
     .from('payments')
     .insert({
       organization_id: input.organizationId,
@@ -147,6 +162,7 @@ export async function createPaymentReceipt(input: CreateReceiptInput): Promise<P
       paid_at: input.paidAt,
       reference: input.reference,
       notes: input.notes,
+      recorded_by: user?.id ?? null,
     })
     .select('*')
     .single()
@@ -178,6 +194,7 @@ export function useCreatePaymentReceipt() {
       createPaymentReceipt({ ...input, organizationId: organization.id }),
     onSuccess: async () => {
       await Promise.all([
+        client.invalidateQueries({ queryKey: ['organization', organization.id, 'finance'] }),
         client.invalidateQueries({ queryKey: receiptKeys.all(organization.id) }),
         client.invalidateQueries({ queryKey: financeKeys.receivables(organization.id) }),
         client.invalidateQueries({ queryKey: financeKeys.deposits(organization.id) }),

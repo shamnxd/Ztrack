@@ -1,6 +1,7 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 import { formatDateTime } from '@/lib/datetime/format'
+import { formatDistinctBilingualName, hasArabicScript } from '@/lib/i18n/arabic'
 import { isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import {
@@ -233,9 +234,21 @@ const styles = StyleSheet.create({
 export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceiptPdfData }) {
   const { agency } = data
   const locale = agency.locale || 'en'
+  const primaryAgencyName = agency.legalName || agency.name
   const showArabic =
     isRtlLocale(locale) ||
+    hasArabicScript(primaryAgencyName) ||
+    hasArabicScript(agency.addressLine) ||
+    hasArabicScript(data.customerName) ||
     Boolean(agency.nameAr?.trim() || agency.addressAr?.trim() || data.customerNameAr?.trim())
+  const distinctAgencyNameAr =
+    agency.nameAr?.trim() && agency.nameAr.trim() !== primaryAgencyName.trim()
+      ? agency.nameAr.trim()
+      : null
+  const distinctAgencyAddressAr =
+    agency.addressAr?.trim() && agency.addressAr.trim() !== (agency.addressLine ?? '').trim()
+      ? agency.addressAr.trim()
+      : null
   const pdfLocale = isWinAnsiLocale(locale) ? locale : 'en'
   const zone = { locale: pdfLocale, timeZone: agency.timeZone || 'UTC' }
   const amountText = formatPdfMoney(data.amountMinor, data.currency, locale)
@@ -253,16 +266,16 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
         <View style={styles.header}>
           <View style={styles.agencyCol}>
             {agency.logoUrl ? <Image src={agency.logoUrl} style={styles.logo} /> : null}
-            <Text style={styles.agencyName}>{agency.legalName || agency.name}</Text>
-            {showArabic && agency.nameAr ? (
-              <Text style={styles.agencyNameAr}>{agency.nameAr}</Text>
+            <Text style={styles.agencyName}>{primaryAgencyName}</Text>
+            {showArabic && distinctAgencyNameAr ? (
+              <Text style={styles.agencyNameAr}>{distinctAgencyNameAr}</Text>
             ) : null}
             {agency.commercialRegistrationNo ? (
               <Text style={styles.muted}>C.R. No.: {agency.commercialRegistrationNo}</Text>
             ) : null}
             {agency.addressLine ? <Text style={styles.muted}>{agency.addressLine}</Text> : null}
-            {showArabic && agency.addressAr ? (
-              <Text style={styles.muted}>{agency.addressAr}</Text>
+            {showArabic && distinctAgencyAddressAr ? (
+              <Text style={styles.muted}>{distinctAgencyAddressAr}</Text>
             ) : null}
             {agency.phone || agency.email ? (
               <Text style={styles.muted}>
@@ -292,7 +305,7 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
             <Text style={styles.rowLabel}>Received From</Text>
             <Text style={[styles.rowValue, showArabic ? {} : { width: '68%', textAlign: 'right' }]}>
               {showArabic
-                ? [data.customerName, data.customerNameAr].filter(Boolean).join(' · ')
+                ? formatDistinctBilingualName(data.customerName, data.customerNameAr, ' · ')
                 : data.customerName}
             </Text>
             {showArabic ? <Text style={styles.rowLabelAr}>استلمنا من</Text> : null}

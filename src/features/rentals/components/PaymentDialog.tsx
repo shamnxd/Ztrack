@@ -170,7 +170,7 @@ export function PaymentDialog({
         })
         toast.success('Deposit applied to balance', formatMoney(minor, currency, { locale }))
       } else {
-        await recordPayment.mutateAsync({
+        const recorded = await recordPayment.mutateAsync({
           amountMinor: minor,
           direction: isRefund ? 'outbound' : 'inbound',
           purpose,
@@ -179,6 +179,8 @@ export function PaymentDialog({
           reference: reference.trim() || null,
           notes: effectiveNotes,
         })
+        const receiptSuffix =
+          !isRefund && recorded.receipt_number ? ` · Receipt ${recorded.receipt_number}` : ''
         toast.success(
           intent === 'refund-deposit'
             ? 'Deposit returned'
@@ -187,7 +189,7 @@ export function PaymentDialog({
               : purpose === 'deposit'
                 ? 'Deposit taken'
                 : 'Payment recorded',
-          formatMoney(minor, currency, { locale }),
+          `${formatMoney(minor, currency, { locale })}${receiptSuffix}`,
         )
       }
       onOpenChange(false)

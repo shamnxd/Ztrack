@@ -1,5 +1,5 @@
 import { Search, SearchX, UserPlus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
@@ -27,6 +27,7 @@ import { TeamActivity } from '@/features/team/components/TeamActivity'
 import { TeamMembersTable } from '@/features/team/components/TeamMembersTable'
 import { recordManualLinkShown } from '@/features/team/api'
 import { assignableRoles } from '@/features/team/domain'
+import { matchesArabicSearch } from '@/lib/i18n/arabic'
 import {
   EVENTS_PAGE_SIZE,
   INVITATIONS_PAGE_SIZE,
@@ -64,8 +65,9 @@ import type { OrgRole, TeamInvitationRow, TeamMemberRow } from '@/types/database
  * spares somebody a refusal, it does not create one.
  */
 export function TeamPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const { role } = useWorkspace()
   const toast = useToast()
 
@@ -98,16 +100,12 @@ export function TeamPage() {
     roleLabel: string
     email: string
     detail: string | null
+    emailSent: boolean
   } | null>(null)
+  const lastIssueDeliveryRef = useRef<string | null>(null)
 
   /**
-   * Shows a one-time link, and records that it was shown.
-   *
-   * Handing an administrator a bearer capability is an event in the agency's
-   * history, not a rendering detail — the delivery function reports what the
-   * email provider did, and this is the only place that knows the link reached
-   * a person. It also resets the mutation that produced it, so the raw token
-   * does not sit in the query client's mutation cache after the dialog closes.
+   * Shows the invite link dialog and records manual disclosure when no email was sent.
    */
   const showManualLink = (
     invitationId: string | null,
@@ -115,9 +113,13 @@ export function TeamPage() {
     roleLabel: string,
     email: string,
     detail: string | null,
+    delivery?: string | null,
   ) => {
-    setManualLink({ link, roleLabel, email, detail })
-    if (invitationId) void recordManualLinkShown(invitationId)
+    const resolvedDelivery = delivery ?? lastIssueDeliveryRef.current
+    lastIssueDeliveryRef.current = null
+    const emailSent = resolvedDelivery === 'accepted_by_provider'
+    setManualLink({ link, roleLabel, email, detail, emailSent })
+    if (invitationId && !emailSent) void recordManualLinkShown(invitationId)
   }
 
   const membersQuery = useTeamMembers()
@@ -135,22 +137,15 @@ export function TeamPage() {
   const members = useMemo(() => membersQuery.data ?? [], [membersQuery.data])
 
   const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase()
     return members.filter((member) => {
       if (roleFilter !== 'all' && member.role !== roleFilter) return false
-      if (!needle) return true
-      return (
-        member.display_name.toLowerCase().includes(needle) ||
-        (member.email ?? '').toLowerCase().includes(needle)
-      )
+      return matchesArabicSearch(search, [member.display_name, member.email])
     })
   }, [members, search, roleFilter])
 
   const invitations = useMemo(() => {
     const rows = invitationsQuery.data ?? []
-    const needle = search.trim().toLowerCase()
-    if (!needle) return rows
-    return rows.filter((row) => row.email.toLowerCase().includes(needle))
+    return rows.filter((row) => matchesArabicSearch(search, [row.email]))
   }, [invitationsQuery.data, search])
 
   const events = eventsQuery.data ?? []
@@ -212,6 +207,7 @@ export function TeamPage() {
             ROLE_LABELS[invitation.role],
             invitation.email,
             result.deliveryDetail,
+            result.delivery,
           )
           return
         }
@@ -305,7 +301,7 @@ export function TeamPage() {
             <TeamMembersTable
               members={filtered}
               actorRole={role}
-              locale={organization.locale}
+              locale={locale}
               timeZone={organization.time_zone}
               isLoading={membersQuery.isPending}
               onChangeRole={setRoleTarget}
@@ -359,7 +355,7 @@ export function TeamPage() {
             ) : (
               <InvitationsPanel
                 invitations={invitations}
-                locale={organization.locale}
+                locale={locale}
                 timeZone={organization.time_zone}
                 isLoading={invitationsQuery.isPending}
                 showingHistory={showHistory}
@@ -423,7 +419,7 @@ export function TeamPage() {
             ) : (
               <TeamActivity
                 events={events}
-                locale={organization.locale}
+                locale={locale}
                 timeZone={organization.time_zone}
                 isLoading={eventsQuery.isPending}
                 page={eventPage}
@@ -443,7 +439,11 @@ export function TeamPage() {
         actorRole={role}
         assignableRoles={canInviteRoles}
         isPending={invite.isPending}
-        onSubmit={(input) => invite.mutateAsync(input)}
+        onSubmit={async (input) => {
+          const result = await invite.mutateAsync(input)
+          lastIssueDeliveryRef.current = result.delivery
+          return result
+        }}
         onManualLink={(invitationId, link, roleLabel, email, detail) =>
           showManualLink(invitationId, link, roleLabel, email, detail)
         }
@@ -454,6 +454,7 @@ export function TeamPage() {
         roleLabel={manualLink?.roleLabel ?? ''}
         email={manualLink?.email ?? null}
         detail={manualLink?.detail ?? null}
+        emailSent={manualLink?.emailSent ?? false}
         onClose={() => {
           setManualLink(null)
           // Nothing keeps a copy: the mutation cache held the resolved value,

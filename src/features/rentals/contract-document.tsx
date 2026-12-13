@@ -311,7 +311,9 @@ export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentP
             <Text style={styles.sectionHeading}>RENTER</Text>
             <View style={styles.panel}>
               <Row label="Name" value={renter.display_name} strong />
-              {renter.name_ar ? <Row label="Name (AR)" value={renter.name_ar} /> : null}
+              {renter.name_ar && renter.name_ar !== renter.display_name ? (
+                <Row label="Name (AR)" value={renter.name_ar} />
+              ) : null}
               {renter.date_of_birth ? (
                 <Row
                   label="Date of birth"

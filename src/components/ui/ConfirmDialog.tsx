@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 
+import { useAppTranslation } from '@/lib/i18n/i18n'
+
 import { Button } from './Button'
 import { Dialog, DialogContent } from './Dialog'
 
@@ -31,11 +33,13 @@ export function ConfirmDialog({
   description,
   children,
   confirmLabel,
-  cancelLabel = 'Cancel',
+  cancelLabel,
   tone = 'danger',
   isPending = false,
   onConfirm,
 }: ConfirmDialogProps) {
+  const { t } = useAppTranslation()
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -45,7 +49,7 @@ export function ConfirmDialog({
         footer={
           <>
             <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isPending}>
-              {cancelLabel}
+              {cancelLabel ?? t('common.cancel')}
             </Button>
             <Button variant={tone} onClick={onConfirm} isLoading={isPending}>
               {confirmLabel}

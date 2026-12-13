@@ -88,7 +88,7 @@ export function MobileBottomNav({ onOpenMore }: MobileBottomNavProps) {
       ) : null}
 
       <nav
-        aria-label="Mobile quick navigation"
+        aria-label={t('nav.mobileQuickNav')}
         className={cn(
           'border-line bg-surface/90 fixed inset-x-0 bottom-0 z-30 border-t backdrop-blur-xl backdrop-saturate-150 lg:hidden',
           'pb-[env(safe-area-inset-bottom)]',
@@ -120,7 +120,7 @@ export function MobileBottomNav({ onOpenMore }: MobileBottomNavProps) {
             type="button"
             onClick={onOpenMore}
             className="text-ink-muted hover:text-ink flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-medium transition-colors"
-            aria-label="More navigation"
+            aria-label={t('nav.moreNavigation')}
           >
             <Menu className="size-5 shrink-0" aria-hidden="true" />
             <span className="truncate">{t('common.more')}</span>

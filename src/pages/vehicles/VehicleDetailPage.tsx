@@ -83,9 +83,10 @@ import type { VehicleOperationalStatus } from '@/types/database'
  * disappear while a plate is corrected.
  */
 export function VehicleDetailPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const { vehicleId } = useParams<{ vehicleId: string }>()
   const organization = useOrganization()
+  const locale = activeLocale || organization.locale
   const compliance = useComplianceOptions()
   const distanceUnit = useDistanceUnit()
   const navigate = useNavigate()
@@ -203,7 +204,7 @@ export function VehicleDetailPage() {
         >
           It is kept for its contract and expense history but cannot be booked. Retired{' '}
           {formatDate(new Date(vehicle.archived_at!), {
-            locale: organization.locale,
+            locale,
             timeZone: compliance.timeZone,
           })}
           .
@@ -324,11 +325,7 @@ export function VehicleDetailPage() {
                   {vehicleStatusHint(vehicle.effective_status)}
                 </p>
 
-                <RentalContext
-                  vehicle={vehicle}
-                  locale={organization.locale}
-                  timeZone={compliance.timeZone}
-                />
+                <RentalContext vehicle={vehicle} locale={locale} timeZone={compliance.timeZone} />
 
                 {canEdit && !isArchived ? (
                   <div className="border-line max-w-xs border-t pt-4">
@@ -359,12 +356,11 @@ export function VehicleDetailPage() {
             <CardBody className="p-0">
               <dl className="divide-line grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-x">
                 <DetailRow label="Odometer">
-                  {new Intl.NumberFormat(organization.locale).format(vehicle.odometer)}{' '}
-                  {distanceUnit}
+                  {new Intl.NumberFormat(locale).format(vehicle.odometer)} {distanceUnit}
                 </DetailRow>
                 <DetailRow label="Daily rate">
                   {formatMoney(vehicle.daily_rate_minor, vehicle.currency, {
-                    locale: organization.locale,
+                    locale,
                   })}
                 </DetailRow>
                 <DetailRow label="VIN / chassis">
@@ -376,7 +372,7 @@ export function VehicleDetailPage() {
                 <DetailRow label="Seats">{vehicle.seats ?? '—'}</DetailRow>
                 <DetailRow label="Added">
                   {formatDate(new Date(vehicle.created_at), {
-                    locale: organization.locale,
+                    locale,
                     timeZone: compliance.timeZone,
                   })}
                 </DetailRow>
@@ -400,7 +396,7 @@ export function VehicleDetailPage() {
           {hasGps ? (
             <VehicleGpsPanel
               vehicleId={vehicle.vehicle_id}
-              locale={organization.locale}
+              locale={locale}
               timeZone={compliance.timeZone}
             />
           ) : null}
@@ -410,7 +406,7 @@ export function VehicleDetailPage() {
           {canViewExpenses && hasExpenses ? (
             <VehicleCostPanel
               vehicleId={vehicle.vehicle_id}
-              locale={organization.locale}
+              locale={locale}
               timeZone={compliance.timeZone}
               canRecord={canRecordExpense && !isArchived}
             />
@@ -430,7 +426,7 @@ export function VehicleDetailPage() {
               acquisitionCurrency={vehicle.acquisition_currency}
               acquisitionSupplier={vehicle.acquisition_supplier}
               acquisitionNotes={vehicle.acquisition_notes}
-              locale={organization.locale}
+              locale={locale}
               timeZone={compliance.timeZone}
               canCreate={canCreateFinancing && !isArchived}
               canEditAcquisition={canEdit}
@@ -506,7 +502,7 @@ export function VehicleDetailPage() {
                                       ? job.actual_cost_minor
                                       : job.estimated_cost_minor,
                                     job.currency,
-                                    { locale: organization.locale },
+                                    { locale },
                                   )}
                                 </span>
                                 <Badge tone={MAINTENANCE_STATUS_TONES[job.status]}>
@@ -555,7 +551,7 @@ export function VehicleDetailPage() {
                               <div className="flex shrink-0 items-center gap-2">
                                 <span className="numeric text-ink-muted">
                                   {formatMoney(item.amount_minor, item.currency, {
-                                    locale: organization.locale,
+                                    locale,
                                   })}
                                 </span>
                                 <Badge tone={TOLL_STATUS_TONES[item.status]}>
@@ -580,11 +576,7 @@ export function VehicleDetailPage() {
 
         <div className="min-w-0 space-y-6">
           <Card>
-            <VehicleCompliancePanel
-              vehicle={vehicle}
-              compliance={compliance}
-              locale={organization.locale}
-            />
+            <VehicleCompliancePanel vehicle={vehicle} compliance={compliance} locale={locale} />
           </Card>
 
           <Card>
@@ -593,7 +585,7 @@ export function VehicleDetailPage() {
               vehicleId={vehicle.vehicle_id}
               canEdit={canEdit && !isArchived}
               compliance={compliance}
-              locale={organization.locale}
+              locale={locale}
             />
           </Card>
 

@@ -244,6 +244,7 @@ export function complianceTone(state: ComplianceState): BadgeTone {
 
 export function complianceLabel(
   item: Pick<ComplianceItem, 'state' | 'daysRemaining'> & { readonly expiresOn?: string | null },
+  locale = 'en',
 ): string {
   switch (item.state) {
     case 'expired':
@@ -256,7 +257,7 @@ export function complianceLabel(
       if (item.expiresOn) {
         const parsed = new Date(`${item.expiresOn}T12:00:00Z`)
         if (!Number.isNaN(parsed.getTime())) {
-          const formatted = new Intl.DateTimeFormat('en', {
+          const formatted = new Intl.DateTimeFormat(locale, {
             month: 'short',
             year: 'numeric',
             timeZone: 'UTC',

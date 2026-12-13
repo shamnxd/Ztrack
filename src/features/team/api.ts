@@ -311,6 +311,27 @@ export async function previewInvitation(token: string): Promise<InvitationPrevie
   return body.invitation
 }
 
+export async function acceptInvitationWithPassword(input: {
+  readonly token: string
+  readonly fullName: string
+  readonly password: string
+}): Promise<{ readonly email: string }> {
+  const body = await invokeInvitationFunction<{ ok: true; email: string }>(
+    {
+      action: 'accept_signup',
+      token: input.token,
+      fullName: input.fullName,
+      password: input.password,
+    },
+    'Could not create your account for this invitation.',
+  )
+
+  if (!body.email) {
+    throw new AppError('validation', 'Could not create your account for this invitation.')
+  }
+  return { email: body.email }
+}
+
 export async function acceptInvitation(token: string): Promise<AcceptInvitationRow> {
   const { data, error } = await getSupabaseClient().rpc('accept_team_invitation', {
     p_token: token,
