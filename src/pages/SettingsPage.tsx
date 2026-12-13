@@ -89,6 +89,7 @@ export function SettingsPage() {
   const { role, refresh } = useWorkspace()
   const canEdit = usePermission('organization.update')
   const hasCustomBranding = usePlanFeature('custom_branding')
+  const hasBilingualAgreement = usePlanFeature('bilingual_arabic_agreement')
   const canEditBranding = canEdit && hasCustomBranding
   const showArabicFieldsFromWorkspace = useShowArabicFields()
   const toast = useToast()
@@ -341,7 +342,9 @@ export function SettingsPage() {
                     ) : null}
                   </div>
 
-                  <div className="grid gap-5 sm:grid-cols-2">
+                  <div
+                    className={hasBilingualAgreement ? 'grid gap-5 sm:grid-cols-2' : 'grid gap-5'}
+                  >
                     <Field
                       label="Registered legal name"
                       error={errors.legalName?.message}
@@ -350,13 +353,15 @@ export function SettingsPage() {
                       <Input disabled={!canEdit} {...register('legalName')} />
                     </Field>
 
-                    <Field
-                      label="C.R. No. / Commercial registration"
-                      error={errors.commercialRegistrationNo?.message}
-                      hint="Shown on contracts (e.g. 1477503, Ruwi, Muscat)."
-                    >
-                      <Input disabled={!canEdit} {...register('commercialRegistrationNo')} />
-                    </Field>
+                    {hasBilingualAgreement ? (
+                      <Field
+                        label="C.R. No. / Commercial registration"
+                        error={errors.commercialRegistrationNo?.message}
+                        hint="Shown on contracts (e.g. 1477503, Ruwi, Muscat)."
+                      >
+                        <Input disabled={!canEdit} {...register('commercialRegistrationNo')} />
+                      </Field>
+                    ) : null}
                   </div>
 
                   <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

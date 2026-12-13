@@ -174,11 +174,11 @@ export const CUSTOM_AGENCY_FEATURES: readonly PlanFeatureDefinition[] = [
   },
   {
     key: 'bilingual_arabic_agreement',
-    label: 'Bilingual Arabic & English 2-page agreement PDF',
+    label: 'Bilingual Arabic & English',
     category: 'addon',
     description:
-      'Enable the 2-page bilingual Arabic/English car rental agreement format with vehicle inspection diagram, accident excess box, and bilingual terms.',
-    bulletText: 'Bilingual Arabic & English 2-page rental agreement',
+      'Enable the bilingual Arabic & English car rental agreement format with vehicle inspection diagram, accident excess box, coverage & handover options, and bilingual terms.',
+    bulletText: 'Bilingual Arabic & English rental agreement',
     defaultEnabled: false,
   },
   {

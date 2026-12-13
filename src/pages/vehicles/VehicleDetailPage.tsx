@@ -50,7 +50,6 @@ import { VehiclePhotos } from '@/features/vehicles/components/VehiclePhotos'
 import { VehicleStatusBadge } from '@/features/vehicles/components/VehicleStatusBadge'
 import { vehicleStatusHint } from '@/features/vehicles/components/vehicle-status'
 import { VehicleThumbnail } from '@/features/vehicles/components/VehicleThumbnail'
-import { openVehicleRentalAgreement } from '@/features/vehicles/shortcuts'
 import {
   useArchiveVehicle,
   useDeleteVehicle,
@@ -103,7 +102,6 @@ export function VehicleDetailPage() {
   const canViewTolls = usePermission('tolls.view')
   const canCreateTolls = usePermission('tolls.create')
   const canViewRentals = usePermission('rentals.view')
-  const canUpdateRentals = usePermission('rentals.update')
   const canViewMovements = usePermission('movements.view')
 
   const hasGps = usePlanFeature('gps_tracking')
@@ -120,7 +118,6 @@ export function VehicleDetailPage() {
   const [isArchiving, setIsArchiving] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isOdometerOpen, setIsOdometerOpen] = useState(false)
-  const [isOpeningAgreement, setIsOpeningAgreement] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const vehicleQuery = useVehicle(vehicleId)
@@ -224,89 +221,76 @@ export function VehicleDetailPage() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {canViewRentals ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                leadingIcon={<FileSignature />}
-                isLoading={isOpeningAgreement}
-                onClick={async () => {
-                  setIsOpeningAgreement(true)
-                  try {
-                    const result = await openVehicleRentalAgreement({
-                      organizationId: organization.id,
-                      logoPath: organization.logo_path,
-                      vehicleId: vehicle.vehicle_id,
-                      preferredRentalId: vehicle.current_rental_id,
-                      canIssue: canUpdateRentals,
-                    })
-                    if (result.kind === 'navigate_rental' && result.rentalId) {
-                      toast.success(result.message ?? 'Opening rental contract')
-                      void navigate(rentalDetailPath(result.rentalId))
-                    } else if (result.kind === 'no_rental') {
-                      toast.success(result.message ?? 'No rental agreement found for this vehicle.')
-                    }
-                  } catch (err) {
-                    toast.error('Could not open rental agreement', toErrorMessage(err))
-                  } finally {
-                    setIsOpeningAgreement(false)
-                  }
-                }}
-              >
-                {t('workspace.pages.rentalAgreementBtn')}
-              </Button>
-            ) : null}
-
-            {hasMovements && canViewMovements ? (
+            {canEdit ? (
               <ButtonLink
                 variant="secondary"
-                size="sm"
-                leadingIcon={<Route />}
-                to={`${paths.movements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`}
+                leadingIcon={<Pencil />}
+                to={vehicleEditPath(vehicle.vehicle_id)}
               >
-                Non-revenue movements
+                Edit
               </ButtonLink>
             ) : null}
 
-            {canEdit ? (
-              <>
-                <ButtonLink
-                  variant="secondary"
-                  leadingIcon={<Pencil />}
-                  to={vehicleEditPath(vehicle.vehicle_id)}
+            {canEdit || canViewRentals || (hasMovements && canViewMovements) ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  className="border-line-strong bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink flex size-9 items-center justify-center rounded-md border shadow-raised transition-colors"
+                  aria-label="More actions"
                 >
-                  Edit
-                </ButtonLink>
+                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                </DropdownMenuTrigger>
 
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    className="border-line-strong bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink flex size-9 items-center justify-center rounded-md border shadow-raised transition-colors"
-                    aria-label="More actions"
-                  >
-                    <MoreHorizontal className="size-4" aria-hidden="true" />
-                  </DropdownMenuTrigger>
-
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => setIsOdometerOpen(true)}>
-                      <Gauge aria-hidden="true" />
-                      Record odometer
+                <DropdownMenuContent align="end">
+                  {canViewRentals ? (
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        void navigate(
+                          `${paths.agreements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`,
+                        )
+                      }
+                    >
+                      <FileSignature aria-hidden="true" />
+                      {t('nav.items.agreements')}
                     </DropdownMenuItem>
+                  ) : null}
+                  {hasMovements && canViewMovements ? (
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        void navigate(
+                          `${paths.movements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`,
+                        )
+                      }
+                    >
+                      <Route aria-hidden="true" />
+                      Non-revenue movements
+                    </DropdownMenuItem>
+                  ) : null}
+                  {(canViewRentals || (hasMovements && canViewMovements)) && canEdit ? (
                     <DropdownMenuSeparator />
-                    {!isArchived ? (
-                      <DropdownMenuItem onSelect={() => setIsArchiving(true)}>
-                        <ArchiveIcon aria-hidden="true" />
-                        Retire from fleet
+                  ) : null}
+                  {canEdit ? (
+                    <>
+                      <DropdownMenuItem onSelect={() => setIsOdometerOpen(true)}>
+                        <Gauge aria-hidden="true" />
+                        Record odometer
                       </DropdownMenuItem>
-                    ) : null}
-                    {canDelete && usage?.can_delete ? (
-                      <DropdownMenuItem tone="critical" onSelect={() => setIsDeleting(true)}>
-                        <Trash2 aria-hidden="true" />
-                        Delete permanently
-                      </DropdownMenuItem>
-                    ) : null}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </>
+                      <DropdownMenuSeparator />
+                      {!isArchived ? (
+                        <DropdownMenuItem onSelect={() => setIsArchiving(true)}>
+                          <ArchiveIcon aria-hidden="true" />
+                          Retire from fleet
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canDelete && usage?.can_delete ? (
+                        <DropdownMenuItem tone="critical" onSelect={() => setIsDeleting(true)}>
+                          <Trash2 aria-hidden="true" />
+                          Delete permanently
+                        </DropdownMenuItem>
+                      ) : null}
+                    </>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : null}
           </div>
         }

@@ -37,9 +37,9 @@ export const PRIVATE_CONTRACT_TEMPLATES: readonly ContractTemplateDefinition[] =
   },
   {
     id: 'bilingual_om',
-    name: 'Bilingual 2-Page (Arabic & English)',
+    name: 'Bilingual Arabic & English',
     summary:
-      'Two-page Arabic & English agreement with Page 1 inspection diagram (OUT / IN), mileage/fuel grid, and Page 2 bilingual clauses.',
+      'Bilingual Arabic & English agreement with Page 1 inspection diagram (OUT / IN), mileage/fuel grid, and Page 2 bilingual clauses.',
     badge: 'Bilingual AR/EN',
   },
 ]

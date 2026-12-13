@@ -23,9 +23,10 @@ import * as driverQueries from '@/features/drivers/queries'
 import * as workspaceSettingsHooks from '@/features/workspace/useOrganizationSettings'
 import * as rentalQueries from '../queries'
 import { quoteFromLines, type QuoteLine } from '../pricing'
+import { AgreementMetaFields } from './AgreementMetaFields'
 import { ContractTermsSection } from './ContractTermsSection'
 import { CommissionFields } from './CommissionFields'
-import { emptyCommissionDraft } from '../commission'
+import { emptyAgreementMetaDraft, emptyCommissionDraft } from '../commission'
 import { DriverPicker } from './DriverPicker'
 import { HandoverDialog } from './HandoverDialog'
 import { PaymentDialog } from './PaymentDialog'
@@ -797,5 +798,40 @@ describe('CommissionFields payee input', () => {
     expect(screen.getByLabelText('Payee / agent name')).toBeInTheDocument()
     expect(screen.queryByLabelText(/Recipient list/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/Open text or auto-filled from list/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('AgreementMetaFields language-specific options', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('omits Arabic labels in CDW/PAI options for non-Arabic users even when bilingual_arabic_agreement is enabled', () => {
+    const { container } = renderWithWorkspace(
+      <AgreementMetaFields
+        value={emptyAgreementMetaDraft()}
+        onChange={vi.fn()}
+        currency="INR"
+        hideMileageFields
+      />,
+      { locale: 'en-IN', currency: 'INR', planLimits: { bilingual_arabic_agreement: true } },
+    )
+
+    expect(container.textContent).not.toMatch(/[\u0600-\u06FF]/)
+  })
+
+  it('includes Arabic labels in CDW/PAI options for Arabic users', () => {
+    const { container } = renderWithWorkspace(
+      <AgreementMetaFields
+        value={emptyAgreementMetaDraft()}
+        onChange={vi.fn()}
+        currency="OMR"
+        hideMileageFields
+      />,
+      { locale: 'ar-OM', currency: 'OMR', planLimits: { bilingual_arabic_agreement: true } },
+    )
+
+    expect(container.textContent).toMatch(/مقبول/)
+    expect(container.textContent).toMatch(/اعتذار/)
   })
 })

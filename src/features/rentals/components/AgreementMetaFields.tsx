@@ -1,4 +1,9 @@
+import { useContext } from 'react'
+
 import { Field, Input, Select } from '@/components/ui'
+import { WorkspaceContext } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
+import { isRtlLocale } from '@/lib/i18n/regions'
 import { formatCurrencyZeroPlaceholder } from '@/lib/money/money'
 
 import type { AgreementMetaDraft } from '../commission'
@@ -16,6 +21,18 @@ export function AgreementMetaFields({
   disabled?: boolean
   hideMileageFields?: boolean
 }) {
+  const { locale: uiLocale } = useAppTranslation()
+  const workspace = useContext(WorkspaceContext)
+  const isArabicUser =
+    isRtlLocale(uiLocale) ||
+    Boolean(workspace?.organization && isRtlLocale(workspace.organization.locale))
+
+  const decisionOptions = [
+    { value: 'unset', label: 'Not specified' },
+    { value: 'agreed', label: isArabicUser ? 'Agreed (مقبول)' : 'Agreed' },
+    { value: 'declined', label: isArabicUser ? 'Declined (اعتذار)' : 'Declined' },
+  ]
+
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -49,11 +66,7 @@ export function AgreementMetaFields({
             onChange={(e) =>
               onChange({ ...value, cdwChoice: e.target.value as AgreementMetaDraft['cdwChoice'] })
             }
-            options={[
-              { value: 'unset', label: 'Not specified' },
-              { value: 'agreed', label: 'Agreed (مقبول)' },
-              { value: 'declined', label: 'Declined (اعتذار)' },
-            ]}
+            options={decisionOptions}
           />
         </Field>
         <Field label="PAI coverage">
@@ -63,11 +76,7 @@ export function AgreementMetaFields({
             onChange={(e) =>
               onChange({ ...value, paiChoice: e.target.value as AgreementMetaDraft['paiChoice'] })
             }
-            options={[
-              { value: 'unset', label: 'Not specified' },
-              { value: 'agreed', label: 'Agreed (مقبول)' },
-              { value: 'declined', label: 'Declined (اعتذار)' },
-            ]}
+            options={decisionOptions}
           />
         </Field>
       </div>

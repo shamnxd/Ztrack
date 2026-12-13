@@ -1,5 +1,5 @@
-import { Download, ExternalLink, FileText, RotateCcw, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Download, ExternalLink, FileText } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { paths, rentalDetailPath, vehicleDetailPath } from '@/app/routes/paths'
@@ -9,10 +9,10 @@ import {
   Button,
   ButtonLink,
   Card,
-  CardBody,
   EmptyState,
-  Input,
+  Field,
   ListPagination,
+  ListToolbar,
   PageHeader,
   Select,
   Skeleton,
@@ -22,7 +22,10 @@ import { useVehicleOptions } from '@/features/expenses/queries'
 import { contractFileName, renderContractPdf } from '@/features/rentals/contract-pdf'
 import { useAgreementsPage } from '@/features/rentals/queries'
 import { createLogoSignedUrl } from '@/features/workspace/api'
-import { useComplianceOptions } from '@/features/workspace/useOrganizationSettings'
+import {
+  useComplianceOptions,
+  useShowArabicFields,
+} from '@/features/workspace/useOrganizationSettings'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { formatDate, formatDateTime } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
@@ -52,6 +55,7 @@ export function AgreementsPage() {
   const { t } = useAppTranslation()
   const organization = useOrganization()
   const { timeZone } = useComplianceOptions()
+  const showArabicFields = useShowArabicFields()
   const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
@@ -94,20 +98,28 @@ export function AgreementsPage() {
     [vehiclesQuery.data, vehicleId],
   )
 
-  const updateParam = (key: string, value: string, resetPage = true) => {
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-        if (value === '' || value === 'all') next.delete(key)
-        else next.set(key, value)
-        if (resetPage) next.delete('page')
-        return next
-      },
-      { replace: true },
-    )
-  }
+  const updateParam = useCallback(
+    (key: string, value: string, resetPage = true) => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          if (value === '' || value === 'all') next.delete(key)
+          else next.set(key, value)
+          if (resetPage) next.delete('page')
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
 
-  const clearFilters = () => setSearchParams(new URLSearchParams(), { replace: true })
+  const handleSearchChange = useCallback((value: string) => updateParam('q', value), [updateParam])
+
+  const clearFilters = useCallback(
+    () => setSearchParams(new URLSearchParams(), { replace: true }),
+    [setSearchParams],
+  )
 
   const handleDownloadPdf = async (contract: RentalContract) => {
     setDownloadingId(contract.id)
@@ -140,10 +152,11 @@ export function AgreementsPage() {
   const total = agreementsQuery.data?.total ?? 0
   const pageCount = agreementsQuery.data?.pageCount ?? 1
   const serialStart = (page - 1) * (agreementsQuery.data?.pageSize ?? 25) + 1
-  const isFiltered = Boolean(vehicleId || search || status !== 'all')
+  const activeFilterCount = (vehicleId ? 1 : 0) + (status !== 'all' ? 1 : 0)
+  const isFiltered = activeFilterCount > 0 || Boolean(search)
 
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="min-w-0 space-y-5">
       <PageHeader
         title={
           selectedVehicle
@@ -156,61 +169,44 @@ export function AgreementsPage() {
             : t('workspace.pages.agreementsDesc')
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {selectedVehicle ? (
-              <ButtonLink variant="secondary" to={paths.agreements}>
-                All agreements
-              </ButtonLink>
-            ) : null}
-            <ButtonLink variant="secondary" to={paths.rentals}>
-              {t('nav.items.rentals')}
+          selectedVehicle ? (
+            <ButtonLink variant="secondary" size="sm" to={paths.agreements}>
+              All agreements
             </ButtonLink>
-          </div>
+          ) : undefined
         }
       />
 
-      <Card>
-        <CardBody className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_16rem_12rem_auto]">
-          <div className="relative">
-            <Search
-              className="text-ink-subtle pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={search}
-              onChange={(event) => updateParam('q', event.target.value)}
-              placeholder="Search contract #, customer, Arabic name, or plate"
-              aria-label="Search agreements"
-              className="ps-9"
-            />
-          </div>
-
+      <ListToolbar
+        search={search}
+        onSearchChange={handleSearchChange}
+        searchPlaceholder={
+          showArabicFields
+            ? 'Search contract #, customer, Arabic name, or plate…'
+            : 'Search contract #, customer, or plate…'
+        }
+        searchAriaLabel="Search agreements"
+        activeFilterCount={activeFilterCount}
+        onClearAll={clearFilters}
+        filterGridClassName="sm:grid-cols-2 lg:grid-cols-2"
+      >
+        <Field label="Vehicle">
           <Select
             aria-label="Filter by vehicle"
             value={vehicleId}
             options={vehicleOptions}
             onChange={(event) => updateParam('vehicleId', event.target.value)}
           />
-
+        </Field>
+        <Field label="Status">
           <Select
             aria-label="Filter by agreement status"
             value={status}
             options={STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
             onChange={(event) => updateParam('status', event.target.value)}
           />
-
-          {isFiltered ? (
-            <Button
-              variant="ghost"
-              leadingIcon={<RotateCcw className="size-3.5" aria-hidden="true" />}
-              onClick={clearFilters}
-            >
-              Reset
-            </Button>
-          ) : null}
-        </CardBody>
-      </Card>
+        </Field>
+      </ListToolbar>
 
       <Card className="overflow-hidden">
         {agreementsQuery.isError ? (
@@ -386,75 +382,84 @@ export function AgreementsPage() {
                 const snap = contract.snapshot
                 const badge = STATUS_BADGES[contract.status]
                 return (
-                  <li key={contract.id} className="space-y-2.5 px-4 py-3.5">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Link
-                            to={rentalDetailPath(contract.rental_id)}
-                            className="identifier text-ink font-medium hover:underline"
-                          >
-                            {contract.contract_number}
-                          </Link>
-                          <Badge tone="neutral">v{contract.version}</Badge>
-                          <Badge tone={badge.tone}>{badge.label}</Badge>
-                        </div>
-                        <p className="text-ink text-[0.875rem] font-medium">
-                          {snap.renter.display_name}
-                        </p>
-                        {snap.renter.name_ar && snap.renter.name_ar !== snap.renter.display_name ? (
-                          <p dir="rtl" className="text-ink-subtle text-[0.75rem]">
-                            {snap.renter.name_ar}
+                  <li key={contract.id}>
+                    <div className="space-y-3 px-4 py-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Link
+                              to={rentalDetailPath(contract.rental_id)}
+                              className="identifier text-ink text-[0.875rem] font-semibold hover:underline"
+                            >
+                              {contract.contract_number}
+                            </Link>
+                            <Badge tone="neutral">v{contract.version}</Badge>
+                            <Badge tone={badge.tone}>{badge.label}</Badge>
+                          </div>
+                          <p className="text-ink truncate text-[0.875rem] font-medium">
+                            {snap.renter.display_name}
                           </p>
-                        ) : null}
+                          {snap.renter.name_ar &&
+                          snap.renter.name_ar !== snap.renter.display_name ? (
+                            <p dir="rtl" className="text-ink-subtle truncate text-[0.75rem]">
+                              {snap.renter.name_ar}
+                            </p>
+                          ) : null}
+                        </div>
+                        <span
+                          data-numeric=""
+                          className="text-ink shrink-0 text-[0.875rem] font-semibold tabular-nums"
+                        >
+                          {formatMoney(snap.pricing.total_minor, snap.pricing.currency, {
+                            locale: organization.locale,
+                          })}
+                        </span>
                       </div>
-                      <span
-                        data-numeric=""
-                        className="text-ink shrink-0 text-[0.8125rem] font-medium"
-                      >
-                        {formatMoney(snap.pricing.total_minor, snap.pricing.currency, {
-                          locale: organization.locale,
-                        })}
-                      </span>
-                    </div>
 
-                    <div className="text-ink-subtle flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                      <span>
-                        {snap.vehicle.make} {snap.vehicle.model}
-                      </span>
-                      <span className="identifier">{snap.vehicle.registration_plate}</span>
-                      <span>
-                        ·{' '}
-                        {formatDate(new Date(snap.rental.starts_at), {
-                          locale: organization.locale,
-                          timeZone,
-                        })}{' '}
-                        →{' '}
-                        {formatDate(new Date(snap.rental.ends_at), {
-                          locale: organization.locale,
-                          timeZone,
-                        })}
-                      </span>
-                    </div>
+                      <div className="text-ink-subtle space-y-1 text-xs">
+                        <p className="truncate">
+                          <Link
+                            to={vehicleDetailPath(snap.vehicle.id)}
+                            className="text-ink-muted hover:text-ink font-medium hover:underline"
+                          >
+                            {snap.vehicle.make} {snap.vehicle.model}
+                          </Link>{' '}
+                          · <span className="identifier">{snap.vehicle.registration_plate}</span>
+                        </p>
+                        <p>
+                          {formatDate(new Date(snap.rental.starts_at), {
+                            locale: organization.locale,
+                            timeZone,
+                          })}{' '}
+                          →{' '}
+                          {formatDate(new Date(snap.rental.ends_at), {
+                            locale: organization.locale,
+                            timeZone,
+                          })}
+                        </p>
+                      </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        leadingIcon={<Download className="size-3.5" aria-hidden="true" />}
-                        isLoading={downloadingId === contract.id}
-                        onClick={() => void handleDownloadPdf(contract)}
-                      >
-                        Download PDF
-                      </Button>
-                      <ButtonLink
-                        size="sm"
-                        variant="ghost"
-                        to={rentalDetailPath(contract.rental_id)}
-                        leadingIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
-                      >
-                        Open rental
-                      </ButtonLink>
+                      <div className="grid grid-cols-2 gap-2 pt-0.5">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="min-h-10 w-full justify-center"
+                          leadingIcon={<Download className="size-3.5" aria-hidden="true" />}
+                          isLoading={downloadingId === contract.id}
+                          onClick={() => void handleDownloadPdf(contract)}
+                        >
+                          Download PDF
+                        </Button>
+                        <ButtonLink
+                          size="sm"
+                          variant="ghost"
+                          className="border-line min-h-10 w-full justify-center border"
+                          to={rentalDetailPath(contract.rental_id)}
+                          leadingIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
+                        >
+                          Open rental
+                        </ButtonLink>
+                      </div>
                     </div>
                   </li>
                 )

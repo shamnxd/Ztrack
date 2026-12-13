@@ -1037,8 +1037,7 @@ export function RentalNewPage() {
                           Agreement coverage &amp; handover options
                         </p>
                         <p className="text-ink-subtle text-[0.75rem]">
-                          Optional CDW/PAI, allowed kms, deposited documents &amp; staff names for
-                          the bilingual contract.
+                          Optional CDW/PAI coverage, deposited documents &amp; handover staff names.
                         </p>
                       </div>
                       <Button
