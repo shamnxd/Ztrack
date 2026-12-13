@@ -143,7 +143,7 @@ export function CustomerDetailPage() {
   const Icon = isCompany ? Building2 : UserRound
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <BackLink />
 
       {error ? <Alert tone="critical">{error}</Alert> : null}
@@ -229,8 +229,8 @@ export function CustomerDetailPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader title="Details" />
             <CardBody className="p-0">
@@ -284,7 +284,7 @@ export function CustomerDetailPage() {
           </Card>
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CustomerActivityPanel
               customer={customer}
@@ -332,15 +332,15 @@ export function CustomerDetailPage() {
                       {list.slice(0, 5).map((inv) => (
                         <li
                           key={inv.id}
-                          className="flex items-center justify-between gap-2 py-2 text-xs"
+                          className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
                         >
                           <Link
                             to={paths.invoices}
-                            className="text-ink font-medium hover:underline"
+                            className="text-ink min-w-0 truncate font-medium hover:underline"
                           >
                             {inv.invoice_number}
                           </Link>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="numeric text-ink-muted">
                               {formatMoney(inv.total_minor, inv.currency, {
                                 locale: organization.locale,
@@ -417,7 +417,7 @@ export function CustomerDetailPage() {
                   </div>
                 </div>
               ) : customerNotes(customer) ? (
-                <p className="text-ink-muted text-[0.8125rem] leading-6 whitespace-pre-line">
+                <p className="text-ink-muted text-[0.8125rem] leading-6 break-words whitespace-pre-line">
                   {customerNotes(customer)}
                 </p>
               ) : (
@@ -529,13 +529,14 @@ function PageHeaderRow({
   customer: Parameters<typeof DriverLicenceBadge>[0]['customer'] & {
     phone: string | null
     email: string | null
+    name_ar?: string | null
   }
   compliance: Parameters<typeof DriverLicenceBadge>[0]['compliance']
   actions: React.ReactNode
 }) {
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div className="flex min-w-0 items-start gap-3">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
         <span
           aria-hidden="true"
           className="border-line bg-surface-inset text-ink-subtle flex size-11 shrink-0 items-center justify-center rounded-full border"
@@ -543,9 +544,14 @@ function PageHeaderRow({
           <Icon className="size-5" />
         </span>
 
-        <div className="min-w-0 space-y-1.5">
-          <h1 className="text-xl leading-7 font-semibold tracking-tight">{name}</h1>
-          <p className="text-ink-muted text-[0.8125rem]">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <h1 className="text-xl leading-7 font-semibold tracking-tight break-words">{name}</h1>
+          {customer.name_ar && customer.name_ar !== name ? (
+            <p dir="rtl" className="text-ink-muted text-[0.875rem] break-words">
+              {customer.name_ar}
+            </p>
+          ) : null}
+          <p className="text-ink-muted text-[0.8125rem] break-words">
             {[customer.phone, customer.email].filter(Boolean).join(' · ') || 'No contact details'}
           </p>
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -555,14 +561,16 @@ function PageHeaderRow({
         </div>
       </div>
 
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto">{actions}</div>
+      ) : null}
     </header>
   )
 }
 
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="px-5 py-3">
+    <div className="min-w-0 px-4 py-3 sm:px-5">
       <dt className="eyebrow">{label}</dt>
       <dd className="text-ink mt-1 text-[0.8125rem] break-words">{children}</dd>
     </div>
@@ -571,7 +579,7 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
 
 function UsageRow({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex items-center justify-between px-5 py-2.5">
+    <div className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
       <dt className="text-ink-muted text-[0.8125rem]">{label}</dt>
       <dd data-numeric="" className="text-ink text-[0.8125rem] font-medium">
         {value}

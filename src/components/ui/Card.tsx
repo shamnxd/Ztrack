@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils/cn'
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('bg-surface border-line rounded-lg border shadow-raised', className)}
+      className={cn('bg-surface border-line min-w-0 rounded-lg border shadow-raised', className)}
       {...props}
     />
   )
@@ -24,7 +24,7 @@ export function CardHeader({ title, description, actions, className, ...props }:
   return (
     <div
       className={cn(
-        'border-line flex flex-wrap items-start justify-between gap-3 border-b px-5 py-4',
+        'border-line flex flex-wrap items-start justify-between gap-3 border-b px-4 py-4 sm:px-5',
         className,
       )}
       {...props}
@@ -46,14 +46,14 @@ export function CardHeader({ title, description, actions, className, ...props }:
 }
 
 export function CardBody({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('px-5 py-4', className)} {...props} />
+  return <div className={cn('min-w-0 px-4 py-4 sm:px-5', className)} {...props} />
 }
 
 export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'border-line bg-surface-muted flex items-center justify-end gap-2 rounded-b-lg border-t px-5 py-3',
+        'border-line bg-surface-muted flex flex-wrap items-center justify-end gap-2 rounded-b-lg border-t px-4 py-3 sm:px-5',
         className,
       )}
       {...props}

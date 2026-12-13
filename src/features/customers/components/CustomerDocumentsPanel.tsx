@@ -162,7 +162,7 @@ export function CustomerDocumentsPanel({
               .filter((group) => group.entries.length > 0)
               .map((group) => (
                 <section key={group.label}>
-                  <p className="eyebrow bg-surface-muted px-5 py-2">{group.label}</p>
+                  <p className="eyebrow bg-surface-muted px-4 py-2 sm:px-5">{group.label}</p>
                   <ul className="divide-line divide-y">
                     {group.entries.map((document) => {
                       const status = evaluateCompliance(document.expires_on, compliance)
@@ -171,10 +171,10 @@ export function CustomerDocumentsPanel({
                         : null
 
                       return (
-                        <li key={document.id} className="px-5 py-3.5">
+                        <li key={document.id} className="px-4 py-3.5 sm:px-5">
                           <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="min-w-0 space-y-1">
-                              <p className="text-ink text-[0.8125rem] font-medium">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <p className="text-ink text-[0.8125rem] font-medium break-words">
                                 {DOCUMENT_TYPE_LABELS[document.document_type]}
                                 {document.issuing_country ? (
                                   <span className="text-ink-muted ms-2 font-normal">
@@ -188,7 +188,7 @@ export function CustomerDocumentsPanel({
                                 label={`${DOCUMENT_TYPE_LABELS[document.document_type].toLowerCase()} number`}
                               />
 
-                              <p className="text-ink-subtle text-[0.75rem]">
+                              <p className="text-ink-subtle text-[0.75rem] break-words">
                                 {expiry
                                   ? `${describeCompliance(status)} · ${formatDate(expiry, { locale, timeZone: compliance.timeZone })}`
                                   : 'No expiry recorded'}
@@ -198,7 +198,7 @@ export function CustomerDocumentsPanel({
                               </p>
                             </div>
 
-                            <div className="flex shrink-0 items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <DocumentStateBadge state={status.state} />
 
                               {document.file_path ? (
@@ -253,8 +253,8 @@ export function CustomerDocumentsPanel({
                           </div>
 
                           {document.file_name ? (
-                            <p className="text-ink-subtle mt-1.5 flex items-center gap-1.5 text-[0.6875rem]">
-                              <FileText className="size-3" aria-hidden="true" />
+                            <p className="text-ink-subtle mt-1.5 flex flex-wrap items-center gap-1.5 text-[0.6875rem] break-all">
+                              <FileText className="size-3 shrink-0" aria-hidden="true" />
                               {document.file_name}
                               {document.uploaded_at
                                 ? ` · added ${formatDate(new Date(document.uploaded_at), { locale, timeZone: compliance.timeZone })}`

@@ -85,7 +85,7 @@ export function CustomerActivityPanel({
             </dl>
 
             {customer.active_rental_reference || customer.upcoming_rental_reference ? (
-              <div className="border-line space-y-2 border-t px-5 py-4">
+              <div className="border-line space-y-2 border-t px-4 py-4 sm:px-5">
                 {customer.active_rental_reference && customer.active_rental_ends_at ? (
                   <p className="text-[0.8125rem]">
                     <span className="text-ink-subtle">Out on </span>
@@ -162,60 +162,113 @@ export function CustomerActivityPanel({
             description="Charges, payments and balances appear once this customer has a contract."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[540px] border-collapse text-[0.8125rem]">
-              <thead>
-                <tr className="border-line border-b">
-                  <th scope="col" className="eyebrow w-10 py-2 ps-5 pe-2 text-start font-semibold">
-                    #
-                  </th>
-                  <th scope="col" className="eyebrow px-3 py-2 text-start font-semibold">
-                    Currency
-                  </th>
-                  <th scope="col" className="eyebrow px-3 py-2 text-end font-semibold">
-                    Charged
-                  </th>
-                  <th scope="col" className="eyebrow px-3 py-2 text-end font-semibold">
-                    Paid
-                  </th>
-                  <th scope="col" className="eyebrow px-3 py-2 text-end font-semibold">
-                    Outstanding
-                  </th>
-                  <th scope="col" className="eyebrow px-5 py-2 text-end font-semibold">
-                    Deposits held
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-line divide-y">
-                {finance.map((row, index) => (
-                  <tr key={row.currency}>
-                    <td
-                      data-numeric=""
-                      className="text-ink-subtle py-2.5 ps-5 pe-2 text-[0.8125rem] tabular-nums"
+          <>
+            <ul className="divide-line divide-y sm:hidden">
+              {finance.map((row) => (
+                <li key={row.currency} className="space-y-2 px-4 py-3 text-[0.8125rem]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="identifier text-ink font-medium">{row.currency}</span>
+                    {row.outstanding_minor > 0 ? (
+                      <span data-numeric="" className="text-critical-700 font-medium">
+                        {formatMoney(row.outstanding_minor, row.currency, { locale })} owed
+                      </span>
+                    ) : null}
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                    <div>
+                      <dt className="text-ink-subtle">Charged</dt>
+                      <dd data-numeric="" className="text-ink font-medium">
+                        {formatMoney(row.charged_minor, row.currency, { locale })}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-subtle">Paid</dt>
+                      <dd data-numeric="" className="text-ink font-medium">
+                        {formatMoney(row.paid_minor, row.currency, { locale })}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-subtle">Outstanding</dt>
+                      <dd
+                        data-numeric=""
+                        className={
+                          row.outstanding_minor > 0
+                            ? 'text-critical-700 font-medium'
+                            : 'text-ink font-medium'
+                        }
+                      >
+                        {formatMoney(row.outstanding_minor, row.currency, { locale })}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-ink-subtle">Deposits held</dt>
+                      <dd data-numeric="" className="text-ink font-medium">
+                        {formatMoney(row.deposits_held_minor, row.currency, { locale })}
+                      </dd>
+                    </div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="w-full min-w-[540px] border-collapse text-[0.8125rem]">
+                <thead>
+                  <tr className="border-line border-b">
+                    <th
+                      scope="col"
+                      className="eyebrow w-10 py-2 ps-5 pe-2 text-start font-semibold"
                     >
-                      {index + 1}
-                    </td>
-                    <td className="identifier px-3 py-2.5">{row.currency}</td>
-                    <td data-numeric="" className="px-3 py-2.5 text-end">
-                      {formatMoney(row.charged_minor, row.currency, { locale })}
-                    </td>
-                    <td data-numeric="" className="px-3 py-2.5 text-end">
-                      {formatMoney(row.paid_minor, row.currency, { locale })}
-                    </td>
-                    <td
-                      data-numeric=""
-                      className={`px-3 py-2.5 text-end ${row.outstanding_minor > 0 ? 'text-critical-700 font-medium' : ''}`}
-                    >
-                      {formatMoney(row.outstanding_minor, row.currency, { locale })}
-                    </td>
-                    <td data-numeric="" className="px-5 py-2.5 text-end">
-                      {formatMoney(row.deposits_held_minor, row.currency, { locale })}
-                    </td>
+                      #
+                    </th>
+                    <th scope="col" className="eyebrow px-3 py-2 text-start font-semibold">
+                      Currency
+                    </th>
+                    <th scope="col" className="eyebrow px-3 py-2 text-end font-semibold">
+                      Charged
+                    </th>
+                    <th scope="col" className="eyebrow px-3 py-2 text-end font-semibold">
+                      Paid
+                    </th>
+                    <th scope="col" className="eyebrow px-3 py-2 text-end font-semibold">
+                      Outstanding
+                    </th>
+                    <th scope="col" className="eyebrow px-5 py-2 text-end font-semibold">
+                      Deposits held
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-line divide-y">
+                  {finance.map((row, index) => (
+                    <tr key={row.currency}>
+                      <td
+                        data-numeric=""
+                        className="text-ink-subtle py-2.5 ps-5 pe-2 text-[0.8125rem] tabular-nums"
+                      >
+                        {index + 1}
+                      </td>
+                      <td className="identifier px-3 py-2.5">{row.currency}</td>
+                      <td data-numeric="" className="px-3 py-2.5 text-end">
+                        {formatMoney(row.charged_minor, row.currency, { locale })}
+                      </td>
+                      <td data-numeric="" className="px-3 py-2.5 text-end">
+                        {formatMoney(row.paid_minor, row.currency, { locale })}
+                      </td>
+                      <td
+                        data-numeric=""
+                        className={`px-3 py-2.5 text-end ${row.outstanding_minor > 0 ? 'text-critical-700 font-medium' : ''}`}
+                      >
+                        {formatMoney(row.outstanding_minor, row.currency, { locale })}
+                      </td>
+                      <td data-numeric="" className="px-5 py-2.5 text-end">
+                        {formatMoney(row.deposits_held_minor, row.currency, { locale })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </CardBody>
     </>
@@ -224,9 +277,9 @@ export function CustomerActivityPanel({
 
 function Figure({ label, value }: { label: string; value: string }) {
   return (
-    <div className="px-5 py-3">
+    <div className="min-w-0 px-4 py-3 sm:px-5">
       <dt className="eyebrow">{label}</dt>
-      <dd data-numeric="" className="text-ink mt-1 text-[0.8125rem] font-medium">
+      <dd data-numeric="" className="text-ink mt-1 text-[0.8125rem] font-medium break-words">
         {value}
       </dd>
     </div>
