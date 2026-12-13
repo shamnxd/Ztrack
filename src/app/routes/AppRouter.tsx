@@ -171,6 +171,9 @@ const InvoiceFormPage = lazyWithRetry(() =>
 const ReceiptsPage = lazyWithRetry(() =>
   import('@/pages/finance/ReceiptsPage').then((module) => ({ default: module.ReceiptsPage })),
 )
+const ReceiptNewPage = lazyWithRetry(() =>
+  import('@/pages/finance/ReceiptNewPage').then((module) => ({ default: module.ReceiptNewPage })),
+)
 const MaintenancePage = lazyWithRetry(() =>
   import('@/pages/fleet/MaintenancePage').then((module) => ({ default: module.MaintenancePage })),
 )
@@ -539,6 +542,9 @@ export function AppRouter() {
                   <Route element={<RequirePlanFeature feature="finance_receipts" />}>
                     <Route element={<RequirePermission permission="payments.view" />}>
                       <Route path={paths.receipts} element={<ReceiptsPage />} />
+                      <Route element={<RequirePermission permission="payments.create" />}>
+                        <Route path={paths.receiptNew} element={<ReceiptNewPage />} />
+                      </Route>
                     </Route>
                   </Route>
 

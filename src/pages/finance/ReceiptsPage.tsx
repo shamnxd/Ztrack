@@ -1,18 +1,16 @@
 import { Ban, Download, Plus, Printer, Receipt } from 'lucide-react'
-import { type FormEvent, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { customerDetailPath, rentalDetailPath } from '@/app/routes/paths'
+import { customerDetailPath, paths, rentalDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
-  Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   CardBody,
   ConfirmDialog,
-  Dialog,
-  DialogContent,
   EmptyState,
   Field,
   Input,
@@ -21,33 +19,21 @@ import {
   PageHeader,
   Select,
   SkeletonTable,
-  Textarea,
   useToast,
 } from '@/components/ui'
-import { useCustomerList } from '@/features/customers/queries'
 import {
   downloadPaymentReceiptPdf,
   openPaymentReceiptPdfForPrint,
 } from '@/features/finance/receipt-pdf'
 import type { PaymentReceiptPdfData } from '@/features/finance/receipt-document'
-import {
-  type ReceiptListRow,
-  useCreatePaymentReceipt,
-  useReceiptsPage,
-} from '@/features/finance/receipts'
-import { useRentalList, useVoidPayment } from '@/features/rentals/queries'
+import { type ReceiptListRow, useReceiptsPage } from '@/features/finance/receipts'
+import { useVoidPayment } from '@/features/rentals/queries'
 import { PAYMENT_METHOD_OPTIONS } from '@/features/rentals/schemas'
 import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatDateTime } from '@/lib/datetime/format'
-import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
-import {
-  formatCurrencyZeroPlaceholder,
-  formatMoney,
-  minorToDecimalString,
-  parseMoneyToMinor,
-} from '@/lib/money/money'
+import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { PaymentMethod, PaymentPurpose } from '@/types/database'
 
@@ -73,7 +59,6 @@ export function ReceiptsPage() {
   const [purpose, setPurpose] = useState<PaymentPurpose | 'all'>('all')
   const [method, setMethod] = useState<PaymentMethod | 'all'>('all')
   const [page, setPage] = useState(1)
-  const [createOpen, setCreateOpen] = useState(false)
   const [voidTarget, setVoidTarget] = useState<ReceiptListRow | null>(null)
   const [voidReason, setVoidReason] = useState('')
   const [busyReceiptId, setBusyReceiptId] = useState<string | null>(null)
@@ -144,9 +129,9 @@ export function ReceiptsPage() {
         description={t('workspace.pages.receiptsDesc')}
         actions={
           canCreate ? (
-            <Button variant="primary" leadingIcon={<Plus />} onClick={() => setCreateOpen(true)}>
+            <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.receiptNew}>
               {t('workspace.pages.createReceiptBtn')}
-            </Button>
+            </ButtonLink>
           ) : undefined
         }
       />
@@ -209,9 +194,9 @@ export function ReceiptsPage() {
           description="Receipts created here or recorded on rental contracts appear with printable voucher PDFs."
           action={
             canCreate ? (
-              <Button variant="primary" leadingIcon={<Plus />} onClick={() => setCreateOpen(true)}>
+              <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.receiptNew}>
                 Create first receipt
-              </Button>
+              </ButtonLink>
             ) : undefined
           }
         />
@@ -341,8 +326,6 @@ export function ReceiptsPage() {
         </Card>
       )}
 
-      {createOpen ? <CreateReceiptDialog onClose={() => setCreateOpen(false)} /> : null}
-
       <ConfirmDialog
         open={voidTarget !== null}
         onOpenChange={(open) => {
@@ -380,212 +363,5 @@ export function ReceiptsPage() {
         </Field>
       </ConfirmDialog>
     </div>
-  )
-}
-
-function CreateReceiptDialog({ onClose }: { onClose: () => void }) {
-  const organization = useOrganization()
-  const toast = useToast()
-  const createReceipt = useCreatePaymentReceipt()
-
-  const customersQuery = useCustomerList({ page: 1, pageSize: 200, includeArchived: false })
-  const rentalsQuery = useRentalList({ page: 1, pageSize: 200 })
-
-  const customers = useMemo(() => customersQuery.data?.rows ?? [], [customersQuery.data])
-  const allRentals = useMemo(() => rentalsQuery.data?.rows ?? [], [rentalsQuery.data])
-
-  const [customerId, setCustomerId] = useState('')
-  const [rentalId, setRentalId] = useState('')
-  const [purpose, setPurpose] = useState<PaymentPurpose>('rental_charge')
-  const [method, setMethod] = useState<PaymentMethod>('cash')
-  const [amountInput, setAmountInput] = useState('')
-  const [paidAtLocal, setPaidAtLocal] = useState(() =>
-    toDateTimeLocalValue(new Date(), organization.time_zone),
-  )
-  const [reference, setReference] = useState('')
-  const [notes, setNotes] = useState('')
-  const [error, setError] = useState<string | null>(null)
-
-  const customerRentals = useMemo(
-    () =>
-      customerId
-        ? allRentals.filter((r) => r.customer_id === customerId && r.status !== 'cancelled')
-        : allRentals.filter((r) => r.status !== 'cancelled'),
-    [allRentals, customerId],
-  )
-
-  const currency = organization.default_currency
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault()
-    setError(null)
-    if (!customerId) {
-      setError('Select the customer.')
-      return
-    }
-    const minor = parseMoneyToMinor(amountInput, currency)
-    if (minor === null || minor <= 0) {
-      setError('Enter an amount greater than zero.')
-      return
-    }
-    const parsedPaid = fromDateTimeLocalValue(paidAtLocal, organization.time_zone)
-    if (!parsedPaid) {
-      setError('Enter a valid receipt date and time.')
-      return
-    }
-
-    try {
-      const created = await createReceipt.mutateAsync({
-        customerId,
-        rentalId: rentalId || null,
-        purpose,
-        method,
-        amountMinor: minor,
-        currency,
-        paidAt: parsedPaid.toISOString(),
-        reference: reference.trim() || null,
-        notes: notes.trim() || null,
-      })
-      toast.success(
-        `Receipt ${created.receipt_number || ''} created`.trim(),
-        `${formatMoney(created.amount_minor, created.currency, { locale: organization.locale })} recorded.`,
-      )
-      onClose()
-    } catch (err) {
-      setError(toErrorMessage(err))
-    }
-  }
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        size="md"
-        title="Create payment receipt"
-        description="Record an inbound customer payment or security deposit and generate a sequential receipt number."
-        footer={
-          <>
-            <Button variant="ghost" onClick={onClose} disabled={createReceipt.isPending}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              form="create-receipt-form"
-              variant="primary"
-              isLoading={createReceipt.isPending}
-            >
-              Save receipt
-            </Button>
-          </>
-        }
-      >
-        <form id="create-receipt-form" onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-          {error ? <Alert tone="critical">{error}</Alert> : null}
-
-          <Field label="Customer" required>
-            <Select
-              value={customerId}
-              onChange={(e) => {
-                setCustomerId(e.target.value)
-                setRentalId('')
-              }}
-              options={[
-                { value: '', label: 'Select customer…' },
-                ...customers.map((c) => ({
-                  value: c.customer_id,
-                  label: c.name_ar ? `${c.display_name} (${c.name_ar})` : c.display_name,
-                })),
-              ]}
-            />
-          </Field>
-
-          <Field
-            label="Rental contract (optional)"
-            hint="Leave standalone or link to reduce an open balance."
-          >
-            <Select
-              value={rentalId}
-              onChange={(e) => {
-                const nextRentalId = e.target.value
-                setRentalId(nextRentalId)
-                const match = allRentals.find((r) => r.id === nextRentalId)
-                if (match && !customerId) {
-                  setCustomerId(match.customer_id)
-                }
-                if (match && match.balance_due_minor > 0 && amountInput.trim() === '') {
-                  setAmountInput(minorToDecimalString(match.balance_due_minor, currency))
-                }
-              }}
-              options={[
-                { value: '', label: 'Standalone customer receipt (no rental)' },
-                ...customerRentals.map((r) => ({
-                  value: r.id,
-                  label: `${r.reference} · ${r.vehicle_plate}${
-                    r.balance_due_minor > 0
-                      ? ` (due ${formatMoney(r.balance_due_minor, r.currency, { locale: organization.locale })})`
-                      : ''
-                  }`,
-                })),
-              ]}
-            />
-          </Field>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={`Amount (${currency})`} required>
-              <Input
-                inputMode="decimal"
-                placeholder={formatCurrencyZeroPlaceholder(currency)}
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-              />
-            </Field>
-            <Field label="Method" required>
-              <Select
-                value={method}
-                onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-                options={PAYMENT_METHOD_OPTIONS}
-              />
-            </Field>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Purpose">
-              <Select
-                value={purpose}
-                onChange={(e) => setPurpose(e.target.value as PaymentPurpose)}
-                options={[
-                  { value: 'rental_charge', label: 'Rental charge' },
-                  { value: 'deposit', label: 'Security deposit' },
-                ]}
-              />
-            </Field>
-            <Field label="Received date & time" required>
-              <Input
-                type="datetime-local"
-                value={paidAtLocal}
-                onChange={(e) => setPaidAtLocal(e.target.value)}
-              />
-            </Field>
-          </div>
-
-          <Field label="Reference / transaction #">
-            <Input
-              maxLength={80}
-              placeholder="Card auth, bank ref, cheque #…"
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-            />
-          </Field>
-
-          <Field label="Notes">
-            <Textarea
-              rows={2}
-              maxLength={500}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </Field>
-        </form>
-      </DialogContent>
-    </Dialog>
   )
 }

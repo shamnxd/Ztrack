@@ -57,6 +57,7 @@ export const paths = {
   /** Edit route; build with `invoiceEditPath(id)`. */
   invoiceEdit: '/invoices/:invoiceId/edit',
   receipts: '/receipts',
+  receiptNew: '/receipts/new',
   deposits: '/deposits',
   financing: '/financing',
   financingNew: '/financing/new',
