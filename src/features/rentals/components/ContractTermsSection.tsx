@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 import {
   Alert,
+  Button,
   Card,
   CardBody,
   CardHeader,
@@ -13,10 +14,15 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
+import {
+  DEFAULT_ARABIC_TERMS_TEXT,
+  DEFAULT_ENGLISH_TERMS_TEXT,
+} from '@/features/rentals/bilingual-terms'
 import { updateOrganizationSettings } from '@/features/workspace/api'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { isAgencyTaxEnabled, resolveDefaultTaxLabel, shouldSplitIndiaGst } from '@/lib/money/tax'
+import { minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { queryKeys } from '@/lib/query/keys'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
@@ -89,6 +95,11 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
   const settings = settingsQuery.data
 
   const [draft, setDraft] = useState<Record<string, string> | null>(null)
+  const [excessAmount, setExcessAmount] = useState<string | null>(null)
+  const [dailyKmDraft, setDailyKmDraft] = useState<string | null>(null)
+  const [monthlyKmDraft, setMonthlyKmDraft] = useState<string | null>(null)
+  const [monthlyDaysDraft, setMonthlyDaysDraft] = useState<string | null>(null)
+  const [excessKmRateDraft, setExcessKmRateDraft] = useState<string | null>(null)
   const [taxPercent, setTaxPercent] = useState<string | null>(null)
   const [taxEnabledDraft, setTaxEnabledDraft] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -97,6 +108,7 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
 
   const values = draft ?? {
     contract_terms: settings?.contract_terms ?? '',
+    contract_terms_ar: settings?.contract_terms_ar ?? '',
     fuel_policy: settings?.fuel_policy ?? '',
     mileage_policy: settings?.mileage_policy ?? '',
     late_return_policy: settings?.late_return_policy ?? '',
@@ -105,6 +117,23 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
     contract_footer: settings?.contract_footer ?? '',
     tax_label: settings?.tax_label ?? '',
   }
+
+  const savedExcessMinor = settings?.contract_accident_excess_minor ?? 150_000
+  const excessInput =
+    excessAmount ?? minorToDecimalString(savedExcessMinor, organization.default_currency)
+
+  const savedDailyKm = settings?.default_daily_km_limit ?? 200
+  const savedMonthlyKm = settings?.default_monthly_km_limit ?? 4000
+  const savedMonthlyDays = settings?.default_monthly_km_days ?? 30
+  const savedExcessKmRateMinor = settings?.default_excess_km_rate_minor ?? 0
+  const dailyKmInput = dailyKmDraft ?? String(savedDailyKm)
+  const monthlyKmInput = monthlyKmDraft ?? String(savedMonthlyKm)
+  const monthlyDaysInput = monthlyDaysDraft ?? String(savedMonthlyDays)
+  const excessKmRateInput =
+    excessKmRateDraft ??
+    (savedExcessKmRateMinor > 0
+      ? minorToDecimalString(savedExcessKmRateMinor, organization.default_currency)
+      : '')
 
   const rate = taxPercent ?? (settings ? String(settings.tax_rate_bps / 100) : '0')
   const previewBps = parseTaxRatePercent(rate) ?? 0
@@ -125,8 +154,39 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
         (values.tax_label ?? '').trim() ||
         (taxEnabled ? resolveDefaultTaxLabel(organization.country_code) : null)
 
+      const resolvedExcessMinor =
+        excessAmount !== null
+          ? (parseMoneyToMinor(excessAmount, organization.default_currency) ?? savedExcessMinor)
+          : savedExcessMinor
+
+      const parsedDailyKm = Number.parseInt(dailyKmInput.trim(), 10)
+      if (!Number.isFinite(parsedDailyKm) || parsedDailyKm < 0) {
+        throw new Error('Daily / weekly KM limit must be zero or a whole number.')
+      }
+      const parsedMonthlyKm = Number.parseInt(monthlyKmInput.trim(), 10)
+      if (!Number.isFinite(parsedMonthlyKm) || parsedMonthlyKm < 0) {
+        throw new Error('Monthly KM limit must be zero or a whole number.')
+      }
+      const parsedMonthlyDays = Number.parseInt(monthlyDaysInput.trim(), 10)
+      if (!Number.isFinite(parsedMonthlyDays) || parsedMonthlyDays < 1 || parsedMonthlyDays > 31) {
+        throw new Error('Monthly period days must be between 1 and 31.')
+      }
+      const resolvedExcessKmRateMinor =
+        excessKmRateInput.trim() === ''
+          ? 0
+          : parseMoneyToMinor(excessKmRateInput.trim(), organization.default_currency)
+      if (resolvedExcessKmRateMinor === null || resolvedExcessKmRateMinor < 0) {
+        throw new Error('Enter a valid excess KM rate, or leave blank for zero.')
+      }
+
       return updateOrganizationSettings(organization.id, {
         contract_terms: values.contract_terms?.trim() || null,
+        contract_terms_ar: values.contract_terms_ar?.trim() || null,
+        contract_accident_excess_minor: Math.max(0, resolvedExcessMinor),
+        default_daily_km_limit: parsedDailyKm,
+        default_monthly_km_limit: parsedMonthlyKm,
+        default_monthly_km_days: parsedMonthlyDays,
+        default_excess_km_rate_minor: resolvedExcessKmRateMinor,
         fuel_policy: values.fuel_policy?.trim() || null,
         mileage_policy: values.mileage_policy?.trim() || null,
         late_return_policy: values.late_return_policy?.trim() || null,
@@ -140,6 +200,11 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
     },
     onSuccess: async () => {
       setDraft(null)
+      setExcessAmount(null)
+      setDailyKmDraft(null)
+      setMonthlyKmDraft(null)
+      setMonthlyDaysDraft(null)
+      setExcessKmRateDraft(null)
       setTaxPercent(null)
       setTaxEnabledDraft(null)
       setError(null)
@@ -167,7 +232,15 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
     }
   }
 
-  const isDirty = draft !== null || taxPercent !== null || taxEnabledDraft !== null
+  const isDirty =
+    draft !== null ||
+    excessAmount !== null ||
+    dailyKmDraft !== null ||
+    monthlyKmDraft !== null ||
+    monthlyDaysDraft !== null ||
+    excessKmRateDraft !== null ||
+    taxPercent !== null ||
+    taxEnabledDraft !== null
 
   useEffect(() => {
     onDirtyChange?.(isDirty)
@@ -255,6 +328,58 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
 
       <Card>
         <CardHeader
+          title="Mileage allowance & excess KM defaults"
+          description="Default allowed KM for Daily, Weekly, and Monthly rentals and the automatic excess KM charge rate on return."
+        />
+        <CardBody className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field
+            label="Daily / Weekly limit (KM / day)"
+            hint="Multiplied by days (e.g. 200 × 7 = 1,400 KM)."
+          >
+            <Input
+              type="number"
+              min={0}
+              disabled={!canEdit}
+              value={dailyKmInput}
+              onChange={(event) => setDailyKmDraft(event.target.value)}
+            />
+          </Field>
+          <Field label="Monthly allowance (KM)" hint="Standard monthly KM before pro-rating.">
+            <Input
+              type="number"
+              min={0}
+              disabled={!canEdit}
+              value={monthlyKmInput}
+              onChange={(event) => setMonthlyKmDraft(event.target.value)}
+            />
+          </Field>
+          <Field label="Monthly base days" hint="Default 30 days (4,000 ÷ 30 × days).">
+            <Input
+              type="number"
+              min={1}
+              max={31}
+              disabled={!canEdit}
+              value={monthlyDaysInput}
+              onChange={(event) => setMonthlyDaysDraft(event.target.value)}
+            />
+          </Field>
+          <Field
+            label={`Excess KM rate (${organization.default_currency} / KM)`}
+            hint="e.g. 0.050 per excess KM."
+          >
+            <Input
+              inputMode="decimal"
+              disabled={!canEdit}
+              value={excessKmRateInput}
+              placeholder="0.000"
+              onChange={(event) => setExcessKmRateDraft(event.target.value)}
+            />
+          </Field>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader
           title="Policies"
           description="Each is printed as its own clause, in this order. Leave one empty and it is left out."
         />
@@ -276,6 +401,65 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
               />
             </Field>
           ))}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Arabic terms & accident excess"
+          description="Edit bilingual Arabic & English clauses and accident excess printed on agreements."
+          actions={
+            canEdit ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setDraft((current) => ({
+                    ...(current ?? values),
+                    contract_terms: values.contract_terms?.trim()
+                      ? values.contract_terms
+                      : DEFAULT_ENGLISH_TERMS_TEXT,
+                    contract_terms_ar: DEFAULT_ARABIC_TERMS_TEXT,
+                  }))
+                  toast.success(
+                    'Bilingual clauses loaded',
+                    'Review or edit the Arabic and English clauses, then save.',
+                  )
+                }}
+              >
+                Load standard 16 bilingual clauses
+              </Button>
+            ) : undefined
+          }
+        />
+        <CardBody className="space-y-4">
+          <Field
+            label={`Accident excess indemnity (${organization.default_currency})`}
+            hint="Printed inside the renter excess clause (default 150.000)."
+          >
+            <Input
+              inputMode="decimal"
+              disabled={!canEdit}
+              value={excessInput}
+              onChange={(event) => setExcessAmount(event.target.value)}
+            />
+          </Field>
+
+          <Field
+            label="Terms and conditions in Arabic (الشروط والأحكام)"
+            hint="Printed opposite the English terms on Page 2 of bilingual agreements."
+          >
+            <Textarea
+              dir="rtl"
+              value={values.contract_terms_ar}
+              rows={10}
+              maxLength={20000}
+              disabled={!canEdit}
+              placeholder="أدخل الشروط والأحكام بالعربية..."
+              onChange={(event) => set('contract_terms_ar', event.target.value)}
+            />
+          </Field>
         </CardBody>
       </Card>
 
@@ -316,6 +500,11 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
           isSaving={save.isPending}
           onDiscard={() => {
             setDraft(null)
+            setExcessAmount(null)
+            setDailyKmDraft(null)
+            setMonthlyKmDraft(null)
+            setMonthlyDaysDraft(null)
+            setExcessKmRateDraft(null)
             setTaxPercent(null)
             setTaxEnabledDraft(null)
             setError(null)

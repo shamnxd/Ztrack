@@ -137,6 +137,11 @@ export function CustomerTable({
                             {customer.display_name}
                             <span className="absolute inset-0" aria-hidden="true" />
                           </Link>
+                          {customer.name_ar && customer.name_ar !== customer.display_name ? (
+                            <p dir="rtl" className="text-ink-subtle truncate text-[0.75rem]">
+                              {customer.name_ar}
+                            </p>
+                          ) : null}
                           <div className="mt-0.5 flex items-center gap-1.5">
                             {customer.archived_at ? <ArchivedBadge /> : null}
                             {customer.identity_document_count === 0 ? (

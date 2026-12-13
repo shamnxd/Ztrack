@@ -81,6 +81,7 @@ export interface TranslationDictionary {
       readonly rentals: string
       readonly calendar: string
       readonly tollsFines: string
+      readonly nonRevenueMovements: string
       readonly customers: string
       readonly drivers: string
       readonly vehicles: string
@@ -88,6 +89,7 @@ export interface TranslationDictionary {
       readonly compliance: string
       readonly gpsTracking: string
       readonly invoices: string
+      readonly receipts: string
       readonly receivables: string
       readonly deposits: string
       readonly expenses: string
@@ -553,6 +555,35 @@ export interface TranslationDictionary {
       readonly supportDesc: string
       readonly notificationsTitle: string
       readonly notificationsDesc: string
+      readonly movementsTitle: string
+      readonly movementsDesc: string
+      readonly receiptsTitle: string
+      readonly receiptsDesc: string
+      readonly newRentalTitle: string
+      readonly newRentalDesc: string
+      readonly newCustomerTitle: string
+      readonly newCustomerDesc: string
+      readonly editCustomerTitle: string
+      readonly editCustomerDesc: string
+      readonly newVehicleTitle: string
+      readonly newVehicleDesc: string
+      readonly editVehicleTitle: string
+      readonly editVehicleDesc: string
+      readonly newDriverTitle: string
+      readonly editDriverTitle: string
+      readonly driversFormDesc: string
+      readonly allRentalsBack: string
+      readonly rentalSectionsLabel: string
+      readonly rentalTabOverview: string
+      readonly rentalTabContract: string
+      readonly rentalTabPayments: string
+      readonly rentalTabActivity: string
+      readonly notFoundSeoTitle: string
+      readonly notFoundTitle: string
+      readonly notFoundDesc: string
+      readonly notFoundAction: string
+      readonly rentalAgreementBtn: string
+      readonly createReceiptBtn: string
     }
   }
 }

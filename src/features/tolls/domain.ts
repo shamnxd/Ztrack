@@ -1,6 +1,11 @@
 import type { BadgeTone } from '@/components/ui'
 import { addDaysInTimeZone, startOfDayInTimeZone } from '@/lib/datetime/timezone'
-import type { RentalBoardEntry, TollFineKind, TollFineStatus } from '@/types/database'
+import type {
+  RentalBoardEntry,
+  RentalVehicleAssignment,
+  TollFineKind,
+  TollFineStatus,
+} from '@/types/database'
 
 export const TOLL_KIND_OPTIONS: readonly { value: TollFineKind; label: string }[] = [
   { value: 'toll', label: 'Toll / FASTag' },
@@ -42,28 +47,64 @@ export const TOLL_STATUS_TONES: Readonly<Record<TollFineStatus, BadgeTone>> = {
   waived: 'neutral',
 }
 
+function rentalIntervalsForVehicle(
+  rental: RentalBoardEntry,
+  vehicleId: string,
+  assignmentsByRental: Map<string, RentalVehicleAssignment[]> | null,
+): Array<{ start: number; end: number }> {
+  const legs = assignmentsByRental?.get(rental.id)
+  if (legs && legs.length > 0) {
+    return legs
+      .filter((leg) => leg.vehicle_id === vehicleId)
+      .map((leg) => ({
+        start: new Date(leg.started_at).getTime(),
+        end: new Date(leg.ended_at ?? rental.returned_at ?? rental.ends_at).getTime(),
+      }))
+  }
+
+  if (rental.vehicle_id !== vehicleId) return []
+  return [
+    {
+      start: new Date(rental.picked_up_at ?? rental.starts_at).getTime(),
+      end: new Date(rental.returned_at ?? rental.ends_at).getTime(),
+    },
+  ]
+}
+
+function buildAssignmentsMap(
+  assignments?: readonly RentalVehicleAssignment[],
+): Map<string, RentalVehicleAssignment[]> | null {
+  if (!assignments || assignments.length === 0) return null
+  const map = new Map<string, RentalVehicleAssignment[]>()
+  for (const leg of assignments) {
+    const existing = map.get(leg.rental_id)
+    if (existing) existing.push(leg)
+    else map.set(leg.rental_id, [leg])
+  }
+  return map
+}
+
 /**
  * Finds the active/reserved/completed rental contract for a vehicle that covers
- * the exact timestamp when a toll or traffic fine occurred, using actual
- * hand-over (`picked_up_at`) and return (`returned_at`) timestamps when recorded.
+ * the exact timestamp when a toll or traffic fine occurred, using vehicle swap
+ * segments when present and hand-over/return timestamps otherwise.
  */
 export function findMatchingRentalForTimestamp(
   rentals: readonly RentalBoardEntry[],
   vehicleId: string,
   occurredAtIso: string,
+  assignments?: readonly RentalVehicleAssignment[],
 ): RentalBoardEntry | null {
   const ts = new Date(occurredAtIso).getTime()
   if (Number.isNaN(ts) || !vehicleId) return null
+  const assignmentsByRental = buildAssignmentsMap(assignments)
 
   return (
     rentals.find((rental) => {
-      if (rental.vehicle_id !== vehicleId) return false
       if (rental.status === 'draft' || rental.status === 'cancelled') return false
-      const startIso = rental.picked_up_at ?? rental.starts_at
-      const endIso = rental.returned_at ?? rental.ends_at
-      const start = new Date(startIso).getTime()
-      const end = new Date(endIso).getTime()
-      return ts >= start && ts <= end
+      return rentalIntervalsForVehicle(rental, vehicleId, assignmentsByRental).some(
+        ({ start, end }) => ts >= start && ts <= end,
+      )
     }) ?? null
   )
 }
@@ -88,6 +129,7 @@ export function findRentalMatchesForToll(
   vehicleId: string,
   occurredAtIso: string,
   timeZone: string,
+  assignments?: readonly RentalVehicleAssignment[],
 ): TollRentalMatchResult {
   const instant = new Date(occurredAtIso)
   const ts = instant.getTime()
@@ -95,29 +137,31 @@ export function findRentalMatchesForToll(
     return { kind: 'none', rental: null, sameDayRentals: [] }
   }
 
-  const exact = findMatchingRentalForTimestamp(rentals, vehicleId, occurredAtIso)
+  const exact = findMatchingRentalForTimestamp(rentals, vehicleId, occurredAtIso, assignments)
   if (exact) {
     return { kind: 'exact', rental: exact, sameDayRentals: [exact] }
   }
 
   const dayStart = startOfDayInTimeZone(instant, timeZone).getTime()
   const nextDayStart = addDaysInTimeZone(instant, timeZone, 1).getTime()
+  const assignmentsByRental = buildAssignmentsMap(assignments)
 
   const sameDayRentals = rentals
     .filter((rental) => {
-      if (rental.vehicle_id !== vehicleId) return false
       if (rental.status === 'draft' || rental.status === 'cancelled') return false
-      const start = new Date(rental.picked_up_at ?? rental.starts_at).getTime()
-      const end = new Date(rental.returned_at ?? rental.ends_at).getTime()
-      return start < nextDayStart && end >= dayStart
+      return rentalIntervalsForVehicle(rental, vehicleId, assignmentsByRental).some(
+        ({ start, end }) => start < nextDayStart && end >= dayStart,
+      )
     })
     .sort((a, b) => {
-      const aStart = new Date(a.picked_up_at ?? a.starts_at).getTime()
-      const aEnd = new Date(a.returned_at ?? a.ends_at).getTime()
-      const bStart = new Date(b.picked_up_at ?? b.starts_at).getTime()
-      const bEnd = new Date(b.returned_at ?? b.ends_at).getTime()
-      const aDist = Math.min(Math.abs(ts - aStart), Math.abs(ts - aEnd))
-      const bDist = Math.min(Math.abs(ts - bStart), Math.abs(ts - bEnd))
+      const aIntervals = rentalIntervalsForVehicle(a, vehicleId, assignmentsByRental)
+      const bIntervals = rentalIntervalsForVehicle(b, vehicleId, assignmentsByRental)
+      const aDist = Math.min(
+        ...aIntervals.flatMap(({ start, end }) => [Math.abs(ts - start), Math.abs(ts - end)]),
+      )
+      const bDist = Math.min(
+        ...bIntervals.flatMap(({ start, end }) => [Math.abs(ts - start), Math.abs(ts - end)]),
+      )
       return aDist - bDist
     })
 

@@ -80,9 +80,16 @@ export function CustomerCardList({
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-ink truncate text-[0.875rem] font-medium">
-                    {customer.display_name}
-                  </p>
+                  <div className="min-w-0">
+                    <p className="text-ink truncate text-[0.875rem] font-medium">
+                      {customer.display_name}
+                    </p>
+                    {customer.name_ar && customer.name_ar !== customer.display_name ? (
+                      <p dir="rtl" className="text-ink-subtle truncate text-[0.75rem]">
+                        {customer.name_ar}
+                      </p>
+                    ) : null}
+                  </div>
                   <span data-numeric="" className="shrink-0 text-[0.8125rem]">
                     {customer.outstanding_currency_count === 0 && defaultCurrency ? (
                       <span className="text-ink-subtle">

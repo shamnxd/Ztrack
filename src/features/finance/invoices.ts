@@ -1,5 +1,6 @@
 import type { BadgeTone } from '@/components/ui'
 import type { InvoiceGstMode } from '@/lib/money/tax'
+import { normalizeArabicSearch } from '@/lib/i18n/arabic'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
 import {
@@ -185,12 +186,18 @@ export async function fetchInvoicesPage(
   const search = escapeForOrFilter(query.search ?? '')
   if (search.length > 0) {
     const pattern = `%${search}%`
+    const normalized = normalizeArabicSearch(search)
+    const customerClauses = [
+      `display_name.ilike.${pattern}`,
+      `name_ar.ilike.${pattern}`,
+      ...(normalized ? [`name_search_normalized.ilike.%${normalized}%`] : []),
+    ]
     const [customersRes, rentalsRes] = await Promise.all([
       supabase
         .from('customers')
         .select('id')
         .eq('organization_id', query.organizationId)
-        .ilike('display_name', pattern)
+        .or(customerClauses.join(','))
         .limit(200),
       supabase
         .from('rentals')

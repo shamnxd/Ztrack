@@ -130,17 +130,51 @@ export async function fetchVehicleRentalsForMatching(
   organizationId: string,
   vehicleId: string,
 ): Promise<RentalBoardEntry[]> {
-  const { data, error } = await getSupabaseClient()
-    .from('rental_board')
-    .select('*')
-    .eq('organization_id', organizationId)
-    .eq('vehicle_id', vehicleId)
-    .not('status', 'in', '(draft,cancelled)')
-    .order('starts_at', { ascending: false })
-    .limit(250)
+  const supabase = getSupabaseClient()
+  const [{ data, error }, { data: legRows, error: legError }] = await Promise.all([
+    supabase
+      .from('rental_board')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .eq('vehicle_id', vehicleId)
+      .not('status', 'in', '(draft,cancelled)')
+      .order('starts_at', { ascending: false })
+      .limit(250),
+    supabase
+      .from('rental_vehicle_assignments')
+      .select('rental_id')
+      .eq('organization_id', organizationId)
+      .eq('vehicle_id', vehicleId)
+      .order('started_at', { ascending: false })
+      .limit(250),
+  ])
 
   if (error) throw toAppError(error)
-  return data ?? []
+  if (legError) throw toAppError(legError)
+
+  const byId = new Map<string, RentalBoardEntry>()
+  for (const row of data ?? []) {
+    byId.set(row.id, row)
+  }
+
+  const missingIds = Array.from(
+    new Set((legRows ?? []).map((row) => row.rental_id).filter((id) => !byId.has(id))),
+  )
+  if (missingIds.length > 0) {
+    const { data: extraRows, error: extraError } = await supabase
+      .from('rental_board')
+      .select('*')
+      .eq('organization_id', organizationId)
+      .in('id', missingIds)
+      .not('status', 'in', '(draft,cancelled)')
+
+    if (extraError) throw toAppError(extraError)
+    for (const row of extraRows ?? []) {
+      byId.set(row.id, row)
+    }
+  }
+
+  return Array.from(byId.values())
 }
 
 export async function createTollOrFine(

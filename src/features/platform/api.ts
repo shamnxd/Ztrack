@@ -1,9 +1,10 @@
-import { PLAN_FEATURES } from '@/features/subscription/features'
-import { asNumber } from '@/features/subscription/domain'
+import { ALL_FEATURES, type PlanFeatureKey } from '@/features/subscription/features'
+import { asNumber, priceLabel } from '@/features/subscription/domain'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
 import { invokeEdgeFunction } from '@/lib/supabase/invoke-function'
 import type {
+  AgreementTemplateId,
   BillingInterval,
   DemoRequestStatus,
   PlanLimits,
@@ -143,7 +144,7 @@ export function normalizePlanLimits(raw: unknown): PlanLimits {
   if (typeof record.max_drivers === 'number' && Number.isFinite(record.max_drivers)) {
     limits.max_drivers = record.max_drivers
   }
-  for (const feature of PLAN_FEATURES) {
+  for (const feature of ALL_FEATURES) {
     if (typeof record[feature.key] === 'boolean') {
       limits[feature.key] = record[feature.key] as boolean
     }
@@ -233,6 +234,21 @@ export async function setDefaultPlatformPlan(planId: string): Promise<void> {
     p_plan_id: planId,
   })
   if (error) throw toAppError(error)
+}
+
+/** Formats all plans (active and hidden/archived) for admin assignment pickers. */
+export function toAdminPlanSelectOptions(
+  plans: readonly PlatformPlanRow[],
+): Array<{ value: string; label: string }> {
+  return plans.map((plan) => ({
+    value: plan.id,
+    label: `${plan.name}${plan.is_active ? '' : ' (Hidden)'} · ${priceLabel(
+      plan.amount_minor,
+      plan.currency,
+      plan.billing_interval,
+      plan.interval_count,
+    )}`,
+  }))
 }
 
 /**
@@ -374,4 +390,84 @@ export async function updatePlatformDemoRequestStatus(
     p_status: status,
   })
   if (error) throw toAppError(error)
+}
+
+const BOOLEAN_FEATURE_KEYS: ReadonlyArray<PlanFeatureKey> = ALL_FEATURES.map((f) => f.key)
+const EXTRA_LIMIT_KEYS = ['extra_vehicles', 'extra_team_members', 'extra_drivers'] as const
+const MAX_LIMIT_KEYS = ['max_vehicles', 'max_team_members', 'max_drivers'] as const
+
+export type AgencyFeatureOverridesMap = PlanLimits
+
+export function sanitizeAgencyOverrides(data: unknown): AgencyFeatureOverridesMap {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return {}
+  const record = data as Record<string, unknown>
+  const result: AgencyFeatureOverridesMap = {}
+
+  for (const key of BOOLEAN_FEATURE_KEYS) {
+    if (typeof record[key] === 'boolean') {
+      result[key] = record[key]
+    }
+  }
+  for (const key of EXTRA_LIMIT_KEYS) {
+    const val = record[key]
+    if (typeof val === 'number' && Number.isInteger(val) && val >= 1) {
+      result[key] = val
+    }
+  }
+  for (const key of MAX_LIMIT_KEYS) {
+    if (key in record) {
+      const val = record[key]
+      if (val === null) {
+        result[key] = null
+      } else if (typeof val === 'number' && Number.isInteger(val) && val >= 1) {
+        result[key] = val
+      }
+    }
+  }
+  return result
+}
+
+export async function fetchAgencyFeatureOverrides(
+  organizationId: string,
+): Promise<AgencyFeatureOverridesMap> {
+  const { data, error } = await getSupabaseClient().rpc('platform_get_agency_feature_overrides', {
+    p_organization_id: organizationId,
+  })
+  if (error) throw toAppError(error)
+  return sanitizeAgencyOverrides(data)
+}
+
+export async function setAgencyFeatureOverrides(
+  organizationId: string,
+  overrides: AgencyFeatureOverridesMap,
+): Promise<AgencyFeatureOverridesMap> {
+  const payload = sanitizeAgencyOverrides(overrides)
+  const { data, error } = await getSupabaseClient().rpc('platform_set_agency_feature_overrides', {
+    p_organization_id: organizationId,
+    p_overrides: payload,
+  })
+  if (error) throw toAppError(error)
+  return sanitizeAgencyOverrides(data)
+}
+
+export async function fetchAgencyContractTemplate(
+  organizationId: string,
+): Promise<AgreementTemplateId> {
+  const { data, error } = await getSupabaseClient().rpc('platform_get_agency_contract_template', {
+    p_organization_id: organizationId,
+  })
+  if (error) throw toAppError(error)
+  return data ?? 'standard'
+}
+
+export async function setAgencyContractTemplate(
+  organizationId: string,
+  template: AgreementTemplateId,
+): Promise<AgreementTemplateId> {
+  const { data, error } = await getSupabaseClient().rpc('platform_set_agency_contract_template', {
+    p_organization_id: organizationId,
+    p_template: template,
+  })
+  if (error) throw toAppError(error)
+  return data ?? template
 }

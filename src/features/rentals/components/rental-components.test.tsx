@@ -603,4 +603,90 @@ describe('driver picker and inline customer/driver creation', () => {
       }),
     )
   })
+
+  it('attaches driving licence details and scan inside QuickCustomerDialog when provided', async () => {
+    const onCreated = vi.fn()
+    const mutateAsync = vi.fn().mockResolvedValue({
+      id: 'cust-dl',
+      organization_id: 'org-1',
+      customer_type: 'individual',
+      display_name: 'Salim Al Harthi',
+      first_name: 'Salim',
+      last_name: 'Al Harthi',
+      company_name: null,
+      email: null,
+      phone: '+968 9123 4567',
+      secondary_phone: null,
+      date_of_birth: null,
+      nationality_country_code: null,
+      country_code: null,
+      city: null,
+      region: null,
+      postal_code: null,
+      address_line1: null,
+      address_line2: null,
+      preferred_locale: null,
+      notes: null,
+      created_at: '2026-12-08T00:00:00Z',
+      updated_at: '2026-12-08T00:00:00Z',
+      archived_at: null,
+    })
+    const attachAsync = vi.fn().mockResolvedValue({
+      document: {
+        id: 'doc-dl-1',
+        document_type: 'driver_license',
+        issuing_country: null,
+        issued_on: null,
+        expires_on: '2030-05-01',
+        license_classes: null,
+      },
+      uploadError: null,
+    })
+    vi.spyOn(customerQueries, 'useCreateCustomer').mockReturnValue({
+      isPending: false,
+      mutateAsync,
+    } as unknown as ReturnType<typeof customerQueries.useCreateCustomer>)
+    vi.spyOn(customerQueries, 'useAttachInitialCustomerDocument').mockReturnValue({
+      isPending: false,
+      mutateAsync: attachAsync,
+    } as unknown as ReturnType<typeof customerQueries.useAttachInitialCustomerDocument>)
+    vi.spyOn(customerQueries, 'useDuplicateCheck').mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof customerQueries.useDuplicateCheck>)
+
+    renderWithWorkspace(<QuickCustomerDialog open onOpenChange={vi.fn()} onCreated={onCreated} />)
+
+    fireEvent.change(screen.getByLabelText(/First name/i), { target: { value: 'Salim' } })
+    fireEvent.change(screen.getByLabelText(/Driving licence number/i), {
+      target: { value: 'OM-DL-7788' },
+    })
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34])
+    const file = new File([pdfBytes], 'om-dl.pdf', { type: 'application/pdf' })
+    fireEvent.change(screen.getByLabelText(/Upload document/i), { target: { files: [file] } })
+
+    await vi.waitFor(() => expect(screen.getByText('om-dl.pdf')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: /Save & select customer/i }))
+
+    await vi.waitFor(() => expect(attachAsync).toHaveBeenCalledOnce())
+    const attachCall = attachAsync.mock.calls[0]?.[0] as
+      | {
+          customerId: string
+          values: { documentType: string; documentNumber: string }
+          file: File | null
+        }
+      | undefined
+    expect(attachCall?.customerId).toBe('cust-dl')
+    expect(attachCall?.values).toMatchObject({
+      documentType: 'driver_license',
+      documentNumber: 'OM-DL-7788',
+    })
+    expect(attachCall?.file).toBe(file)
+    expect(onCreated).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customer_id: 'cust-dl',
+        has_driver_license: true,
+        driver_license_id: 'doc-dl-1',
+      }),
+    )
+  })
 })

@@ -27,6 +27,7 @@ export const paths = {
   tollsFinesNew: '/tolls-fines/new',
   /** Edit route; build with `tollFineEditPath(id)`. */
   tollsFinesEdit: '/tolls-fines/:recordId/edit',
+  movements: '/movements',
 
   vehicles: '/vehicles',
   vehicleNew: '/vehicles/new',
@@ -54,6 +55,7 @@ export const paths = {
   invoiceNew: '/invoices/new',
   /** Edit route; build with `invoiceEditPath(id)`. */
   invoiceEdit: '/invoices/:invoiceId/edit',
+  receipts: '/receipts',
   deposits: '/deposits',
   financing: '/financing',
   financingNew: '/financing/new',

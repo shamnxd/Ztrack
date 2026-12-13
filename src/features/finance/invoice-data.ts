@@ -104,6 +104,7 @@ const CHARGE_KIND_LABELS: Record<string, string> = {
   insurance: 'Insurance',
   cleaning: 'Cleaning',
   late_return: 'Late return',
+  excess_mileage: 'Excess mileage',
   fuel: 'Fuel',
   damage: 'Damage',
   adjustment: 'Adjustment',

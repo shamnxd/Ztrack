@@ -55,7 +55,7 @@ export function InvoicePaperPreview({ data, className }: InvoicePaperPreviewProp
         <div className="mb-6 flex flex-wrap items-start justify-between gap-6">
           <div>
             <h2 className="text-xl font-bold tracking-tight text-slate-900">
-              {data.documentType === 'credit_note' ? 'Credit note' : 'Tax invoice'}
+              {data.documentType === 'credit_note' ? 'Credit note' : 'Invoice'}
             </h2>
             <dl className="mt-2.5 w-60 space-y-1 text-xs">
               <div className="flex justify-between">
@@ -131,7 +131,7 @@ export function InvoicePaperPreview({ data, className }: InvoicePaperPreviewProp
 
           <div className="text-end">
             <p className="text-lg font-bold tracking-wide text-slate-900 uppercase">
-              {data.documentType === 'credit_note' ? 'Credit note' : 'Tax invoice'}
+              {data.documentType === 'credit_note' ? 'Credit note' : 'Invoice'}
             </p>
             <p className="mt-0.5 font-semibold text-slate-900">{data.invoiceNumber}</p>
             <p className="mt-1 text-slate-600">Issued: {issuedFormatted}</p>

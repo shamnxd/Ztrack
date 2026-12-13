@@ -18,14 +18,20 @@ export type PlanFeatureKey =
   | 'csv_exports'
   | 'custom_branding'
   | 'support'
+  | 'commission_pricing'
+  | 'bilingual_arabic_agreement'
+  | 'non_revenue_movements'
+  | 'finance_receipts'
 
 export interface PlanFeatureDefinition {
   readonly key: PlanFeatureKey
   readonly label: string
-  readonly category: 'module' | 'capability'
+  readonly category: 'module' | 'capability' | 'addon'
   readonly description: string
   /** Human-readable line used when auto-filling marketing bullet points. */
   readonly bulletText: string
+  /** Defaults to true unless an external opt-in add-on sets defaultEnabled = false. */
+  readonly defaultEnabled?: boolean
 }
 
 export const PLAN_FEATURES: readonly PlanFeatureDefinition[] = [
@@ -152,13 +158,75 @@ export const PLAN_FEATURES: readonly PlanFeatureDefinition[] = [
   },
 ] as const
 
-/** Missing keys default to true so existing plans keep working unless disabled. */
+/**
+ * Per-agency custom add-ons & workspace overrides controlled from Admin -> Agency.
+ * `defaultEnabled: false` features stay off for all agencies until explicitly enabled.
+ */
+export const CUSTOM_AGENCY_FEATURES: readonly PlanFeatureDefinition[] = [
+  {
+    key: 'commission_pricing',
+    label: 'Agent commission pricing split',
+    category: 'addon',
+    description:
+      'Enter an open per-day or flat agent commission inside Rental Pricing, keep customer quotes/contracts showing the full rate, and auto-create an Accounts Payable bill for the agent.',
+    bulletText: 'Agent commission pricing & payable ledger split',
+    defaultEnabled: false,
+  },
+  {
+    key: 'bilingual_arabic_agreement',
+    label: 'Bilingual Arabic & English 2-page agreement PDF',
+    category: 'addon',
+    description:
+      'Enable the 2-page bilingual Arabic/English car rental agreement format with vehicle inspection diagram, accident excess box, and bilingual terms.',
+    bulletText: 'Bilingual Arabic & English 2-page rental agreement',
+    defaultEnabled: false,
+  },
+  {
+    key: 'non_revenue_movements',
+    label: 'Non-revenue vehicle movements',
+    category: 'module',
+    description:
+      'Log internal staff, personal, workshop, or delivery vehicle trips for usage history and toll/fine matching without blocking bookings.',
+    bulletText: 'Non-revenue vehicle usage tracking',
+    defaultEnabled: true,
+  },
+  {
+    key: 'finance_receipts',
+    label: 'Finance payment receipts & vouchers',
+    category: 'module',
+    description:
+      'Create payment receipts under Finance and download printable payment receipt voucher PDFs.',
+    bulletText: 'Payment receipts & voucher PDFs',
+    defaultEnabled: true,
+  },
+] as const
+
+export const ALL_FEATURES: readonly PlanFeatureDefinition[] = [
+  ...PLAN_FEATURES,
+  ...CUSTOM_AGENCY_FEATURES,
+] as const
+
+const FEATURE_BY_KEY: Readonly<Partial<Record<PlanFeatureKey, PlanFeatureDefinition>>> =
+  Object.fromEntries(ALL_FEATURES.map((entry) => [entry.key, entry]))
+
+export function defaultFeatureEnabled(feature: PlanFeatureKey): boolean {
+  return FEATURE_BY_KEY[feature]?.defaultEnabled ?? true
+}
+
+/**
+ * Resolves whether a feature or add-on is enabled for the current agency.
+ * Standard plan features default to true unless disabled; opt-in custom add-ons
+ * default to false unless explicitly enabled for the agency.
+ */
 export function isPlanFeatureEnabled(
   limits: PlanLimits | null | undefined,
   feature: PlanFeatureKey | undefined,
 ): boolean {
-  if (!feature || !limits) return true
-  return limits[feature] !== false
+  if (!feature) return true
+  const fallback = defaultFeatureEnabled(feature)
+  if (!limits) return fallback
+  const value = limits[feature]
+  return typeof value === 'boolean' ? value : fallback
 }
 
 export function disabledPlanFeatures(

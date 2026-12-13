@@ -40,6 +40,11 @@ const PERMISSION_TARGETS: Partial<
   'drivers.update': { table: 'drivers', command: 'update' },
   'drivers.delete': { table: 'drivers', command: 'delete' },
 
+  'movements.view': { table: 'vehicle_movements', command: 'select' },
+  'movements.create': { table: 'vehicle_movements', command: 'insert' },
+  'movements.update': { table: 'vehicle_movements', command: 'update' },
+  'movements.delete': { table: 'vehicle_movements', command: 'delete' },
+
   'maintenance.view': { table: 'maintenance_records', command: 'select' },
   'maintenance.create': { table: 'maintenance_records', command: 'insert' },
   'maintenance.update': { table: 'maintenance_records', command: 'update' },

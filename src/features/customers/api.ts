@@ -1,3 +1,4 @@
+import { normalizeArabicSearch } from '@/lib/i18n/arabic'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { AppError, toAppError } from '@/lib/supabase/errors'
 import type {
@@ -160,8 +161,11 @@ export async function fetchCustomers(query: CustomerQuery): Promise<CustomerPage
   const search = escapeForOrFilter(query.search ?? '')
   if (search.length > 0) {
     const pattern = `%${search}%`
+    const normalized = normalizeArabicSearch(search)
     const clauses = [
       `display_name.ilike.${pattern}`,
+      `name_ar.ilike.${pattern}`,
+      ...(normalized ? [`name_search_normalized.ilike.%${normalized}%`] : []),
       `email.ilike.${pattern}`,
       `phone.ilike.${pattern}`,
       `secondary_phone.ilike.${pattern}`,
@@ -263,6 +267,7 @@ interface CustomerWritePayload {
   first_name: string | null
   last_name: string | null
   company_name: string | null
+  name_ar: string | null
   email: string | null
   phone: string | null
   secondary_phone: string | null
@@ -284,6 +289,7 @@ function toRow(values: CustomerFormValues): CustomerWritePayload {
     first_name: values.firstName,
     last_name: values.lastName,
     company_name: values.companyName,
+    name_ar: values.nameAr,
     email: values.email,
     phone: values.phone,
     secondary_phone: values.secondaryPhone,

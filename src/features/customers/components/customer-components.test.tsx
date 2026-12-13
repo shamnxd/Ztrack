@@ -1,14 +1,25 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { ComplianceOptions } from '@/lib/compliance/expiry'
 import type { CustomerDirectoryEntry } from '@/types/database'
 
+import type { CustomerFormValues } from '../schemas'
+import type * as CustomerQueriesModule from '../queries'
 import { CustomerCardList } from './CustomerCardList'
+import { CustomerForm, type InitialCustomerDocumentPayload } from './CustomerForm'
 import { CustomerTable } from './CustomerTable'
 import { SensitiveValue } from './SensitiveValue'
+
+vi.mock('../queries', async (importOriginal) => {
+  const actual = await importOriginal<typeof CustomerQueriesModule>()
+  return {
+    ...actual,
+    useDuplicateCheck: () => ({ data: [] }),
+  }
+})
 
 const COMPLIANCE: ComplianceOptions = {
   timeZone: 'Europe/Lisbon',
@@ -236,5 +247,77 @@ describe('SensitiveValue', () => {
   it('renders a dash for an absent value', () => {
     render(<SensitiveValue value={null} />)
     expect(screen.getByText('—')).toBeInTheDocument()
+  })
+})
+
+describe('CustomerForm initial licence & document upload', () => {
+  it('submits driving licence number and uploaded scan alongside customer details', async () => {
+    const user = userEvent.setup()
+    const onSubmit =
+      vi.fn<(values: CustomerFormValues, doc?: InitialCustomerDocumentPayload) => void>()
+
+    render(
+      <MemoryRouter>
+        <CustomerForm
+          enableInitialDocument
+          submitLabel="Add customer"
+          onSubmit={onSubmit}
+          onCancel={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    await user.type(screen.getByLabelText(/First name/i), 'Tariq')
+    await user.type(screen.getByLabelText(/Driving licence number/i), 'DL-2026-9911')
+
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34])
+    const scanFile = new File([pdfBytes], 'driving-licence.pdf', { type: 'application/pdf' })
+    const fileInput = screen.getByLabelText(/Upload document/i)
+    await user.upload(fileInput, scanFile)
+
+    await waitFor(() => expect(screen.getByText('driving-licence.pdf')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Add customer' }))
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+    const call = onSubmit.mock.calls[0]
+    expect(call?.[0]).toMatchObject({ firstName: 'Tariq' })
+    expect(call?.[1]?.values).toMatchObject({
+      documentType: 'driver_license',
+      documentNumber: 'DL-2026-9911',
+    })
+    expect(call?.[1]?.file?.name).toBe('driving-licence.pdf')
+  })
+
+  it('requires a document number when a scan is uploaded', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+
+    render(
+      <MemoryRouter>
+        <CustomerForm
+          enableInitialDocument
+          submitLabel="Add customer"
+          onSubmit={onSubmit}
+          onCancel={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    await user.type(screen.getByLabelText(/First name/i), 'Tariq')
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34])
+    await user.upload(
+      screen.getByLabelText(/Upload document/i),
+      new File([pdfBytes], 'scan.pdf', { type: 'application/pdf' }),
+    )
+
+    await waitFor(() => expect(screen.getByText('scan.pdf')).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Add customer' }))
+
+    const errors = await screen.findAllByText(
+      /Enter the driving licence or document number to attach this scan/i,
+    )
+    expect(errors.length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByLabelText(/Driving licence number/i)).toHaveAttribute('aria-invalid', 'true')
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 })

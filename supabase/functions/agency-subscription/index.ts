@@ -776,7 +776,7 @@ async function adminChange(context: Context, body: Record<string, unknown>): Pro
 
   if (planId !== null) {
     const plan = await readPlan(context, planId)
-    if (!plan || (!plan.is_active && current?.plan_id !== planId)) {
+    if (!plan) {
       return failure('malformed_request', 'Choose an active plan.')
     }
   } else {

@@ -5,7 +5,15 @@ import { isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { computeTaxBreakdown } from '@/lib/money/tax'
 import type { InvoiceStatus } from '@/types/database'
 
+import {
+  PDF_MIXED_BOLD_FONT,
+  PDF_MIXED_FONT,
+  ensureArabicPdfFontsRegistered,
+} from '@/lib/pdf/arabic-font'
+
 import { formatPdfMoney, type InvoicePdfData } from './invoice-data'
+
+ensureArabicPdfFontsRegistered()
 
 /**
  * Keep words unbroken inside Helvetica cells rather than inserting soft hyphens.
@@ -45,7 +53,7 @@ const styles = StyleSheet.create({
     paddingTop: 46,
     paddingBottom: 56,
     paddingHorizontal: 46,
-    fontFamily: 'Helvetica',
+    fontFamily: PDF_MIXED_FONT as unknown as string,
     fontSize: 9,
     color: COLORS.ink,
     backgroundColor: '#FFFFFF',
@@ -62,7 +70,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     letterSpacing: 0.7,
     textTransform: 'uppercase',
     color: COLORS.label,
@@ -70,7 +78,7 @@ const styles = StyleSheet.create({
   },
   partyName: {
     fontSize: 9.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     color: COLORS.ink,
     marginBottom: 2,
   },
@@ -96,7 +104,7 @@ const styles = StyleSheet.create({
   },
   kvVal: {
     fontSize: 8.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     color: COLORS.ink,
     textAlign: 'right',
   },
@@ -110,7 +118,7 @@ const styles = StyleSheet.create({
   },
   minTitle: {
     fontSize: 20,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     color: COLORS.ink,
     marginBottom: 10,
   },
@@ -128,7 +136,7 @@ const styles = StyleSheet.create({
   },
   minHeadline: {
     fontSize: 13.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     color: COLORS.ink,
     marginTop: 4,
     marginBottom: 18,
@@ -146,7 +154,7 @@ const styles = StyleSheet.create({
   },
   clsTitle: {
     fontSize: 20,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     letterSpacing: 0.6,
     color: COLORS.ink,
   },
@@ -189,7 +197,7 @@ const styles = StyleSheet.create({
   },
   ledTitle: {
     fontSize: 11.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     letterSpacing: 0.8,
     color: COLORS.ink,
   },
@@ -224,7 +232,7 @@ const styles = StyleSheet.create({
   },
   tripLabel: {
     fontSize: 7.2,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     color: COLORS.label,
@@ -264,7 +272,7 @@ const styles = StyleSheet.create({
   },
   thText: {
     fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: COLORS.muted,
@@ -302,7 +310,11 @@ const styles = StyleSheet.create({
   cellDescTitle: { fontSize: 8.8, color: COLORS.ink, lineHeight: 1.35 },
   cellDescSub: { fontSize: 7.6, color: COLORS.muted, marginTop: 1.5 },
   cellNum: { fontSize: 8.6, color: COLORS.body },
-  cellNumStrong: { fontSize: 8.6, fontFamily: 'Helvetica-Bold', color: COLORS.ink },
+  cellNumStrong: {
+    fontSize: 8.6,
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
+    color: COLORS.ink,
+  },
 
   // Bottom notes + totals
   summarySplit: {
@@ -361,12 +373,12 @@ const styles = StyleSheet.create({
   },
   grandLabel: {
     fontSize: 9.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     color: COLORS.ink,
   },
   grandVal: {
     fontSize: 10,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     color: COLORS.ink,
     textAlign: 'right',
   },
@@ -380,12 +392,12 @@ const styles = StyleSheet.create({
   },
   dueLabel: {
     fontSize: 8.8,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     color: COLORS.ink,
   },
   dueVal: {
     fontSize: 9.2,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     color: COLORS.ink,
     textAlign: 'right',
   },
@@ -430,8 +442,8 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
   const pdfLocale = isWinAnsiLocale(locale) ? locale : 'en'
   const timeZone = agency.timeZone || 'UTC'
 
-  const docTitle = data.documentType === 'credit_note' ? 'Credit note' : 'Tax invoice'
-  const docTitleUpper = data.documentType === 'credit_note' ? 'CREDIT NOTE' : 'TAX INVOICE'
+  const docTitle = data.documentType === 'credit_note' ? 'Credit note' : 'Invoice'
+  const docTitleUpper = data.documentType === 'credit_note' ? 'CREDIT NOTE' : 'INVOICE'
   const agencyDisplayName = agency.legalName || agency.name
   const cash = (minor: number) => formatPdfMoney(minor, data.currency, locale)
 
@@ -633,12 +645,12 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
                   ) : null}
                   {rental.pickupAt ? (
                     <Text style={styles.bodyLine}>
-                      Pickup: {formatPdfDateTime(rental.pickupAt, timeZone, locale)}
+                      Pickup: {formatPdfDateTime(rental.pickupAt, timeZone, pdfLocale)}
                     </Text>
                   ) : null}
                   {rental.returnAt ? (
                     <Text style={styles.bodyLine}>
-                      Return: {formatPdfDateTime(rental.returnAt, timeZone, locale)}
+                      Return: {formatPdfDateTime(rental.returnAt, timeZone, pdfLocale)}
                     </Text>
                   ) : null}
                 </View>
@@ -725,12 +737,12 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
                     ) : null}
                     {rental.pickupAt ? (
                       <Text style={styles.bodyLine}>
-                        Pickup: {formatPdfDateTime(rental.pickupAt, timeZone, locale)}
+                        Pickup: {formatPdfDateTime(rental.pickupAt, timeZone, pdfLocale)}
                       </Text>
                     ) : null}
                     {rental.returnAt ? (
                       <Text style={styles.bodyLine}>
-                        Return: {formatPdfDateTime(rental.returnAt, timeZone, locale)}
+                        Return: {formatPdfDateTime(rental.returnAt, timeZone, pdfLocale)}
                       </Text>
                     ) : null}
                   </>

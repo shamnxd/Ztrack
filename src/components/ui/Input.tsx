@@ -29,7 +29,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         controlBaseClasses,
         controlStateClasses(hasError),
         'h-11 px-3 sm:h-9',
-        numeric && 'text-right tabular-nums',
+        numeric && 'text-end tabular-nums',
         prefix && 'ps-9',
         suffix && 'pe-12',
         className,

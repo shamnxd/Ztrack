@@ -77,6 +77,7 @@ export type RentalAction =
   | 'cancel'
   | 'extend'
   | 'substitute-vehicle'
+  | 'swap-vehicle'
   | 'record-payment'
   | 'refund-deposit'
   | 'issue-contract'
@@ -104,6 +105,7 @@ export const ACTION_PERMISSIONS: Readonly<Record<RentalAction, Permission>> = {
   cancel: 'rentals.update',
   extend: 'rentals.update',
   'substitute-vehicle': 'rentals.update',
+  'swap-vehicle': 'rentals.update',
   'record-payment': 'payments.create',
   'refund-deposit': 'payments.create',
   'issue-contract': 'rentals.update',
@@ -160,6 +162,14 @@ export function actionState(action: RentalAction, rental: RentalSnapshot): Renta
       }
       return ok
 
+    case 'swap-vehicle':
+      if (rental.status !== 'active' || rental.returnedAt !== null) {
+        return no(
+          'A replacement vehicle can only be assigned while the car is out with the customer.',
+        )
+      }
+      return ok
+
     case 'record-payment':
       if (rental.status === 'cancelled') return no('This reservation was cancelled.')
       return ok
@@ -198,6 +208,7 @@ export const ACTION_LABELS: Readonly<Record<RentalAction, string>> = {
   cancel: 'Cancel',
   extend: 'Extend',
   'substitute-vehicle': 'Change vehicle',
+  'swap-vehicle': 'Replace vehicle',
   'record-payment': 'Record payment',
   'refund-deposit': 'Refund deposit',
   'issue-contract': 'Issue contract',

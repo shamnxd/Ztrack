@@ -136,10 +136,10 @@ function CurrentPlan({
     overview.provider === 'razorpay' &&
     (overview.status === 'active' || overview.status === 'trialing') &&
     !cancelAtPeriodEnd
-  const maxVehicles = overview.limits?.max_vehicles ?? currentPlanRow?.limits?.max_vehicles
-  const maxMembers = overview.limits?.max_team_members ?? currentPlanRow?.limits?.max_team_members
-  const maxDrivers = overview.limits?.max_drivers ?? currentPlanRow?.limits?.max_drivers
   const effectiveLimits = { ...currentPlanRow?.limits, ...overview.limits }
+  const maxVehicles = effectiveLimits.max_vehicles
+  const maxMembers = effectiveLimits.max_team_members
+  const maxDrivers = effectiveLimits.max_drivers
   const driversEnabled = isPlanFeatureEnabled(effectiveLimits, 'drivers')
   const disabledFeatures = disabledPlanFeatures(effectiveLimits)
 

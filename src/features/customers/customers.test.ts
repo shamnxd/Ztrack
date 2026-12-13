@@ -14,7 +14,13 @@ import {
   normaliseDocumentNumber,
   phoneKey,
 } from './identity'
-import { customerDocumentSchema, customerSchema, emptyCustomerForm } from './schemas'
+import {
+  customerDocumentSchema,
+  customerSchema,
+  emptyCustomerForm,
+  emptyInitialDocumentDraft,
+  parseInitialCustomerDocument,
+} from './schemas'
 
 describe('identifier normalisation', () => {
   it('compares document numbers without spacing or case', () => {
@@ -201,6 +207,32 @@ describe('document validation', () => {
     expect(customerDocumentSchema.safeParse({ ...valid, documentNumber: '----' }).success).toBe(
       false,
     )
+  })
+
+  it('handles optional initial document capture during customer creation', () => {
+    const empty = emptyInitialDocumentDraft('driver_license')
+    expect(parseInitialCustomerDocument(empty)).toEqual({ kind: 'none' })
+
+    const scanOnly = {
+      ...empty,
+      file: new File(['%PDF-1.4'], 'dl.pdf', { type: 'application/pdf' }),
+    }
+    const scanWithoutNumber = parseInitialCustomerDocument(scanOnly)
+    expect(scanWithoutNumber.kind).toBe('error')
+
+    const withLicence = parseInitialCustomerDocument({
+      ...scanOnly,
+      documentNumber: '  dl-04 2020 1122 ',
+      licenseClasses: 'b, c1',
+      issuingCountry: 'IN',
+    })
+    expect(withLicence.kind).toBe('valid')
+    if (withLicence.kind === 'valid') {
+      expect(withLicence.values.documentType).toBe('driver_license')
+      expect(withLicence.values.documentNumber).toBe('dl-04 2020 1122')
+      expect(withLicence.values.licenseClasses).toEqual(['B', 'C1'])
+      expect(withLicence.file?.name).toBe('dl.pdf')
+    }
   })
 })
 

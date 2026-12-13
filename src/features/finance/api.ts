@@ -1,3 +1,4 @@
+import { normalizeArabicSearch } from '@/lib/i18n/arabic'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
 import {
@@ -35,6 +36,21 @@ export async function fetchReceivables(organizationId: string): Promise<RentalBo
 
   if (error) throw toAppError(error)
   return data ?? []
+}
+
+function buildRentalBoardSearchClauses(search: string): string {
+  const pattern = `%${search}%`
+  const normalized = normalizeArabicSearch(search)
+  return [
+    `reference.ilike.${pattern}`,
+    `customer_name.ilike.${pattern}`,
+    `customer_name_ar.ilike.${pattern}`,
+    ...(normalized ? [`customer_name_search_normalized.ilike.%${normalized}%`] : []),
+    `assigned_driver_name.ilike.${pattern}`,
+    `assigned_driver_name_ar.ilike.${pattern}`,
+    ...(normalized ? [`assigned_driver_name_search_normalized.ilike.%${normalized}%`] : []),
+    `vehicle_plate.ilike.${pattern}`,
+  ].join(',')
 }
 
 export interface ReceivablesPageQuery {
@@ -81,10 +97,7 @@ export async function fetchReceivablesPage(
 
   const search = escapeForOrFilter(query.search ?? '')
   if (search.length > 0) {
-    const pattern = `%${search}%`
-    request = request.or(
-      `reference.ilike.${pattern},customer_name.ilike.${pattern},vehicle_plate.ilike.${pattern}`,
-    )
+    request = request.or(buildRentalBoardSearchClauses(search))
   }
 
   const { data, error, count } = await request
@@ -173,10 +186,7 @@ export async function fetchDepositsPage(
 
   const search = escapeForOrFilter(query.search ?? '')
   if (search.length > 0) {
-    const pattern = `%${search}%`
-    request = request.or(
-      `reference.ilike.${pattern},customer_name.ilike.${pattern},vehicle_plate.ilike.${pattern}`,
-    )
+    request = request.or(buildRentalBoardSearchClauses(search))
   }
 
   const { data, error, count } = await request

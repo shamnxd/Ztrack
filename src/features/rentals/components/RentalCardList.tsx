@@ -59,6 +59,11 @@ export function RentalCardList({
                   <p className="text-ink mt-1 truncate text-[0.875rem] font-medium">
                     {rental.customer_name}
                   </p>
+                  {rental.customer_name_ar && rental.customer_name_ar !== rental.customer_name ? (
+                    <p dir="rtl" className="text-ink-subtle truncate text-[0.75rem]">
+                      {rental.customer_name_ar}
+                    </p>
+                  ) : null}
                   <p className="text-ink-subtle mt-0.5 truncate text-xs">
                     <span className="identifier">{rental.vehicle_plate}</span> ·{' '}
                     {rental.vehicle_make} {rental.vehicle_model}

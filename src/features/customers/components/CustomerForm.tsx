@@ -19,12 +19,22 @@ import { cn } from '@/lib/utils/cn'
 
 import {
   CUSTOMER_TYPE_OPTIONS,
-  customerSchema,
-  emptyCustomerForm,
+  type CustomerDocumentFormValues,
   type CustomerFormInput,
   type CustomerFormValues,
+  type InitialCustomerDocumentDraft,
+  customerSchema,
+  emptyCustomerForm,
+  emptyInitialDocumentDraft,
+  parseInitialCustomerDocument,
 } from '../schemas'
 import { DuplicateWarning } from './DuplicateWarning'
+import { InitialDocumentSection } from './InitialDocumentSection'
+
+export interface InitialCustomerDocumentPayload {
+  readonly values: CustomerDocumentFormValues
+  readonly file: File | null
+}
 
 export interface CustomerFormProps {
   defaultValues?: CustomerFormInput
@@ -32,7 +42,9 @@ export interface CustomerFormProps {
   isSubmitting?: boolean
   /** Excluded from duplicate checks when editing, so a record cannot match itself. */
   currentCustomerId?: string
-  onSubmit: (values: CustomerFormValues) => void
+  /** Shows the optional Driving licence & document upload card during creation. */
+  enableInitialDocument?: boolean
+  onSubmit: (values: CustomerFormValues, initialDocument?: InitialCustomerDocumentPayload) => void
   onCancel: () => void
 }
 
@@ -50,11 +62,20 @@ export function CustomerForm({
   submitLabel,
   isSubmitting = false,
   currentCustomerId,
+  enableInitialDocument = false,
   onSubmit,
   onCancel,
 }: CustomerFormProps) {
   const [formError, setFormError] = useState<string | null>(null)
   const [showMore, setShowMore] = useState(() => Boolean(defaultValues))
+  const [documentDraft, setDocumentDraft] = useState<InitialCustomerDocumentDraft>(() =>
+    emptyInitialDocumentDraft('driver_license'),
+  )
+  const [docFieldError, setDocFieldError] = useState<{
+    field: keyof InitialCustomerDocumentDraft
+    message: string
+  } | null>(null)
+  const [docFileError, setDocFileError] = useState<string | null>(null)
   const countries = useMemo(() => listCountries(), [])
 
   const {
@@ -74,6 +95,27 @@ export function CustomerForm({
 
   const submit = handleSubmit(
     (values) => {
+      if (docFileError) {
+        setFormError(docFileError)
+        return
+      }
+      if (enableInitialDocument) {
+        const parsedDoc = parseInitialCustomerDocument(documentDraft)
+        if (parsedDoc.kind === 'error') {
+          setDocFieldError({ field: parsedDoc.field, message: parsedDoc.message })
+          setFormError(parsedDoc.message)
+          return
+        }
+        setDocFieldError(null)
+        setFormError(null)
+        onSubmit(
+          values,
+          parsedDoc.kind === 'valid'
+            ? { values: parsedDoc.values, file: parsedDoc.file }
+            : undefined,
+        )
+        return
+      }
       setFormError(null)
       onSubmit(values)
     },
@@ -92,6 +134,17 @@ export function CustomerForm({
       <DuplicateWarning
         email={email ?? ''}
         phone={phone ?? ''}
+        documents={
+          enableInitialDocument && documentDraft.documentNumber.trim().length >= 2
+            ? [
+                {
+                  document_type: documentDraft.documentType,
+                  document_number: documentDraft.documentNumber,
+                  issuing_country: documentDraft.issuingCountry || null,
+                },
+              ]
+            : undefined
+        }
         excludeCustomerId={currentCustomerId}
       />
 
@@ -123,6 +176,14 @@ export function CustomerForm({
             </div>
           )}
 
+          <Field
+            label="Name in Arabic (الاسم بالعربية)"
+            error={errors.nameAr?.message}
+            hint="Optional. Appears on Arabic & bilingual agreements."
+          >
+            <Input dir="rtl" placeholder="مثال: أحمد الحارثي" {...register('nameAr')} />
+          </Field>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Phone" error={errors.phone?.message}>
               <Input type="tel" autoComplete="tel" {...register('phone')} />
@@ -134,6 +195,20 @@ export function CustomerForm({
           </div>
         </CardBody>
       </Card>
+
+      {enableInitialDocument ? (
+        <InitialDocumentSection
+          draft={documentDraft}
+          onChange={(next) => {
+            setDocFieldError(null)
+            setDocumentDraft(next)
+          }}
+          fieldError={docFieldError}
+          fileError={docFileError}
+          onFileError={setDocFileError}
+          disabled={isSubmitting}
+        />
+      ) : null}
 
       <div>
         <Button

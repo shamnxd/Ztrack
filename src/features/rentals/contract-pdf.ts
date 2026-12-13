@@ -20,15 +20,22 @@ import type { ContractSnapshot } from '@/types/database'
  */
 export async function contractElement(
   snapshot: ContractSnapshot,
+  logoUrl?: string | null,
 ): Promise<ReactElement<DocumentProps>> {
   const { ContractDocument } = await import('./contract-document')
-  return createElement(ContractDocument, { snapshot }) as unknown as ReactElement<DocumentProps>
+  return createElement(ContractDocument, {
+    snapshot,
+    logoUrl: logoUrl ?? null,
+  }) as unknown as ReactElement<DocumentProps>
 }
 
-export async function renderContractPdf(snapshot: ContractSnapshot): Promise<Blob> {
+export async function renderContractPdf(
+  snapshot: ContractSnapshot,
+  logoUrl?: string | null,
+): Promise<Blob> {
   const [{ pdf }, element] = await Promise.all([
     import('@react-pdf/renderer'),
-    contractElement(snapshot),
+    contractElement(snapshot, logoUrl),
   ])
   return pdf(element).toBlob()
 }

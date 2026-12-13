@@ -727,7 +727,7 @@ export function AdminPlansPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Plans"
-        description="Visible plans appear live on your public pricing section and every agency’s Billing page. Paid plans renew automatically via Razorpay Subscriptions."
+        description="Visible plans appear live on your public pricing section and every agency’s Billing page. Hidden / archived plans stay off public pricing but can still be assigned to specific agencies by a platform admin."
         actions={
           !showCreate ? (
             <Button variant="primary" onClick={() => setShowCreate(true)}>

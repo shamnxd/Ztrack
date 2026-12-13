@@ -1,8 +1,8 @@
-import { AlertTriangle, ChevronRight } from 'lucide-react'
+import { AlertTriangle, ChevronRight, FileSignature, Route } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
-import { Badge, Skeleton } from '@/components/ui'
+import { Badge, Button, ButtonLink, Skeleton } from '@/components/ui'
 import { evaluateVehicleCompliance, type ComplianceOptions } from '@/lib/compliance/expiry'
 import { formatDate } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
@@ -20,6 +20,9 @@ export interface VehicleTableProps {
   distanceUnit: 'km' | 'mi'
   serialStart?: number
   isLoading?: boolean
+  onOpenAgreement?: (vehicle: VehicleFleetEntry) => void
+  loadingAgreementVehicleId?: string | null
+  showMovementsShortcut?: boolean
 }
 
 function formatOdometer(value: number, locale: string, unit: 'km' | 'mi'): string {
@@ -55,6 +58,9 @@ export function VehicleTable({
   distanceUnit,
   serialStart = 1,
   isLoading = false,
+  onOpenAgreement,
+  loadingAgreementVehicleId = null,
+  showMovementsShortcut = false,
 }: VehicleTableProps) {
   return (
     <div className="hidden overflow-x-auto lg:block">
@@ -82,6 +88,11 @@ export function VehicleTable({
             <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
               Compliance
             </th>
+            {onOpenAgreement || showMovementsShortcut ? (
+              <th scope="col" className="eyebrow px-3 py-2.5 text-end font-semibold">
+                Quick links
+              </th>
+            ) : null}
             <th scope="col" className="w-10 px-3 py-2.5">
               <span className="sr-only">Open</span>
             </th>
@@ -211,6 +222,38 @@ export function VehicleTable({
                         <span className="text-ink-subtle text-[0.75rem]">In order</span>
                       )}
                     </td>
+
+                    {onOpenAgreement || showMovementsShortcut ? (
+                      <td className="px-3 py-3 text-end whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          {onOpenAgreement ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              leadingIcon={
+                                <FileSignature className="size-3.5" aria-hidden="true" />
+                              }
+                              isLoading={loadingAgreementVehicleId === vehicle.vehicle_id}
+                              onClick={() => onOpenAgreement(vehicle)}
+                              title="Open rental agreement PDF"
+                            >
+                              Agreement
+                            </Button>
+                          ) : null}
+                          {showMovementsShortcut ? (
+                            <ButtonLink
+                              size="sm"
+                              variant="ghost"
+                              to={`${paths.movements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`}
+                              leadingIcon={<Route className="size-3.5" aria-hidden="true" />}
+                              title="Non-revenue movements"
+                            >
+                              Movements
+                            </ButtonLink>
+                          ) : null}
+                        </div>
+                      </td>
+                    ) : null}
 
                     <td className="px-3 py-3">
                       <ChevronRight

@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useCallback, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import {
   Alert,
+  Button,
   Card,
   CardBody,
   CardHeader,
@@ -14,6 +15,7 @@ import {
   PageHeader,
   SaveBar,
   Select,
+  Switch,
   useToast,
 } from '@/components/ui'
 import { ContractTermsSection } from '@/features/rentals/components/ContractTermsSection'
@@ -24,7 +26,9 @@ import { AppearanceSection } from '@/features/settings/components/AppearanceSect
 import { LogoUploader } from '@/features/settings/components/LogoUploader'
 import { SettingsNav } from '@/features/settings/components/SettingsNav'
 import { type AgencySettingsInput, agencySettingsSchema } from '@/features/settings/schemas'
-import { updateOrganization } from '@/features/workspace/api'
+import { updateOrganization, updateOrganizationSettings } from '@/features/workspace/api'
+import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
+import { queryKeys } from '@/lib/query/keys'
 import {
   useOrganization,
   usePermission,
@@ -118,13 +122,16 @@ export function SettingsPage() {
     resolver: zodResolver(agencySettingsSchema),
     defaultValues: {
       name: organization.name,
+      nameAr: organization.name_ar ?? '',
       legalName: organization.legal_name ?? '',
       taxIdentifier: organization.tax_identifier ?? '',
+      commercialRegistrationNo: organization.commercial_registration_no ?? '',
       email: organization.email ?? '',
       phone: organization.phone ?? '',
       website: organization.website ?? '',
       addressLine1: organization.address_line1 ?? '',
       addressLine2: organization.address_line2 ?? '',
+      addressAr: organization.address_ar ?? '',
       city: organization.city ?? '',
       region: organization.region ?? '',
       postalCode: organization.postal_code ?? '',
@@ -140,13 +147,16 @@ export function SettingsPage() {
       const parsed = agencySettingsSchema.parse(values)
       return updateOrganization(organization.id, {
         name: parsed.name,
+        name_ar: parsed.nameAr,
         legal_name: parsed.legalName,
         tax_identifier: parsed.taxIdentifier,
+        commercial_registration_no: parsed.commercialRegistrationNo,
         email: parsed.email,
         phone: parsed.phone,
         website: parsed.website,
         address_line1: parsed.addressLine1,
         address_line2: parsed.addressLine2,
+        address_ar: parsed.addressAr,
         city: parsed.city,
         region: parsed.region,
         postal_code: parsed.postalCode,
@@ -165,13 +175,16 @@ export function SettingsPage() {
       // Re-baseline the form so `isDirty` reflects the saved state.
       reset({
         name: updated.name,
+        nameAr: updated.name_ar ?? '',
         legalName: updated.legal_name ?? '',
         taxIdentifier: updated.tax_identifier ?? '',
+        commercialRegistrationNo: updated.commercial_registration_no ?? '',
         email: updated.email ?? '',
         phone: updated.phone ?? '',
         website: updated.website ?? '',
         addressLine1: updated.address_line1 ?? '',
         addressLine2: updated.address_line2 ?? '',
+        addressAr: updated.address_ar ?? '',
         city: updated.city ?? '',
         region: updated.region ?? '',
         postalCode: updated.postal_code ?? '',
@@ -304,11 +317,34 @@ export function SettingsPage() {
                     </Field>
 
                     <Field
+                      label="Agency name in Arabic (اسم الشركة بالعربية)"
+                      error={errors.nameAr?.message}
+                      hint="Printed on Arabic & bilingual agreements and receipts."
+                    >
+                      <Input
+                        dir="rtl"
+                        disabled={!canEdit}
+                        placeholder="مثال: العربية الدولية للتجارة والاستثمار"
+                        {...register('nameAr')}
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <Field
                       label="Registered legal name"
                       error={errors.legalName?.message}
                       hint="If it differs from the trading name."
                     >
                       <Input disabled={!canEdit} {...register('legalName')} />
+                    </Field>
+
+                    <Field
+                      label="C.R. No. / Commercial registration"
+                      error={errors.commercialRegistrationNo?.message}
+                      hint="Shown on contracts (e.g. 1477503, Ruwi, Muscat)."
+                    >
+                      <Input disabled={!canEdit} {...register('commercialRegistrationNo')} />
                     </Field>
                   </div>
 
@@ -376,6 +412,19 @@ export function SettingsPage() {
                       />
                     </Field>
                   </div>
+
+                  <Field
+                    label="Address in Arabic (العنوان بالعربية)"
+                    error={errors.addressAr?.message}
+                    hint="Optional Arabic branch address printed on bilingual contracts."
+                  >
+                    <Input
+                      dir="rtl"
+                      disabled={!canEdit}
+                      placeholder="مثال: روي، مسقط، سلطنة عُمان"
+                      {...register('addressAr')}
+                    />
+                  </Field>
 
                   <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                     <Field label="City" error={errors.city?.message}>
@@ -516,13 +565,7 @@ export function SettingsPage() {
             title="Contract terms"
             description="Your own wording and tax rate, printed on every contract you issue."
           >
-            {!hasCustomBranding ? (
-              <Alert tone="info">
-                Custom contract wording is not included in your current plan. Upgrade on Billing to
-                customize contract terms.
-              </Alert>
-            ) : null}
-            <ContractTermsSection canEdit={canEditBranding} onDirtyChange={setIsTermsDirty} />
+            <ContractTermsSection canEdit={canEdit} onDirtyChange={setIsTermsDirty} />
           </Section>
 
           <Section
@@ -532,6 +575,7 @@ export function SettingsPage() {
             description="Choose the standard PDF invoice layout and default payment details printed on every invoice and credit note."
           >
             <InvoiceTemplatesSection canEdit={canEdit} onDirtyChange={setIsInvoiceDirty} />
+            <ReceiptNumberingCard canEdit={canEdit} />
           </Section>
 
           {/*
@@ -606,5 +650,133 @@ function Section({ id, isActive, title, description, children }: SectionProps) {
 
       {children}
     </section>
+  )
+}
+
+function ReceiptNumberingCard({ canEdit }: { canEdit: boolean }) {
+  const organization = useOrganization()
+  const { data: settings } = useOrganizationSettings()
+  const client = useQueryClient()
+  const toast = useToast()
+
+  const savedPrefix = settings?.receipt_prefix ?? 'RCP'
+  const savedNext = settings?.receipt_number_next ?? 1
+  const savedIncludeYear = settings?.receipt_include_year ?? false
+
+  const [prefix, setPrefix] = useState<string | null>(null)
+  const [nextRaw, setNextRaw] = useState<string | null>(null)
+  const [includeYear, setIncludeYear] = useState<boolean | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const currentPrefix = (prefix ?? savedPrefix)
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '')
+    .slice(0, 12)
+  const parsedNext = Math.max(
+    1,
+    Math.min(999999, Number.parseInt(nextRaw ?? String(savedNext), 10) || 1),
+  )
+  const currentIncludeYear = includeYear ?? savedIncludeYear
+  const isDirty =
+    currentPrefix !== savedPrefix ||
+    parsedNext !== savedNext ||
+    currentIncludeYear !== savedIncludeYear
+
+  const yearPart = currentIncludeYear ? `${new Date().getFullYear()}-` : ''
+  const preview = `${currentPrefix || 'RCP'}-${yearPart}${String(parsedNext).padStart(4, '0')}`
+
+  async function save() {
+    setSaving(true)
+    try {
+      await updateOrganizationSettings(organization.id, {
+        receipt_prefix: currentPrefix || 'RCP',
+        receipt_number_next: parsedNext,
+        receipt_include_year: currentIncludeYear,
+      })
+      setPrefix(null)
+      setNextRaw(null)
+      setIncludeYear(null)
+      await client.invalidateQueries({ queryKey: queryKeys.organizationSettings(organization.id) })
+      toast.success('Receipt numbering saved')
+    } catch (error) {
+      toast.error('Could not save receipt numbering', toErrorMessage(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardBody className="space-y-4">
+        <div>
+          <h3 className="text-ink text-sm font-semibold">Payment receipt numbering</h3>
+          <p className="text-ink-subtle text-xs">
+            Sequential reference assigned automatically when recording inbound rental and customer
+            payment receipts. Preview: <code className="text-ink font-semibold">{preview}</code>
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Receipt prefix" hint="Letters, digits or hyphens (e.g. RCP, RV).">
+            <Input
+              disabled={!canEdit}
+              maxLength={12}
+              value={prefix ?? savedPrefix}
+              onChange={(e) => setPrefix(e.target.value.toUpperCase())}
+            />
+          </Field>
+          <Field label="Next receipt sequence">
+            <Input
+              type="number"
+              min={1}
+              max={999999}
+              disabled={!canEdit}
+              value={nextRaw ?? String(savedNext)}
+              onChange={(e) => setNextRaw(e.target.value)}
+            />
+          </Field>
+        </div>
+
+        <div className="border-line bg-surface-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="text-ink text-xs font-medium">Include year in receipt number</p>
+            <p className="text-ink-subtle text-xs">Formats receipts as {preview}.</p>
+          </div>
+          <Switch
+            aria-label="Include year in receipt number"
+            disabled={!canEdit}
+            checked={currentIncludeYear}
+            onChange={(e) => setIncludeYear(e.target.checked)}
+          />
+        </div>
+
+        {canEdit && isDirty ? (
+          <div className="flex justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={saving}
+              onClick={() => {
+                setPrefix(null)
+                setNextRaw(null)
+                setIncludeYear(null)
+              }}
+            >
+              Discard
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              isLoading={saving}
+              onClick={() => void save()}
+            >
+              Save receipt numbering
+            </Button>
+          </div>
+        ) : null}
+      </CardBody>
+    </Card>
   )
 }

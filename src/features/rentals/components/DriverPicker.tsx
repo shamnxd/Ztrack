@@ -9,6 +9,7 @@ import {
   driverLicenseBadge,
 } from '@/features/drivers/domain'
 import { useDriverConflicts, useDrivers } from '@/features/drivers/queries'
+import { matchesArabicSearch } from '@/lib/i18n/arabic'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type { Driver } from '@/types/database'
@@ -52,14 +53,11 @@ export function DriverPicker({
   }, [conflictsQuery.data])
 
   const filteredDrivers = useMemo(() => {
-    const term = search.trim().toLowerCase()
+    const term = search.trim()
     const rows = driversQuery.data ?? []
     const matched = term
       ? rows.filter((d) =>
-          [d.full_name, d.phone ?? '', d.license_number ?? '']
-            .join(' ')
-            .toLowerCase()
-            .includes(term),
+          matchesArabicSearch(term, [d.full_name, d.name_ar, d.phone, d.license_number]),
         )
       : rows
 
@@ -146,6 +144,11 @@ export function DriverPicker({
                         <span className="text-ink truncate text-[0.8125rem] font-medium">
                           {driver.full_name}
                         </span>
+                        {driver.name_ar && driver.name_ar !== driver.full_name ? (
+                          <span dir="rtl" className="text-ink-subtle truncate text-[0.75rem]">
+                            {driver.name_ar}
+                          </span>
+                        ) : null}
                         <Badge tone="neutral">{DRIVER_TYPE_LABELS[driver.driver_type]}</Badge>
                       </span>
                       <span className="text-ink-subtle mt-0.5 block truncate text-[0.75rem]">

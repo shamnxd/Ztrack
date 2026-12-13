@@ -148,6 +148,7 @@ export const CHARGE_KIND_VALUES = [
   'insurance',
   'cleaning',
   'late_return',
+  'excess_mileage',
   'fuel',
   'damage',
   'adjustment',

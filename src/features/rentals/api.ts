@@ -1,6 +1,8 @@
+import { normalizeArabicSearch } from '@/lib/i18n/arabic'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
 import type {
+  CommissionMode,
   Payment,
   PaymentDirection,
   PaymentMethod,
@@ -10,10 +12,14 @@ import type {
   RentalConditionPhoto,
   RentalConflict,
   RentalContract,
+  RentalDeleteImpactRow,
   RentalDriver,
   RentalLineItem,
+  RentalRatePlan,
   RentalStatus,
+  RentalSwapReason,
   RentalUsageRow,
+  RentalVehicleAssignment,
 } from '@/types/database'
 
 import type { QuoteLine } from './pricing'
@@ -204,10 +210,16 @@ export async function fetchRentals(query: RentalQuery): Promise<RentalPage> {
   const search = escapeForOrFilter(query.search ?? '')
   if (search.length > 0) {
     const pattern = `%${search}%`
+    const normalized = normalizeArabicSearch(search)
     request = request.or(
       [
         `reference.ilike.${pattern}`,
         `customer_name.ilike.${pattern}`,
+        `customer_name_ar.ilike.${pattern}`,
+        ...(normalized ? [`customer_name_search_normalized.ilike.%${normalized}%`] : []),
+        `assigned_driver_name.ilike.${pattern}`,
+        `assigned_driver_name_ar.ilike.${pattern}`,
+        ...(normalized ? [`assigned_driver_name_search_normalized.ilike.%${normalized}%`] : []),
         `vehicle_plate.ilike.${pattern}`,
         `vehicle_make.ilike.${pattern}`,
         `vehicle_model.ilike.${pattern}`,
@@ -347,6 +359,44 @@ export async function fetchRentalDrivers(rentalId: string): Promise<RentalDriver
   return (data ?? []) as unknown as RentalDriverWithCustomer[]
 }
 
+export interface RentalVehicleAssignmentWithVehicle extends RentalVehicleAssignment {
+  readonly vehicle: {
+    id: string
+    make: string
+    model: string
+    model_year: number | null
+    registration_plate: string
+    odometer: number
+  } | null
+}
+
+export async function fetchRentalVehicleAssignments(
+  rentalId: string,
+): Promise<RentalVehicleAssignmentWithVehicle[]> {
+  const { data, error } = await getSupabaseClient()
+    .from('rental_vehicle_assignments')
+    .select('*, vehicle:vehicles(id, make, model, model_year, registration_plate, odometer)')
+    .eq('rental_id', rentalId)
+    .order('sequence_no', { ascending: true })
+
+  if (error) throw toAppError(error)
+  return (data ?? []) as unknown as RentalVehicleAssignmentWithVehicle[]
+}
+
+export async function fetchOrgRentalVehicleAssignments(
+  organizationId: string,
+): Promise<RentalVehicleAssignment[]> {
+  const { data, error } = await getSupabaseClient()
+    .from('rental_vehicle_assignments')
+    .select('*')
+    .eq('organization_id', organizationId)
+    .order('started_at', { ascending: false })
+    .limit(1000)
+
+  if (error) throw toAppError(error)
+  return data ?? []
+}
+
 export async function fetchRentalPayments(rentalId: string): Promise<Payment[]> {
   const { data, error } = await getSupabaseClient()
     .from('payments')
@@ -391,6 +441,28 @@ export async function fetchRentalUsage(rentalId: string): Promise<RentalUsageRow
       photo_count: 0,
       driver_count: 0,
       can_delete: false,
+    }
+  )
+}
+
+export async function fetchRentalDeleteImpact(rentalId: string): Promise<RentalDeleteImpactRow> {
+  const { data, error } = await getSupabaseClient().rpc('rental_delete_impact', {
+    p_rental_id: rentalId,
+  })
+  if (error) throw toAppError(error)
+  return (
+    data?.[0] ?? {
+      rental_status: 'draft',
+      line_item_count: 0,
+      payment_count: 0,
+      contract_count: 0,
+      photo_count: 0,
+      driver_count: 0,
+      assignment_count: 0,
+      invoice_count: 0,
+      ap_bill_count: 0,
+      toll_fine_count: 0,
+      expense_count: 0,
     }
   )
 }
@@ -467,6 +539,9 @@ export interface CreateRentalInput {
   readonly confirm: boolean
   readonly assignedDriverId?: string | null
   readonly assignedDriverDailyMinor?: number
+  readonly ratePlan?: RentalRatePlan
+  readonly kmsAllowed?: number | null
+  readonly excessKmRateMinor?: number
 }
 
 /**
@@ -506,6 +581,9 @@ export async function createRental(input: CreateRentalInput): Promise<Rental> {
     p_confirm: input.confirm,
     p_assigned_driver_id: input.assignedDriverId ?? null,
     p_assigned_driver_daily_minor: input.assignedDriverDailyMinor ?? 0,
+    p_rate_plan: input.ratePlan ?? 'daily',
+    p_kms_allowed: input.kmsAllowed ?? null,
+    p_excess_km_rate_minor: input.excessKmRateMinor ?? 0,
   })
 
   if (error) throw toAppError(error)
@@ -541,8 +619,70 @@ export async function updateRental(input: UpdateRentalInput): Promise<Rental> {
   return data
 }
 
+export interface SetRentalCommissionInput {
+  readonly rentalId: string
+  readonly mode: CommissionMode | null
+  readonly rateMinor: number
+  readonly amountMinor: number
+  readonly payeeName: string | null
+  readonly vendorId: string | null
+  readonly driverId: string | null
+}
+
+export async function setRentalCommission(input: SetRentalCommissionInput): Promise<Rental> {
+  const { data, error } = await getSupabaseClient().rpc('rental_set_commission', {
+    p_rental_id: input.rentalId,
+    p_mode: input.mode,
+    p_rate_minor: input.rateMinor,
+    p_amount_minor: input.amountMinor,
+    p_payee_name: input.payeeName,
+    p_vendor_id: input.vendorId,
+    p_driver_id: input.driverId,
+  })
+  if (error) throw toAppError(error)
+  return firstRow(data)
+}
+
+export interface UpdateRentalAgreementMetaInput {
+  readonly rentalId: string
+  readonly ratePlan?: RentalRatePlan
+  readonly kmsAllowed: number | null
+  readonly excessKmRateMinor: number
+  readonly cdwAccepted: boolean | null
+  readonly paiAccepted: boolean | null
+  readonly documentsDeposited: string | null
+  readonly documentsDepositedExpiry: string | null
+  readonly deliveredBy: string | null
+  readonly collectedBy: string | null
+}
+
+export async function updateRentalAgreementMeta(
+  input: UpdateRentalAgreementMetaInput,
+): Promise<Rental> {
+  const { data, error } = await getSupabaseClient()
+    .from('rentals')
+    .update({
+      ...(input.ratePlan !== undefined ? { rate_plan: input.ratePlan } : {}),
+      kms_allowed: input.kmsAllowed,
+      excess_km_rate_minor: input.excessKmRateMinor,
+      cdw_accepted: input.cdwAccepted,
+      pai_accepted: input.paiAccepted,
+      documents_deposited: input.documentsDeposited,
+      documents_deposited_expiry: input.documentsDepositedExpiry,
+      delivered_by: input.deliveredBy,
+      collected_by: input.collectedBy,
+    })
+    .eq('id', input.rentalId)
+    .select()
+    .single()
+  if (error) throw toAppError(error)
+  return data
+}
+
 export async function deleteRental(rentalId: string): Promise<void> {
-  const { error } = await getSupabaseClient().from('rentals').delete().eq('id', rentalId)
+  const { error } = await getSupabaseClient().rpc('rental_delete_record', {
+    p_rental_id: rentalId,
+  })
   if (error) throw toAppError(error)
 }
 
@@ -640,6 +780,36 @@ export async function substituteVehicle(rentalId: string, vehicleId: string): Pr
   const { data, error } = await getSupabaseClient().rpc('rental_substitute_vehicle', {
     p_rental_id: rentalId,
     p_vehicle_id: vehicleId,
+  })
+  if (error) throw toAppError(error)
+  return firstRow(data)
+}
+
+export interface SwapVehicleInput {
+  readonly rentalId: string
+  readonly replacementVehicleId: string
+  readonly oldOdometerIn: number
+  readonly newOdometerOut: number
+  readonly oldFuelIn: number | null
+  readonly newFuelOut: number | null
+  readonly reason: Exclude<RentalSwapReason, 'initial'>
+  readonly notes: string | null
+  readonly swappedAt: string
+  readonly markOldMaintenance: boolean
+}
+
+export async function swapVehicle(input: SwapVehicleInput): Promise<Rental> {
+  const { data, error } = await getSupabaseClient().rpc('rental_swap_vehicle', {
+    p_rental_id: input.rentalId,
+    p_replacement_vehicle_id: input.replacementVehicleId,
+    p_old_odometer_in: input.oldOdometerIn,
+    p_new_odometer_out: input.newOdometerOut,
+    p_old_fuel_in: input.oldFuelIn,
+    p_new_fuel_out: input.newFuelOut,
+    p_reason: input.reason,
+    p_notes: input.notes,
+    p_swapped_at: input.swappedAt,
+    p_mark_old_maintenance: input.markOldMaintenance,
   })
   if (error) throw toAppError(error)
   return firstRow(data)

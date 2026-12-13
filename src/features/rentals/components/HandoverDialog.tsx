@@ -14,7 +14,7 @@ import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/tim
 import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
-import { billableDays, type QuoteLine } from '../pricing'
+import { billableDays, calculateExcessMileage, type QuoteLine } from '../pricing'
 import { useCheckInRental, useCheckOutRental } from '../queries'
 import { handoverSchema } from '../schemas'
 
@@ -32,6 +32,10 @@ export interface HandoverDialogProps {
   currency?: string | null
   locale?: string | null
   pickupFuelPercent?: number | null
+  kmsAllowed?: number | null
+  excessKmRateMinor?: number
+  /** Distance already covered on earlier vehicle legs (mid-rental replacement swaps). */
+  priorSegmentsKm?: number
   onAddReturnLines?: (lines: QuoteLine[]) => Promise<void>
 }
 
@@ -48,6 +52,9 @@ export function HandoverDialog({
   currency = null,
   locale = 'en',
   pickupFuelPercent = null,
+  kmsAllowed = null,
+  excessKmRateMinor = 0,
+  priorSegmentsKm = 0,
   onAddReturnLines,
 }: HandoverDialogProps) {
   const toast = useToast()
@@ -60,6 +67,7 @@ export function HandoverDialog({
   const [notes, setNotes] = useState('')
   const [at, setAt] = useState(() => toDateTimeLocalValue(new Date(), timeZone))
   const [addLateFee, setAddLateFee] = useState(true)
+  const [addExcessKmFee, setAddExcessKmFee] = useState(true)
   const [fuelFeeInput, setFuelFeeInput] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -96,6 +104,19 @@ export function HandoverDialog({
       ? pickupFuelPercent - parsedFuelNow
       : 0
 
+  const parsedOdometerNow = odometer.trim() === '' ? null : Number(odometer.trim())
+  const currentLegKm =
+    phase === 'return' &&
+    currentOdometer !== null &&
+    parsedOdometerNow !== null &&
+    Number.isFinite(parsedOdometerNow) &&
+    parsedOdometerNow >= currentOdometer
+      ? parsedOdometerNow - currentOdometer
+      : null
+  const totalDrivenKm = currentLegKm !== null ? priorSegmentsKm + currentLegKm : null
+  const excessMileage =
+    phase === 'return' ? calculateExcessMileage(totalDrivenKm, kmsAllowed, excessKmRateMinor) : null
+
   const submit = async () => {
     setErrors({})
     setSubmitError(null)
@@ -130,6 +151,16 @@ export function HandoverDialog({
           quantity: lateExtraDays,
           unitAmountMinor: dailyRateMinor ?? suggestedLateMinor,
           amountMinor: suggestedLateMinor,
+          isTaxable: true,
+        })
+      }
+      if (addExcessKmFee && excessMileage && excessMileage.chargeMinor > 0) {
+        extraReturnLines.push({
+          kind: 'excess_mileage',
+          description: `Excess ${distanceUnit} (${excessMileage.excessKm.toLocaleString(locale ?? 'en')} ${distanceUnit} over ${excessMileage.allowedKm.toLocaleString(locale ?? 'en')} ${distanceUnit} limit)`,
+          quantity: excessMileage.excessKm,
+          unitAmountMinor: excessKmRateMinor,
+          amountMinor: excessMileage.chargeMinor,
           isTaxable: true,
         })
       }
@@ -263,10 +294,60 @@ export function HandoverDialog({
           </div>
 
           {phase === 'return' &&
+          totalDrivenKm !== null &&
+          (kmsAllowed != null || priorSegmentsKm > 0) ? (
+            <div className="border-line bg-surface-muted space-y-1.5 rounded-md border p-3 text-[0.8125rem]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-ink font-medium">Distance summary</span>
+                <span className="numeric text-ink font-semibold">
+                  {totalDrivenKm.toLocaleString(locale ?? 'en')} {distanceUnit} driven
+                </span>
+              </div>
+              {priorSegmentsKm > 0 && currentLegKm !== null ? (
+                <p className="text-ink-subtle text-[0.75rem]">
+                  Combined across vehicles: {priorSegmentsKm.toLocaleString(locale ?? 'en')}{' '}
+                  {distanceUnit} (previous) + {currentLegKm.toLocaleString(locale ?? 'en')}{' '}
+                  {distanceUnit} (current)
+                </p>
+              ) : null}
+              {excessMileage ? (
+                <p className="text-ink-muted text-[0.75rem]">
+                  Allowed: {excessMileage.allowedKm.toLocaleString(locale ?? 'en')} {distanceUnit} ·{' '}
+                  {excessMileage.excessKm > 0 ? (
+                    <span className="text-caution-700 font-medium">
+                      Excess: {excessMileage.excessKm.toLocaleString(locale ?? 'en')} {distanceUnit}
+                    </span>
+                  ) : (
+                    <span>Within allowance</span>
+                  )}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {phase === 'return' &&
           onAddReturnLines &&
-          (suggestedLateMinor > 0 || fuelShortfall > 0) ? (
+          (suggestedLateMinor > 0 ||
+            fuelShortfall > 0 ||
+            (excessMileage !== null && excessMileage.chargeMinor > 0)) ? (
             <div className="border-line bg-surface-muted space-y-3 rounded-md border p-3">
               <p className="text-ink text-[0.8125rem] font-medium">Suggested return charges</p>
+              {excessMileage && excessMileage.chargeMinor > 0 && currency ? (
+                <label className="text-ink flex items-center gap-2 text-[0.8125rem]">
+                  <input
+                    type="checkbox"
+                    checked={addExcessKmFee}
+                    onChange={(event) => setAddExcessKmFee(event.target.checked)}
+                    className="accent-brand-600 size-4 rounded"
+                  />
+                  <span>
+                    Add excess mileage ({excessMileage.excessKm.toLocaleString(locale ?? 'en')}{' '}
+                    {distanceUnit} ×{' '}
+                    {formatMoney(excessKmRateMinor, currency, { locale: locale ?? 'en' })} ={' '}
+                    {formatMoney(excessMileage.chargeMinor, currency, { locale: locale ?? 'en' })})
+                  </span>
+                </label>
+              ) : null}
               {suggestedLateMinor > 0 && currency ? (
                 <label className="text-ink flex items-center gap-2 text-[0.8125rem]">
                   <input

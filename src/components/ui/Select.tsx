@@ -198,7 +198,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
             className={cn(
               controlBaseClasses,
               controlStateClasses(hasError),
-              'flex h-11 w-full cursor-pointer items-center justify-between gap-2 ps-3 pe-2.5 text-left sm:h-9',
+              'flex h-11 w-full cursor-pointer items-center justify-between gap-2 ps-3 pe-2.5 text-start sm:h-9',
               open && 'border-brand-600 ring-brand-600/20 ring-2',
               className,
             )}

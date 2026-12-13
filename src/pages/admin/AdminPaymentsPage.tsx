@@ -69,7 +69,7 @@ export function AdminPaymentsPage() {
           </CardBody>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[56rem] text-left text-[0.8125rem]">
+            <table className="w-full min-w-[56rem] text-start text-[0.8125rem]">
               <thead className="text-ink-subtle text-[0.75rem]">
                 <tr>
                   <th className="w-10 py-3 ps-5 pe-2 font-medium">#</th>

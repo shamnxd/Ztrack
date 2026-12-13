@@ -1,8 +1,8 @@
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, FileSignature, Route } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
-import { Badge, Skeleton } from '@/components/ui'
+import { Badge, Button, ButtonLink, Skeleton } from '@/components/ui'
 import { evaluateVehicleCompliance, type ComplianceOptions } from '@/lib/compliance/expiry'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
@@ -18,6 +18,9 @@ export interface VehicleCardListProps {
   locale: string
   distanceUnit: 'km' | 'mi'
   isLoading?: boolean
+  onOpenAgreement?: (vehicle: VehicleFleetEntry) => void
+  loadingAgreementVehicleId?: string | null
+  showMovementsShortcut?: boolean
 }
 
 /**
@@ -35,6 +38,9 @@ export function VehicleCardList({
   locale,
   distanceUnit,
   isLoading = false,
+  onOpenAgreement,
+  loadingAgreementVehicleId = null,
+  showMovementsShortcut = false,
 }: VehicleCardListProps) {
   if (isLoading) {
     return (
@@ -102,6 +108,32 @@ export function VehicleCardList({
                 </div>
               </div>
             </Link>
+
+            {onOpenAgreement || showMovementsShortcut ? (
+              <div className="border-line/70 flex flex-wrap items-center gap-2 border-t px-4 py-2">
+                {onOpenAgreement ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    leadingIcon={<FileSignature className="size-3.5" aria-hidden="true" />}
+                    isLoading={loadingAgreementVehicleId === vehicle.vehicle_id}
+                    onClick={() => onOpenAgreement(vehicle)}
+                  >
+                    Rental agreement
+                  </Button>
+                ) : null}
+                {showMovementsShortcut ? (
+                  <ButtonLink
+                    size="sm"
+                    variant="ghost"
+                    to={`${paths.movements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`}
+                    leadingIcon={<Route className="size-3.5" aria-hidden="true" />}
+                  >
+                    Non-revenue movements
+                  </ButtonLink>
+                ) : null}
+              </div>
+            ) : null}
           </li>
         )
       })}

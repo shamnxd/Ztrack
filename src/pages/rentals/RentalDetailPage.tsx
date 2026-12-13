@@ -28,10 +28,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   Field,
   Input,
   PageHeader,
+  Select,
   Skeleton,
   useToast,
 } from '@/components/ui'
@@ -39,6 +41,13 @@ import { RentalCostPanel } from '@/features/expenses/components/RentalCostPanel'
 import { INVOICE_STATUS_LABELS, INVOICE_STATUS_TONES } from '@/features/finance/invoices'
 import { useInvoices } from '@/features/finance/queries'
 import { AddChargeForm } from '@/features/rentals/components/AddChargeForm'
+import { AgreementMetaFields } from '@/features/rentals/components/AgreementMetaFields'
+import { CommissionFields } from '@/features/rentals/components/CommissionFields'
+import {
+  type AgreementMetaDraft,
+  type CommissionDraftState,
+  computeCommissionBreakdown,
+} from '@/features/rentals/commission'
 import { ConditionPhotos } from '@/features/rentals/components/ConditionPhotos'
 import { ContractPanel } from '@/features/rentals/components/ContractPanel'
 import { ExtendDialog } from '@/features/rentals/components/ExtendDialog'
@@ -51,6 +60,7 @@ import {
   PaymentStatusBadge,
   RentalStatusBadge,
 } from '@/features/rentals/components/RentalBadges'
+import { ReplaceVehicleDialog } from '@/features/rentals/components/ReplaceVehicleDialog'
 import { SubstituteVehicleDialog } from '@/features/rentals/components/SubstituteVehicleDialog'
 import {
   ACTION_LABELS,
@@ -59,7 +69,12 @@ import {
   primaryAction,
   type RentalAction,
 } from '@/features/rentals/lifecycle'
-import { quoteFromRows } from '@/features/rentals/pricing'
+import {
+  calculateExcessMileage,
+  quoteFromRows,
+  RENTAL_RATE_PLAN_LABELS,
+  RENTAL_RATE_PLAN_OPTIONS,
+} from '@/features/rentals/pricing'
 import {
   useAddCharge,
   useCancelRental,
@@ -69,9 +84,12 @@ import {
   useRemoveCharge,
   useRental,
   useRentalBoardEntry,
+  useRentalDeleteImpact,
   useRentalDrivers,
   useRentalLineItems,
-  useRentalUsage,
+  useRentalVehicleAssignments,
+  useSetRentalCommission,
+  useUpdateRentalAgreementMeta,
 } from '@/features/rentals/queries'
 import { TOLL_STATUS_LABELS, TOLL_STATUS_TONES } from '@/features/tolls/domain'
 import { useTollsAndFines } from '@/features/tolls/queries'
@@ -82,29 +100,23 @@ import {
   usePlanFeature,
 } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
-import { formatMoney } from '@/lib/money/money'
+import { useAppTranslation } from '@/lib/i18n/i18n'
+import { formatMoney, minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
+import type { RentalRatePlan } from '@/types/database'
 
 type RentalDetailTab = 'overview' | 'money' | 'photos' | 'documents'
 
-const RENTAL_DETAIL_TABS: ReadonlyArray<{ id: RentalDetailTab; label: string }> = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'money', label: 'Money' },
-  { id: 'photos', label: 'Photos' },
-  { id: 'documents', label: 'Documents' },
-]
-
-/**
- * One rental contract, and everything the desk does to it.
- *
- * The actions offered are the ones the lifecycle actually allows in the current
- * state; the rest are shown disabled with the reason, rather than hidden. A
- * button that vanishes teaches nobody anything, and "why can't I complete
- * this?" is the question the desk actually has.
- */
 export function RentalDetailPage() {
+  const { t } = useAppTranslation()
   const { rentalId } = useParams<{ rentalId: string }>()
+  const rentalDetailTabs: ReadonlyArray<{ id: RentalDetailTab; label: string }> = [
+    { id: 'overview', label: t('workspace.pages.rentalTabOverview') },
+    { id: 'money', label: t('workspace.pages.rentalTabPayments') },
+    { id: 'photos', label: t('common.more') },
+    { id: 'documents', label: t('workspace.pages.rentalTabContract') },
+  ]
   const organization = useOrganization()
   const distanceUnit = useDistanceUnit()
   const navigate = useNavigate()
@@ -128,6 +140,9 @@ export function RentalDetailPage() {
   const hasInvoices = usePlanFeature('invoices')
   const hasTolls = usePlanFeature('tolls_and_fines')
   const hasAr = usePlanFeature('accounts_receivable')
+  const hasPayables = usePlanFeature('accounts_payable')
+  const hasCommissionPricing = usePlanFeature('commission_pricing')
+  const hasBilingualAgreement = usePlanFeature('bilingual_arabic_agreement')
 
   const invoicesQuery = useInvoices()
   const tollsQuery = useTollsAndFines()
@@ -136,7 +151,9 @@ export function RentalDetailPage() {
   const boardQuery = useRentalBoardEntry(rentalId)
   const linesQuery = useRentalLineItems(rentalId)
   const driversQuery = useRentalDrivers(rentalId)
-  const usageQuery = useRentalUsage(rentalId)
+  const assignmentsQuery = useRentalVehicleAssignments(rentalId)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const deleteImpactQuery = useRentalDeleteImpact(rentalId, isDeleting)
 
   const confirmRental = useConfirmRental(rentalId ?? '')
   const completeRental = useCompleteRental(rentalId ?? '')
@@ -144,6 +161,8 @@ export function RentalDetailPage() {
   const addCharge = useAddCharge(rentalId ?? '')
   const removeCharge = useRemoveCharge()
   const deleteRental = useDeleteRental()
+  const saveCommission = useSetRentalCommission(rentalId ?? '')
+  const saveAgreementMeta = useUpdateRentalAgreementMeta(rentalId ?? '')
 
   const [handover, setHandover] = useState<'pickup' | 'return' | null>(null)
   const [payment, setPayment] = useState<
@@ -151,17 +170,23 @@ export function RentalDetailPage() {
   >(null)
   const [isExtending, setIsExtending] = useState(false)
   const [isSubstituting, setIsSubstituting] = useState(false)
+  const [isSwapping, setIsSwapping] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
   const [isCompletingConfirm, setIsCompletingConfirm] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [mobileTab, setMobileTab] = useState<RentalDetailTab>('overview')
   const [showAddCharge, setShowAddCharge] = useState(false)
+  const [editingCommission, setEditingCommission] = useState(false)
+  const [commissionDraft, setCommissionDraft] = useState<CommissionDraftState | null>(null)
+  const [editingAgreementMeta, setEditingAgreementMeta] = useState(false)
+  const [agreementMetaDraft, setAgreementMetaDraft] = useState<AgreementMetaDraft | null>(null)
+  const [ratePlanDraft, setRatePlanDraft] = useState<RentalRatePlan>('daily')
 
   const rental = rentalQuery.data
   const board = boardQuery.data
   const lines = useMemo(() => linesQuery.data ?? [], [linesQuery.data])
   const drivers = driversQuery.data ?? []
+  const assignments = useMemo(() => assignmentsQuery.data ?? [], [assignmentsQuery.data])
 
   const locale = organization.locale
   const timeZone = organization.time_zone
@@ -257,10 +282,13 @@ export function RentalDetailPage() {
   const confirmDelete = async () => {
     try {
       await deleteRental.mutateAsync(rentalId)
-      toast.success('Draft removed', 'Nothing was attached to it.')
+      toast.success(
+        'Rental deleted',
+        `${rental.reference} and all related records have been permanently removed.`,
+      )
       void navigate(paths.rentals)
     } catch (error) {
-      toast.error('Could not remove this draft', toErrorMessage(error))
+      toast.error('Could not delete rental', toErrorMessage(error))
     }
   }
 
@@ -268,7 +296,36 @@ export function RentalDetailPage() {
     ? `${board.vehicle_make} ${board.vehicle_model} · ${board.vehicle_plate}`
     : 'this vehicle'
 
-  const menuActions: RentalAction[] = ['extend', 'substitute-vehicle', 'cancel']
+  const menuActions: RentalAction[] =
+    rental.status === 'active'
+      ? ['extend', 'swap-vehicle', 'cancel']
+      : ['extend', 'substitute-vehicle', 'cancel']
+
+  const closedSegmentsKm = assignments
+    .filter((leg) => leg.ended_at !== null && leg.odometer_in !== null)
+    .reduce(
+      (sum, leg) => sum + Math.max(0, (leg.odometer_in ?? leg.odometer_out) - leg.odometer_out),
+      0,
+    )
+  const openAssignment = assignments.find((leg) => leg.ended_at === null) ?? null
+  const currentLegOdometerOut =
+    openAssignment?.odometer_out ?? rental.pickup_odometer ?? board?.vehicle_odometer ?? 0
+  const priorSegmentsKm = openAssignment ? closedSegmentsKm : 0
+  const totalDrivenKm: number | null =
+    rental.returned_at !== null
+      ? assignments.length > 0
+        ? closedSegmentsKm
+        : rental.pickup_odometer !== null && rental.return_odometer !== null
+          ? Math.max(0, rental.return_odometer - rental.pickup_odometer)
+          : (board?.total_driven_km ?? null)
+      : assignments.length > 1
+        ? closedSegmentsKm
+        : null
+  const excessSummary = calculateExcessMileage(
+    rental.returned_at !== null ? totalDrivenKm : null,
+    rental.kms_allowed,
+    rental.excess_km_rate_minor ?? 0,
+  )
 
   const statusDescription =
     rental.status === 'active' && rental.returned_at !== null
@@ -289,10 +346,15 @@ export function RentalDetailPage() {
     rental.deposit_held_minor > 0 &&
     rental.returned_at !== null
   const showStickyMobileBar =
-    canLifecyclePrimary || canPayPrimary || canRefundDepositPrimary || canUpdate || canRecordPayment
+    canLifecyclePrimary ||
+    canPayPrimary ||
+    canRefundDepositPrimary ||
+    canUpdate ||
+    canRecordPayment ||
+    canDelete
 
   const renderMoreMenu = (side: 'top' | 'bottom' = 'bottom') =>
-    canUpdate || canRecordPayment ? (
+    canUpdate || canRecordPayment || canDelete ? (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="secondary" aria-label="More actions">
@@ -322,11 +384,14 @@ export function RentalDetailPage() {
                     onSelect={() => {
                       if (action === 'extend') setIsExtending(true)
                       if (action === 'substitute-vehicle') setIsSubstituting(true)
+                      if (action === 'swap-vehicle') setIsSwapping(true)
                       if (action === 'cancel') setIsCancelling(true)
                     }}
                   >
                     {action === 'extend' ? <CalendarClock className="size-4" /> : null}
-                    {action === 'substitute-vehicle' ? <Repeat className="size-4" /> : null}
+                    {action === 'substitute-vehicle' || action === 'swap-vehicle' ? (
+                      <Repeat className="size-4" />
+                    ) : null}
                     {action === 'cancel' ? <XCircle className="size-4" /> : null}
                     {ACTION_LABELS[action]}
                   </DropdownMenuItem>
@@ -334,11 +399,14 @@ export function RentalDetailPage() {
               })
             : null}
 
-          {canDelete && usageQuery.data?.can_delete ? (
-            <DropdownMenuItem onSelect={() => setIsDeleting(true)}>
-              <Trash2 className="size-4" />
-              Delete draft
-            </DropdownMenuItem>
+          {canDelete ? (
+            <>
+              {canUpdate || canRecordPayment ? <DropdownMenuSeparator /> : null}
+              <DropdownMenuItem tone="critical" onSelect={() => setIsDeleting(true)}>
+                <Trash2 className="size-4" />
+                Delete rental
+              </DropdownMenuItem>
+            </>
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -351,8 +419,8 @@ export function RentalDetailPage() {
           to={paths.rentals}
           className="text-ink-subtle hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem] transition-colors"
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          All rentals
+          <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+          {t('workspace.pages.allRentalsBack')}
         </Link>
       </div>
 
@@ -369,6 +437,17 @@ export function RentalDetailPage() {
                 isLoading={confirmRental.isPending || completeRental.isPending}
               >
                 {ACTION_LABELS[next]}
+              </Button>
+            ) : null}
+
+            {canDelete ? (
+              <Button
+                variant="secondary"
+                leadingIcon={<Trash2 aria-hidden="true" />}
+                onClick={() => setIsDeleting(true)}
+                className="text-critical-700 hover:bg-critical-50 hover:border-critical-200"
+              >
+                Delete
               </Button>
             ) : null}
 
@@ -390,10 +469,10 @@ export function RentalDetailPage() {
 
       <div
         role="tablist"
-        aria-label="Rental sections"
+        aria-label={t('workspace.pages.rentalSectionsLabel')}
         className="border-line bg-surface-inset grid grid-cols-4 gap-1 rounded-lg border p-1 lg:hidden"
       >
-        {RENTAL_DETAIL_TABS.map((tab) => {
+        {rentalDetailTabs.map((tab) => {
           const isActive = mobileTab === tab.id
           return (
             <button
@@ -443,7 +522,10 @@ export function RentalDetailPage() {
                   </Detail>
                   <Detail label="Collected from">{rental.pickup_location ?? '—'}</Detail>
                   <Detail label="Returned to">{rental.return_location ?? '—'}</Detail>
-                  <Detail label="Days charged">{rental.billable_days ?? '—'}</Detail>
+                  <Detail label="Days charged">
+                    {rental.billable_days ?? '—'} (
+                    {RENTAL_RATE_PLAN_LABELS[rental.rate_plan ?? 'daily']})
+                  </Detail>
                   <Detail label="Vehicle">
                     {board ? (
                       <Link to={vehicleDetailPath(board.vehicle_id)} className="hover:underline">
@@ -453,7 +535,75 @@ export function RentalDetailPage() {
                       '—'
                     )}
                   </Detail>
+                  <Detail label="Allowed distance">
+                    {rental.kms_allowed !== null && rental.kms_allowed !== undefined
+                      ? `${rental.kms_allowed.toLocaleString(locale)} ${distanceUnit}${
+                          (rental.excess_km_rate_minor ?? 0) > 0
+                            ? ` · Excess ${formatMoney(rental.excess_km_rate_minor ?? 0, rental.currency, { locale })}/${distanceUnit}`
+                            : ''
+                        }`
+                      : 'Unlimited / not set'}
+                  </Detail>
                 </dl>
+
+                {assignments.length > 1 ? (
+                  <div className="border-line mt-4 border-t pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-ink-subtle text-[0.75rem] font-medium">
+                        Vehicle history ({assignments.length} vehicles under this agreement)
+                      </p>
+                      {rental.returned_at !== null && totalDrivenKm !== null ? (
+                        <span className="numeric text-ink text-[0.75rem] font-semibold">
+                          Combined: {totalDrivenKm.toLocaleString(locale)} {distanceUnit}
+                        </span>
+                      ) : null}
+                    </div>
+                    <ul className="mt-2 space-y-2">
+                      {assignments.map((leg) => {
+                        const legDriven =
+                          leg.odometer_in !== null
+                            ? Math.max(0, leg.odometer_in - leg.odometer_out)
+                            : null
+                        const legVehicleName = leg.vehicle
+                          ? `${leg.vehicle.make} ${leg.vehicle.model} · ${leg.vehicle.registration_plate}`
+                          : 'Vehicle'
+                        return (
+                          <li
+                            key={leg.id}
+                            className="border-line bg-surface-muted flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-[0.75rem]"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-ink font-medium">
+                                #{leg.sequence_no} · {legVehicleName}
+                                {leg.ended_at === null ? ' (Current)' : ''}
+                              </p>
+                              <p className="text-ink-subtle">
+                                {when(leg.started_at)}
+                                {leg.ended_at ? ` → ${when(leg.ended_at)}` : ' → Active'}
+                                {leg.swap_reason !== 'initial'
+                                  ? ` · Reason: ${leg.swap_reason}`
+                                  : ''}
+                              </p>
+                            </div>
+                            <div className="numeric text-end">
+                              <p className="text-ink">
+                                {leg.odometer_out.toLocaleString(locale)} →{' '}
+                                {leg.odometer_in !== null
+                                  ? `${leg.odometer_in.toLocaleString(locale)} ${distanceUnit}`
+                                  : 'Out'}
+                              </p>
+                              {legDriven !== null ? (
+                                <p className="text-ink-muted">
+                                  {legDriven.toLocaleString(locale)} {distanceUnit}
+                                </p>
+                              ) : null}
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                ) : null}
 
                 {rental.notes ? (
                   <div className="border-line mt-4 border-t pt-3">
@@ -472,6 +622,7 @@ export function RentalDetailPage() {
                 {board ? (
                   <Person
                     name={board.customer_name}
+                    nameAr={board.customer_name_ar}
                     role="Customer"
                     to={customerDetailPath(board.customer_id)}
                   />
@@ -480,6 +631,7 @@ export function RentalDetailPage() {
                 {board?.assigned_driver_id && board.assigned_driver_name ? (
                   <Person
                     name={board.assigned_driver_name}
+                    nameAr={board.assigned_driver_name_ar}
                     role="Assigned driver"
                     to={driverEditPath(board.assigned_driver_id)}
                     detail={
@@ -575,6 +727,139 @@ export function RentalDetailPage() {
               </CardBody>
             </Card>
 
+            {hasCommissionPricing ? (
+              <Card>
+                <CardHeader
+                  title="Agent commission split"
+                  description="Internal commission allocation — hidden from customer contracts and invoices."
+                  actions={
+                    canUpdate && rental.status !== 'cancelled' ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          if (!editingCommission) {
+                            const amountMinor =
+                              rental.commission_mode === 'per_day'
+                                ? (rental.commission_rate_minor ?? 0)
+                                : (rental.commission_amount_minor ?? 0)
+                            setCommissionDraft({
+                              mode: rental.commission_mode ?? 'per_day',
+                              amountInput:
+                                amountMinor > 0
+                                  ? minorToDecimalString(amountMinor, rental.currency)
+                                  : '',
+                              payeeMode: rental.commission_vendor_id
+                                ? 'vendor'
+                                : rental.commission_driver_id
+                                  ? 'driver'
+                                  : 'custom',
+                              vendorId: rental.commission_vendor_id ?? '',
+                              driverId: rental.commission_driver_id ?? '',
+                              payeeName: rental.commission_payee_name ?? '',
+                            })
+                          }
+                          setEditingCommission((prev) => !prev)
+                        }}
+                      >
+                        {editingCommission ? 'Cancel' : 'Edit commission'}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+                <CardBody className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <p className="text-ink-subtle text-xs">Customer rate total</p>
+                      <p className="text-ink numeric text-sm font-semibold">
+                        {formatMoney(rental.total_minor, rental.currency, { locale })}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-ink-subtle text-xs">Agency net after commission</p>
+                      <p className="text-ink numeric text-sm font-semibold">
+                        {formatMoney(
+                          Math.max(0, rental.total_minor - (rental.commission_amount_minor ?? 0)),
+                          rental.currency,
+                          { locale },
+                        )}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-ink-subtle text-xs">
+                        Agent commission
+                        {rental.commission_payee_name ? ` (${rental.commission_payee_name})` : ''}
+                      </p>
+                      <p className="text-brand-700 numeric text-sm font-semibold">
+                        {formatMoney(rental.commission_amount_minor ?? 0, rental.currency, {
+                          locale,
+                        })}
+                      </p>
+                    </div>
+                  </div>
+
+                  {hasPayables && (rental.commission_amount_minor ?? 0) > 0 ? (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-ink-subtle">
+                        Synced automatically to Accounts Payable under Agent commission.
+                      </span>
+                      <ButtonLink variant="ghost" size="sm" to={paths.payables}>
+                        View Payables
+                      </ButtonLink>
+                    </div>
+                  ) : null}
+
+                  {editingCommission && commissionDraft ? (
+                    <div className="space-y-3 pt-2">
+                      <CommissionFields
+                        value={commissionDraft}
+                        onChange={setCommissionDraft}
+                        days={rental.billable_days ?? 1}
+                        currency={rental.currency}
+                        locale={locale}
+                        customerTotalMinor={rental.total_minor}
+                      />
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          isLoading={saveCommission.isPending}
+                          onClick={async () => {
+                            const breakdown = computeCommissionBreakdown(
+                              commissionDraft,
+                              rental.billable_days ?? 1,
+                              rental.currency,
+                              rental.total_minor,
+                            )
+                            if (!breakdown.isValid) {
+                              toast.error('Enter a valid commission amount.')
+                              return
+                            }
+                            try {
+                              await saveCommission.mutateAsync({
+                                mode: commissionDraft.mode,
+                                rateMinor: breakdown.rateMinor,
+                                amountMinor: breakdown.totalCommissionMinor,
+                                payeeName: commissionDraft.payeeName.trim() || null,
+                                vendorId: commissionDraft.vendorId || null,
+                                driverId: commissionDraft.driverId || null,
+                              })
+                              setEditingCommission(false)
+                              toast.success('Commission updated')
+                            } catch (err) {
+                              toast.error('Could not update commission', toErrorMessage(err))
+                            }
+                          }}
+                        >
+                          Save commission
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </CardBody>
+              </Card>
+            ) : null}
+
             <PaymentsPanel
               rentalId={rentalId}
               currency={rental.currency}
@@ -591,6 +876,9 @@ export function RentalDetailPage() {
               depositHeldMinor={rental.deposit_held_minor}
               depositAgreedMinor={rental.deposit_minor}
               balanceDueMinor={rental.balance_due_minor}
+              rentalReference={rental.reference}
+              customerName={board?.customer_name}
+              customerNameAr={board?.customer_name_ar}
             />
 
             {/* Below payments, because what the customer owes is settled before
@@ -776,28 +1064,213 @@ export function RentalDetailPage() {
                     <Detail label="Condition in">{rental.return_condition_notes}</Detail>
                   ) : null}
 
-                  {rental.pickup_odometer !== null && rental.return_odometer !== null ? (
-                    <Detail label="Distance covered">
-                      {(rental.return_odometer - rental.pickup_odometer).toLocaleString(locale)}{' '}
-                      {distanceUnit}
+                  {totalDrivenKm !== null ? (
+                    <Detail label="Total distance covered">
+                      {totalDrivenKm.toLocaleString(locale)} {distanceUnit}
+                      {assignments.length > 1 ? ' (combined)' : ''}
+                    </Detail>
+                  ) : null}
+                  {excessSummary && excessSummary.excessKm > 0 ? (
+                    <Detail label="Excess distance">
+                      <span className="text-caution-700 font-medium">
+                        {excessSummary.excessKm.toLocaleString(locale)} {distanceUnit}
+                        {excessSummary.chargeMinor > 0
+                          ? ` (${formatMoney(excessSummary.chargeMinor, rental.currency, { locale })})`
+                          : ''}
+                      </span>
                     </Detail>
                   ) : null}
                 </dl>
 
                 {canUpdate && (state('check-out').available || state('check-in').available) ? (
-                  <Button
-                    variant="secondary"
-                    className="mt-4 w-full"
-                    onClick={() => setHandover(state('check-out').available ? 'pickup' : 'return')}
-                  >
-                    {state('check-out').available ? 'Check out' : 'Record return'}
-                  </Button>
+                  <div className="mt-4 space-y-2">
+                    <Button
+                      variant="secondary"
+                      className="w-full"
+                      onClick={() =>
+                        setHandover(state('check-out').available ? 'pickup' : 'return')
+                      }
+                    >
+                      {state('check-out').available ? 'Check out' : 'Record return'}
+                    </Button>
+                    {state('swap-vehicle').available ? (
+                      <Button
+                        variant="ghost"
+                        className="w-full"
+                        leadingIcon={<Repeat className="size-4" />}
+                        onClick={() => setIsSwapping(true)}
+                      >
+                        Assign replacement vehicle
+                      </Button>
+                    ) : null}
+                  </div>
                 ) : null}
               </CardBody>
             </Card>
           </div>
 
-          <div className={cn('lg:block', mobileTab !== 'documents' && 'hidden')}>
+          <div className={cn('space-y-6 lg:block', mobileTab !== 'documents' && 'hidden')}>
+            {canUpdate && rental.status !== 'completed' && rental.status !== 'cancelled' ? (
+              <Card>
+                <CardHeader
+                  title={
+                    hasBilingualAgreement
+                      ? 'Mileage & agreement options'
+                      : 'Rental type & mileage limit'
+                  }
+                  description={
+                    hasBilingualAgreement
+                      ? 'Rental type, allowed KM, coverage, deposited docs & handover staff.'
+                      : 'Modify allowed KM or excess per-KM rate for this rental.'
+                  }
+                  actions={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        if (!editingAgreementMeta) {
+                          setRatePlanDraft(rental.rate_plan ?? 'daily')
+                          setAgreementMetaDraft({
+                            kmsAllowed:
+                              rental.kms_allowed !== null && rental.kms_allowed !== undefined
+                                ? String(rental.kms_allowed)
+                                : '',
+                            excessKmRate:
+                              (rental.excess_km_rate_minor ?? 0) > 0
+                                ? minorToDecimalString(
+                                    rental.excess_km_rate_minor ?? 0,
+                                    rental.currency,
+                                  )
+                                : '',
+                            cdwChoice:
+                              rental.cdw_accepted === true
+                                ? 'agreed'
+                                : rental.cdw_accepted === false
+                                  ? 'declined'
+                                  : 'unset',
+                            paiChoice:
+                              rental.pai_accepted === true
+                                ? 'agreed'
+                                : rental.pai_accepted === false
+                                  ? 'declined'
+                                  : 'unset',
+                            documentsDeposited: rental.documents_deposited ?? '',
+                            documentsDepositedExpiry: rental.documents_deposited_expiry ?? '',
+                            deliveredBy: rental.delivered_by ?? '',
+                            collectedBy: rental.collected_by ?? '',
+                          })
+                        }
+                        setEditingAgreementMeta((prev) => !prev)
+                      }}
+                    >
+                      {editingAgreementMeta ? 'Close' : 'Edit'}
+                    </Button>
+                  }
+                />
+                {editingAgreementMeta && agreementMetaDraft ? (
+                  <CardBody className="space-y-3">
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <Field label="Rental type">
+                        <Select
+                          value={ratePlanDraft}
+                          onChange={(e) => setRatePlanDraft(e.target.value as RentalRatePlan)}
+                          options={RENTAL_RATE_PLAN_OPTIONS}
+                        />
+                      </Field>
+                      <Field label="Allowed KM">
+                        <Input
+                          type="number"
+                          min={0}
+                          value={agreementMetaDraft.kmsAllowed}
+                          placeholder="Unlimited"
+                          onChange={(e) =>
+                            setAgreementMetaDraft({
+                              ...agreementMetaDraft,
+                              kmsAllowed: e.target.value,
+                            })
+                          }
+                        />
+                      </Field>
+                      <Field label={`Excess KM rate (${rental.currency})`}>
+                        <Input
+                          inputMode="decimal"
+                          value={agreementMetaDraft.excessKmRate}
+                          placeholder="0.000"
+                          onChange={(e) =>
+                            setAgreementMetaDraft({
+                              ...agreementMetaDraft,
+                              excessKmRate: e.target.value,
+                            })
+                          }
+                        />
+                      </Field>
+                    </div>
+                    {hasBilingualAgreement ? (
+                      <AgreementMetaFields
+                        value={agreementMetaDraft}
+                        onChange={setAgreementMetaDraft}
+                        currency={rental.currency}
+                        hideMileageFields
+                      />
+                    ) : null}
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        isLoading={saveAgreementMeta.isPending}
+                        onClick={async () => {
+                          const trimmedKms = agreementMetaDraft.kmsAllowed.trim()
+                          const kmsVal = trimmedKms ? Number(trimmedKms) : null
+                          if (kmsVal !== null && (!Number.isInteger(kmsVal) || kmsVal < 0)) {
+                            toast.error('Allowed KM must be a whole number (0 or more).')
+                            return
+                          }
+                          const trimmedRate = agreementMetaDraft.excessKmRate.trim()
+                          const excessVal = trimmedRate
+                            ? parseMoneyToMinor(trimmedRate, rental.currency)
+                            : 0
+                          if (excessVal === null || excessVal < 0) {
+                            toast.error('Enter a valid excess KM rate.')
+                            return
+                          }
+                          try {
+                            await saveAgreementMeta.mutateAsync({
+                              ratePlan: ratePlanDraft,
+                              kmsAllowed: kmsVal,
+                              excessKmRateMinor: excessVal,
+                              cdwAccepted:
+                                agreementMetaDraft.cdwChoice === 'unset'
+                                  ? null
+                                  : agreementMetaDraft.cdwChoice === 'agreed',
+                              paiAccepted:
+                                agreementMetaDraft.paiChoice === 'unset'
+                                  ? null
+                                  : agreementMetaDraft.paiChoice === 'agreed',
+                              documentsDeposited:
+                                agreementMetaDraft.documentsDeposited.trim() || null,
+                              documentsDepositedExpiry:
+                                agreementMetaDraft.documentsDepositedExpiry.trim() || null,
+                              deliveredBy: agreementMetaDraft.deliveredBy.trim() || null,
+                              collectedBy: agreementMetaDraft.collectedBy.trim() || null,
+                            })
+                            setEditingAgreementMeta(false)
+                            toast.success(
+                              'Mileage & agreement details saved',
+                              'Re-issue contract to include updates.',
+                            )
+                          } catch (err) {
+                            toast.error('Could not save details', toErrorMessage(err))
+                          }
+                        }}
+                      >
+                        Save details
+                      </Button>
+                    </div>
+                  </CardBody>
+                ) : null}
+              </Card>
+            ) : null}
+
             <ContractPanel
               rentalId={rentalId}
               organizationId={organization.id}
@@ -819,13 +1292,16 @@ export function RentalDetailPage() {
           timeZone={timeZone}
           distanceUnit={distanceUnit}
           currentOdometer={
-            handover === 'pickup' ? (board?.vehicle_odometer ?? null) : rental.pickup_odometer
+            handover === 'pickup' ? (board?.vehicle_odometer ?? null) : currentLegOdometerOut
           }
           endsAt={rental.ends_at}
           dailyRateMinor={rental.daily_rate_minor}
           currency={rental.currency}
           locale={locale}
-          pickupFuelPercent={rental.pickup_fuel_percent}
+          pickupFuelPercent={openAssignment?.fuel_out ?? rental.pickup_fuel_percent}
+          kmsAllowed={rental.kms_allowed ?? null}
+          excessKmRateMinor={rental.excess_km_rate_minor ?? 0}
+          priorSegmentsKm={priorSegmentsKm}
           onAddReturnLines={async (extraLines) => {
             for (const [offset, line] of extraLines.entries()) {
               await addCharge.mutateAsync({
@@ -884,6 +1360,20 @@ export function RentalDetailPage() {
         />
       ) : null}
 
+      {isSwapping ? (
+        <ReplaceVehicleDialog
+          open
+          onOpenChange={setIsSwapping}
+          rentalId={rentalId}
+          currentVehicleLabel={vehicleLabel}
+          currentLegOdometerOut={currentLegOdometerOut}
+          endsAt={rental.ends_at}
+          timeZone={timeZone}
+          distanceUnit={distanceUnit}
+          locale={locale}
+        />
+      ) : null}
+
       <ConfirmDialog
         open={isCancelling}
         onOpenChange={(open) => {
@@ -909,12 +1399,63 @@ export function RentalDetailPage() {
       <ConfirmDialog
         open={isDeleting}
         onOpenChange={setIsDeleting}
-        title="Delete this draft"
-        description="Nothing has been issued or paid against it, so there is no history to keep. This cannot be undone."
-        confirmLabel="Delete draft"
+        title={`Delete rental ${rental.reference}?`}
+        description="This permanently removes this rental record and all related records created for it. This cannot be undone."
+        confirmLabel="Delete rental & related records"
+        tone="danger"
         isPending={deleteRental.isPending}
         onConfirm={() => void confirmDelete()}
-      />
+      >
+        <div className="space-y-2.5 text-[0.8125rem]">
+          {rental.status === 'active' ? (
+            <p className="text-ink font-medium">
+              The vehicle will be released and marked available again on the fleet board.
+            </p>
+          ) : null}
+          {deleteImpactQuery.isLoading ? (
+            <p className="text-ink-subtle">Checking all records linked to this rental…</p>
+          ) : (
+            (() => {
+              const impact = deleteImpactQuery.data
+              const relatedItems = impact
+                ? [
+                    { label: 'Line items & charges', count: impact.line_item_count },
+                    { label: 'Payments, receipts & deposits', count: impact.payment_count },
+                    { label: 'Issued / signed contracts', count: impact.contract_count },
+                    { label: 'Condition inspection photos', count: impact.photo_count },
+                    { label: 'Driver assignments', count: impact.driver_count },
+                    { label: 'Vehicle handover & swap legs', count: impact.assignment_count },
+                    { label: 'Linked invoices & credit notes', count: impact.invoice_count },
+                    { label: 'Commission & driver payable bills', count: impact.ap_bill_count },
+                    { label: 'Linked tolls & traffic fines', count: impact.toll_fine_count },
+                    { label: 'Linked operational expenses', count: impact.expense_count },
+                  ].filter((item) => item.count > 0)
+                : []
+
+              return (
+                <>
+                  <p className="text-ink-muted">
+                    All records related to this rental will be permanently deleted:
+                  </p>
+                  {relatedItems.length > 0 ? (
+                    <ul className="text-ink-muted list-disc space-y-1 ps-4">
+                      {relatedItems.map((item) => (
+                        <li key={item.label}>
+                          {item.label}: <span className="text-ink font-medium">{item.count}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-ink-subtle">
+                      No additional payments, contracts, invoices, or expenses are attached.
+                    </p>
+                  )}
+                </>
+              )
+            })()
+          )}
+        </div>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={isCompletingConfirm}
@@ -998,11 +1539,13 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 
 function Person({
   name,
+  nameAr,
   role,
   to,
   detail,
 }: {
   name: string
+  nameAr?: string | null
   role: string
   to: string
   detail?: string | null
@@ -1017,6 +1560,11 @@ function Person({
         >
           {name}
         </Link>
+        {nameAr && nameAr !== name ? (
+          <p dir="rtl" className="text-ink-subtle truncate text-[0.75rem]">
+            {nameAr}
+          </p>
+        ) : null}
         <p className="text-ink-subtle truncate text-[0.75rem]">
           {role}
           {detail ? ` · ${detail}` : ''}

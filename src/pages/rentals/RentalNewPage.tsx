@@ -20,8 +20,21 @@ import {
 } from '@/components/ui'
 import { DRIVER_TYPE_LABELS, driverLicenseBadge } from '@/features/drivers/domain'
 import { useDriverConflicts } from '@/features/drivers/queries'
-import { recordPayment } from '@/features/rentals/api'
+import {
+  setRentalCommission,
+  updateRentalAgreementMeta,
+  recordPayment,
+} from '@/features/rentals/api'
 import { AddChargeForm } from '@/features/rentals/components/AddChargeForm'
+import { AgreementMetaFields } from '@/features/rentals/components/AgreementMetaFields'
+import { CommissionFields } from '@/features/rentals/components/CommissionFields'
+import {
+  type AgreementMetaDraft,
+  type CommissionDraftState,
+  computeCommissionBreakdown,
+  emptyAgreementMetaDraft,
+  emptyCommissionDraft,
+} from '@/features/rentals/commission'
 import { CustomerPicker } from '@/features/rentals/components/CustomerPicker'
 import { DriverPicker } from '@/features/rentals/components/DriverPicker'
 import { QuickCustomerDialog } from '@/features/rentals/components/QuickCustomerDialog'
@@ -31,11 +44,16 @@ import { VehiclePicker } from '@/features/rentals/components/VehiclePicker'
 import {
   baseRentalLine,
   billableDays,
+  calculateDefaultAllowedKm,
   describeDayRounding,
   driverChargeLine,
   formatTaxRate,
   parseTaxRatePercent,
   quoteFromLines,
+  RENTAL_RATE_PLAN_LABELS,
+  RENTAL_RATE_PLAN_OPTIONS,
+  resolveMileageDefaults,
+  suggestDefaultRatePlan,
   type QuoteLine,
 } from '@/features/rentals/pricing'
 import {
@@ -48,8 +66,13 @@ import { PAYMENT_METHOD_OPTIONS } from '@/features/rentals/schemas'
 import { useVehicle } from '@/features/vehicles/queries'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useComplianceOptions } from '@/features/workspace/useOrganizationSettings'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   addDaysInTimeZone,
   fromDateTimeLocalValue,
@@ -68,6 +91,7 @@ import type {
   CustomerDirectoryEntry,
   Driver,
   PaymentMethod,
+  RentalRatePlan,
   VehicleFleetEntry,
 } from '@/types/database'
 
@@ -125,6 +149,7 @@ const STEPS: ReadonlyArray<{ key: Step; label: string; hint: string }> = [
 ]
 
 export function RentalNewPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const canRecordPayment = usePermission('payments.create')
   const canCreateCustomer = usePermission('customers.create')
@@ -182,10 +207,20 @@ export function RentalNewPage() {
   const [advanceAmount, setAdvanceAmount] = useState('')
   const [advanceMethod, setAdvanceMethod] = useState<PaymentMethod>('cash')
   const [advanceReference, setAdvanceReference] = useState('')
+  const [commissionDraft, setCommissionDraft] = useState<CommissionDraftState>(() =>
+    emptyCommissionDraft(),
+  )
+  const [agreementMeta, setAgreementMeta] = useState<AgreementMetaDraft>(() =>
+    emptyAgreementMetaDraft(),
+  )
+  const [showAgreementMeta, setShowAgreementMeta] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [hasTouchedRate, setHasTouchedRate] = useState(false)
   const [hasTouchedDeposit, setHasTouchedDeposit] = useState(false)
   const [hasTouchedTax, setHasTouchedTax] = useState(false)
+  const [ratePlanDraft, setRatePlanDraft] = useState<RentalRatePlan | null>(null)
+  const [kmsAllowedDraft, setKmsAllowedDraft] = useState<string | null>(null)
+  const [excessKmRateDraft, setExcessKmRateDraft] = useState<string | null>(null)
   const [ackExpiredVehicle, setAckExpiredVehicle] = useState(false)
   const [prefillResolved, setPrefillResolved] = useState(prefill.vehicleId === null)
 
@@ -195,6 +230,8 @@ export function RentalNewPage() {
 
   const settings = settingsQuery.data
   const taxEnabled = isAgencyTaxEnabled(settings)
+  const hasCommissionPricing = usePlanFeature('commission_pricing')
+  const hasBilingualAgreement = usePlanFeature('bilingual_arabic_agreement')
 
   // Agency defaults fill the fields until somebody types over them. Following
   // the source afterwards would overwrite a deliberate figure.
@@ -210,6 +247,32 @@ export function RentalNewPage() {
   }
 
   const days = periodIsValid && startsAt && endsAt ? billableDays(startsAt, endsAt) : 0
+  const mileageDefaults = resolveMileageDefaults(settings)
+  const ratePlan: RentalRatePlan = ratePlanDraft ?? suggestDefaultRatePlan(days)
+  const defaultAllowedKm = days > 0 ? calculateDefaultAllowedKm(ratePlan, days, mileageDefaults) : 0
+  const kmsAllowedInput = kmsAllowedDraft ?? (days > 0 ? String(defaultAllowedKm) : '')
+  const trimmedKms = kmsAllowedInput.trim()
+  const parsedKmsAllowed = trimmedKms === '' ? null : Number(trimmedKms)
+  const kmsAllowedError =
+    trimmedKms !== '' &&
+    (parsedKmsAllowed === null || !Number.isInteger(parsedKmsAllowed) || parsedKmsAllowed < 0)
+      ? 'Enter allowed distance as a whole number (0 or more), or leave blank.'
+      : null
+  const resolvedKmsAllowed = kmsAllowedError === null ? parsedKmsAllowed : null
+
+  const defaultExcessKmMinor = settings?.default_excess_km_rate_minor ?? 0
+  const excessKmRateInput =
+    excessKmRateDraft ??
+    (defaultExcessKmMinor > 0 ? minorToDecimalString(defaultExcessKmMinor, currency) : '')
+  const trimmedExcessRate = excessKmRateInput.trim()
+  const parsedExcessKmRateMinor =
+    trimmedExcessRate === '' ? 0 : parseMoneyToMinor(trimmedExcessRate, currency)
+  const excessKmRateError =
+    trimmedExcessRate !== '' && (parsedExcessKmRateMinor === null || parsedExcessKmRateMinor < 0)
+      ? 'Enter a valid per-KM rate, or leave blank.'
+      : null
+  const resolvedExcessKmRateMinor =
+    excessKmRateError === null && parsedExcessKmRateMinor !== null ? parsedExcessKmRateMinor : 0
   const dailyRateMinor = parseMoneyToMinor(dailyRate || '0', currency) ?? 0
   const driverDailyRateMinor = assignedDriver
     ? (parseMoneyToMinor(driverDailyRate || '0', currency) ?? 0)
@@ -221,14 +284,12 @@ export function RentalNewPage() {
   const hasDriverLine = Boolean(assignedDriver && days > 0 && driverDailyRateMinor > 0)
   const lockedPrefixCount = (hasBaseLine ? 1 : 0) + (hasDriverLine ? 1 : 0)
 
-  const lines = useMemo<QuoteLine[]>(() => {
-    const base = days > 0 && dailyRateMinor > 0 ? [baseRentalLine(days, dailyRateMinor)] : []
-    const driverLine =
-      assignedDriver && days > 0 && driverDailyRateMinor > 0
-        ? [driverChargeLine(days, driverDailyRateMinor, assignedDriver.full_name)]
-        : []
-    return [...base, ...driverLine, ...extraLines]
-  }, [days, dailyRateMinor, assignedDriver, driverDailyRateMinor, extraLines])
+  const baseLines = days > 0 && dailyRateMinor > 0 ? [baseRentalLine(days, dailyRateMinor)] : []
+  const driverLines =
+    assignedDriver && days > 0 && driverDailyRateMinor > 0
+      ? [driverChargeLine(days, driverDailyRateMinor, assignedDriver.full_name)]
+      : []
+  const lines: QuoteLine[] = [...baseLines, ...driverLines, ...extraLines]
 
   const selectAssignedDriver = (driver: Driver) => {
     setAssignedDriver(driver)
@@ -244,9 +305,12 @@ export function RentalNewPage() {
     setDriverDailyRate('')
   }
 
-  const quote = useMemo(
-    () => quoteFromLines(lines, currency, taxRateBps),
-    [lines, currency, taxRateBps],
+  const quote = quoteFromLines(lines, currency, taxRateBps)
+  const commissionBreakdown = computeCommissionBreakdown(
+    commissionDraft,
+    days,
+    currency,
+    quote.totalMinor,
   )
 
   const trimmedAdvance = advanceAmount.trim()
@@ -355,7 +419,12 @@ export function RentalNewPage() {
     vehicle !== null && (vehicleExpiredAlerts.length === 0 || ackExpiredVehicle)
   const canLeavePeople =
     renter !== null && underageIssues.length === 0 && assignedDriverConflict === null
-  const canLeavePricing = quote.totalMinor >= 0 && days > 0 && advanceError === null
+  const canLeavePricing =
+    quote.totalMinor >= 0 &&
+    days > 0 &&
+    advanceError === null &&
+    kmsAllowedError === null &&
+    excessKmRateError === null
 
   const stepIndex = STEPS.findIndex((entry) => entry.key === step)
 
@@ -370,6 +439,9 @@ export function RentalNewPage() {
 
   const submit = async (confirm: boolean) => {
     if (!startsAt || !endsAt || !vehicle || !renter || advanceError !== null) {
+      return
+    }
+    if (kmsAllowedError !== null || excessKmRateError !== null) {
       return
     }
 
@@ -395,7 +467,57 @@ export function RentalNewPage() {
         notes: notes.trim() || null,
         lines,
         confirm,
+        ratePlan,
+        kmsAllowed: resolvedKmsAllowed,
+        excessKmRateMinor: resolvedExcessKmRateMinor,
       })
+
+      if (hasCommissionPricing && commissionBreakdown.totalCommissionMinor > 0) {
+        try {
+          await setRentalCommission({
+            rentalId: rental.id,
+            mode: commissionDraft.mode,
+            rateMinor: commissionBreakdown.rateMinor,
+            amountMinor: commissionBreakdown.totalCommissionMinor,
+            payeeName: commissionDraft.payeeName.trim() || null,
+            vendorId: commissionDraft.vendorId || null,
+            driverId: commissionDraft.driverId || null,
+          })
+        } catch (commissionError) {
+          toast.error('Rental created, commission not saved', toErrorMessage(commissionError))
+        }
+      }
+
+      if (hasBilingualAgreement) {
+        const hasAnyMeta =
+          agreementMeta.cdwChoice !== 'unset' ||
+          agreementMeta.paiChoice !== 'unset' ||
+          agreementMeta.documentsDeposited.trim() !== '' ||
+          agreementMeta.documentsDepositedExpiry.trim() !== '' ||
+          agreementMeta.deliveredBy.trim() !== '' ||
+          agreementMeta.collectedBy.trim() !== ''
+
+        if (hasAnyMeta) {
+          try {
+            await updateRentalAgreementMeta({
+              rentalId: rental.id,
+              ratePlan,
+              kmsAllowed: resolvedKmsAllowed,
+              excessKmRateMinor: resolvedExcessKmRateMinor,
+              cdwAccepted:
+                agreementMeta.cdwChoice === 'unset' ? null : agreementMeta.cdwChoice === 'agreed',
+              paiAccepted:
+                agreementMeta.paiChoice === 'unset' ? null : agreementMeta.paiChoice === 'agreed',
+              documentsDeposited: agreementMeta.documentsDeposited.trim() || null,
+              documentsDepositedExpiry: agreementMeta.documentsDepositedExpiry.trim() || null,
+              deliveredBy: agreementMeta.deliveredBy.trim() || null,
+              collectedBy: agreementMeta.collectedBy.trim() || null,
+            })
+          } catch {
+            // Non-blocking: user can edit agreement options on rental detail too.
+          }
+        }
+      }
 
       if (canRecordPayment && advanceMinor > 0) {
         try {
@@ -441,9 +563,11 @@ export function RentalNewPage() {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h1 className="text-xl leading-7 font-semibold tracking-tight">New rental</h1>
+          <h1 className="text-xl leading-7 font-semibold tracking-tight">
+            {t('workspace.pages.newRentalTitle')}
+          </h1>
           <p className="text-ink-muted hidden text-[0.8125rem] leading-5 sm:block">
-            Choose dates, vehicle, people, and pricing.
+            {t('workspace.pages.newRentalDesc')}
           </p>
         </div>
         <ButtonLink
@@ -817,6 +941,66 @@ export function RentalNewPage() {
                   </Field>
                 ) : null}
 
+                <div className="border-line bg-surface-muted space-y-3 rounded-lg border p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-ink text-[0.875rem] font-semibold">
+                        Rental type &amp; allowed distance
+                      </p>
+                      <p className="text-ink-subtle text-[0.75rem]">
+                        {ratePlan === 'monthly'
+                          ? `Monthly default: ${mileageDefaults.monthlyKmLimit.toLocaleString(locale)} KM per ${mileageDefaults.monthlyDays} days (pro-rated for ${days} ${days === 1 ? 'day' : 'days'}).`
+                          : `${RENTAL_RATE_PLAN_LABELS[ratePlan]} default: ${mileageDefaults.dailyKmLimit.toLocaleString(locale)} KM × ${days} ${days === 1 ? 'day' : 'days'}.`}{' '}
+                        Edit Allowed KM anytime to grant a custom or higher limit.
+                      </p>
+                    </div>
+                    {kmsAllowedDraft !== null ? (
+                      <button
+                        type="button"
+                        onClick={() => setKmsAllowedDraft(null)}
+                        className="text-brand-700 hover:underline text-[0.75rem] font-medium"
+                      >
+                        Reset to default ({defaultAllowedKm.toLocaleString(locale)} KM)
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Field label="Rental type">
+                      <Select
+                        value={ratePlan}
+                        onChange={(event) => {
+                          setRatePlanDraft(event.target.value as RentalRatePlan)
+                        }}
+                        options={RENTAL_RATE_PLAN_OPTIONS}
+                      />
+                    </Field>
+                    <Field
+                      label="Allowed KM"
+                      {...(kmsAllowedError ? { error: kmsAllowedError } : {})}
+                    >
+                      <Input
+                        type="number"
+                        min={0}
+                        value={kmsAllowedInput}
+                        placeholder="e.g. 200"
+                        onChange={(event) => setKmsAllowedDraft(event.target.value)}
+                      />
+                    </Field>
+                    <Field
+                      label={`Excess KM rate (${currency})`}
+                      {...(excessKmRateError ? { error: excessKmRateError } : {})}
+                    >
+                      <Input
+                        inputMode="decimal"
+                        value={excessKmRateInput}
+                        placeholder={formatCurrencyZeroPlaceholder(currency)}
+                        onChange={(event) => setExcessKmRateDraft(event.target.value)}
+                      />
+                    </Field>
+                  </div>
+                </div>
+
                 <AddChargeForm
                   currency={currency}
                   locale={locale}
@@ -832,6 +1016,51 @@ export function RentalNewPage() {
                     Discounts currently exceed total charges. Remove or reduce the discount to
                     continue.
                   </Alert>
+                ) : null}
+
+                {hasCommissionPricing ? (
+                  <CommissionFields
+                    value={commissionDraft}
+                    onChange={setCommissionDraft}
+                    days={days}
+                    currency={currency}
+                    locale={locale}
+                    customerTotalMinor={quote.totalMinor}
+                  />
+                ) : null}
+
+                {hasBilingualAgreement ? (
+                  <div className="border-line rounded-lg border p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-ink text-[0.875rem] font-semibold">
+                          Agreement coverage &amp; handover options
+                        </p>
+                        <p className="text-ink-subtle text-[0.75rem]">
+                          Optional CDW/PAI, allowed kms, deposited documents &amp; staff names for
+                          the bilingual contract.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setShowAgreementMeta((prev) => !prev)}
+                      >
+                        {showAgreementMeta ? 'Hide options' : 'Edit options'}
+                      </Button>
+                    </div>
+                    {showAgreementMeta ? (
+                      <div className="mt-4">
+                        <AgreementMetaFields
+                          value={agreementMeta}
+                          onChange={setAgreementMeta}
+                          currency={currency}
+                          hideMileageFields
+                        />
+                      </div>
+                    ) : null}
+                  </div>
                 ) : null}
 
                 {canRecordPayment ? (
@@ -933,7 +1162,18 @@ export function RentalNewPage() {
                       ? `${vehicle.make} ${vehicle.model} · ${vehicle.registration_plate}`
                       : '—'}
                   </Detail>
-                  <Detail label="Days charged">{days}</Detail>
+                  <Detail label="Days charged">
+                    {days} ({RENTAL_RATE_PLAN_LABELS[ratePlan]})
+                  </Detail>
+                  <Detail label="Allowed KM">
+                    {resolvedKmsAllowed !== null
+                      ? `${resolvedKmsAllowed.toLocaleString(locale)} KM${
+                          resolvedExcessKmRateMinor > 0
+                            ? ` · Excess ${formatMoney(resolvedExcessKmRateMinor, currency, { locale })} / KM`
+                            : ''
+                        }`
+                      : 'Unlimited / not specified'}
+                  </Detail>
                   <Detail label="Customer">{renter?.display_name ?? '—'}</Detail>
                   <Detail label="Driver">
                     {assignedDriver

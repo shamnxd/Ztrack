@@ -1,0 +1,735 @@
+// @vitest-environment node
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { TestDatabase, signUp } from './support/harness'
+
+let db: TestDatabase
+
+beforeAll(async () => {
+  db = await TestDatabase.create()
+}, 120_000)
+
+afterAll(async () => {
+  await db?.close()
+})
+
+describe('client customizations, commission AP sync, movements & receipts', () => {
+  it('enforces per-agency feature toggles, syncs rental commission payables, allows non-blocking movements, and assigns receipt numbers', async () => {
+    const admin = await signUp(db, { email: 'admin@custom.test', fullName: 'Admin User' })
+    const owner = await signUp(db, {
+      email: 'owner@custom.test',
+      fullName: 'Oman Owner',
+      organizationName: 'Al Arabia Rentals',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const orgId = owner.organizationId!
+
+    await db.asServiceRole(admin.userId, (session) =>
+      session.sql(`select public.platform_service_grant_operator($1)`, [admin.userId]),
+    )
+
+    // Non-operator cannot read or modify overrides.
+    await expect(
+      db.asUser(owner.userId, (session) =>
+        session.sql(`select public.platform_set_agency_feature_overrides($1, $2::jsonb)`, [
+          orgId,
+          JSON.stringify({ commission_pricing: true }),
+        ]),
+      ),
+    ).rejects.toThrow(/admin area/i)
+
+    const [veh] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor)
+       values ($1, 'Toyota', 'Yaris', '5444 TH', 'OMR', 8000) returning id`,
+      [orgId],
+    )
+    const [cust] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name, name_ar)
+       values ($1, 'individual', 'Ahmed', 'Harthy', 'أحمد الحارثي') returning id`,
+      [orgId],
+    )
+
+    // Create a rental (8.000 OMR for 2 days = 16.000 OMR) while commission add-on is still disabled.
+    const [rental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select id from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          '2027-01-10T09:00:00Z'::timestamptz,
+          '2027-01-12T09:00:00Z'::timestamptz,
+          'Muscat', 'Muscat', 'OMR', 8000, 2, 50000, 0, null, null,
+          '[{"kind":"base_rental","description":"Rental 2 days","quantity":2,"unit_amount_minor":8000,"amount_minor":16000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true
+        )`,
+        [orgId, veh!.id, cust!.id],
+      ),
+    )
+
+    // Commission RPC refuses while disabled.
+    await expect(
+      db.asUser(owner.userId, (session) =>
+        session.sql(
+          `select public.rental_set_commission($1, 'per_day', 2000, 4000, 'Hotel Partner', null, null)`,
+          [rental!.id],
+        ),
+      ),
+    ).rejects.toThrow(/Commission pricing is not enabled/i)
+
+    // Enable commission_pricing + bilingual_arabic_agreement for this agency via Platform Admin.
+    await db.asUser(admin.userId, (session) =>
+      session.sql(`select public.platform_set_agency_feature_overrides($1, $2::jsonb)`, [
+        orgId,
+        JSON.stringify({ commission_pricing: true, bilingual_arabic_agreement: true }),
+      ]),
+    )
+
+    const [limitsRow] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ limits: Record<string, unknown> }>(
+        `select limits from public.my_agency_plan_limits()`,
+      ),
+    )
+    expect(limitsRow?.limits.commission_pricing).toBe(true)
+    expect(limitsRow?.limits.bilingual_arabic_agreement).toBe(true)
+
+    // Now set commission: 2.000 OMR/day * 2 days = 4.000 OMR total.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_set_commission($1, 'per_day', 2000, 4000, 'Grand Hotel Desk', null, null)`,
+        [rental!.id],
+      ),
+    )
+
+    const bills = await db.sql<{ payee_name: string; total_minor: number; rental_id: string }>(
+      `select payee_name, total_minor::int, rental_id from public.ap_bills where organization_id = $1`,
+      [orgId],
+    )
+    expect(bills).toHaveLength(1)
+    expect(bills[0]?.payee_name).toBe('Grand Hotel Desk')
+    expect(bills[0]?.total_minor).toBe(4000)
+    expect(bills[0]?.rental_id).toBe(rental!.id)
+
+    // Issue contract and check bilingual Arabic snapshot fields.
+    const [contractRow] = await db.asUser(owner.userId, (session) =>
+      session.sql<{
+        snapshot: { agency: { bilingual_agreement_enabled: boolean }; renter: { name_ar: string } }
+      }>(`select snapshot from public.rental_issue_contract($1, null)`, [rental!.id]),
+    )
+    expect(contractRow?.snapshot.agency.bilingual_agreement_enabled).toBe(true)
+    expect(contractRow?.snapshot.renter.name_ar).toBe('أحمد الحارثي')
+
+    // Non-revenue movement on another window (or even overlapping) does NOT block vehicle availability!
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `insert into public.vehicle_movements (organization_id, vehicle_id, operator_name, movement_type, status, started_at, ended_at)
+         values ($1, $2, 'Staff Driver', 'workshop', 'returned', '2027-02-01T08:00:00Z', '2027-02-03T18:00:00Z')`,
+        [orgId, veh!.id],
+      ),
+    )
+
+    const avail = await db.asUser(owner.userId, (session) =>
+      session.sql<{ vehicles_available_between: string }>(
+        `select public.vehicles_available_between($1, '2027-02-02T09:00:00Z'::timestamptz, '2027-02-04T09:00:00Z'::timestamptz)`,
+        [orgId],
+      ),
+    )
+    expect(avail.map((r) => r.vehicles_available_between)).toContain(veh!.id)
+
+    // Payments inbound auto-assign sequential receipt_number.
+    const [p1] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ receipt_number: string }>(
+        `insert into public.payments (organization_id, rental_id, customer_id, direction, purpose, method, amount_minor, currency)
+         values ($1, $2, $3, 'inbound', 'rental_charge', 'cash', 16000, 'OMR')
+         returning receipt_number`,
+        [orgId, rental!.id, cust!.id],
+      ),
+    )
+    expect(p1?.receipt_number).toBe('RCP-0001')
+
+    const [p2] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ receipt_number: string }>(
+        `insert into public.payments (organization_id, customer_id, direction, purpose, method, amount_minor, currency)
+         values ($1, $2, 'inbound', 'deposit', 'card', 50000, 'OMR')
+         returning receipt_number`,
+        [orgId, cust!.id],
+      ),
+    )
+    expect(p2?.receipt_number).toBe('RCP-0002')
+  }, 60_000)
+
+  it('supports rental rate plans, editable allowed KM, and mid-rental replacement vehicles with combined KM', async () => {
+    const owner = await signUp(db, {
+      email: 'swap-owner@custom.test',
+      fullName: 'Swap Owner',
+      organizationName: 'Muscat Fleet',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const orgId = owner.organizationId!
+
+    const [carA] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+       values ($1, 'Toyota', 'Corolla', '1001 AA', 'OMR', 10000, 50000) returning id`,
+      [orgId],
+    )
+    const [carB] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+       values ($1, 'Hyundai', 'Elantra', '2002 BB', 'OMR', 10000, 12000) returning id`,
+      [orgId],
+    )
+    const [cust] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name)
+       values ($1, 'individual', 'Salim', 'Al-Busaidi') returning id`,
+      [orgId],
+    )
+
+    // Create a weekly rental with custom higher KM limit (1600 KM) and OMR 0.050/km excess rate.
+    const [rental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{
+        id: string
+        rate_plan: string
+        kms_allowed: number
+        excess_km_rate_minor: number
+      }>(
+        `select id, rate_plan::text, kms_allowed, excess_km_rate_minor::int
+         from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          now() - interval '2 days',
+          now() + interval '5 days',
+          'Muscat', 'Muscat', 'OMR', 10000, 7, 50000, 0, null, null,
+          '[{"kind":"base_rental","description":"7 days","quantity":7,"unit_amount_minor":10000,"amount_minor":70000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true, null, 0,
+          'weekly'::public.rental_rate_plan, 1600, 50
+        )`,
+        [orgId, carA!.id, cust!.id],
+      ),
+    )
+    expect(rental?.rate_plan).toBe('weekly')
+    expect(rental?.kms_allowed).toBe(1600)
+    expect(rental?.excess_km_rate_minor).toBe(50)
+
+    // Check out Car A at 50,000 km.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_check_out($1, 50000, 100::smallint, 'Clean', now() - interval '2 days')`,
+        [rental!.id],
+      ),
+    )
+
+    // Swap mid-rental to Car B (maintenance): Car A driven 50,000 -> 50,500 (500 km), Car B starts at 12,000.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_swap_vehicle(
+          $1, $2, 50500, 12000, 75::smallint, 100::smallint,
+          'maintenance', '20k service', now() - interval '1 hour', true
+        )`,
+        [rental!.id, carB!.id],
+      ),
+    )
+
+    const [carAState] = await db.sql<{ status: string; odometer: number }>(
+      `select status::text, odometer from public.vehicles where id = $1`,
+      [carA!.id],
+    )
+    expect(carAState?.status).toBe('maintenance')
+    expect(carAState?.odometer).toBe(50500)
+
+    // Check in Car B at 13,350 km (1,350 km on Car B, even though 13,350 < Car A's 50,000!).
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_check_in($1, 13350, 100::smallint, 'Returned clean', now())`,
+        [rental!.id],
+      ),
+    )
+
+    // Combined KM = 500 (Car A) + 1,350 (Car B) = 1,850 KM.
+    const [board] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ total_driven_km: number; vehicle_leg_count: number; rate_plan: string }>(
+        `select total_driven_km, vehicle_leg_count, rate_plan::text from public.rental_board where id = $1`,
+        [rental!.id],
+      ),
+    )
+    expect(board?.total_driven_km).toBe(1850)
+    expect(board?.vehicle_leg_count).toBe(2)
+    expect(board?.rate_plan).toBe('weekly')
+
+    // Contract snapshot includes both vehicle legs and combined total_driven_km.
+    const [contract] = await db.asUser(owner.userId, (session) =>
+      session.sql<{
+        snapshot: {
+          rental: { rate_plan: string; kms_allowed: number }
+          handover: { total_driven_km: number }
+          vehicle_assignments: Array<{ registration_plate: string; driven_km: number }>
+        }
+      }>(`select snapshot from public.rental_issue_contract($1, 'Post-swap summary')`, [
+        rental!.id,
+      ]),
+    )
+    expect(contract?.snapshot.rental.rate_plan).toBe('weekly')
+    expect(contract?.snapshot.rental.kms_allowed).toBe(1600)
+    expect(contract?.snapshot.handover.total_driven_km).toBe(1850)
+    expect(contract?.snapshot.vehicle_assignments).toHaveLength(2)
+    expect(contract?.snapshot.vehicle_assignments[0]?.registration_plate).toBe('1001 AA')
+    expect(contract?.snapshot.vehicle_assignments[0]?.driven_km).toBe(500)
+    expect(contract?.snapshot.vehicle_assignments[1]?.registration_plate).toBe('2002 BB')
+    expect(contract?.snapshot.vehicle_assignments[1]?.driven_km).toBe(1350)
+  }, 60_000)
+
+  it('keeps contract templates private and lets only platform admin assign them to an agency', async () => {
+    const admin = await signUp(db, { email: 'tpl-admin@custom.test', fullName: 'Template Admin' })
+    const owner = await signUp(db, {
+      email: 'tpl-owner@custom.test',
+      fullName: 'Template Owner',
+      organizationName: 'Private Templates Agency',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const orgId = owner.organizationId!
+
+    await db.asServiceRole(admin.userId, (session) =>
+      session.sql(`select public.platform_service_grant_operator($1)`, [admin.userId]),
+    )
+
+    // Agency users cannot read or set private contract templates.
+    await expect(
+      db.asUser(owner.userId, (session) =>
+        session.sql(
+          `select public.platform_set_agency_contract_template($1, 'classic_corporate')`,
+          [orgId],
+        ),
+      ),
+    ).rejects.toThrow(/admin area/i)
+
+    const [veh] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor)
+       values ($1, 'Nissan', 'Altima', '7788 CC', 'OMR', 9000) returning id`,
+      [orgId],
+    )
+    const [cust] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name)
+       values ($1, 'individual', 'Tariq', 'Al-Lawati') returning id`,
+      [orgId],
+    )
+    const [rental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select id from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          '2027-03-01T09:00:00Z'::timestamptz,
+          '2027-03-04T09:00:00Z'::timestamptz,
+          'Muscat', 'Muscat', 'OMR', 9000, 3, 50000, 0, null, null,
+          '[{"kind":"base_rental","description":"3 days","quantity":3,"unit_amount_minor":9000,"amount_minor":27000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true
+        )`,
+        [orgId, veh!.id, cust!.id],
+      ),
+    )
+
+    // Platform Admin assigns 'classic_corporate' template.
+    const [assigned] = await db.asUser(admin.userId, (session) =>
+      session.sql<{ template: string }>(
+        `select public.platform_set_agency_contract_template($1, 'classic_corporate') as template`,
+        [orgId],
+      ),
+    )
+    expect(assigned?.template).toBe('classic_corporate')
+
+    // Issuing contract resolves the private admin-assigned template.
+    const [contract1] = await db.asUser(owner.userId, (session) =>
+      session.sql<{
+        snapshot: { agency: { agreement_template: string; bilingual_agreement_enabled: boolean } }
+      }>(`select snapshot from public.rental_issue_contract($1, null)`, [rental!.id]),
+    )
+    expect(contract1?.snapshot.agency.agreement_template).toBe('classic_corporate')
+    expect(contract1?.snapshot.agency.bilingual_agreement_enabled).toBe(false)
+
+    // Agency owner can edit contract terms & policies at any time in organization_settings.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `update public.organization_settings set contract_terms = 'Always editable terms' where organization_id = $1`,
+        [orgId],
+      ),
+    )
+    const [updatedSettings] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ contract_terms: string }>(
+        `select contract_terms from public.organization_settings where organization_id = $1`,
+        [orgId],
+      ),
+    )
+    expect(updatedSettings?.contract_terms).toBe('Always editable terms')
+  }, 60_000)
+
+  it('matches Arabic customers and assigned drivers across hamza and ta-marbuta variants', async () => {
+    const owner = await signUp(db, {
+      email: 'arabic-search@custom.test',
+      fullName: 'Arabic Search Owner',
+      organizationName: 'Arabic Search Agency',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const orgId = owner.organizationId!
+    const userId = owner.userId
+
+    const [cust] = await db.asUser(userId, (session) =>
+      session.sql<{ id: string }>(
+        `insert into public.customers (organization_id, customer_type, first_name, last_name, name_ar, created_by)
+         values ($1, 'individual', 'Ahmed', 'Al Harthy', 'أحمد الحارثي', $2) returning id`,
+        [orgId, userId],
+      ),
+    )
+
+    const [driver] = await db.asUser(userId, (session) =>
+      session.sql<{ id: string }>(
+        `insert into public.drivers (organization_id, full_name, name_ar, currency, created_by)
+         values ($1, 'Elite Driver', 'شركة النخبة', 'OMR', $2) returning id`,
+        [orgId, userId],
+      ),
+    )
+
+    const [veh] = await db.asUser(userId, (session) =>
+      session.sql<{ id: string }>(
+        `insert into public.vehicles (organization_id, make, model, registration_plate, odometer, daily_rate_minor, currency)
+         values ($1, 'Toyota', 'Corolla', 'AR-909', 1000, 9000, 'OMR') returning id`,
+        [orgId],
+      ),
+    )
+
+    const [rental] = await db.asUser(userId, (session) =>
+      session.sql<{ id: string }>(
+        `select id from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          '2027-04-01T09:00:00Z'::timestamptz,
+          '2027-04-04T09:00:00Z'::timestamptz,
+          'Muscat', 'Muscat', 'OMR', 9000, 3, 50000, 0, null, null,
+          '[{"kind":"base_rental","description":"3 days","quantity":3,"unit_amount_minor":9000,"amount_minor":27000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true, $4, 0, 'daily'::public.rental_rate_plan
+        )`,
+        [orgId, veh!.id, cust!.id, driver!.id],
+      ),
+    )
+
+    // Querying without hamza (`احمد`) matches `أحمد الحارثي` in customer_directory & rental_board
+    const dirRows = await db.asUser(userId, (session) =>
+      session.sql<{ customer_id: string; name_ar: string }>(
+        `select customer_id, name_ar from public.customer_directory
+         where organization_id = $1 and name_search_normalized ilike '%احمد%'`,
+        [orgId],
+      ),
+    )
+    expect(dirRows).toHaveLength(1)
+    expect(dirRows[0]?.customer_id).toBe(cust!.id)
+
+    // Querying without hamza / ta marbuta (`احمد`, `نخبه`) matches rental_board
+    const boardRows = await db.asUser(userId, (session) =>
+      session.sql<{ id: string; customer_name_ar: string; assigned_driver_name_ar: string }>(
+        `select id, customer_name_ar, assigned_driver_name_ar from public.rental_board
+         where organization_id = $1
+           and customer_name_search_normalized ilike '%احمد%'
+           and assigned_driver_name_search_normalized ilike '%نخبه%'`,
+        [orgId],
+      ),
+    )
+    expect(boardRows).toHaveLength(1)
+    expect(boardRows[0]?.id).toBe(rental!.id)
+    expect(boardRows[0]?.assigned_driver_name_ar).toBe('شركة النخبة')
+  }, 60_000)
+
+  it('grants extra vehicle/driver limits and unlocks extra features on top of the same plan', async () => {
+    const admin = await signUp(db, { email: 'limits-admin@custom.test', fullName: 'Limits Admin' })
+    const owner = await signUp(db, {
+      email: 'limits-owner@custom.test',
+      fullName: 'Limits Owner',
+      organizationName: 'Quota Override Agency',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const orgId = owner.organizationId!
+
+    await db.asServiceRole(admin.userId, (session) =>
+      session.sql(`select public.platform_service_grant_operator($1)`, [admin.userId]),
+    )
+
+    // Create a capped plan (1 vehicle, 1 driver, 1 team member, invoices disabled) and assign it.
+    const [cappedPlan] = await db.asUser(admin.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select public.platform_create_plan(
+           'Micro Plan', 'Single car plan', 15000, 'OMR', 'month', 0,
+           null, false, '["1 car"]'::jsonb,
+           '{"max_vehicles": 1, "max_drivers": 1, "max_team_members": 1, "invoices": false}'::jsonb
+         ) as id`,
+      ),
+    )
+    await db.asUser(admin.userId, (session) =>
+      session.sql(`select public.platform_set_agency_plan($1, $2, 'active')`, [
+        orgId,
+        cappedPlan!.id,
+      ]),
+    )
+
+    // Vehicle #1 succeeds, vehicle #2 is rejected by plan limit, invoice is rejected by plan feature.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `insert into public.vehicles (organization_id, make, model, registration_plate, odometer, daily_rate_minor, currency)
+         values ($1, 'Toyota', 'Yaris', 'LIM-1', 1000, 8000, 'OMR')`,
+        [orgId],
+      ),
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(
+            `insert into public.vehicles (organization_id, make, model, registration_plate, odometer, daily_rate_minor, currency)
+             values ($1, 'Toyota', 'Corolla', 'LIM-2', 1000, 9000, 'OMR')`,
+            [orgId],
+          ),
+        /up to 1 active vehicles/i,
+      ),
+    )
+
+    const [cust] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `insert into public.customers (organization_id, customer_type, first_name, last_name, created_by)
+         values ($1, 'individual', 'Hamed', 'Al-Kindi', $2) returning id`,
+        [orgId, owner.userId],
+      ),
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(
+            `insert into public.invoices (organization_id, customer_id, invoice_number, currency, subtotal_minor, tax_minor, total_minor, line_summary, created_by)
+             values ($1, $2, 'INV-0001', 'OMR', 9000, 0, 9000, 'Rental', $3)`,
+            [orgId, cust!.id, owner.userId],
+          ),
+        /not included in your current plan/i,
+      ),
+    )
+
+    // Keep the agency on the same Micro Plan, add +1 extra vehicle (+2 drivers) and enable invoices.
+    await db.asUser(admin.userId, (session) =>
+      session.sql(`select public.platform_set_agency_feature_overrides($1, $2::jsonb)`, [
+        orgId,
+        JSON.stringify({
+          extra_vehicles: 1,
+          extra_drivers: 2,
+          invoices: true,
+        }),
+      ]),
+    )
+
+    // Effective limits are reflected immediately in my_agency_plan_limits & agency_plan_overview
+    const [limitRow] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ limits: { max_vehicles: number; max_drivers: number; invoices: boolean } }>(
+        `select limits from public.my_agency_plan_limits() where organization_id = $1`,
+        [orgId],
+      ),
+    )
+    expect(limitRow?.limits.max_vehicles).toBe(2)
+    expect(limitRow?.limits.max_drivers).toBe(3)
+    expect(limitRow?.limits.invoices).toBe(true)
+
+    const [overviewRow] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ plan_name: string; limits: { max_vehicles: number; invoices: boolean } }>(
+        `select plan_name, limits from public.agency_plan_overview($1)`,
+        [orgId],
+      ),
+    )
+    expect(overviewRow?.plan_name).toBe('Micro Plan')
+    expect(overviewRow?.limits.max_vehicles).toBe(2)
+    expect(overviewRow?.limits.invoices).toBe(true)
+
+    // Vehicle #2 and Invoice creation now succeed on the same plan, while Vehicle #3 hits the new cap of 2.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `insert into public.vehicles (organization_id, make, model, registration_plate, odometer, daily_rate_minor, currency)
+         values ($1, 'Toyota', 'Corolla', 'LIM-2', 1000, 9000, 'OMR')`,
+        [orgId],
+      ),
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `insert into public.invoices (organization_id, customer_id, invoice_number, currency, subtotal_minor, tax_minor, total_minor, line_summary, created_by)
+         values ($1, $2, 'INV-0001', 'OMR', 9000, 0, 9000, 'Rental', $3)`,
+        [orgId, cust!.id, owner.userId],
+      ),
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.expectRejection(
+        () =>
+          session.sql(
+            `insert into public.vehicles (organization_id, make, model, registration_plate, odometer, daily_rate_minor, currency)
+             values ($1, 'Kia', 'K5', 'LIM-3', 1000, 11000, 'OMR')`,
+            [orgId],
+          ),
+        /up to 2 active vehicles/i,
+      ),
+    )
+
+    // Overriding `max_vehicles` to null makes vehicles unlimited without changing plan.
+    await db.asUser(admin.userId, (session) =>
+      session.sql(`select public.platform_set_agency_feature_overrides($1, $2::jsonb)`, [
+        orgId,
+        JSON.stringify({ max_vehicles: null, invoices: true }),
+      ]),
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `insert into public.vehicles (organization_id, make, model, registration_plate, odometer, daily_rate_minor, currency)
+         values ($1, 'Kia', 'K5', 'LIM-3', 1000, 11000, 'OMR')`,
+        [orgId],
+      ),
+    )
+  }, 60_000)
+
+  it('deletes a checked-out/demo rental along with all related records and releases the vehicle', async () => {
+    const owner = await signUp(db, {
+      email: 'del-owner@custom.test',
+      fullName: 'Delete Owner',
+      organizationName: 'Delete Demo Agency',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const outsider = await signUp(db, {
+      email: 'del-outsider@custom.test',
+      fullName: 'Outsider',
+      organizationName: 'Other Delete Agency',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const orgId = owner.organizationId!
+
+    const [veh] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, odometer, daily_rate_minor, currency)
+       values ($1, 'Mazda', '6', 'DEMO-6', 10000, 12000, 'OMR') returning id`,
+      [orgId],
+    )
+    const [cust] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name, created_by)
+       values ($1, 'individual', 'Demo', 'Renter', $2) returning id`,
+      [orgId, owner.userId],
+    )
+
+    // Create, confirm, check out, issue contract, record payment, add commission bill, invoice, and toll/fine.
+    const [rental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select id from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          now() - interval '1 day',
+          now() + interval '2 days',
+          'Muscat', 'Muscat', 'OMR', 12000, 3, 25000, 0, null, null,
+          '[{"kind":"base_rental","description":"3 days","quantity":3,"unit_amount_minor":12000,"amount_minor":36000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true
+        )`,
+        [orgId, veh!.id, cust!.id],
+      ),
+    )
+
+    await db.asUser(owner.userId, async (session) => {
+      await session.sql(`select public.rental_check_out($1, 10000, 100::smallint, 'Demo out')`, [
+        rental!.id,
+      ])
+      await session.sql(`select public.rental_issue_contract($1)`, [rental!.id])
+      await session.sql(`select public.rental_record_payment($1, 12000, 'inbound', 'rental_charge')`, [
+        rental!.id,
+      ])
+      await session.sql(
+        `insert into public.ap_bills (organization_id, rental_id, payee_name, description, currency, due_on, total_minor, created_by)
+         values ($1, $2, 'Broker', 'Commission', 'OMR', current_date, 3000, $3)`,
+        [orgId, rental!.id, owner.userId],
+      )
+      await session.sql(
+        `insert into public.invoices (organization_id, customer_id, rental_id, invoice_number, currency, subtotal_minor, tax_minor, total_minor, line_summary, created_by)
+         values ($1, $2, $3, 'INV-DEL-1', 'OMR', 36000, 0, 36000, 'Demo', $4)`,
+        [orgId, cust!.id, rental!.id, owner.userId],
+      )
+      await session.sql(
+        `insert into public.tolls_and_fines (organization_id, vehicle_id, rental_id, kind, occurred_at, description, currency, amount_minor, created_by)
+         values ($1, $2, $3, 'toll', now(), 'Salik', 'OMR', 1000, $4)`,
+        [orgId, veh!.id, rental!.id, owner.userId],
+      )
+    })
+
+    // Confirm impact report detects every attached child/linked record
+    const [impact] = await db.asUser(owner.userId, (session) =>
+      session.sql<{
+        rental_status: string
+        line_item_count: number
+        payment_count: number
+        contract_count: number
+        assignment_count: number
+        invoice_count: number
+        ap_bill_count: number
+        toll_fine_count: number
+      }>(`select * from public.rental_delete_impact($1)`, [rental!.id]),
+    )
+    expect(impact?.rental_status).toBe('active')
+    expect(Number(impact?.line_item_count)).toBe(1)
+    expect(Number(impact?.payment_count)).toBe(1)
+    expect(Number(impact?.contract_count)).toBe(1)
+    expect(Number(impact?.assignment_count)).toBe(1)
+    expect(Number(impact?.invoice_count)).toBe(1)
+    expect(Number(impact?.ap_bill_count)).toBe(1)
+    expect(Number(impact?.toll_fine_count)).toBe(1)
+
+    // Outsider cannot see impact or delete another agency's rental
+    const outsiderImpact = await db.asUser(outsider.userId, (session) =>
+      session.sql(`select * from public.rental_delete_impact($1)`, [rental!.id]),
+    )
+    expect(outsiderImpact).toHaveLength(0)
+    await db.asUser(outsider.userId, (session) =>
+      session.expectRejection(
+        () => session.sql(`select public.rental_delete_record($1)`, [rental!.id]),
+        /rental not found/i,
+      ),
+    )
+
+    // Owner deletes the rental and all related records cleanly
+    await db.asUser(owner.userId, (session) =>
+      session.sql(`select public.rental_delete_record($1)`, [rental!.id]),
+    )
+
+    // Verify all tables are cleaned up and the vehicle is immediately available again
+    const [counts] = await db.sql<{
+      rentals: number
+      payments: number
+      contracts: number
+      invoices: number
+      ap_bills: number
+      tolls: number
+      assignments: number
+    }>(
+      `select
+         (select count(*)::int from public.rentals where id = $1) as rentals,
+         (select count(*)::int from public.payments where rental_id = $1) as payments,
+         (select count(*)::int from public.rental_contracts where rental_id = $1) as contracts,
+         (select count(*)::int from public.invoices where organization_id = $2) as invoices,
+         (select count(*)::int from public.ap_bills where organization_id = $2) as ap_bills,
+         (select count(*)::int from public.tolls_and_fines where organization_id = $2) as tolls,
+         (select count(*)::int from public.rental_vehicle_assignments where rental_id = $1) as assignments`,
+      [rental!.id, orgId],
+    )
+    expect(counts).toEqual({
+      rentals: 0,
+      payments: 0,
+      contracts: 0,
+      invoices: 0,
+      ap_bills: 0,
+      tolls: 0,
+      assignments: 0,
+    })
+
+    const [fleet] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ current_rental_id: string | null; is_available_now: boolean }>(
+        `select current_rental_id, is_available_now from public.vehicle_fleet where vehicle_id = $1`,
+        [veh!.id],
+      ),
+    )
+    expect(fleet?.current_rental_id).toBeNull()
+    expect(fleet?.is_available_now).toBe(true)
+  }, 60_000)
+})

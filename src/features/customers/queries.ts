@@ -252,6 +252,41 @@ export function useCreateCustomerDocument(customerId: string) {
   })
 }
 
+export function useAttachInitialCustomerDocument() {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({
+      customerId,
+      values,
+      file,
+      existingDocument,
+    }: {
+      customerId: string
+      values: CustomerDocumentFormValues
+      file: File | null
+      existingDocument?: CustomerDocument | null
+    }) => {
+      const document =
+        existingDocument ?? (await createCustomerDocument(organization.id, customerId, values))
+      if (!file) return { document, uploadError: null as unknown }
+      try {
+        const uploaded = await uploadCustomerDocumentFile({
+          organizationId: organization.id,
+          customerId,
+          document,
+          file,
+        })
+        return { document: uploaded, uploadError: null as unknown }
+      } catch (uploadError) {
+        return { document, uploadError }
+      }
+    },
+    onSuccess: () => invalidateCustomers(client, organization.id),
+  })
+}
+
 export function useUploadDocumentFile(customerId: string) {
   const organization = useOrganization()
   const client = useQueryClient()

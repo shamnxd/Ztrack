@@ -9,9 +9,11 @@ import { VehicleForm } from '@/features/vehicles/components/VehicleForm'
 import { vehicleToFormInput } from '@/features/vehicles/components/vehicle-form-values'
 import { useUpdateVehicle, useVehicle } from '@/features/vehicles/queries'
 import type { VehicleFormValues } from '@/features/vehicles/schemas'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 export function VehicleEditPage() {
+  const { t } = useAppTranslation()
   const { vehicleId } = useParams<{ vehicleId: string }>()
   const navigate = useNavigate()
   const toast = useToast()
@@ -37,8 +39,8 @@ export function VehicleEditPage() {
           to={vehicleId ? vehicleDetailPath(vehicleId) : paths.vehicles}
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Vehicle detail
+          <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+          {t('nav.items.vehicles')}
         </Link>
         <Card>
           <CardBody>
@@ -79,14 +81,16 @@ export function VehicleEditPage() {
           to={detailUrl}
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
           {vehicle.make} {vehicle.model}
         </Link>
       </div>
 
       <PageHeader
-        title={`Edit ${vehicle.make} ${vehicle.model}`}
-        description="Changes apply to the fleet immediately. Past contracts keep the figures they were signed with."
+        title={t('workspace.pages.editVehicleTitle', {
+          name: `${vehicle.make} ${vehicle.model}`,
+        })}
+        description={t('workspace.pages.editVehicleDesc')}
       />
 
       {error ? <Alert tone="critical">{error}</Alert> : null}
@@ -94,7 +98,7 @@ export function VehicleEditPage() {
       <VehicleForm
         currency={vehicle.currency}
         defaultValues={vehicleToFormInput(vehicle)}
-        submitLabel="Save changes"
+        submitLabel={t('common.save')}
         isSubmitting={update.isPending}
         onSubmit={handleSubmit}
         onCancel={() => void navigate(detailUrl)}

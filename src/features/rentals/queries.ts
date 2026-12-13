@@ -18,7 +18,10 @@ import {
   type RecordPaymentInput,
   type RentalQuery,
   type RetainDepositInput,
+  type SetRentalCommissionInput,
   type SignContractInput,
+  type SwapVehicleInput,
+  type UpdateRentalAgreementMetaInput,
   type UpdateRentalInput,
   addCharge,
   cancelRental,
@@ -31,15 +34,19 @@ import {
   extendRental,
   fetchAvailableVehicleIds,
   fetchConditionPhotos,
+  fetchOrgRentalVehicleAssignments,
   fetchPeriodConflicts,
   fetchRental,
   fetchRentalBoardEntry,
   retainDeposit,
+  setRentalCommission,
   fetchRentalContracts,
+  fetchRentalDeleteImpact,
   fetchRentalDrivers,
   fetchRentalLineItems,
   fetchRentalPayments,
   fetchRentalUsage,
+  fetchRentalVehicleAssignments,
   fetchRentalSummary,
   fetchRentals,
   issueContract,
@@ -47,7 +54,9 @@ import {
   removeCharge,
   signContract,
   substituteVehicle,
+  swapVehicle,
   updateRental,
+  updateRentalAgreementMeta,
   voidPayment,
 } from './api'
 import { deleteConditionPhoto, signRentalUrls, uploadConditionPhoto } from './storage'
@@ -71,6 +80,10 @@ export const rentalKeys = {
     ['organization', organizationId, 'rentals', 'lines', rentalId] as const,
   drivers: (organizationId: string, rentalId: string) =>
     ['organization', organizationId, 'rentals', 'drivers', rentalId] as const,
+  assignments: (organizationId: string, rentalId: string) =>
+    ['organization', organizationId, 'rentals', 'assignments', rentalId] as const,
+  orgAssignments: (organizationId: string) =>
+    ['organization', organizationId, 'rentals', 'org-assignments'] as const,
   payments: (organizationId: string, rentalId: string) =>
     ['organization', organizationId, 'rentals', 'payments', rentalId] as const,
   contracts: (organizationId: string, rentalId: string) =>
@@ -81,6 +94,8 @@ export const rentalKeys = {
     ['organization', organizationId, 'rentals', 'summary', day] as const,
   usage: (organizationId: string, rentalId: string) =>
     ['organization', organizationId, 'rentals', 'usage', rentalId] as const,
+  deleteImpact: (organizationId: string, rentalId: string) =>
+    ['organization', organizationId, 'rentals', 'delete-impact', rentalId] as const,
   availability: (organizationId: string, from: string, to: string, exclude: string | null) =>
     ['organization', organizationId, 'rentals', 'availability', from, to, exclude] as const,
   conflicts: (organizationId: string, vehicleId: string, from: string, to: string) =>
@@ -188,6 +203,26 @@ export function useRentalDrivers(rentalId: string | undefined) {
   })
 }
 
+export function useRentalVehicleAssignments(rentalId: string | undefined) {
+  const organization = useOrganization()
+
+  return useQuery({
+    queryKey: rentalKeys.assignments(organization.id, rentalId ?? 'none'),
+    queryFn: () => fetchRentalVehicleAssignments(rentalId!),
+    enabled: Boolean(rentalId),
+  })
+}
+
+export function useOrgRentalVehicleAssignments() {
+  const organization = useOrganization()
+
+  return useQuery({
+    queryKey: rentalKeys.orgAssignments(organization.id),
+    queryFn: () => fetchOrgRentalVehicleAssignments(organization.id),
+    staleTime: 30_000,
+  })
+}
+
 export function useRentalPayments(rentalId: string | undefined) {
   const organization = useOrganization()
 
@@ -225,6 +260,17 @@ export function useRentalUsage(rentalId: string | undefined) {
     queryKey: rentalKeys.usage(organization.id, rentalId ?? 'none'),
     queryFn: () => fetchRentalUsage(rentalId!),
     enabled: Boolean(rentalId),
+    retry: false,
+  })
+}
+
+export function useRentalDeleteImpact(rentalId: string | undefined, enabled = true) {
+  const organization = useOrganization()
+
+  return useQuery({
+    queryKey: rentalKeys.deleteImpact(organization.id, rentalId ?? 'none'),
+    queryFn: () => fetchRentalDeleteImpact(rentalId!),
+    enabled: Boolean(rentalId) && enabled,
     retry: false,
   })
 }
@@ -329,7 +375,13 @@ export function useDeleteRental() {
 
   return useMutation({
     mutationFn: (rentalId: string) => deleteRental(rentalId),
-    onSuccess: () => invalidateRentals(client, organization.id),
+    onSuccess: async () => {
+      await Promise.all([
+        invalidateRentals(client, organization.id),
+        client.invalidateQueries({ queryKey: ['organization', organization.id, 'expenses'] }),
+        client.invalidateQueries({ queryKey: ['organization', organization.id, 'tolls'] }),
+      ])
+    },
     meta: { silent: true },
   })
 }
@@ -416,6 +468,17 @@ export function useSubstituteVehicle(rentalId: string) {
 
   return useMutation({
     mutationFn: (vehicleId: string) => substituteVehicle(rentalId, vehicleId),
+    onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
+  })
+}
+
+export function useSwapVehicle(rentalId: string) {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: Omit<SwapVehicleInput, 'rentalId'>) => swapVehicle({ ...input, rentalId }),
     onSuccess: () => invalidateRentals(client, organization.id),
     meta: { silent: true },
   })
@@ -521,6 +584,30 @@ export function useDeleteConditionPhoto(rentalId: string) {
     mutationFn: (photo: RentalConditionPhoto) => deleteConditionPhoto(photo),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: rentalKeys.photos(organization.id, rentalId) }),
+    meta: { silent: true },
+  })
+}
+
+export function useSetRentalCommission(rentalId: string) {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: Omit<SetRentalCommissionInput, 'rentalId'>) =>
+      setRentalCommission({ ...input, rentalId }),
+    onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
+  })
+}
+
+export function useUpdateRentalAgreementMeta(rentalId: string) {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: Omit<UpdateRentalAgreementMetaInput, 'rentalId'>) =>
+      updateRentalAgreementMeta({ ...input, rentalId }),
+    onSuccess: () => invalidateRentals(client, organization.id),
     meta: { silent: true },
   })
 }

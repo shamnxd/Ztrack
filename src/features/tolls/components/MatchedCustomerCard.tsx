@@ -11,15 +11,16 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-import { customerDetailPath, rentalDetailPath } from '@/app/routes/paths'
+import { customerDetailPath, driverEditPath, paths, rentalDetailPath } from '@/app/routes/paths'
 import { Badge, Button, ButtonLink, Skeleton } from '@/components/ui'
 import { useCustomer } from '@/features/customers/queries'
+import { MOVEMENT_TYPE_LABELS } from '@/features/movements/domain'
 import { RentalStatusBadge } from '@/features/rentals/components/RentalBadges'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
 import { getCountryName } from '@/lib/i18n/regions'
 import { cn } from '@/lib/utils/cn'
-import type { RentalBoardEntry } from '@/types/database'
+import type { RentalBoardEntry, VehicleMovement } from '@/types/database'
 
 import type { TollMatchKind } from '../domain'
 
@@ -38,6 +39,8 @@ const MATCH_BADGE: Record<
 export interface MatchedCustomerCardProps {
   readonly rental: RentalBoardEntry | null
   readonly matchKind: DisplayMatchKind
+  readonly matchedMovement?: VehicleMovement | null
+  readonly movementMatchKind?: 'exact' | 'same_day' | 'none'
   readonly isLoading?: boolean
   readonly vehicleLabel?: string
   readonly occurredAtIso?: string | null
@@ -55,6 +58,8 @@ export interface MatchedCustomerCardProps {
 export function MatchedCustomerCard({
   rental,
   matchKind,
+  matchedMovement = null,
+  movementMatchKind = 'none',
   isLoading = false,
   vehicleLabel,
   occurredAtIso,
@@ -89,6 +94,64 @@ export function MatchedCustomerCard({
   }
 
   if (!rental || matchKind === 'none') {
+    if (matchedMovement && movementMatchKind !== 'none') {
+      const movedStart = formatDateTime(new Date(matchedMovement.started_at), dateOptions)
+      const movedEnd = matchedMovement.ended_at
+        ? formatDateTime(new Date(matchedMovement.ended_at), dateOptions)
+        : 'Still out'
+      return (
+        <div
+          role="status"
+          className={cn(
+            'border-line bg-surface-muted/50 space-y-3 rounded-lg border p-4',
+            className,
+          )}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-ink text-[0.875rem] font-semibold">
+                  {matchedMovement.operator_name}
+                </p>
+                <Badge tone="info">
+                  Non-revenue ({MOVEMENT_TYPE_LABELS[matchedMovement.movement_type]})
+                </Badge>
+                <Badge tone={movementMatchKind === 'exact' ? 'positive' : 'caution'}>
+                  {movementMatchKind === 'exact' ? 'Exact time match' : 'Same-day movement'}
+                </Badge>
+              </div>
+              <p className="text-ink-muted text-xs">
+                {movedStart} – {movedEnd}
+                {matchedMovement.operator_phone ? ` · ${matchedMovement.operator_phone}` : ''}
+              </p>
+              {matchedMovement.purpose ? (
+                <p className="text-ink-subtle text-xs">{matchedMovement.purpose}</p>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {matchedMovement.driver_id ? (
+                <ButtonLink
+                  size="sm"
+                  variant="secondary"
+                  to={driverEditPath(matchedMovement.driver_id)}
+                >
+                  View driver
+                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                </ButtonLink>
+              ) : null}
+              <ButtonLink
+                size="sm"
+                variant="secondary"
+                to={`${paths.movements}?vehicleId=${encodeURIComponent(matchedMovement.vehicle_id)}`}
+              >
+                View movement log
+              </ButtonLink>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
     const parsedDate = occurredAtIso ? new Date(occurredAtIso) : null
     const formattedWhen =
       parsedDate && !Number.isNaN(parsedDate.getTime())
@@ -110,8 +173,8 @@ export function MatchedCustomerCard({
           <p className="text-ink text-[0.875rem] font-semibold">Not able to find records</p>
           <p className="text-ink-muted text-[0.8125rem] leading-5">
             {vehicleLabel && formattedWhen
-              ? `No customer rental matched ${vehicleLabel} on ${formattedWhen}.`
-              : 'No customer rental matched this vehicle on the selected date.'}
+              ? `No customer rental or non-revenue movement matched ${vehicleLabel} on ${formattedWhen}.`
+              : 'No customer rental or non-revenue movement matched this vehicle on the selected date.'}
           </p>
         </div>
       </div>

@@ -52,6 +52,7 @@ import {
   usePlanFeature,
 } from '@/features/workspace/workspace-context'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { getCountryName } from '@/lib/i18n/regions'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
@@ -66,6 +67,7 @@ import { toErrorMessage } from '@/lib/supabase/errors'
  * benefit.
  */
 export function CustomerDetailPage() {
+  const { t } = useAppTranslation()
   const { customerId } = useParams<{ customerId: string }>()
   const organization = useOrganization()
   const compliance = useComplianceOptions()
@@ -193,7 +195,7 @@ export function CustomerDetailPage() {
                 leadingIcon={<Pencil />}
                 to={customerEditPath(customer.customer_id)}
               >
-                Edit
+                {t('common.edit')}
               </ButtonLink>
 
               <DropdownMenu>
@@ -233,6 +235,11 @@ export function CustomerDetailPage() {
             <CardHeader title="Details" />
             <CardBody className="p-0">
               <dl className="divide-line grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-x">
+                {customer.name_ar ? (
+                  <DetailRow label="Name in Arabic">
+                    <span dir="rtl">{customer.name_ar}</span>
+                  </DetailRow>
+                ) : null}
                 <DetailRow label="Phone">{customer.phone ?? '—'}</DetailRow>
                 <DetailRow label="Second phone">{customer.secondary_phone ?? '—'}</DetailRow>
                 <DetailRow label="Email">{customer.email ?? '—'}</DetailRow>
@@ -496,13 +503,14 @@ function customerNotes(customer: { notes?: string | null }): string {
 }
 
 function BackLink() {
+  const { t } = useAppTranslation()
   return (
     <Link
       to={paths.customers}
       className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
     >
-      <ArrowLeft className="size-3.5" aria-hidden="true" />
-      Customers
+      <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+      {t('nav.items.customers')}
     </Link>
   )
 }

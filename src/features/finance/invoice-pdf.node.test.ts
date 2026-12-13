@@ -163,6 +163,9 @@ describe('invoice PDF generator', () => {
       // Never prints software vendor branding on agency invoices
       expect(text).not.toMatch(/\bZtrack\b/i)
       expect(text).not.toMatch(/ZKQY/i)
+      // Prints Invoice rather than Tax Invoice even when tax applies
+      expect(text).not.toMatch(/tax invoice/i)
+      expect(text).toMatch(/\binvoice\b/i)
     },
     30_000,
   )

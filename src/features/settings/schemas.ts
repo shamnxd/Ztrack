@@ -56,8 +56,10 @@ const optionalWebsite = z
 
 export const agencySettingsSchema = z.object({
   name: z.string().trim().min(2, 'Enter your agency name.').max(120, 'That name is too long.'),
+  nameAr: optionalText(160),
   legalName: optionalText(160),
   taxIdentifier: optionalText(64),
+  commercialRegistrationNo: optionalText(80),
 
   email: optionalEmail,
   phone: optionalPhone,
@@ -65,6 +67,7 @@ export const agencySettingsSchema = z.object({
 
   addressLine1: optionalText(160),
   addressLine2: optionalText(160),
+  addressAr: optionalText(240),
   city: optionalText(96),
   region: optionalText(96),
   postalCode: optionalText(24),

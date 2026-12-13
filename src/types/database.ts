@@ -147,6 +147,8 @@ export type FinancingInstallmentState =
 /** A deposit is the customer's money held; only a rental charge is revenue. */
 export type PaymentPurpose = 'rental_charge' | 'deposit'
 export type ContractStatus = 'issued' | 'signed' | 'superseded' | 'voided'
+export type RentalRatePlan = 'daily' | 'weekly' | 'monthly'
+export type RentalSwapReason = 'initial' | 'maintenance' | 'accident' | 'customer_request' | 'other'
 export type RentalConditionPhase = 'pickup' | 'return'
 export type RentalChargeKind =
   | 'base_rental'
@@ -158,6 +160,7 @@ export type RentalChargeKind =
   | 'insurance'
   | 'cleaning'
   | 'late_return'
+  | 'excess_mileage'
   | 'fuel'
   | 'damage'
   | 'adjustment'
@@ -173,6 +176,7 @@ export const RENTAL_CHARGE_KINDS: readonly RentalChargeKind[] = [
   'insurance',
   'cleaning',
   'late_return',
+  'excess_mileage',
   'fuel',
   'damage',
   'adjustment',
@@ -212,6 +216,11 @@ export type VehicleDocumentType =
   | 'purchase_invoice'
   | 'lease_agreement'
   | 'other'
+export type CommissionMode = 'per_day' | 'flat'
+export type AgreementTemplateId = 'standard' | 'classic_corporate' | 'compact_desk' | 'bilingual_om'
+export type VehicleMovementType =
+  'personal' | 'staff' | 'workshop' | 'delivery' | 'fuel_wash' | 'other'
+export type VehicleMovementStatus = 'out' | 'returned' | 'cancelled'
 
 /*
  * Row shapes are declared as type ALIASES, not interfaces, and that is load
@@ -235,9 +244,11 @@ type ProfileRow = {
 type OrganizationRow = {
   id: string
   name: string
+  name_ar?: string | null
   slug: string
   legal_name: string | null
   tax_identifier: string | null
+  commercial_registration_no?: string | null
   default_currency: string
   time_zone: string
   country_code: string | null
@@ -247,6 +258,7 @@ type OrganizationRow = {
   website: string | null
   address_line1: string | null
   address_line2: string | null
+  address_ar?: string | null
   city: string | null
   region: string | null
   postal_code: string | null
@@ -304,6 +316,16 @@ type OrganizationSettingsRow = {
   credit_note_prefix?: string
   invoice_number_next?: number
   invoice_number_include_year?: boolean
+  agreement_template?: AgreementTemplateId
+  contract_terms_ar?: string | null
+  contract_accident_excess_minor?: number
+  receipt_prefix?: string
+  receipt_include_year?: boolean
+  receipt_number_next?: number
+  default_daily_km_limit?: number
+  default_monthly_km_limit?: number
+  default_monthly_km_days?: number
+  default_excess_km_rate_minor?: number
   created_at: string
   updated_at: string
 }
@@ -370,6 +392,9 @@ type CustomerRow = {
   company_name: string | null
   /** Generated column. */
   display_name: string
+  name_ar?: string | null
+  /** Generated: normalized bilingual search key. */
+  name_search_normalized?: string | null
   email: string | null
   phone: string | null
   secondary_phone: string | null
@@ -512,6 +537,7 @@ type CustomerDirectoryRow = {
   organization_id: string
   customer_type: CustomerType
   display_name: string
+  name_ar?: string | null
   first_name: string | null
   last_name: string | null
   company_name: string | null
@@ -553,6 +579,7 @@ type CustomerDirectoryRow = {
   /** Null unless exactly one currency is involved — never a mixed-currency total. */
   outstanding_minor: number | null
   outstanding_currency: string | null
+  name_search_normalized?: string | null
 }
 
 export type CustomerRentalSummaryRow = {
@@ -642,6 +669,21 @@ type RentalRow = {
   completed_at: string | null
   assigned_driver_id?: string | null
   assigned_driver_daily_minor?: number
+  commission_mode?: CommissionMode | null
+  commission_rate_minor?: number
+  commission_amount_minor?: number
+  commission_payee_name?: string | null
+  commission_vendor_id?: string | null
+  commission_driver_id?: string | null
+  rate_plan?: RentalRatePlan
+  kms_allowed?: number | null
+  excess_km_rate_minor?: number
+  cdw_accepted?: boolean | null
+  pai_accepted?: boolean | null
+  documents_deposited?: string | null
+  documents_deposited_expiry?: string | null
+  delivered_by?: string | null
+  collected_by?: string | null
   created_by: string | null
   created_at: string
   updated_at: string
@@ -660,13 +702,16 @@ export type ContractSnapshot = {
   contract_number: string
   agency: {
     name: string
+    name_ar?: string | null
     legal_name: string | null
     tax_identifier: string | null
+    commercial_registration_no?: string | null
     email: string | null
     phone: string | null
     website: string | null
     address_line1: string | null
     address_line2: string | null
+    address_ar?: string | null
     city: string | null
     region: string | null
     postal_code: string | null
@@ -674,6 +719,8 @@ export type ContractSnapshot = {
     logo_path: string | null
     time_zone: string
     locale: string
+    agreement_template?: AgreementTemplateId
+    bilingual_agreement_enabled?: boolean
   }
   vehicle: {
     id: string
@@ -687,9 +734,25 @@ export type ContractSnapshot = {
     transmission: TransmissionType | null
     seats: number | null
   }
+  vehicle_assignments?: ReadonlyArray<{
+    sequence_no: number
+    vehicle_id: string
+    make: string
+    model: string
+    model_year: number | null
+    registration_plate: string
+    started_at: string
+    ended_at: string | null
+    odometer_out: number
+    odometer_in: number | null
+    driven_km: number | null
+    swap_reason: RentalSwapReason
+    notes: string | null
+  }>
   renter: {
     id: string
     display_name: string
+    name_ar?: string | null
     customer_type: CustomerType
     email: string | null
     phone: string | null
@@ -705,15 +768,19 @@ export type ContractSnapshot = {
       document_type: CustomerDocumentType
       document_number: string
       issuing_country: string | null
+      issued_on?: string | null
       expires_on: string | null
     }>
   }
   drivers: ReadonlyArray<{
     customer_id: string
     display_name: string
+    name_ar?: string | null
+    nationality_country_code?: string | null
     role: RentalDriverRole
     license_number: string | null
     license_country: string | null
+    license_issued_on?: string | null
     license_expires_on: string | null
     license_classes: string[] | null
   }>
@@ -725,6 +792,15 @@ export type ContractSnapshot = {
     return_location: string | null
     billable_days: number | null
     daily_rate_minor: number
+    rate_plan?: RentalRatePlan
+    kms_allowed?: number | null
+    excess_km_rate_minor?: number
+    cdw_accepted?: boolean | null
+    pai_accepted?: boolean | null
+    documents_deposited?: string | null
+    documents_deposited_expiry?: string | null
+    delivered_by?: string | null
+    collected_by?: string | null
     notes: string | null
   }
   pricing: {
@@ -736,6 +812,13 @@ export type ContractSnapshot = {
     tax_label: string | null
     total_minor: number
     deposit_minor: number
+    amount_paid_minor?: number
+    balance_due_minor?: number
+    refunded_minor?: number
+    last_payment_method?: PaymentMethod | null
+    last_payment_receipt_number?: string | null
+    last_payment_reference?: string | null
+    last_payment_paid_at?: string | null
     line_items: ReadonlyArray<{
       kind: RentalChargeKind
       description: string
@@ -754,10 +837,13 @@ export type ContractSnapshot = {
     return_odometer: number | null
     return_fuel_percent: number | null
     return_condition_notes: string | null
+    total_driven_km?: number | null
   }
   terms: {
     version: number
     contract_terms: string | null
+    contract_terms_ar?: string | null
+    accident_excess_minor?: number
     fuel_policy: string | null
     mileage_policy: string | null
     late_return_policy: string | null
@@ -811,6 +897,21 @@ type RentalBoardRow = {
   assigned_driver_id?: string | null
   assigned_driver_name?: string | null
   assigned_driver_daily_minor?: number
+  customer_name_ar?: string | null
+  commission_mode?: CommissionMode | null
+  commission_rate_minor?: number
+  commission_amount_minor?: number
+  commission_payee_name?: string | null
+  commission_vendor_id?: string | null
+  commission_driver_id?: string | null
+  rate_plan?: RentalRatePlan
+  kms_allowed?: number | null
+  excess_km_rate_minor?: number
+  total_driven_km?: number | null
+  vehicle_leg_count?: number
+  customer_name_search_normalized?: string | null
+  assigned_driver_name_ar?: string | null
+  assigned_driver_name_search_normalized?: string | null
 }
 
 export type DriverConflictRow = {
@@ -894,6 +995,20 @@ export type RentalUsageRow = {
   can_delete: boolean
 }
 
+export type RentalDeleteImpactRow = {
+  rental_status: RentalStatus
+  line_item_count: number
+  payment_count: number
+  contract_count: number
+  photo_count: number
+  driver_count: number
+  assignment_count: number
+  invoice_count: number
+  ap_bill_count: number
+  toll_fine_count: number
+  expense_count: number
+}
+
 type RentalLineItemRow = {
   id: string
   organization_id: string
@@ -965,6 +1080,24 @@ type RentalDriverRow = {
   updated_at: string
 }
 
+type RentalVehicleAssignmentRow = {
+  id: string
+  organization_id: string
+  rental_id: string
+  vehicle_id: string
+  sequence_no: number
+  started_at: string
+  ended_at: string | null
+  odometer_out: number
+  odometer_in: number | null
+  fuel_out: number | null
+  fuel_in: number | null
+  swap_reason: RentalSwapReason
+  notes: string | null
+  created_by: string | null
+  created_at: string
+}
+
 type PaymentRow = {
   id: string
   organization_id: string
@@ -977,6 +1110,7 @@ type PaymentRow = {
   amount_minor: number
   currency: string
   paid_at: string
+  receipt_number?: string | null
   reference: string | null
   notes: string | null
   recorded_by: string | null
@@ -1715,6 +1849,8 @@ type DriverRow = {
   id: string
   organization_id: string
   full_name: string
+  name_ar?: string | null
+  name_search_normalized?: string | null
   phone: string | null
   email: string | null
   date_of_birth?: string | null
@@ -1746,6 +1882,7 @@ type ApBillRow = {
   category_id: string | null
   maintenance_record_id: string | null
   toll_fine_id?: string | null
+  rental_id?: string | null
   payee_name: string
   bill_number: string | null
   description: string
@@ -1863,6 +2000,9 @@ export type PlanLimits = {
   max_vehicles?: number | null
   max_team_members?: number | null
   max_drivers?: number | null
+  extra_vehicles?: number
+  extra_team_members?: number
+  extra_drivers?: number
   calendar?: boolean
   drivers?: boolean
   maintenance?: boolean
@@ -1880,6 +2020,41 @@ export type PlanLimits = {
   csv_exports?: boolean
   custom_branding?: boolean
   support?: boolean
+  commission_pricing?: boolean
+  bilingual_arabic_agreement?: boolean
+  non_revenue_movements?: boolean
+  finance_receipts?: boolean
+}
+
+type OrganizationFeatureOverridesRow = {
+  organization_id: string
+  overrides: Record<string, boolean | number | null>
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+type VehicleMovementRow = {
+  id: string
+  organization_id: string
+  vehicle_id: string
+  driver_id: string | null
+  operator_name: string
+  operator_phone: string | null
+  operator_search_normalized?: string | null
+  movement_type: VehicleMovementType
+  status: VehicleMovementStatus
+  started_at: string
+  ended_at: string | null
+  odometer_out: number | null
+  odometer_in: number | null
+  fuel_out: number | null
+  fuel_in: number | null
+  purpose: string | null
+  notes: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
 }
 
 /** The agency's own plan, as its owner sees it. */
@@ -2701,7 +2876,12 @@ export interface Database {
         Insert: Insertable<
           CustomerRow,
           'organization_id',
-          'id' | 'display_name' | 'phone_normalized' | 'email_normalized' | ManagedColumns
+          | 'id'
+          | 'display_name'
+          | 'phone_normalized'
+          | 'email_normalized'
+          | 'name_search_normalized'
+          | ManagedColumns
         >
         Update: Updatable<
           CustomerRow,
@@ -2710,6 +2890,7 @@ export interface Database {
           | 'display_name'
           | 'phone_normalized'
           | 'email_normalized'
+          | 'name_search_normalized'
           | 'created_by'
           | ManagedColumns
         >
@@ -2788,6 +2969,12 @@ export interface Database {
           'id' | ManagedColumns
         >
         Update: Updatable<RentalDriverRow, 'id' | 'organization_id' | 'rental_id' | ManagedColumns>
+        Relationships: []
+      }
+      rental_vehicle_assignments: {
+        Row: RentalVehicleAssignmentRow
+        Insert: never
+        Update: never
         Relationships: []
       }
       payments: {
@@ -2976,9 +3163,12 @@ export interface Database {
         Insert: Insertable<
           DriverRow,
           'organization_id' | 'full_name' | 'currency',
-          'id' | 'created_by' | ManagedColumns
+          'id' | 'name_search_normalized' | 'created_by' | ManagedColumns
         >
-        Update: Updatable<DriverRow, 'id' | 'organization_id' | 'created_by' | ManagedColumns>
+        Update: Updatable<
+          DriverRow,
+          'id' | 'organization_id' | 'name_search_normalized' | 'created_by' | ManagedColumns
+        >
         Relationships: []
       }
       ap_bills: {
@@ -3053,6 +3243,29 @@ export interface Database {
           'id' | 'created_by' | ManagedColumns
         >
         Update: Updatable<InvoiceRow, 'id' | 'organization_id' | 'created_by' | ManagedColumns>
+        Relationships: []
+      }
+      organization_feature_overrides: {
+        Row: OrganizationFeatureOverridesRow
+        Insert: Insertable<
+          OrganizationFeatureOverridesRow,
+          'organization_id',
+          'updated_by' | ManagedColumns
+        >
+        Update: Updatable<OrganizationFeatureOverridesRow, 'organization_id' | ManagedColumns>
+        Relationships: []
+      }
+      vehicle_movements: {
+        Row: VehicleMovementRow
+        Insert: Insertable<
+          VehicleMovementRow,
+          'organization_id' | 'vehicle_id' | 'operator_name',
+          'id' | 'operator_search_normalized' | 'created_by' | ManagedColumns
+        >
+        Update: Updatable<
+          VehicleMovementRow,
+          'id' | 'organization_id' | 'operator_search_normalized' | 'created_by' | ManagedColumns
+        >
         Relationships: []
       }
       /*
@@ -3824,6 +4037,14 @@ export interface Database {
         Args: { p_rental_id: string }
         Returns: RentalUsageRow[]
       }
+      rental_delete_impact: {
+        Args: { p_rental_id: string }
+        Returns: RentalDeleteImpactRow[]
+      }
+      rental_delete_record: {
+        Args: { p_rental_id: string }
+        Returns: undefined
+      }
       rental_confirm: {
         Args: { p_rental_id: string }
         Returns: RentalRow
@@ -3868,6 +4089,21 @@ export interface Database {
       }
       rental_substitute_vehicle: {
         Args: { p_rental_id: string; p_vehicle_id: string }
+        Returns: RentalRow
+      }
+      rental_swap_vehicle: {
+        Args: {
+          p_rental_id: string
+          p_replacement_vehicle_id: string
+          p_old_odometer_in: number
+          p_new_odometer_out: number
+          p_old_fuel_in?: number | null
+          p_new_fuel_out?: number | null
+          p_reason?: string
+          p_notes?: string | null
+          p_swapped_at?: string | null
+          p_mark_old_maintenance?: boolean
+        }
         Returns: RentalRow
       }
       rental_record_payment: {
@@ -3918,6 +4154,9 @@ export interface Database {
           p_confirm?: boolean
           p_assigned_driver_id?: string | null
           p_assigned_driver_daily_minor?: number
+          p_rate_plan?: RentalRatePlan
+          p_kms_allowed?: number | null
+          p_excess_km_rate_minor?: number
         }
         Returns: RentalRow
       }
@@ -3946,6 +4185,34 @@ export interface Database {
         }
         Returns: string[]
       }
+      platform_get_agency_feature_overrides: {
+        Args: { p_organization_id: string }
+        Returns: Record<string, boolean | number | null>
+      }
+      platform_set_agency_feature_overrides: {
+        Args: { p_organization_id: string; p_overrides: Record<string, boolean | number | null> }
+        Returns: Record<string, boolean | number | null>
+      }
+      platform_get_agency_contract_template: {
+        Args: { p_organization_id: string }
+        Returns: AgreementTemplateId
+      }
+      platform_set_agency_contract_template: {
+        Args: { p_organization_id: string; p_template: AgreementTemplateId }
+        Returns: AgreementTemplateId
+      }
+      rental_set_commission: {
+        Args: {
+          p_rental_id: string
+          p_mode: CommissionMode | null
+          p_rate_minor: number
+          p_amount_minor: number
+          p_payee_name?: string | null
+          p_vendor_id?: string | null
+          p_driver_id?: string | null
+        }
+        Returns: RentalRow
+      }
     }
     Enums: {
       org_role: OrgRole
@@ -3963,6 +4230,7 @@ export interface Database {
       payment_purpose: PaymentPurpose
       payment_method: PaymentMethod
       rental_charge_kind: RentalChargeKind
+      rental_rate_plan: RentalRatePlan
       rental_condition_phase: RentalConditionPhase
       contract_status: ContractStatus
       expense_category: ExpenseCategory
@@ -3990,6 +4258,8 @@ export interface Database {
       gps_sync_outcome: GpsSyncOutcome
       notification_category: NotificationCategory
       notification_severity: NotificationSeverity
+      vehicle_movement_type: VehicleMovementType
+      vehicle_movement_status: VehicleMovementStatus
     }
     CompositeTypes: Record<never, never>
   }
@@ -4037,6 +4307,7 @@ export type RentalLineItem = Tables<'rental_line_items'>
 export type RentalContract = Tables<'rental_contracts'>
 export type RentalConditionPhoto = Tables<'rental_condition_photos'>
 export type RentalDriver = Tables<'rental_drivers'>
+export type RentalVehicleAssignment = Tables<'rental_vehicle_assignments'>
 export type RentalBoardEntry = Database['public']['Views']['rental_board']['Row']
 export type RentalScheduleEntry = Database['public']['Views']['rental_schedule']['Row']
 export type ExpenseCategoryRecord = Tables<'expense_categories'>
@@ -4066,3 +4337,5 @@ export type OverviewTaxSummaryRow = {
   net_revenue_minor: number
 }
 export type InvoiceRecord = Tables<'invoices'>
+export type VehicleMovement = Tables<'vehicle_movements'>
+export type OrganizationFeatureOverride = Tables<'organization_feature_overrides'>

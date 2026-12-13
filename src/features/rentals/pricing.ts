@@ -1,5 +1,10 @@
 import { assertSafeMinor } from '@/lib/money/money'
-import type { RentalChargeKind, RentalLineItem } from '@/types/database'
+import type {
+  OrganizationSettings,
+  RentalChargeKind,
+  RentalLineItem,
+  RentalRatePlan,
+} from '@/types/database'
 
 /**
  * Rental pricing.
@@ -58,6 +63,7 @@ export const CHARGE_KIND_LABELS: Readonly<Record<RentalChargeKind, string>> = {
   insurance: 'Insurance',
   cleaning: 'Cleaning',
   late_return: 'Late return',
+  excess_mileage: 'Excess mileage',
   fuel: 'Fuel',
   damage: 'Damage',
   adjustment: 'Adjustment',
@@ -75,6 +81,7 @@ export const ADDABLE_CHARGE_KINDS: readonly RentalChargeKind[] = [
   'insurance',
   'cleaning',
   'late_return',
+  'excess_mileage',
   'fuel',
   'damage',
   'adjustment',
@@ -210,4 +217,112 @@ export function parseTaxRatePercent(input: string): number | null {
   const value = Number(cleaned)
   if (!Number.isFinite(value) || value < 0 || value > 1000) return null
   return Math.round(value * 100)
+}
+
+// -----------------------------------------------------------------------------
+// Rental rate plans, allowed distance & excess mileage
+// -----------------------------------------------------------------------------
+
+export const RENTAL_RATE_PLAN_LABELS: Readonly<Record<RentalRatePlan, string>> = {
+  daily: 'Daily',
+  weekly: 'Weekly',
+  monthly: 'Monthly',
+}
+
+export const RENTAL_RATE_PLAN_OPTIONS: ReadonlyArray<{ value: RentalRatePlan; label: string }> = [
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+]
+
+export interface MileageAllowanceDefaults {
+  readonly dailyKmLimit: number
+  readonly monthlyKmLimit: number
+  readonly monthlyDays: number
+}
+
+export const DEFAULT_MILEAGE_ALLOWANCE: MileageAllowanceDefaults = {
+  dailyKmLimit: 200,
+  monthlyKmLimit: 4000,
+  monthlyDays: 30,
+}
+
+export function resolveMileageDefaults(
+  settings?: Pick<
+    OrganizationSettings,
+    'default_daily_km_limit' | 'default_monthly_km_limit' | 'default_monthly_km_days'
+  > | null,
+): MileageAllowanceDefaults {
+  const daily = settings?.default_daily_km_limit
+  const monthly = settings?.default_monthly_km_limit
+  const monthlyDays = settings?.default_monthly_km_days
+  return {
+    dailyKmLimit:
+      typeof daily === 'number' && Number.isFinite(daily) && daily >= 0
+        ? daily
+        : DEFAULT_MILEAGE_ALLOWANCE.dailyKmLimit,
+    monthlyKmLimit:
+      typeof monthly === 'number' && Number.isFinite(monthly) && monthly >= 0
+        ? monthly
+        : DEFAULT_MILEAGE_ALLOWANCE.monthlyKmLimit,
+    monthlyDays:
+      typeof monthlyDays === 'number' && Number.isFinite(monthlyDays) && monthlyDays >= 1
+        ? monthlyDays
+        : DEFAULT_MILEAGE_ALLOWANCE.monthlyDays,
+  }
+}
+
+export function suggestDefaultRatePlan(days: number): RentalRatePlan {
+  if (days >= 28) return 'monthly'
+  if (days >= 7) return 'weekly'
+  return 'daily'
+}
+
+/**
+ * Default distance allowance for a booking:
+ * - Daily / Weekly: `dailyKmLimit * billableDays` (e.g. 200 km/day -> 7 days = 1,400 km)
+ * - Monthly: pro-rated against `monthlyDays` (e.g. 4,000 / 30 * 40 days ≈ 5,333 km)
+ */
+export function calculateDefaultAllowedKm(
+  ratePlan: RentalRatePlan,
+  days: number,
+  defaults: MileageAllowanceDefaults = DEFAULT_MILEAGE_ALLOWANCE,
+): number {
+  if (!Number.isFinite(days) || days <= 0) return 0
+  if (ratePlan === 'monthly') {
+    const baseDays = Math.max(1, defaults.monthlyDays)
+    return Math.round((defaults.monthlyKmLimit / baseDays) * days)
+  }
+  return Math.round(defaults.dailyKmLimit * days)
+}
+
+export interface ExcessMileageSummary {
+  readonly drivenKm: number
+  readonly allowedKm: number
+  readonly excessKm: number
+  readonly chargeMinor: number
+}
+
+export function calculateExcessMileage(
+  drivenKm: number | null,
+  allowedKm: number | null | undefined,
+  excessRateMinor: number,
+): ExcessMileageSummary | null {
+  if (drivenKm === null || !Number.isFinite(drivenKm) || drivenKm < 0) return null
+  if (
+    allowedKm === null ||
+    allowedKm === undefined ||
+    !Number.isFinite(allowedKm) ||
+    allowedKm < 0
+  ) {
+    return null
+  }
+  const safeRate = Math.max(0, Math.round(excessRateMinor || 0))
+  const excessKm = Math.max(0, Math.round(drivenKm) - Math.round(allowedKm))
+  return {
+    drivenKm: Math.round(drivenKm),
+    allowedKm: Math.round(allowedKm),
+    excessKm,
+    chargeMinor: excessKm * safeRate,
+  }
 }

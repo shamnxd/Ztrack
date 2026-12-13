@@ -9,7 +9,7 @@ import { useAuth } from '@/features/auth/auth-context'
 import { useSignInGate } from '@/features/auth/sign-in-gate'
 import { usePlatformOperator } from '@/features/platform/queries'
 import {
-  PLAN_FEATURES,
+  ALL_FEATURES,
   type PlanFeatureKey,
   isPlanFeatureEnabled,
 } from '@/features/subscription/features'
@@ -305,7 +305,7 @@ export function RequirePlanFeature({ feature }: { feature: PlanFeatureKey }) {
     return <Outlet />
   }
 
-  const label = PLAN_FEATURES.find((entry) => entry.key === feature)?.label ?? 'This feature'
+  const label = ALL_FEATURES.find((entry) => entry.key === feature)?.label ?? 'This feature'
   const canManageBilling = can(role, 'billing.manage')
 
   return (

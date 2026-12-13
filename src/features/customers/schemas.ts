@@ -88,6 +88,12 @@ export const customerSchema = z
     firstName: optionalText(80),
     lastName: optionalText(80),
     companyName: optionalText(160),
+    nameAr: z
+      .string()
+      .trim()
+      .max(160, 'Use 160 characters or fewer.')
+      .optional()
+      .transform((value) => (!value ? null : value)),
 
     email: optionalEmail,
     phone: optionalPhone('Phone'),
@@ -171,6 +177,7 @@ export function emptyCustomerForm(): CustomerFormInput {
     firstName: '',
     lastName: '',
     companyName: '',
+    nameAr: '',
     email: '',
     phone: '',
     secondaryPhone: '',
@@ -265,5 +272,107 @@ export function emptyDocumentForm(
     expiresOn: '',
     licenseClasses: '',
     notes: '',
+  }
+}
+
+export interface InitialCustomerDocumentDraft {
+  readonly documentType: CustomerDocumentFormInput['documentType']
+  readonly documentNumber: string
+  readonly issuingCountry: string
+  readonly issuedOn: string
+  readonly expiresOn: string
+  readonly licenseClasses: string
+  readonly file: File | null
+}
+
+export function emptyInitialDocumentDraft(
+  documentType: CustomerDocumentFormInput['documentType'] = 'driver_license',
+): InitialCustomerDocumentDraft {
+  return {
+    documentType,
+    documentNumber: '',
+    issuingCountry: '',
+    issuedOn: '',
+    expiresOn: '',
+    licenseClasses: '',
+    file: null,
+  }
+}
+
+export function hasInitialDocumentInput(draft: InitialCustomerDocumentDraft): boolean {
+  return (
+    draft.documentNumber.trim() !== '' ||
+    draft.issuingCountry !== '' ||
+    draft.issuedOn !== '' ||
+    draft.expiresOn !== '' ||
+    draft.licenseClasses.trim() !== '' ||
+    draft.file !== null
+  )
+}
+
+export type InitialDocumentParseResult =
+  | { readonly kind: 'none' }
+  | {
+      readonly kind: 'error'
+      readonly field: keyof InitialCustomerDocumentDraft
+      readonly message: string
+    }
+  | {
+      readonly kind: 'valid'
+      readonly values: CustomerDocumentFormValues
+      readonly file: File | null
+    }
+
+/**
+ * Validates optional identification/driving licence input entered during customer creation.
+ * Returns `{ kind: 'none' }` when left completely blank so customers can still be created quickly.
+ */
+export function parseInitialCustomerDocument(
+  draft: InitialCustomerDocumentDraft,
+): InitialDocumentParseResult {
+  if (!hasInitialDocumentInput(draft)) {
+    return { kind: 'none' }
+  }
+
+  if (draft.file && draft.documentNumber.trim() === '') {
+    return {
+      kind: 'error',
+      field: 'documentNumber',
+      message: 'Enter the driving licence or document number to attach this scan.',
+    }
+  }
+
+  const parsed = customerDocumentSchema.safeParse({
+    documentType: draft.documentType,
+    documentNumber: draft.documentNumber,
+    issuingCountry: draft.issuingCountry,
+    issuedOn: draft.issuedOn,
+    expiresOn: draft.expiresOn,
+    licenseClasses: draft.documentType === 'driver_license' ? draft.licenseClasses : '',
+    notes: '',
+  })
+
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    const rawField = issue?.path[0]
+    const field: keyof InitialCustomerDocumentDraft =
+      rawField === 'issuingCountry' ||
+      rawField === 'issuedOn' ||
+      rawField === 'expiresOn' ||
+      rawField === 'licenseClasses' ||
+      rawField === 'documentType'
+        ? rawField
+        : 'documentNumber'
+    return {
+      kind: 'error',
+      field,
+      message: issue?.message ?? 'Check the identification details.',
+    }
+  }
+
+  return {
+    kind: 'valid',
+    values: parsed.data,
+    file: draft.file,
   }
 }

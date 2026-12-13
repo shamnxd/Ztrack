@@ -22,6 +22,7 @@ import { DRIVER_STATUS_OPTIONS, DRIVER_TYPE_OPTIONS } from '@/features/drivers/d
 import { useCreateDriver, useDriver, useUpdateDriver } from '@/features/drivers/queries'
 import { useVehicleOptions } from '@/features/expenses/queries'
 import { useOrganization } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { listCountries } from '@/lib/i18n/regions'
 import {
   formatCurrencyZeroPlaceholder,
@@ -33,6 +34,7 @@ import type { Driver, DriverStatus, DriverType } from '@/types/database'
 
 interface DriverFormValues {
   fullName: string
+  nameAr: string
   dateOfBirth: string
   phone: string
   email: string
@@ -53,6 +55,7 @@ interface DriverFormValues {
 function emptyDriverForm(defaultCountry: string): DriverFormValues {
   return {
     fullName: '',
+    nameAr: '',
     dateOfBirth: '',
     phone: '',
     email: '',
@@ -74,6 +77,7 @@ function emptyDriverForm(defaultCountry: string): DriverFormValues {
 function driverToForm(driver: Driver, currency: string): DriverFormValues {
   return {
     fullName: driver.full_name,
+    nameAr: driver.name_ar ?? '',
     dateOfBirth: driver.date_of_birth ?? '',
     phone: driver.phone ?? '',
     email: driver.email ?? '',
@@ -187,6 +191,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
 
     const payload = {
       fullName,
+      nameAr: form.nameAr.trim() || null,
       dateOfBirth: form.dateOfBirth || null,
       phone: trimmedPhone || null,
       email: trimmedEmail || null,
@@ -244,6 +249,15 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
                   setForm((f) => ({ ...f, fullName: e.target.value }))
                 }}
                 placeholder="e.g. Rajesh Kumar"
+              />
+            </Field>
+            <Field label="Name in Arabic (الاسم بالعربية)">
+              <Input
+                dir="rtl"
+                maxLength={160}
+                value={form.nameAr}
+                onChange={(e) => setForm((f) => ({ ...f, nameAr: e.target.value }))}
+                placeholder="مثال: خالد البلوشي"
               />
             </Field>
             <Field
@@ -446,6 +460,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
 }
 
 export function DriverFormPage() {
+  const { t } = useAppTranslation()
   const { driverId } = useParams<{ driverId: string }>()
   const navigate = useNavigate()
   const isEdit = Boolean(driverId)
@@ -468,8 +483,8 @@ export function DriverFormPage() {
           to={paths.drivers}
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Drivers
+          <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+          {t('nav.items.drivers')}
         </Link>
         <Card>
           <CardBody>
@@ -498,14 +513,18 @@ export function DriverFormPage() {
           to={paths.drivers}
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Drivers
+          <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+          {t('nav.items.drivers')}
         </Link>
       </div>
 
       <PageHeader
-        title={existing ? `Edit ${existing.full_name}` : 'Add driver'}
-        description="Maintain chauffeur, freelance, or commercial driver profiles and licence compliance."
+        title={
+          existing
+            ? t('workspace.pages.editDriverTitle', { name: existing.full_name })
+            : t('workspace.pages.newDriverTitle')
+        }
+        description={t('workspace.pages.driversFormDesc')}
       />
 
       <DriverFormBody key={existing?.id ?? 'new'} existing={existing} />

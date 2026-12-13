@@ -14,7 +14,8 @@ import {
   Input,
   useToast,
 } from '@/components/ui'
-import { usePlanFeature } from '@/features/workspace/workspace-context'
+import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
+import { useOrganization, usePlanFeature } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalContract } from '@/types/database'
@@ -55,6 +56,8 @@ export function ContractPanel({
   timeZone,
 }: ContractPanelProps) {
   const toast = useToast()
+  const organization = useOrganization()
+  const { data: logoUrl } = useOrganizationLogo(organizationId, organization.logo_path)
   const hasPdfContracts = usePlanFeature('pdf_contracts')
   const contractsQuery = useRentalContracts(rentalId)
   const issueContract = useIssueContract(rentalId)
@@ -76,7 +79,7 @@ export function ContractPanel({
   const generate = async (contract: RentalContract, { download = true } = {}) => {
     setGenerating(contract.id)
     try {
-      const blob = await renderContractPdf(contract.snapshot)
+      const blob = await renderContractPdf(contract.snapshot, logoUrl)
 
       if (!contract.pdf_path) {
         await storeContractPdf({

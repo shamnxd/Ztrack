@@ -59,7 +59,7 @@ export function TicketListCard({
                 type="button"
                 onClick={() => onSelect(ticket.id, ticket.has_unread)}
                 className={cn(
-                  'hover:bg-surface-muted/60 w-full text-left transition-colors',
+                  'hover:bg-surface-muted/60 w-full text-start transition-colors',
                   compact
                     ? 'space-y-1.5 px-4 py-3'
                     : 'flex flex-col gap-1.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3',

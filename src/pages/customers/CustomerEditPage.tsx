@@ -9,9 +9,11 @@ import { CustomerForm } from '@/features/customers/components/CustomerForm'
 import { customerToFormInput } from '@/features/customers/components/customer-form-values'
 import { useCustomer, useUpdateCustomer } from '@/features/customers/queries'
 import type { CustomerFormValues } from '@/features/customers/schemas'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 export function CustomerEditPage() {
+  const { t } = useAppTranslation()
   const { customerId } = useParams<{ customerId: string }>()
   const navigate = useNavigate()
   const toast = useToast()
@@ -37,8 +39,8 @@ export function CustomerEditPage() {
           to={customerId ? customerDetailPath(customerId) : paths.customers}
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Customer profile
+          <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+          {t('nav.items.customers')}
         </Link>
         <Card>
           <CardBody>
@@ -79,21 +81,21 @@ export function CustomerEditPage() {
           to={detailUrl}
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
           {customer.display_name}
         </Link>
       </div>
 
       <PageHeader
-        title={`Edit ${customer.display_name}`}
-        description="Contracts already signed keep the customer details they were signed with."
+        title={t('workspace.pages.editCustomerTitle', { name: customer.display_name })}
+        description={t('workspace.pages.editCustomerDesc')}
       />
 
       {error ? <Alert tone="critical">{error}</Alert> : null}
 
       <CustomerForm
         defaultValues={customerToFormInput(customer)}
-        submitLabel="Save changes"
+        submitLabel={t('common.save')}
         isSubmitting={update.isPending}
         currentCustomerId={customer.customer_id}
         onSubmit={handleSubmit}

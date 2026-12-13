@@ -6,11 +6,14 @@ import type { RentalSnapshot } from './lifecycle'
 import {
   baseRentalLine,
   billableDays,
+  calculateDefaultAllowedKm,
+  calculateExcessMileage,
   describeDayRounding,
   driverChargeLine,
   formatTaxRate,
   parseTaxRatePercent,
   quoteFromLines,
+  suggestDefaultRatePlan,
 } from './pricing'
 import type { QuoteLine } from './pricing'
 import { buildRentalSchema, handoverSchema } from './schemas'
@@ -399,5 +402,53 @@ describe('desk views', () => {
     for (const view of RENTAL_DESK_VIEWS) {
       expect(Object.keys(deskViewFilter(view, day)).length).toBeGreaterThan(0)
     }
+  })
+})
+
+describe('rental rate plan, allowed KM & excess mileage', () => {
+  it('computes 200 KM/day for daily and weekly rentals and pro-rated 4000/30 for monthly', () => {
+    expect(calculateDefaultAllowedKm('daily', 1)).toBe(200)
+    expect(calculateDefaultAllowedKm('daily', 3)).toBe(600)
+    expect(calculateDefaultAllowedKm('weekly', 7)).toBe(1400)
+    expect(calculateDefaultAllowedKm('weekly', 10)).toBe(2000)
+    expect(calculateDefaultAllowedKm('monthly', 30)).toBe(4000)
+    expect(calculateDefaultAllowedKm('monthly', 40)).toBe(5333)
+    expect(suggestDefaultRatePlan(1)).toBe('daily')
+    expect(suggestDefaultRatePlan(7)).toBe('weekly')
+    expect(suggestDefaultRatePlan(30)).toBe('monthly')
+  })
+
+  it('computes excess KM and OMR 0.050/km charge cleanly', () => {
+    expect(calculateExcessMileage(1200, 1400, 50)).toEqual({
+      drivenKm: 1200,
+      allowedKm: 1400,
+      excessKm: 0,
+      chargeMinor: 0,
+    })
+    expect(calculateExcessMileage(1650, 1400, 50)).toEqual({
+      drivenKm: 1650,
+      allowedKm: 1400,
+      excessKm: 250,
+      chargeMinor: 12500, // 12.500 OMR
+    })
+  })
+
+  it('only offers swap-vehicle while active and not yet returned', () => {
+    const base: RentalSnapshot = {
+      status: 'reserved',
+      hasPrimaryDriver: true,
+      returnedAt: null,
+      depositHeldMinor: 0,
+      balanceDueMinor: 0,
+    }
+    expect(actionState('swap-vehicle', base).available).toBe(false)
+    expect(actionState('swap-vehicle', { ...base, status: 'active' }).available).toBe(true)
+    expect(
+      actionState('swap-vehicle', {
+        ...base,
+        status: 'active',
+        returnedAt: '2028-06-02T10:00:00Z',
+      }).available,
+    ).toBe(false)
   })
 })

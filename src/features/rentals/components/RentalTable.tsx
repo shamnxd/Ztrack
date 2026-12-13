@@ -151,6 +151,11 @@ export function RentalTable({
 
                   <td className="max-w-[11rem] px-2.5 py-3">
                     <p className="text-ink truncate text-[0.8125rem]">{rental.customer_name}</p>
+                    {rental.customer_name_ar && rental.customer_name_ar !== rental.customer_name ? (
+                      <p dir="rtl" className="text-ink-subtle truncate text-[0.75rem]">
+                        {rental.customer_name_ar}
+                      </p>
+                    ) : null}
                     {rental.renter_is_not_driver ? (
                       <p className="text-ink-subtle mt-0.5 flex items-center gap-1 truncate text-xs">
                         <UserRound className="size-3 shrink-0" aria-hidden="true" />

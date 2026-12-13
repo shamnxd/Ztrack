@@ -46,7 +46,7 @@ import {
 import { KpiStrip } from '@/features/finance/components/KpiStrip'
 import { AP_STATUS_LABELS, AP_STATUS_TONES, sumByCurrency } from '@/features/finance/domain'
 import { useApBills, useCreateApBill } from '@/features/finance/queries'
-import { useRentalList } from '@/features/rentals/queries'
+import { useOrgRentalVehicleAssignments, useRentalList } from '@/features/rentals/queries'
 import { TollCustomerMatchDialog } from '@/features/tolls/components/TollCustomerMatchDialog'
 import {
   TOLL_KIND_LABELS,
@@ -123,6 +123,7 @@ export function TollsFinesPage() {
   })
   const vehiclesQuery = useVehicleOptions()
   const rentalsQuery = useRentalList({ status: 'all', pageSize: 100, sort: 'starting_desc' })
+  const orgAssignmentsQuery = useOrgRentalVehicleAssignments()
   const categoriesQuery = useExpenseCategories()
   const expenseLinksQuery = useExpenseLinks(hasExpenses)
   const apBillsQuery = useApBills(canViewPayables)
@@ -209,7 +210,12 @@ export function TollsFinesPage() {
   const handleBill = async (record: TollAndFine) => {
     const matched =
       (record.rental_id ? rentalMap.get(record.rental_id) : null) ??
-      findMatchingRentalForTimestamp(rentals, record.vehicle_id, record.occurred_at)
+      findMatchingRentalForTimestamp(
+        rentals,
+        record.vehicle_id,
+        record.occurred_at,
+        orgAssignmentsQuery.data,
+      )
 
     if (!matched) {
       toast.toast({
@@ -494,6 +500,7 @@ export function TollsFinesPage() {
                           rentals,
                           record.vehicle_id,
                           record.occurred_at,
+                          orgAssignmentsQuery.data,
                         )
                       : null
                   const showBill =
@@ -593,7 +600,7 @@ export function TollsFinesPage() {
                             <button
                               type="button"
                               onClick={() => setInspectingToll(record)}
-                              className="text-ink-subtle hover:text-brand-700 mt-0.5 flex items-center gap-1 text-left underline-offset-2 hover:underline"
+                              className="text-ink-subtle hover:text-brand-700 mt-0.5 flex items-center gap-1 text-start underline-offset-2 hover:underline"
                             >
                               <User className="size-3 shrink-0" aria-hidden="true" />
                               <span>{rental.customer_name}</span>
@@ -603,7 +610,7 @@ export function TollsFinesPage() {
                           <button
                             type="button"
                             onClick={() => setInspectingToll(record)}
-                            className="group block text-left"
+                            className="group block text-start"
                           >
                             <span className="text-brand-700 font-medium underline-offset-2 group-hover:underline">
                               Suggested: {suggested.reference}
@@ -736,7 +743,12 @@ export function TollsFinesPage() {
               const rental = record.rental_id ? rentalMap.get(record.rental_id) : undefined
               const suggested =
                 !rental && record.status === 'unbilled'
-                  ? findMatchingRentalForTimestamp(rentals, record.vehicle_id, record.occurred_at)
+                  ? findMatchingRentalForTimestamp(
+                      rentals,
+                      record.vehicle_id,
+                      record.occurred_at,
+                      orgAssignmentsQuery.data,
+                    )
                   : null
               const showBill =
                 canBill &&

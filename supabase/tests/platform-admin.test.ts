@@ -1102,4 +1102,49 @@ describe('agency subscriptions through Razorpay', () => {
       ),
     )
   })
+
+  it('allows platform admin to assign hidden/archived plans to an agency without expiring access', async () => {
+    const [hiddenPlanRow] = await db.asUser(cast.admin, (session) =>
+      session.sql<{ platform_create_plan: string }>(
+        `select public.platform_create_plan('VIP Private Plan', 'Custom offline plan', 49000, 'OMR', 'month', 0)`,
+      ),
+    )
+    const hiddenPlanId = hiddenPlanRow!.platform_create_plan
+
+    await db.asUser(cast.admin, (session) =>
+      session.sql(`select public.platform_set_plan_active($1, false)`, [hiddenPlanId]),
+    )
+
+    // Hidden plans remain absent from public pricing catalog,
+    const publicPlans = await db.sql<{ id: string }>(
+      `select id from public.public_pricing_plans()`,
+    )
+    expect(publicPlans.some((p) => p.id === hiddenPlanId)).toBe(false)
+
+    // but platform admin can assign the hidden plan to an agency.
+    await db.asUser(cast.admin, (session) =>
+      session.sql(`select public.platform_set_agency_plan($1, $2, 'active')`, [
+        cast.ownerOrg,
+        hiddenPlanId,
+      ]),
+    )
+
+    const [overview] = await db.asUser(cast.owner, (session) =>
+      session.sql<{ plan_id: string; plan_name: string; status: string }>(
+        `select plan_id, plan_name, status::text from public.agency_plan_overview($1)`,
+        [cast.ownerOrg],
+      ),
+    )
+    expect(overview?.plan_id).toBe(hiddenPlanId)
+    expect(overview?.plan_name).toBe('VIP Private Plan')
+    expect(overview?.status).toBe('active')
+
+    const [subState] = await db.asUser(cast.owner, (session) =>
+      session.sql<{ is_expired: boolean }>(
+        `select is_expired from public.my_agency_subscription_states() where organization_id = $1`,
+        [cast.ownerOrg],
+      ),
+    )
+    expect(subState?.is_expired).toBe(false)
+  })
 })

@@ -23,7 +23,13 @@ import { resolveExpenseCategoryId } from '@/features/expenses/allocation'
 import { useDrivers } from '@/features/drivers/queries'
 import { useExpenseCategories, useVehicleOptions } from '@/features/expenses/queries'
 import { useApBills, useCreateApBill } from '@/features/finance/queries'
-import { useRentalBoardEntry, useRentalList } from '@/features/rentals/queries'
+import { findMovementMatchForToll } from '@/features/movements/domain'
+import { useVehicleMovementsForMatching } from '@/features/movements/queries'
+import {
+  useOrgRentalVehicleAssignments,
+  useRentalBoardEntry,
+  useRentalList,
+} from '@/features/rentals/queries'
 import { billTollFineToRental, fetchVehicleRentalsForMatching } from '@/features/tolls/api'
 import {
   type DisplayMatchKind,
@@ -189,6 +195,8 @@ function TollFineFormBody({
   const rentals = useMemo(() => rentalsQuery.data?.rows ?? [], [rentalsQuery.data])
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data])
   const vehicleRentalsQuery = useVehicleRentalsForMatching(form.vehicleId || undefined)
+  const vehicleMovementsQuery = useVehicleMovementsForMatching(form.vehicleId || undefined)
+  const orgAssignmentsQuery = useOrgRentalVehicleAssignments()
   const linkedBoardQuery = useRentalBoardEntry(form.rentalId || undefined)
   const isSaving = createToll.isPending || updateToll.isPending || createApBill.isPending
 
@@ -223,8 +231,27 @@ function TollFineFormBody({
       form.vehicleId,
       occurredIso,
       organization.time_zone,
+      orgAssignmentsQuery.data,
     )
-  }, [form.vehicleId, occurredIso, organization.time_zone, vehicleRentals])
+  }, [
+    form.vehicleId,
+    occurredIso,
+    orgAssignmentsQuery.data,
+    organization.time_zone,
+    vehicleRentals,
+  ])
+
+  const movementMatch = useMemo(() => {
+    if (!form.vehicleId || !occurredIso) {
+      return { movement: null, kind: 'none' as const }
+    }
+    return findMovementMatchForToll(
+      vehicleMovementsQuery.data ?? [],
+      form.vehicleId,
+      occurredIso,
+      organization.time_zone,
+    )
+  }, [form.vehicleId, occurredIso, organization.time_zone, vehicleMovementsQuery.data])
 
   const triggerAutoMatch = async (
     nextVehicleId: string,
@@ -246,6 +273,7 @@ function TollFineFormBody({
       nextVehicleId,
       instantIso,
       organization.time_zone,
+      orgAssignmentsQuery.data,
     )
     setForm((prev) => ({
       ...prev,
@@ -265,6 +293,7 @@ function TollFineFormBody({
         nextVehicleId,
         instantIso,
         organization.time_zone,
+        orgAssignmentsQuery.data,
       )
       setForm((prev) => ({
         ...prev,
@@ -297,6 +326,7 @@ function TollFineFormBody({
       form.vehicleId,
       occurredIso,
       organization.time_zone,
+      orgAssignmentsQuery.data,
     )
     if (result.kind === 'exact' && result.rental) {
       setForm((prev) => ({ ...prev, rentalId: result.rental!.id }))
@@ -550,7 +580,9 @@ function TollFineFormBody({
             <MatchedCustomerCard
               rental={matchCardState.rental}
               matchKind={matchCardState.matchKind}
-              isLoading={matchCardState.isLoading}
+              matchedMovement={movementMatch.movement}
+              movementMatchKind={movementMatch.kind}
+              isLoading={matchCardState.isLoading || vehicleMovementsQuery.isLoading}
               vehicleLabel={selectedVehicle?.registration_plate}
               occurredAtIso={occurredIso}
               alternateRentals={matchCardState.alternates}

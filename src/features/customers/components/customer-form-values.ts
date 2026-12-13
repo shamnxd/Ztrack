@@ -6,6 +6,7 @@ export function customerToFormInput(customer: {
   first_name: string | null
   last_name: string | null
   company_name: string | null
+  name_ar?: string | null
   email: string | null
   phone: string | null
   secondary_phone: string | null
@@ -25,6 +26,7 @@ export function customerToFormInput(customer: {
     firstName: customer.first_name ?? '',
     lastName: customer.last_name ?? '',
     companyName: customer.company_name ?? '',
+    nameAr: customer.name_ar ?? '',
     email: customer.email ?? '',
     phone: customer.phone ?? '',
     secondaryPhone: customer.secondary_phone ?? '',

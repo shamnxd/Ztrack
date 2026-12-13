@@ -4,9 +4,22 @@ import { formatDate, formatDateTime } from '@/lib/datetime/format'
 import { isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import { computeTaxBreakdown } from '@/lib/money/tax'
+import {
+  PDF_MIXED_BOLD_FONT,
+  PDF_MIXED_FONT,
+  ensureArabicPdfFontsRegistered,
+} from '@/lib/pdf/arabic-font'
 import type { ContractSnapshot } from '@/types/database'
 
-import { CHARGE_KIND_LABELS } from './pricing'
+import { BilingualContractDocument } from './bilingual-contract-document'
+import {
+  ClassicCorporateContractDocument,
+  CompactDeskContractDocument,
+} from './contract-template-variants'
+import { resolveContractTemplate } from './contract-templates'
+import { CHARGE_KIND_LABELS, RENTAL_RATE_PLAN_LABELS } from './pricing'
+
+ensureArabicPdfFontsRegistered()
 
 /**
  * The rental contract, as a real PDF.
@@ -47,7 +60,7 @@ const styles = StyleSheet.create({
     paddingBottom: 56,
     paddingHorizontal: 44,
     fontSize: 9,
-    fontFamily: 'Helvetica',
+    fontFamily: PDF_MIXED_FONT as unknown as string,
     color: ink,
     lineHeight: 1.45,
   },
@@ -61,20 +74,29 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     marginBottom: 16,
   },
-  agencyName: { fontSize: 15, fontFamily: 'Helvetica-Bold', letterSpacing: -0.3 },
+  agencyName: {
+    fontSize: 15,
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
+    letterSpacing: -0.3,
+  },
   agencyLine: { fontSize: 8, color: muted },
   documentTitle: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     letterSpacing: 1.4,
     textAlign: 'right',
   },
-  contractNumber: { fontSize: 13, fontFamily: 'Helvetica-Bold', textAlign: 'right', marginTop: 3 },
+  contractNumber: {
+    fontSize: 13,
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
+    textAlign: 'right',
+    marginTop: 3,
+  },
   issuedLine: { fontSize: 7.5, color: muted, textAlign: 'right', marginTop: 1 },
 
   sectionHeading: {
     fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     letterSpacing: 1.2,
     color: muted,
     marginTop: 14,
@@ -93,7 +115,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', marginBottom: 2 },
   rowLabel: { width: 92, color: muted, fontSize: 8 },
   rowValue: { flex: 1, fontSize: 8.5 },
-  rowValueStrong: { flex: 1, fontSize: 8.5, fontFamily: 'Helvetica-Bold' },
+  rowValueStrong: { flex: 1, fontSize: 8.5, fontFamily: PDF_MIXED_BOLD_FONT as unknown as string },
 
   tableHead: {
     flexDirection: 'row',
@@ -112,7 +134,12 @@ const styles = StyleSheet.create({
   cellKind: { width: 84, fontSize: 8, color: muted },
   cellQuantity: { width: 34, fontSize: 8.5, textAlign: 'right' },
   cellAmount: { width: 72, fontSize: 8.5, textAlign: 'right' },
-  headCell: { fontSize: 7.5, fontFamily: 'Helvetica-Bold', letterSpacing: 0.6, color: muted },
+  headCell: {
+    fontSize: 7.5,
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
+    letterSpacing: 0.6,
+    color: muted,
+  },
 
   totals: { marginTop: 8, alignItems: 'flex-end' },
   totalRow: {
@@ -132,12 +159,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
     paddingTop: 4,
   },
-  grandLabel: { fontSize: 10, fontFamily: 'Helvetica-Bold' },
-  grandValue: { fontSize: 10, fontFamily: 'Helvetica-Bold' },
+  grandLabel: { fontSize: 10, fontFamily: PDF_MIXED_BOLD_FONT as unknown as string },
+  grandValue: { fontSize: 10, fontFamily: PDF_MIXED_BOLD_FONT as unknown as string },
   depositNote: { fontSize: 7.5, color: muted, marginTop: 4, width: 220, textAlign: 'right' },
 
   terms: { fontSize: 7.5, color: ink, lineHeight: 1.5, textAlign: 'justify' },
-  policyTitle: { fontSize: 8, fontFamily: 'Helvetica-Bold', marginTop: 6 },
+  policyTitle: { fontSize: 8, fontFamily: PDF_MIXED_BOLD_FONT as unknown as string, marginTop: 6 },
 
   signatures: { flexDirection: 'row', gap: 28, marginTop: 22 },
   signatureBox: { flex: 1 },
@@ -181,10 +208,33 @@ function vehicleName(vehicle: ContractSnapshot['vehicle']): string {
 
 export interface ContractDocumentProps {
   readonly snapshot: ContractSnapshot
+  readonly logoUrl?: string | null
 }
 
-export function ContractDocument({ snapshot }: ContractDocumentProps) {
-  const { agency, vehicle, renter, drivers, rental, pricing, handover, terms, units } = snapshot
+export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentProps) {
+  const template = resolveContractTemplate(snapshot)
+  if (template === 'bilingual_om') {
+    return <BilingualContractDocument snapshot={snapshot} logoUrl={logoUrl} />
+  }
+  if (template === 'classic_corporate') {
+    return <ClassicCorporateContractDocument snapshot={snapshot} logoUrl={logoUrl} />
+  }
+  if (template === 'compact_desk') {
+    return <CompactDeskContractDocument snapshot={snapshot} logoUrl={logoUrl} />
+  }
+
+  const {
+    agency,
+    vehicle,
+    renter,
+    drivers,
+    rental,
+    pricing,
+    handover,
+    terms,
+    units,
+    vehicle_assignments: vehicleAssignments,
+  } = snapshot
   const locale = agency.locale || 'en'
   const isRtl = isRtlLocale(locale)
   const pdfLocale = isWinAnsiLocale(locale) ? locale : 'en'
@@ -261,6 +311,7 @@ export function ContractDocument({ snapshot }: ContractDocumentProps) {
             <Text style={styles.sectionHeading}>RENTER</Text>
             <View style={styles.panel}>
               <Row label="Name" value={renter.display_name} strong />
+              {renter.name_ar ? <Row label="Name (AR)" value={renter.name_ar} /> : null}
               {renter.date_of_birth ? (
                 <Row
                   label="Date of birth"
@@ -323,6 +374,19 @@ export function ContractDocument({ snapshot }: ContractDocumentProps) {
                     .join('  ·  ') || '—'
                 }
               />
+              {rental.rate_plan ? (
+                <Row label="Rate plan" value={RENTAL_RATE_PLAN_LABELS[rental.rate_plan]} />
+              ) : null}
+              {rental.kms_allowed !== null && rental.kms_allowed !== undefined ? (
+                <Row
+                  label="Allowance"
+                  value={`${rental.kms_allowed.toLocaleString(locale)} ${units.distance}${
+                    (rental.excess_km_rate_minor ?? 0) > 0
+                      ? `  ·  ${cash(rental.excess_km_rate_minor ?? 0)}/${units.distance} excess`
+                      : ''
+                  }`}
+                />
+              ) : null}
             </View>
           </View>
         </View>
@@ -507,7 +571,61 @@ export function ContractDocument({ snapshot }: ContractDocumentProps) {
                 </View>
               </View>
             </View>
+            {(() => {
+              const totalDriven =
+                handover.total_driven_km ??
+                (handover.pickup_odometer !== null && handover.return_odometer !== null
+                  ? Math.max(0, handover.return_odometer - handover.pickup_odometer)
+                  : null)
+              if (totalDriven === null) return null
+              const excessDist =
+                rental.kms_allowed !== null && rental.kms_allowed !== undefined
+                  ? Math.max(0, totalDriven - rental.kms_allowed)
+                  : null
+              return (
+                <Text style={[styles.agencyLine, { marginTop: 4 }]}>
+                  Total distance driven: {totalDriven.toLocaleString(locale)} {units.distance}
+                  {vehicleAssignments && vehicleAssignments.length > 1
+                    ? ' (combined across vehicles)'
+                    : ''}
+                  {excessDist !== null && excessDist > 0
+                    ? ` · Excess: ${excessDist.toLocaleString(locale)} ${units.distance}`
+                    : ''}
+                </Text>
+              )
+            })()}
           </>
+        ) : null}
+
+        {vehicleAssignments && vehicleAssignments.length > 1 ? (
+          <View break={false}>
+            <Text style={styles.sectionHeading}>VEHICLE SWAP HISTORY</Text>
+            <View>
+              <View style={styles.tableHead}>
+                <Text style={[styles.cellDescription, styles.headCell]}>VEHICLE</Text>
+                <Text style={[styles.cellKind, styles.headCell]}>REASON</Text>
+                <Text style={[styles.cellDescription, styles.headCell]}>ODOMETER</Text>
+                <Text style={[styles.cellAmount, styles.headCell]}>DRIVEN</Text>
+              </View>
+              {vehicleAssignments.map((leg) => (
+                <View key={leg.sequence_no} style={styles.tableRow}>
+                  <Text style={styles.cellDescription}>
+                    #{leg.sequence_no} {leg.make} {leg.model} · {leg.registration_plate}
+                  </Text>
+                  <Text style={styles.cellKind}>{leg.swap_reason}</Text>
+                  <Text style={styles.cellDescription}>
+                    {leg.odometer_out.toLocaleString(locale)} →{' '}
+                    {leg.odometer_in !== null ? leg.odometer_in.toLocaleString(locale) : 'Out'}
+                  </Text>
+                  <Text style={styles.cellAmount}>
+                    {leg.driven_km !== null
+                      ? `${leg.driven_km.toLocaleString(locale)} ${units.distance}`
+                      : '—'}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
         ) : null}
 
         {/* Terms — the agency's own words, never generated */}

@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { computeInvoiceTaxAndTotal, suggestNextInvoiceNumber } from '@/features/finance/invoices'
 import { buildUnifiedComplianceItems, complianceLabel } from '@/features/fleet-ops/domain'
 import { findMatchingRentalForTimestamp, findRentalMatchesForToll } from '@/features/tolls/domain'
-import type { Driver, InvoiceRecord, RentalBoardEntry, VehicleDocument } from '@/types/database'
+import type {
+  Driver,
+  InvoiceRecord,
+  RentalBoardEntry,
+  RentalVehicleAssignment,
+  VehicleDocument,
+} from '@/types/database'
 
 const BASE_RENTAL: RentalBoardEntry = {
   id: 'ren-1',
@@ -214,6 +220,65 @@ describe('Phase 2 Tolls & Traffic Fines', () => {
     )
     expect(noRecord.kind).toBe('none')
     expect(noRecord.rental).toBeNull()
+  })
+
+  it('attributes tolls accurately across mid-rental replacement vehicle segments', () => {
+    const swappedRental: RentalBoardEntry = {
+      ...BASE_RENTAL,
+      id: 'ren-swap',
+      vehicle_id: 'veh-2', // currently on replacement car
+    }
+    const assignments: RentalVehicleAssignment[] = [
+      {
+        id: 'leg-1',
+        organization_id: 'org-1',
+        rental_id: 'ren-swap',
+        vehicle_id: 'veh-1',
+        sequence_no: 1,
+        started_at: '2026-12-01T08:15:00Z',
+        ended_at: '2026-12-03T12:00:00Z',
+        odometer_out: 10000,
+        odometer_in: 10400,
+        fuel_out: 100,
+        fuel_in: 75,
+        swap_reason: 'maintenance',
+        notes: null,
+        created_by: null,
+        created_at: '2026-12-01T08:15:00Z',
+      },
+      {
+        id: 'leg-2',
+        organization_id: 'org-1',
+        rental_id: 'ren-swap',
+        vehicle_id: 'veh-2',
+        sequence_no: 2,
+        started_at: '2026-12-03T12:00:00Z',
+        ended_at: null,
+        odometer_out: 22000,
+        odometer_in: null,
+        fuel_out: 100,
+        fuel_in: null,
+        swap_reason: 'maintenance',
+        notes: null,
+        created_by: null,
+        created_at: '2026-12-03T12:00:00Z',
+      },
+    ]
+
+    // Fine on original car BEFORE swap -> matches ren-swap.
+    expect(
+      findMatchingRentalForTimestamp([swappedRental], 'veh-1', '2026-12-02T10:00:00Z', assignments)
+        ?.id,
+    ).toBe('ren-swap')
+    // Fine on original car AFTER swap -> does NOT match ren-swap.
+    expect(
+      findMatchingRentalForTimestamp([swappedRental], 'veh-1', '2026-12-04T10:00:00Z', assignments),
+    ).toBeNull()
+    // Fine on replacement car AFTER swap -> matches ren-swap.
+    expect(
+      findMatchingRentalForTimestamp([swappedRental], 'veh-2', '2026-12-04T10:00:00Z', assignments)
+        ?.id,
+    ).toBe('ren-swap')
   })
 })
 

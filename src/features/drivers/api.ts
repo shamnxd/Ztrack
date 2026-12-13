@@ -1,3 +1,4 @@
+import { normalizeArabicSearch } from '@/lib/i18n/arabic'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
 import {
@@ -18,6 +19,7 @@ import type {
 export interface CreateDriverInput {
   readonly organizationId: string
   readonly fullName: string
+  readonly nameAr?: string | null
   readonly dateOfBirth: string | null
   readonly phone: string | null
   readonly email: string | null
@@ -113,8 +115,15 @@ export async function fetchDriversPage(query: DriversPageQuery): Promise<PagedRe
   const search = escapeForOrFilter(query.search ?? '')
   if (search.length > 0) {
     const pattern = `%${search}%`
+    const normalized = normalizeArabicSearch(search)
     request = request.or(
-      `full_name.ilike.${pattern},phone.ilike.${pattern},license_number.ilike.${pattern}`,
+      [
+        `full_name.ilike.${pattern}`,
+        `name_ar.ilike.${pattern}`,
+        ...(normalized ? [`name_search_normalized.ilike.%${normalized}%`] : []),
+        `phone.ilike.${pattern}`,
+        `license_number.ilike.${pattern}`,
+      ].join(','),
     )
   }
 
@@ -142,6 +151,7 @@ export async function createDriver(input: CreateDriverInput): Promise<Driver> {
   const payload: TablesInsert<'drivers'> = {
     organization_id: input.organizationId,
     full_name: input.fullName,
+    name_ar: input.nameAr ?? null,
     date_of_birth: input.dateOfBirth,
     phone: input.phone,
     email: input.email,
@@ -172,6 +182,7 @@ export async function createDriver(input: CreateDriverInput): Promise<Driver> {
 export async function updateDriver(driverId: string, input: UpdateDriverInput): Promise<Driver> {
   const payload: TablesUpdate<'drivers'> = {
     full_name: input.fullName,
+    name_ar: input.nameAr ?? null,
     date_of_birth: input.dateOfBirth,
     phone: input.phone,
     email: input.email,

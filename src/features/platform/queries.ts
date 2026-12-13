@@ -4,6 +4,9 @@ import { useAuth } from '@/features/auth/auth-context'
 import type { DemoRequestStatus, PlatformPaymentStatus } from '@/types/database'
 
 import {
+  type AgencyFeatureOverridesMap,
+  fetchAgencyContractTemplate,
+  fetchAgencyFeatureOverrides,
   fetchPlatformAdmins,
   fetchPlatformAgency,
   fetchPlatformDashboard,
@@ -15,6 +18,8 @@ import {
   fetchPlatformSettings,
   fetchRazorpayStatus,
   resolvePlatformOperator,
+  setAgencyContractTemplate,
+  setAgencyFeatureOverrides,
 } from './api'
 
 /**
@@ -134,6 +139,26 @@ export function useRazorpayStatus() {
     retry: false,
   })
 }
+
+export function useAgencyFeatureOverrides(organizationId: string) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: ['platform', 'agency-features', organizationId, user?.id ?? null],
+    queryFn: () => fetchAgencyFeatureOverrides(organizationId),
+    enabled: Boolean(user) && organizationId.length > 0,
+  })
+}
+
+export function useAgencyContractTemplate(organizationId: string) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: ['platform', 'agency-contract-template', organizationId, user?.id ?? null],
+    queryFn: () => fetchAgencyContractTemplate(organizationId),
+    enabled: Boolean(user) && organizationId.length > 0,
+  })
+}
+
+export { type AgencyFeatureOverridesMap, setAgencyContractTemplate, setAgencyFeatureOverrides }
 
 export function usePlatformDemoRequests(filter: {
   status?: DemoRequestStatus | null

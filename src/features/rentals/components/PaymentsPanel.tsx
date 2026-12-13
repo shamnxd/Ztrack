@@ -1,4 +1,4 @@
-import { Ban, MoreHorizontal, Plus, ShieldCheck, Undo2 } from 'lucide-react'
+import { Ban, Download, MoreHorizontal, Plus, ShieldCheck, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 
 import {
@@ -17,6 +17,9 @@ import {
   Input,
   useToast,
 } from '@/components/ui'
+import { downloadPaymentReceiptPdf } from '@/features/finance/receipt-pdf'
+import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
+import { useOrganization } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
@@ -41,6 +44,9 @@ export interface PaymentsPanelProps {
   depositHeldMinor: number
   depositAgreedMinor: number
   balanceDueMinor: number
+  rentalReference?: string
+  customerName?: string
+  customerNameAr?: string | null
 }
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -76,12 +82,67 @@ export function PaymentsPanel({
   depositHeldMinor,
   depositAgreedMinor,
   balanceDueMinor,
+  rentalReference,
+  customerName,
+  customerNameAr,
 }: PaymentsPanelProps) {
+  const organization = useOrganization()
+  const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
   const toast = useToast()
   const paymentsQuery = useRentalPayments(rentalId)
   const voidPayment = useVoidPayment()
   const [voiding, setVoiding] = useState<Payment | null>(null)
   const [reason, setReason] = useState('')
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
+
+  const handleDownloadReceipt = async (payment: Payment) => {
+    setDownloadingId(payment.id)
+    try {
+      const address = [
+        organization.address_line1,
+        organization.address_line2,
+        organization.city,
+        organization.country_code,
+      ]
+        .filter((v): v is string => Boolean(v && v.trim()))
+        .join(', ')
+
+      await downloadPaymentReceiptPdf({
+        receiptNumber:
+          payment.receipt_number ||
+          payment.reference ||
+          `RCP-${payment.id.slice(0, 6).toUpperCase()}`,
+        paidAt: payment.paid_at,
+        amountMinor: payment.amount_minor,
+        currency: payment.currency,
+        method: payment.method,
+        purpose: payment.purpose,
+        reference: payment.reference,
+        notes: payment.notes,
+        rentalReference: rentalReference ?? null,
+        customerName: customerName ?? 'Customer',
+        customerNameAr: customerNameAr ?? null,
+        agency: {
+          name: organization.name,
+          nameAr: organization.name_ar ?? null,
+          legalName: organization.legal_name,
+          commercialRegistrationNo: organization.commercial_registration_no ?? null,
+          taxIdentifier: organization.tax_identifier,
+          phone: organization.phone,
+          email: organization.email,
+          addressLine: address || null,
+          addressAr: organization.address_ar ?? null,
+          locale: organization.locale,
+          timeZone: organization.time_zone,
+          logoUrl: logoUrl ?? null,
+        },
+      })
+    } catch (error) {
+      toast.error('Could not produce receipt PDF', toErrorMessage(error))
+    } finally {
+      setDownloadingId(null)
+    }
+  }
 
   const payments = paymentsQuery.data ?? []
 
@@ -220,6 +281,11 @@ export function PaymentsPanel({
                       {isVoided ? <Badge tone="critical">Voided</Badge> : null}
                     </p>
                     <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
+                      {payment.receipt_number ? (
+                        <span className="identifier text-ink me-1 font-medium">
+                          {payment.receipt_number} ·
+                        </span>
+                      ) : null}
                       {METHOD_LABELS[payment.method]} ·{' '}
                       {formatDateTime(new Date(payment.paid_at), { locale, timeZone })}
                       {payment.reference ? ` · ${payment.reference}` : ''}
@@ -230,6 +296,19 @@ export function PaymentsPanel({
                       </p>
                     ) : null}
                   </div>
+
+                  {!isOut && !isVoided ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Download receipt PDF"
+                      isLoading={downloadingId === payment.id}
+                      onClick={() => void handleDownloadReceipt(payment)}
+                      title="Download receipt PDF"
+                    >
+                      <Download className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  ) : null}
 
                   {canVoid && !isVoided ? (
                     <DropdownMenu>

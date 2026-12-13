@@ -418,4 +418,110 @@ describe('the contract PDF', () => {
     expect(contractFileName(snapshot())).toBe('ATL-2028-00042.pdf')
     expect(contractFileName(snapshot({ version: 3 }))).toBe('ATL-2028-00042-v3.pdf')
   })
+
+  it('renders the 2-page bilingual Arabic and English agreement when enabled', async () => {
+    const base = snapshot()
+    const bilingualSnapshot = snapshot({
+      agency: {
+        ...base.agency,
+        name: 'Al Arabia International Trading & Investment LLC',
+        name_ar: 'العربية الدولية للتجارة والاستثمار ش م م',
+        commercial_registration_no: '1477503, Ruwi, Muscat',
+        address_ar: 'روي، مسقط، سلطنة عُمان',
+        country_code: 'OM',
+        time_zone: 'Asia/Muscat',
+        locale: 'ar',
+        agreement_template: 'bilingual_om',
+        bilingual_agreement_enabled: true,
+      },
+      renter: {
+        ...base.renter,
+        display_name: 'Ahmed Al Harthy',
+        name_ar: 'أحمد الحارثي',
+      },
+      rental: {
+        ...base.rental,
+        kms_allowed: 200,
+        excess_km_rate_minor: 50,
+        cdw_accepted: true,
+        pai_accepted: false,
+        documents_deposited: 'Passport & Resident ID',
+        delivered_by: 'Salim',
+        collected_by: 'Khalid',
+      },
+      pricing: {
+        ...base.pricing,
+        currency: 'OMR',
+        subtotal_minor: 8_000,
+        discount_minor: 0,
+        tax_minor: 0,
+        total_minor: 8_000,
+        deposit_minor: 50_000,
+        amount_paid_minor: 8_000,
+        balance_due_minor: 0,
+        last_payment_method: 'cash',
+        last_payment_receipt_number: 'RCP-0001',
+      },
+      terms: {
+        ...base.terms,
+        contract_terms: null,
+        contract_terms_ar: null,
+        accident_excess_minor: 150_000,
+      },
+    })
+
+    const pdf = await render(bilingualSnapshot)
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+    const text = extractText(pdf)
+    expect(text).toContain('AGREEMENT NO.: ATL-2028-00042')
+    expect(text).toContain('Vehicle Check Report')
+    expect(text).toContain('Terms & Conditions')
+  }, 30_000)
+
+  it.each(['classic_corporate', 'compact_desk'] as const)(
+    'renders the private %s contract template cleanly with zero vendor branding',
+    async (templateId) => {
+      const base = snapshot()
+      const themedSnapshot = snapshot({
+        agency: {
+          ...base.agency,
+          agreement_template: templateId,
+          bilingual_agreement_enabled: false,
+        },
+        rental: {
+          ...base.rental,
+          rate_plan: 'weekly',
+          kms_allowed: 1400,
+          excess_km_rate_minor: 50,
+        },
+      })
+      const pdf = await render(themedSnapshot)
+      expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+      const text = extractText(pdf)
+      expect(text).toContain('ATL-2028-00042')
+      expect(text).toContain('Amina Tazi')
+      expect(text).toContain('12345')
+      expect(text).not.toMatch(/\bZtrack\b/i)
+    },
+    30_000,
+  )
+
+  it('renders Arabic customer and agency names cleanly in the standard template', async () => {
+    const base = snapshot()
+    const arabicSnapshot = snapshot({
+      agency: {
+        ...base.agency,
+        locale: 'ar',
+        name_ar: 'الرواد لتأجير السيارات',
+      },
+      renter: {
+        ...base.renter,
+        display_name: 'أحمد الحارثي',
+        name_ar: 'أحمد الحارثي',
+      },
+    })
+    const pdf = await render(arabicSnapshot)
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+    expect(pdf.length).toBeGreaterThan(2000)
+  }, 30_000)
 })

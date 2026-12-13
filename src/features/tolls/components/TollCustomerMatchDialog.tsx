@@ -3,7 +3,9 @@ import { useMemo, useState } from 'react'
 import { tollFineEditPath } from '@/app/routes/paths'
 import { Button, ButtonLink, Dialog, DialogContent } from '@/components/ui'
 import type { VehicleOption } from '@/features/expenses/api'
-import { useRentalBoardEntry } from '@/features/rentals/queries'
+import { findMovementMatchForToll } from '@/features/movements/domain'
+import { useVehicleMovementsForMatching } from '@/features/movements/queries'
+import { useOrgRentalVehicleAssignments, useRentalBoardEntry } from '@/features/rentals/queries'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
@@ -43,6 +45,8 @@ export function TollCustomerMatchDialog({
     record && selectedCandidate?.tollId === record.id ? selectedCandidate.rentalId : null
 
   const vehicleRentalsQuery = useVehicleRentalsForMatching(record?.vehicle_id)
+  const vehicleMovementsQuery = useVehicleMovementsForMatching(record?.vehicle_id)
+  const orgAssignmentsQuery = useOrgRentalVehicleAssignments()
   const linkedBoardQuery = useRentalBoardEntry(record?.rental_id ?? undefined)
 
   const combinedRentals = useMemo(() => {
@@ -83,6 +87,7 @@ export function TollCustomerMatchDialog({
       record.vehicle_id,
       record.occurred_at,
       organization.time_zone,
+      orgAssignmentsQuery.data,
     )
 
     if (result.kind === 'none') {
@@ -98,12 +103,33 @@ export function TollCustomerMatchDialog({
       matchKind: result.kind,
       alternates: result.sameDayRentals,
     }
-  }, [combinedRentals, organization.time_zone, record, selectedCandidateId])
+  }, [
+    combinedRentals,
+    orgAssignmentsQuery.data,
+    organization.time_zone,
+    record,
+    selectedCandidateId,
+  ])
+
+  const movementResolution = useMemo(
+    () =>
+      record
+        ? findMovementMatchForToll(
+            vehicleMovementsQuery.data ?? [],
+            record.vehicle_id,
+            record.occurred_at,
+            organization.time_zone,
+          )
+        : { movement: null, kind: 'none' as const },
+    [organization.time_zone, record, vehicleMovementsQuery.data],
+  )
 
   const isLoading =
     Boolean(record) &&
     ((Boolean(record?.rental_id) && !resolution.rental && linkedBoardQuery.isLoading) ||
-      (!record?.rental_id && vehicleRentalsQuery.isLoading && combinedRentals.length === 0))
+      (!record?.rental_id &&
+        ((vehicleRentalsQuery.isLoading && combinedRentals.length === 0) ||
+          vehicleMovementsQuery.isLoading)))
 
   const vehicleLabel = vehicle
     ? `${vehicle.registration_plate} (${vehicle.make} ${vehicle.model})`
@@ -185,6 +211,8 @@ export function TollCustomerMatchDialog({
             <MatchedCustomerCard
               rental={resolution.rental}
               matchKind={resolution.matchKind}
+              matchedMovement={movementResolution.movement}
+              movementMatchKind={movementResolution.kind}
               isLoading={isLoading}
               vehicleLabel={vehicle?.registration_plate}
               occurredAtIso={record.occurred_at}

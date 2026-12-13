@@ -2,9 +2,11 @@ import {
   ArchiveRestore,
   ArrowLeft,
   Archive as ArchiveIcon,
+  FileSignature,
   Gauge,
   MoreHorizontal,
   Pencil,
+  Route,
   Trash2,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -48,6 +50,7 @@ import { VehiclePhotos } from '@/features/vehicles/components/VehiclePhotos'
 import { VehicleStatusBadge } from '@/features/vehicles/components/VehicleStatusBadge'
 import { vehicleStatusHint } from '@/features/vehicles/components/vehicle-status'
 import { VehicleThumbnail } from '@/features/vehicles/components/VehicleThumbnail'
+import { openVehicleRentalAgreement } from '@/features/vehicles/shortcuts'
 import {
   useArchiveVehicle,
   useDeleteVehicle,
@@ -60,6 +63,7 @@ import {
   useVehicleUsage,
 } from '@/features/vehicles/queries'
 import { VEHICLE_STATUS_OPTIONS } from '@/features/vehicles/schemas'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useComplianceOptions, useDistanceUnit } from '@/features/workspace/useOrganizationSettings'
 import {
   useOrganization,
@@ -80,6 +84,7 @@ import type { VehicleOperationalStatus } from '@/types/database'
  * disappear while a plate is corrected.
  */
 export function VehicleDetailPage() {
+  const { t } = useAppTranslation()
   const { vehicleId } = useParams<{ vehicleId: string }>()
   const organization = useOrganization()
   const compliance = useComplianceOptions()
@@ -97,6 +102,9 @@ export function VehicleDetailPage() {
   const canCreateMaintenance = usePermission('maintenance.create')
   const canViewTolls = usePermission('tolls.view')
   const canCreateTolls = usePermission('tolls.create')
+  const canViewRentals = usePermission('rentals.view')
+  const canUpdateRentals = usePermission('rentals.update')
+  const canViewMovements = usePermission('movements.view')
 
   const hasGps = usePlanFeature('gps_tracking')
   const hasExpenses = usePlanFeature('expenses')
@@ -104,6 +112,7 @@ export function VehicleDetailPage() {
   const hasMaintenance = usePlanFeature('maintenance')
   const hasCompliance = usePlanFeature('compliance')
   const hasTolls = usePlanFeature('tolls_and_fines')
+  const hasMovements = usePlanFeature('non_revenue_movements')
 
   const maintenanceQuery = useMaintenanceRecords()
   const tollsQuery = useTollsAndFines()
@@ -111,6 +120,7 @@ export function VehicleDetailPage() {
   const [isArchiving, setIsArchiving] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isOdometerOpen, setIsOdometerOpen] = useState(false)
+  const [isOpeningAgreement, setIsOpeningAgreement] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const vehicleQuery = useVehicle(vehicleId)
@@ -213,46 +223,92 @@ export function VehicleDetailPage() {
           </span>
         }
         actions={
-          canEdit ? (
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canViewRentals ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                leadingIcon={<FileSignature />}
+                isLoading={isOpeningAgreement}
+                onClick={async () => {
+                  setIsOpeningAgreement(true)
+                  try {
+                    const result = await openVehicleRentalAgreement({
+                      organizationId: organization.id,
+                      logoPath: organization.logo_path,
+                      vehicleId: vehicle.vehicle_id,
+                      preferredRentalId: vehicle.current_rental_id,
+                      canIssue: canUpdateRentals,
+                    })
+                    if (result.kind === 'navigate_rental' && result.rentalId) {
+                      toast.success(result.message ?? 'Opening rental contract')
+                      void navigate(rentalDetailPath(result.rentalId))
+                    } else if (result.kind === 'no_rental') {
+                      toast.success(result.message ?? 'No rental agreement found for this vehicle.')
+                    }
+                  } catch (err) {
+                    toast.error('Could not open rental agreement', toErrorMessage(err))
+                  } finally {
+                    setIsOpeningAgreement(false)
+                  }
+                }}
+              >
+                {t('workspace.pages.rentalAgreementBtn')}
+              </Button>
+            ) : null}
+
+            {hasMovements && canViewMovements ? (
               <ButtonLink
                 variant="secondary"
-                leadingIcon={<Pencil />}
-                to={vehicleEditPath(vehicle.vehicle_id)}
+                size="sm"
+                leadingIcon={<Route />}
+                to={`${paths.movements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`}
               >
-                Edit
+                Non-revenue movements
               </ButtonLink>
+            ) : null}
 
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  className="border-line-strong bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink flex size-9 items-center justify-center rounded-md border shadow-raised transition-colors"
-                  aria-label="More actions"
+            {canEdit ? (
+              <>
+                <ButtonLink
+                  variant="secondary"
+                  leadingIcon={<Pencil />}
+                  to={vehicleEditPath(vehicle.vehicle_id)}
                 >
-                  <MoreHorizontal className="size-4" aria-hidden="true" />
-                </DropdownMenuTrigger>
+                  Edit
+                </ButtonLink>
 
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => setIsOdometerOpen(true)}>
-                    <Gauge aria-hidden="true" />
-                    Record odometer
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  {!isArchived ? (
-                    <DropdownMenuItem onSelect={() => setIsArchiving(true)}>
-                      <ArchiveIcon aria-hidden="true" />
-                      Retire from fleet
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    className="border-line-strong bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink flex size-9 items-center justify-center rounded-md border shadow-raised transition-colors"
+                    aria-label="More actions"
+                  >
+                    <MoreHorizontal className="size-4" aria-hidden="true" />
+                  </DropdownMenuTrigger>
+
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setIsOdometerOpen(true)}>
+                      <Gauge aria-hidden="true" />
+                      Record odometer
                     </DropdownMenuItem>
-                  ) : null}
-                  {canDelete && usage?.can_delete ? (
-                    <DropdownMenuItem tone="critical" onSelect={() => setIsDeleting(true)}>
-                      <Trash2 aria-hidden="true" />
-                      Delete permanently
-                    </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          ) : null
+                    <DropdownMenuSeparator />
+                    {!isArchived ? (
+                      <DropdownMenuItem onSelect={() => setIsArchiving(true)}>
+                        <ArchiveIcon aria-hidden="true" />
+                        Retire from fleet
+                      </DropdownMenuItem>
+                    ) : null}
+                    {canDelete && usage?.can_delete ? (
+                      <DropdownMenuItem tone="critical" onSelect={() => setIsDeleting(true)}>
+                        <Trash2 aria-hidden="true" />
+                        Delete permanently
+                      </DropdownMenuItem>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            ) : null}
+          </div>
         }
       />
 
@@ -647,13 +703,14 @@ export function VehicleDetailPage() {
 }
 
 function BackLink() {
+  const { t } = useAppTranslation()
   return (
     <Link
       to={paths.vehicles}
       className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
     >
-      <ArrowLeft className="size-3.5" aria-hidden="true" />
-      Fleet
+      <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+      {t('nav.items.vehicles')}
     </Link>
   )
 }

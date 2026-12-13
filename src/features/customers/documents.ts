@@ -82,6 +82,19 @@ export interface UploadDocumentInput {
   file: File
 }
 
+export async function validateDocumentFile(file: File): Promise<DocumentMimeType> {
+  if (file.size > DOCUMENT_MAX_BYTES) {
+    throw new AppError('validation', 'Choose a file smaller than 10 MB.')
+  }
+
+  const mimeType = await detectDocumentType(file)
+  if (!mimeType) {
+    throw new AppError('validation', 'Attach a PDF, PNG, JPEG or WebP file.')
+  }
+
+  return mimeType
+}
+
 /**
  * Attaches a scan to an identification record.
  *
@@ -93,15 +106,7 @@ export async function uploadCustomerDocumentFile(
   input: UploadDocumentInput,
 ): Promise<CustomerDocument> {
   const supabase = getSupabaseClient()
-
-  if (input.file.size > DOCUMENT_MAX_BYTES) {
-    throw new AppError('validation', 'Choose a file smaller than 10 MB.')
-  }
-
-  const mimeType = await detectDocumentType(input.file)
-  if (!mimeType) {
-    throw new AppError('validation', 'Attach a PDF, PNG, JPEG or WebP file.')
-  }
+  const mimeType = await validateDocumentFile(input.file)
 
   const path = documentKey(input.organizationId, input.customerId, extensionFor(mimeType))
 

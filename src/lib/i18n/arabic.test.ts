@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest'
+
+import { matchesArabicSearch, normalizeArabicSearch } from './arabic'
+
+describe('Arabic search normalization', () => {
+  it('normalizes hamza, alef maksura, ta marbuta, harakat, tatweel, and Eastern digits', () => {
+    expect(normalizeArabicSearch('أَحْمَدُ الحَارِثِي')).toBe('احمد الحارثي')
+    expect(normalizeArabicSearch('شَرِكَةُ النُّخْبَةِ')).toBe('شركه النخبه')
+    expect(normalizeArabicSearch('مصطفى')).toBe('مصطفي')
+    expect(normalizeArabicSearch('عـبـد الله ١٢٣')).toBe('عبد الله 123')
+  })
+
+  it('matches Arabic queries across script variants against bilingual fields', () => {
+    expect(matchesArabicSearch('احمد', ['Ahmed Al-Harthy', 'أحمد الحارثي', '+96891234567'])).toBe(
+      true,
+    )
+    expect(matchesArabicSearch('شركه', ['Elite Fleet LLC', 'شركة النخبة'])).toBe(true)
+    expect(matchesArabicSearch('1234', ['Amina', 'أمينة', '١٢٣٤'])).toBe(true)
+    expect(matchesArabicSearch('خالد', ['Ahmed Al-Harthy', 'أحمد الحارثي'])).toBe(false)
+  })
+})

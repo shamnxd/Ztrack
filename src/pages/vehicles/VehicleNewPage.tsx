@@ -8,9 +8,11 @@ import { VehicleForm } from '@/features/vehicles/components/VehicleForm'
 import { useCreateVehicle } from '@/features/vehicles/queries'
 import type { VehicleFormValues } from '@/features/vehicles/schemas'
 import { useOrganization } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 export function VehicleNewPage() {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const navigate = useNavigate()
   const toast = useToast()
@@ -36,21 +38,21 @@ export function VehicleNewPage() {
           to={paths.vehicles}
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Fleet
+          <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+          {t('nav.items.vehicles')}
         </Link>
       </div>
 
       <PageHeader
-        title="Add a vehicle"
-        description="Only the make, model, plate, rate and odometer are needed to start. Everything else can follow."
+        title={t('workspace.pages.newVehicleTitle')}
+        description={t('workspace.pages.newVehicleDesc')}
       />
 
       {error ? <Alert tone="critical">{error}</Alert> : null}
 
       <VehicleForm
         currency={organization.default_currency}
-        submitLabel="Add vehicle"
+        submitLabel={t('common.add')}
         isSubmitting={create.isPending}
         onSubmit={handleSubmit}
         onCancel={() => void navigate(paths.vehicles)}

@@ -165,6 +165,9 @@ const InvoiceFormPage = lazyWithRetry(() =>
     default: module.InvoiceFormPage,
   })),
 )
+const ReceiptsPage = lazyWithRetry(() =>
+  import('@/pages/finance/ReceiptsPage').then((module) => ({ default: module.ReceiptsPage })),
+)
 const MaintenancePage = lazyWithRetry(() =>
   import('@/pages/fleet/MaintenancePage').then((module) => ({ default: module.MaintenancePage })),
 )
@@ -184,6 +187,11 @@ const TollsFinesPage = lazyWithRetry(() =>
 const TollFineFormPage = lazyWithRetry(() =>
   import('@/pages/operations/TollFineFormPage').then((module) => ({
     default: module.TollFineFormPage,
+  })),
+)
+const NonRevenueMovementsPage = lazyWithRetry(() =>
+  import('@/pages/operations/NonRevenueMovementsPage').then((module) => ({
+    default: module.NonRevenueMovementsPage,
   })),
 )
 
@@ -480,6 +488,13 @@ export function AppRouter() {
                     </Route>
                   </Route>
 
+                  {/* Dispatch -> Non-revenue movements. */}
+                  <Route element={<RequirePlanFeature feature="non_revenue_movements" />}>
+                    <Route element={<RequirePermission permission="movements.view" />}>
+                      <Route path={paths.movements} element={<NonRevenueMovementsPage />} />
+                    </Route>
+                  </Route>
+
                   {/* Finance Ledgers: AR, AP, Security Deposits, Invoices. */}
                   <Route element={<RequirePlanFeature feature="accounts_receivable" />}>
                     <Route element={<RequirePermission permission="payments.view" />}>
@@ -514,6 +529,12 @@ export function AppRouter() {
                       <Route element={<RequirePermission permission="invoices.update" />}>
                         <Route path={paths.invoiceEdit} element={<InvoiceFormPage />} />
                       </Route>
+                    </Route>
+                  </Route>
+
+                  <Route element={<RequirePlanFeature feature="finance_receipts" />}>
+                    <Route element={<RequirePermission permission="payments.view" />}>
+                      <Route path={paths.receipts} element={<ReceiptsPage />} />
                     </Route>
                   </Route>
 

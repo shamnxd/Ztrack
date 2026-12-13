@@ -102,6 +102,11 @@ export const PERMISSIONS = {
   'drivers.update': 'manager',
   'drivers.delete': 'admin',
 
+  'movements.view': 'staff',
+  'movements.create': 'staff',
+  'movements.update': 'staff',
+  'movements.delete': 'manager',
+
   'maintenance.view': 'staff',
   'maintenance.create': 'manager',
   'maintenance.update': 'manager',

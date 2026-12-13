@@ -107,8 +107,15 @@ export function CustomerPicker({
                   >
                     <UserRound className="text-ink-subtle size-4 shrink-0" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
-                      <span className="text-ink block truncate text-[0.8125rem] font-medium">
-                        {customer.display_name}
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="text-ink truncate text-[0.8125rem] font-medium">
+                          {customer.display_name}
+                        </span>
+                        {customer.name_ar && customer.name_ar !== customer.display_name ? (
+                          <span dir="rtl" className="text-ink-subtle truncate text-[0.75rem]">
+                            {customer.name_ar}
+                          </span>
+                        ) : null}
                       </span>
                       <span className="text-ink-subtle block truncate text-[0.75rem]">
                         {[customer.city, customer.country_code].filter(Boolean).join(', ') ||

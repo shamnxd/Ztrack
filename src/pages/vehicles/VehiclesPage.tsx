@@ -1,11 +1,20 @@
 import { CarFront, Plus, SearchX, Upload } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
-import { paths } from '@/app/routes/paths'
+import { paths, rentalDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
-import { Button, ButtonLink, Card, EmptyState, ListPagination, PageHeader } from '@/components/ui'
+import {
+  Button,
+  ButtonLink,
+  Card,
+  EmptyState,
+  ListPagination,
+  PageHeader,
+  useToast,
+} from '@/components/ui'
 import { VEHICLE_SORTS, type ComplianceFilter, type VehicleSort } from '@/features/vehicles/api'
+import { openVehicleRentalAgreement } from '@/features/vehicles/shortcuts'
 import { FleetSummary } from '@/features/vehicles/components/FleetSummary'
 import { FleetToolbar, type FleetFilters } from '@/features/vehicles/components/FleetToolbar'
 import { VehicleCardList } from '@/features/vehicles/components/VehicleCardList'
@@ -18,9 +27,14 @@ import {
   useVehicleThumbnails,
 } from '@/features/vehicles/queries'
 import { useComplianceOptions, useDistanceUnit } from '@/features/workspace/useOrganizationSettings'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
-import type { VehicleStatus } from '@/types/database'
+import { toErrorMessage } from '@/lib/supabase/errors'
+import type { VehicleFleetEntry, VehicleStatus } from '@/types/database'
 
 const STATUS_VALUES: readonly VehicleStatus[] = [
   'available',
@@ -49,10 +63,17 @@ export function VehiclesPage() {
   const { t } = useAppTranslation()
   const organization = useOrganization()
   const canCreate = usePermission('vehicles.create')
+  const canViewRentals = usePermission('rentals.view')
+  const canUpdateRentals = usePermission('rentals.update')
+  const canViewMovements = usePermission('movements.view')
+  const hasMovementsFeature = usePlanFeature('non_revenue_movements')
   const compliance = useComplianceOptions()
   const distanceUnit = useDistanceUnit()
+  const navigate = useNavigate()
+  const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const [isImportOpen, setIsImportOpen] = useState(false)
+  const [loadingAgreementVehicleId, setLoadingAgreementVehicleId] = useState<string | null>(null)
 
   const filters: FleetFilters = useMemo(() => {
     const sort = searchParams.get('sort') ?? 'newest'
@@ -179,6 +200,32 @@ export function VehiclesPage() {
   const pageCount = listQuery.data?.pageCount ?? 1
   const serialStart = (page - 1) * (listQuery.data?.pageSize ?? 25) + 1
 
+  const handleOpenAgreement = useCallback(
+    async (vehicle: VehicleFleetEntry) => {
+      setLoadingAgreementVehicleId(vehicle.vehicle_id)
+      try {
+        const result = await openVehicleRentalAgreement({
+          organizationId: organization.id,
+          logoPath: organization.logo_path,
+          vehicleId: vehicle.vehicle_id,
+          preferredRentalId: vehicle.current_rental_id,
+          canIssue: canUpdateRentals,
+        })
+        if (result.kind === 'navigate_rental' && result.rentalId) {
+          toast.success(result.message ?? 'Opening rental contract')
+          void navigate(rentalDetailPath(result.rentalId))
+        } else if (result.kind === 'no_rental') {
+          toast.success(result.message ?? 'No rental agreement found for this vehicle.')
+        }
+      } catch (error) {
+        toast.error('Could not open rental agreement', toErrorMessage(error))
+      } finally {
+        setLoadingAgreementVehicleId(null)
+      }
+    },
+    [canUpdateRentals, navigate, organization.id, organization.logo_path, toast],
+  )
+
   const addAction = canCreate ? (
     <div className="flex items-center gap-2">
       <Button variant="secondary" leadingIcon={<Upload />} onClick={() => setIsImportOpen(true)}>
@@ -293,6 +340,9 @@ export function VehiclesPage() {
               locale={organization.locale}
               distanceUnit={distanceUnit}
               serialStart={serialStart}
+              onOpenAgreement={canViewRentals ? (v) => void handleOpenAgreement(v) : undefined}
+              loadingAgreementVehicleId={loadingAgreementVehicleId}
+              showMovementsShortcut={hasMovementsFeature && canViewMovements}
             />
             <VehicleCardList
               vehicles={vehicles}
@@ -300,6 +350,9 @@ export function VehiclesPage() {
               compliance={compliance}
               locale={organization.locale}
               distanceUnit={distanceUnit}
+              onOpenAgreement={canViewRentals ? (v) => void handleOpenAgreement(v) : undefined}
+              loadingAgreementVehicleId={loadingAgreementVehicleId}
+              showMovementsShortcut={hasMovementsFeature && canViewMovements}
             />
           </>
         )}

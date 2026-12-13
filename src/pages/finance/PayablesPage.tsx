@@ -13,7 +13,7 @@ import {
 import { type FormEvent, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { paths, payableEditPath } from '@/app/routes/paths'
+import { paths, payableEditPath, rentalDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
   Alert,
@@ -172,9 +172,9 @@ function ApBillPaymentsDialog({
               taxLabel: null,
               currency: bill.currency,
               categoryId: resolvedCategoryId,
-              allocation: bill.vehicle_id ? 'vehicle' : 'overhead',
+              allocation: bill.rental_id ? 'rental' : bill.vehicle_id ? 'vehicle' : 'overhead',
               vehicleId: bill.vehicle_id,
-              rentalId: null,
+              rentalId: bill.rental_id ?? null,
               vendorId: bill.vendor_id,
               paymentMethod: method,
               reference: reference.trim() || bill.bill_number || null,
@@ -707,6 +707,10 @@ export function PayablesPage() {
                           ) : bill.maintenance_record_id ? (
                             <Link to={paths.maintenance}>
                               <Badge tone="neutral">Maintenance</Badge>
+                            </Link>
+                          ) : bill.rental_id ? (
+                            <Link to={rentalDetailPath(bill.rental_id)}>
+                              <Badge tone="brand">Commission</Badge>
                             </Link>
                           ) : null}
                         </div>

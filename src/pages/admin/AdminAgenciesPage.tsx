@@ -16,13 +16,12 @@ import {
   Select,
   SkeletonTable,
 } from '@/components/ui'
-import { setAgencyPlan } from '@/features/platform/api'
+import { setAgencyPlan, toAdminPlanSelectOptions } from '@/features/platform/api'
 import { usePlatformDirectory, usePlatformPlans } from '@/features/platform/queries'
 import {
   ASSIGNABLE_STATUSES,
   PROVIDER_LABEL,
   STATUS_LABEL,
-  priceLabel,
   statusTone,
 } from '@/features/subscription/domain'
 import { formatDate } from '@/lib/datetime/format'
@@ -73,7 +72,7 @@ function AgencyRow({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const options = plans.filter((plan) => plan.is_active || plan.id === agency.plan_id)
+  const planOptions = toAdminPlanSelectOptions(plans)
   const changed = planId !== (agency.plan_id ?? '') || status !== agency.status
 
   const save = async () => {
@@ -122,10 +121,7 @@ function AgencyRow({
         <Select
           aria-label={`Plan for ${agency.name}`}
           value={planId}
-          options={options.map((plan) => ({
-            value: plan.id,
-            label: `${plan.name} · ${priceLabel(plan.amount_minor, plan.currency, plan.billing_interval, plan.interval_count)}`,
-          }))}
+          options={planOptions}
           onChange={(event) => setPlanId(event.target.value)}
         />
       </td>
@@ -228,7 +224,7 @@ export function AdminAgenciesPage() {
           </CardBody>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[60rem] text-left text-[0.8125rem]">
+            <table className="w-full min-w-[60rem] text-start text-[0.8125rem]">
               <thead className="text-ink-subtle text-[0.75rem]">
                 <tr>
                   <th className="w-10 py-3 ps-5 pe-2 font-medium">#</th>
