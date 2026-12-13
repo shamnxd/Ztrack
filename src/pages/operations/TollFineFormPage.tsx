@@ -1,5 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Sparkles } from 'lucide-react'
-import { type FormEvent, useMemo, useState } from 'react'
+import { type FormEvent, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
@@ -22,14 +23,24 @@ import { resolveExpenseCategoryId } from '@/features/expenses/allocation'
 import { useDrivers } from '@/features/drivers/queries'
 import { useExpenseCategories, useVehicleOptions } from '@/features/expenses/queries'
 import { useApBills, useCreateApBill } from '@/features/finance/queries'
-import { useRentalList } from '@/features/rentals/queries'
-import { billTollFineToRental } from '@/features/tolls/api'
+import { useRentalBoardEntry, useRentalList } from '@/features/rentals/queries'
+import { billTollFineToRental, fetchVehicleRentalsForMatching } from '@/features/tolls/api'
+import {
+  type DisplayMatchKind,
+  MatchedCustomerCard,
+} from '@/features/tolls/components/MatchedCustomerCard'
 import {
   TOLL_KIND_OPTIONS,
   TOLL_STATUS_OPTIONS,
-  findMatchingRentalForTimestamp,
+  findRentalMatchesForToll,
 } from '@/features/tolls/domain'
-import { useCreateTollOrFine, useTollOrFine, useUpdateTollOrFine } from '@/features/tolls/queries'
+import {
+  tollKeys,
+  useCreateTollOrFine,
+  useTollOrFine,
+  useUpdateTollOrFine,
+  useVehicleRentalsForMatching,
+} from '@/features/tolls/queries'
 import {
   useOrganization,
   usePermission,
@@ -46,7 +57,7 @@ import {
   parseMoneyToMinor,
 } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import type { TollAndFine, TollFineKind, TollFineStatus } from '@/types/database'
+import type { RentalBoardEntry, TollAndFine, TollFineKind, TollFineStatus } from '@/types/database'
 
 interface TollFormValues {
   vehicleId: string
@@ -97,6 +108,28 @@ function tollToForm(record: TollAndFine, timeZone: string): TollFormValues {
   }
 }
 
+function mergeVehicleRentals(
+  vehicleId: string,
+  fetched: readonly RentalBoardEntry[],
+  fallbackList: readonly RentalBoardEntry[],
+  linkedEntry?: RentalBoardEntry | null,
+): RentalBoardEntry[] {
+  if (!vehicleId) return []
+  const byId = new Map<string, RentalBoardEntry>()
+  for (const rental of fetched) {
+    byId.set(rental.id, rental)
+  }
+  for (const rental of fallbackList) {
+    if (rental.vehicle_id === vehicleId && !byId.has(rental.id)) {
+      byId.set(rental.id, rental)
+    }
+  }
+  if (linkedEntry && linkedEntry.vehicle_id === vehicleId) {
+    byId.set(linkedEntry.id, linkedEntry)
+  }
+  return Array.from(byId.values())
+}
+
 function TollFineFormBody({
   existing,
   initialVehicleId,
@@ -108,6 +141,7 @@ function TollFineFormBody({
 }) {
   const organization = useOrganization()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const toast = useToast()
   const hasPayables = usePlanFeature('accounts_payable')
   const canCreatePayable = usePermission('payables.create') && hasPayables
@@ -142,29 +176,188 @@ function TollFineFormBody({
     [apBillsQuery.data, existing],
   )
   const [recordAsPayable, setRecordAsPayable] = useState<boolean>(() => !existing)
-  const [matchedHint, setMatchedHint] = useState<string | null>(null)
+  const [matchChecked, setMatchChecked] = useState<boolean>(() =>
+    Boolean(existing?.vehicle_id || initialVehicleId || existing?.rental_id || initialRentalId),
+  )
+  const [matchPromptHint, setMatchPromptHint] = useState<string | null>(null)
+  const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const matchSeqRef = useRef(0)
 
-  const vehicles = vehiclesQuery.data ?? []
+  const vehicles = useMemo(() => vehiclesQuery.data ?? [], [vehiclesQuery.data])
   const drivers = driversQuery.data ?? []
   const rentals = useMemo(() => rentalsQuery.data?.rows ?? [], [rentalsQuery.data])
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data])
+  const vehicleRentalsQuery = useVehicleRentalsForMatching(form.vehicleId || undefined)
+  const linkedBoardQuery = useRentalBoardEntry(form.rentalId || undefined)
   const isSaving = createToll.isPending || updateToll.isPending || createApBill.isPending
 
-  const runAutoMatch = (vehicleId: string, occurredAtLocal: string) => {
-    const instant = fromDateTimeLocalValue(occurredAtLocal, organization.time_zone)
-    if (!vehicleId || !instant) {
-      setMatchedHint(null)
+  const vehicleRentals = useMemo(
+    () =>
+      mergeVehicleRentals(
+        form.vehicleId,
+        vehicleRentalsQuery.data ?? [],
+        rentals,
+        linkedBoardQuery.data,
+      ),
+    [form.vehicleId, linkedBoardQuery.data, rentals, vehicleRentalsQuery.data],
+  )
+
+  const selectedVehicle = useMemo(
+    () => vehicles.find((v) => v.id === form.vehicleId),
+    [form.vehicleId, vehicles],
+  )
+
+  const occurredInstant = useMemo(
+    () => fromDateTimeLocalValue(form.occurredAtLocal, organization.time_zone),
+    [form.occurredAtLocal, organization.time_zone],
+  )
+  const occurredIso = occurredInstant?.toISOString() ?? null
+
+  const liveMatch = useMemo(() => {
+    if (!form.vehicleId || !occurredIso) {
+      return { kind: 'none' as const, rental: null, sameDayRentals: [] as RentalBoardEntry[] }
+    }
+    return findRentalMatchesForToll(
+      vehicleRentals,
+      form.vehicleId,
+      occurredIso,
+      organization.time_zone,
+    )
+  }, [form.vehicleId, occurredIso, organization.time_zone, vehicleRentals])
+
+  const triggerAutoMatch = async (
+    nextVehicleId: string,
+    nextOccurredAtLocal: string,
+    localRentals: readonly RentalBoardEntry[],
+  ) => {
+    const seq = ++matchSeqRef.current
+    const instant = fromDateTimeLocalValue(nextOccurredAtLocal, organization.time_zone)
+    setMatchPromptHint(null)
+    setSelectedCandidateId(null)
+    if (!nextVehicleId || !instant) {
+      setForm((prev) => ({ ...prev, rentalId: '' }))
       return
     }
-    const matched = findMatchingRentalForTimestamp(rentals, vehicleId, instant.toISOString())
-    if (matched) {
-      setForm((prev) => ({ ...prev, rentalId: matched.id }))
-      setMatchedHint(`Matched contract ${matched.reference} (${matched.customer_name})`)
-    } else {
-      setMatchedHint('No rental contract covered that vehicle at this timestamp.')
+    setMatchChecked(true)
+    const instantIso = instant.toISOString()
+    const quick = findRentalMatchesForToll(
+      localRentals,
+      nextVehicleId,
+      instantIso,
+      organization.time_zone,
+    )
+    setForm((prev) => ({
+      ...prev,
+      rentalId: quick.kind === 'exact' && quick.rental ? quick.rental.id : '',
+    }))
+
+    try {
+      const fetched = await queryClient.ensureQueryData({
+        queryKey: tollKeys.vehicleRentals(organization.id, nextVehicleId),
+        queryFn: () => fetchVehicleRentalsForMatching(organization.id, nextVehicleId),
+        staleTime: 15_000,
+      })
+      if (matchSeqRef.current !== seq) return
+      const merged = mergeVehicleRentals(nextVehicleId, fetched, rentals, linkedBoardQuery.data)
+      const resolved = findRentalMatchesForToll(
+        merged,
+        nextVehicleId,
+        instantIso,
+        organization.time_zone,
+      )
+      setForm((prev) => ({
+        ...prev,
+        rentalId: resolved.kind === 'exact' && resolved.rental ? resolved.rental.id : '',
+      }))
+    } catch {
+      // Query hook displays/handles fetch status; keep local match result.
     }
   }
+
+  const handleMatchClick = async () => {
+    if (!form.vehicleId || !occurredInstant || !occurredIso) {
+      setMatchPromptHint('Select a vehicle and valid date and time first.')
+      setMatchChecked(false)
+      return
+    }
+    const seq = ++matchSeqRef.current
+    setMatchPromptHint(null)
+    setSelectedCandidateId(null)
+    setMatchChecked(true)
+
+    const latest =
+      vehicleRentalsQuery.data && !vehicleRentalsQuery.isStale
+        ? vehicleRentalsQuery.data
+        : ((await vehicleRentalsQuery.refetch()).data ?? [])
+    if (matchSeqRef.current !== seq) return
+    const merged = mergeVehicleRentals(form.vehicleId, latest, rentals, linkedBoardQuery.data)
+    const result = findRentalMatchesForToll(
+      merged,
+      form.vehicleId,
+      occurredIso,
+      organization.time_zone,
+    )
+    if (result.kind === 'exact' && result.rental) {
+      setForm((prev) => ({ ...prev, rentalId: result.rental!.id }))
+    } else {
+      setForm((prev) => ({ ...prev, rentalId: '' }))
+    }
+  }
+
+  const matchCardState = useMemo<{
+    rental: RentalBoardEntry | null
+    matchKind: DisplayMatchKind
+    alternates: readonly RentalBoardEntry[]
+    isLoading: boolean
+  }>(() => {
+    if (form.rentalId) {
+      const selected =
+        vehicleRentals.find((r) => r.id === form.rentalId) ??
+        rentals.find((r) => r.id === form.rentalId) ??
+        (linkedBoardQuery.data?.id === form.rentalId ? linkedBoardQuery.data : null)
+      const isExact = liveMatch.kind === 'exact' && liveMatch.rental?.id === form.rentalId
+      return {
+        rental: selected,
+        matchKind: isExact ? 'exact' : 'linked',
+        alternates: [],
+        isLoading: !selected && (linkedBoardQuery.isLoading || vehicleRentalsQuery.isLoading),
+      }
+    }
+
+    if (!matchChecked || !form.vehicleId || !occurredIso) {
+      return { rental: null, matchKind: 'none', alternates: [], isLoading: false }
+    }
+
+    if (vehicleRentalsQuery.isLoading && vehicleRentals.length === 0) {
+      return { rental: null, matchKind: 'none', alternates: [], isLoading: true }
+    }
+
+    const pickedCandidate = selectedCandidateId
+      ? (liveMatch.sameDayRentals.find((r) => r.id === selectedCandidateId) ?? liveMatch.rental)
+      : liveMatch.rental
+
+    return {
+      rental: pickedCandidate,
+      matchKind: liveMatch.kind,
+      alternates: liveMatch.sameDayRentals,
+      isLoading: false,
+    }
+  }, [
+    form.rentalId,
+    form.vehicleId,
+    linkedBoardQuery.data,
+    linkedBoardQuery.isLoading,
+    liveMatch,
+    matchChecked,
+    occurredIso,
+    rentals,
+    selectedCandidateId,
+    vehicleRentals,
+    vehicleRentalsQuery.isLoading,
+  ])
+
+  const contractOptions = form.vehicleId ? vehicleRentals : rentals
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -294,7 +487,7 @@ function TollFineFormBody({
                 onChange={(e) => {
                   const vehicleId = e.target.value
                   setForm((f) => ({ ...f, vehicleId }))
-                  runAutoMatch(vehicleId, form.occurredAtLocal)
+                  void triggerAutoMatch(vehicleId, form.occurredAtLocal, rentals)
                 }}
               />
             </Field>
@@ -315,7 +508,7 @@ function TollFineFormBody({
                 onChange={(e) => {
                   const occurredAtLocal = e.target.value
                   setForm((f) => ({ ...f, occurredAtLocal }))
-                  runAutoMatch(form.vehicleId, occurredAtLocal)
+                  void triggerAutoMatch(form.vehicleId, occurredAtLocal, vehicleRentals)
                 }}
               />
             </Field>
@@ -326,28 +519,46 @@ function TollFineFormBody({
                   value={form.rentalId}
                   options={[
                     { value: '', label: 'Unassigned' },
-                    ...rentals
-                      .filter((r) => !form.vehicleId || r.vehicle_id === form.vehicleId)
-                      .map((r) => ({
-                        value: r.id,
-                        label: `${r.reference} — ${r.customer_name}`,
-                      })),
+                    ...contractOptions.map((r) => ({
+                      value: r.id,
+                      label: `${r.reference} — ${r.customer_name}`,
+                    })),
                   ]}
-                  onChange={(e) => setForm((f) => ({ ...f, rentalId: e.target.value }))}
+                  onChange={(e) => {
+                    setMatchPromptHint(null)
+                    setForm((f) => ({ ...f, rentalId: e.target.value }))
+                  }}
                 />
                 <Button
                   type="button"
                   size="sm"
                   variant="secondary"
-                  onClick={() => runAutoMatch(form.vehicleId, form.occurredAtLocal)}
+                  isLoading={vehicleRentalsQuery.isFetching}
+                  onClick={() => void handleMatchClick()}
                 >
                   <Sparkles className="size-3.5" aria-hidden="true" />
                   Match
                 </Button>
               </div>
-              {matchedHint ? <p className="text-ink-subtle mt-1 text-xs">{matchedHint}</p> : null}
+              {matchPromptHint ? (
+                <p className="text-ink-subtle mt-1 text-xs">{matchPromptHint}</p>
+              ) : null}
             </Field>
           </div>
+
+          {matchChecked || form.rentalId ? (
+            <MatchedCustomerCard
+              rental={matchCardState.rental}
+              matchKind={matchCardState.matchKind}
+              isLoading={matchCardState.isLoading}
+              vehicleLabel={selectedVehicle?.registration_plate}
+              occurredAtIso={occurredIso}
+              alternateRentals={matchCardState.alternates}
+              onSelectRental={(picked) => setSelectedCandidateId(picked.id)}
+              showUseContractAction={matchCardState.matchKind === 'same_day' && !form.rentalId}
+              onUseContract={(picked) => setForm((prev) => ({ ...prev, rentalId: picked.id }))}
+            />
+          ) : null}
 
           <div className="sm:max-w-sm">
             <Field label="Driver (if assigned)">

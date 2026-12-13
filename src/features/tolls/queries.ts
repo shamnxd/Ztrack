@@ -19,6 +19,7 @@ import {
   fetchTollOrFine,
   fetchTollsAndFines,
   fetchTollsPage,
+  fetchVehicleRentalsForMatching,
   updateTollOrFine,
 } from './api'
 
@@ -28,6 +29,8 @@ export const tollKeys = {
     ['organization', organizationId, 'tolls', 'detail', recordId] as const,
   paged: (organizationId: string, query: Omit<TollsPageQuery, 'organizationId'>) =>
     ['organization', organizationId, 'tolls', 'paged', query] as const,
+  vehicleRentals: (organizationId: string, vehicleId: string) =>
+    ['organization', organizationId, 'tolls', 'vehicle-rentals', vehicleId] as const,
 }
 
 function invalidateTolls(client: QueryClient, organizationId: string): Promise<void> {
@@ -60,6 +63,16 @@ export function useTollsPage(query: Omit<TollsPageQuery, 'organizationId'>) {
     queryFn: () => fetchTollsPage({ ...query, organizationId: organization.id }),
     placeholderData: keepPreviousData,
     staleTime: 20_000,
+  })
+}
+
+export function useVehicleRentalsForMatching(vehicleId: string | undefined) {
+  const organization = useOrganization()
+  return useQuery({
+    queryKey: tollKeys.vehicleRentals(organization.id, vehicleId ?? 'none'),
+    queryFn: () => fetchVehicleRentalsForMatching(organization.id, vehicleId!),
+    enabled: Boolean(vehicleId),
+    staleTime: 15_000,
   })
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { computeInvoiceTaxAndTotal, suggestNextInvoiceNumber } from '@/features/finance/invoices'
 import { buildUnifiedComplianceItems, complianceLabel } from '@/features/fleet-ops/domain'
-import { findMatchingRentalForTimestamp } from '@/features/tolls/domain'
+import { findMatchingRentalForTimestamp, findRentalMatchesForToll } from '@/features/tolls/domain'
 import type { Driver, InvoiceRecord, RentalBoardEntry, VehicleDocument } from '@/types/database'
 
 const BASE_RENTAL: RentalBoardEntry = {
@@ -184,6 +184,36 @@ describe('Phase 2 Tolls & Traffic Fines', () => {
     expect(
       findMatchingRentalForTimestamp([BASE_RENTAL], 'veh-other', '2026-12-03T15:20:00Z'),
     ).toBeNull()
+  })
+
+  it('falls back to same-day rentals and returns none when nobody rented the vehicle that day', () => {
+    const afternoonPickup: RentalBoardEntry = {
+      ...BASE_RENTAL,
+      id: 'ren-same-day',
+      reference: 'RNT-0002',
+      starts_at: '2026-12-10T14:00:00Z',
+      ends_at: '2026-12-12T10:00:00Z',
+      picked_up_at: '2026-12-10T14:00:00Z',
+      returned_at: null,
+    }
+
+    const sameDay = findRentalMatchesForToll(
+      [afternoonPickup],
+      'veh-1',
+      '2026-12-10T09:00:00Z',
+      'UTC',
+    )
+    expect(sameDay.kind).toBe('same_day')
+    expect(sameDay.rental?.id).toBe('ren-same-day')
+
+    const noRecord = findRentalMatchesForToll(
+      [afternoonPickup],
+      'veh-1',
+      '2026-12-15T12:00:00Z',
+      'UTC',
+    )
+    expect(noRecord.kind).toBe('none')
+    expect(noRecord.rental).toBeNull()
   })
 })
 

@@ -8,6 +8,7 @@ import {
   resolvePaginationRange,
 } from '@/lib/supabase/pagination'
 import type {
+  RentalBoardEntry,
   TablesInsert,
   TablesUpdate,
   TollAndFine,
@@ -123,6 +124,23 @@ export async function fetchTollOrFine(recordId: string): Promise<TollAndFine> {
 
   if (error) throw toAppError(error)
   return data
+}
+
+export async function fetchVehicleRentalsForMatching(
+  organizationId: string,
+  vehicleId: string,
+): Promise<RentalBoardEntry[]> {
+  const { data, error } = await getSupabaseClient()
+    .from('rental_board')
+    .select('*')
+    .eq('organization_id', organizationId)
+    .eq('vehicle_id', vehicleId)
+    .not('status', 'in', '(draft,cancelled)')
+    .order('starts_at', { ascending: false })
+    .limit(250)
+
+  if (error) throw toAppError(error)
+  return data ?? []
 }
 
 export async function createTollOrFine(

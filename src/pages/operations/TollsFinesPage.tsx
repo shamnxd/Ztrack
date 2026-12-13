@@ -6,7 +6,9 @@ import {
   Pencil,
   Plus,
   Receipt,
+  Search,
   Trash2,
+  User,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
@@ -45,6 +47,7 @@ import { KpiStrip } from '@/features/finance/components/KpiStrip'
 import { AP_STATUS_LABELS, AP_STATUS_TONES, sumByCurrency } from '@/features/finance/domain'
 import { useApBills, useCreateApBill } from '@/features/finance/queries'
 import { useRentalList } from '@/features/rentals/queries'
+import { TollCustomerMatchDialog } from '@/features/tolls/components/TollCustomerMatchDialog'
 import {
   TOLL_KIND_LABELS,
   TOLL_KIND_OPTIONS,
@@ -69,7 +72,13 @@ import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import type { ApBill, TollAndFine, TollFineKind, TollFineStatus } from '@/types/database'
+import type {
+  ApBill,
+  RentalBoardEntry,
+  TollAndFine,
+  TollFineKind,
+  TollFineStatus,
+} from '@/types/database'
 
 export function TollsFinesPage() {
   const { t } = useAppTranslation()
@@ -94,6 +103,7 @@ export function TollsFinesPage() {
   const [kindFilter, setKindFilter] = useState<'' | TollFineKind>('')
   const [statusFilter, setStatusFilter] = useState<'' | TollFineStatus>('')
   const [deleting, setDeleting] = useState<TollAndFine | null>(null)
+  const [inspectingToll, setInspectingToll] = useState<TollAndFine | null>(null)
   const [busyTollId, setBusyTollId] = useState<string | null>(null)
 
   const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
@@ -181,6 +191,21 @@ export function TollsFinesPage() {
     }
   }, [records])
 
+  const handleBillRental = async (record: TollAndFine, matched: RentalBoardEntry) => {
+    try {
+      const updated = await billToRental.mutateAsync({ record, rentalId: matched.id })
+      if (inspectingToll?.id === record.id) {
+        setInspectingToll(updated)
+      }
+      toast.success(
+        'Billed to rental',
+        `${formatMoney(record.amount_minor, record.currency, { locale: organization.locale })} added to ${matched.reference}.`,
+      )
+    } catch (cause) {
+      toast.error('Could not bill charge to rental', toErrorMessage(cause))
+    }
+  }
+
   const handleBill = async (record: TollAndFine) => {
     const matched =
       (record.rental_id ? rentalMap.get(record.rental_id) : null) ??
@@ -197,15 +222,7 @@ export function TollsFinesPage() {
       return
     }
 
-    try {
-      await billToRental.mutateAsync({ record, rentalId: matched.id })
-      toast.success(
-        'Billed to rental',
-        `${formatMoney(record.amount_minor, record.currency, { locale: organization.locale })} added to ${matched.reference}.`,
-      )
-    } catch (cause) {
-      toast.error('Could not bill charge to rental', toErrorMessage(cause))
-    }
+    await handleBillRental(record, matched)
   }
 
   const handleDelete = async () => {
@@ -452,7 +469,7 @@ export function TollsFinesPage() {
                   </th>
                   <th
                     scope="col"
-                    className="hidden px-3 py-2.5 text-start font-medium whitespace-nowrap xl:table-cell"
+                    className="hidden px-3 py-2.5 text-start font-medium whitespace-nowrap lg:table-cell"
                   >
                     Matched rental
                   </th>
@@ -529,18 +546,42 @@ export function TollsFinesPage() {
                           {record.reference_number ? ` · #${record.reference_number}` : ''}
                         </p>
                         {rental ? (
-                          <p className="text-ink-subtle truncate text-xs xl:hidden">
+                          <p className="text-ink-subtle flex items-center gap-1 truncate text-xs lg:hidden">
                             <Link
                               to={rentalDetailPath(rental.id)}
                               className="identifier text-brand-700 hover:underline"
                             >
                               {rental.reference}
-                            </Link>{' '}
-                            · {rental.customer_name}
+                            </Link>
+                            <span aria-hidden="true">·</span>
+                            <button
+                              type="button"
+                              onClick={() => setInspectingToll(record)}
+                              className="hover:text-brand-700 truncate underline-offset-2 hover:underline"
+                            >
+                              {rental.customer_name}
+                            </button>
                           </p>
-                        ) : null}
+                        ) : suggested ? (
+                          <button
+                            type="button"
+                            onClick={() => setInspectingToll(record)}
+                            className="text-brand-700 block truncate text-xs font-medium hover:underline lg:hidden"
+                          >
+                            Suggested: {suggested.reference} · {suggested.customer_name}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setInspectingToll(record)}
+                            className="text-ink-muted hover:text-brand-700 inline-flex items-center gap-1 text-xs font-medium hover:underline lg:hidden"
+                          >
+                            <Search className="size-3 shrink-0" aria-hidden="true" />
+                            <span>Find customer</span>
+                          </button>
+                        )}
                       </td>
-                      <td className="hidden px-3 py-2.5 text-xs whitespace-nowrap xl:table-cell">
+                      <td className="hidden px-3 py-2.5 text-xs whitespace-nowrap lg:table-cell">
                         {rental ? (
                           <>
                             <Link
@@ -549,17 +590,38 @@ export function TollsFinesPage() {
                             >
                               {rental.reference}
                             </Link>
-                            <p className="text-ink-subtle">{rental.customer_name}</p>
+                            <button
+                              type="button"
+                              onClick={() => setInspectingToll(record)}
+                              className="text-ink-subtle hover:text-brand-700 mt-0.5 flex items-center gap-1 text-left underline-offset-2 hover:underline"
+                            >
+                              <User className="size-3 shrink-0" aria-hidden="true" />
+                              <span>{rental.customer_name}</span>
+                            </button>
                           </>
                         ) : suggested ? (
-                          <div>
-                            <span className="text-brand-700 font-medium">
+                          <button
+                            type="button"
+                            onClick={() => setInspectingToll(record)}
+                            className="group block text-left"
+                          >
+                            <span className="text-brand-700 font-medium underline-offset-2 group-hover:underline">
                               Suggested: {suggested.reference}
                             </span>
-                            <p className="text-ink-subtle">{suggested.customer_name}</p>
-                          </div>
+                            <span className="text-ink-subtle group-hover:text-ink mt-0.5 flex items-center gap-1">
+                              <User className="size-3 shrink-0" aria-hidden="true" />
+                              <span>{suggested.customer_name}</span>
+                            </span>
+                          </button>
                         ) : (
-                          <span className="text-ink-subtle">Unlinked</span>
+                          <button
+                            type="button"
+                            onClick={() => setInspectingToll(record)}
+                            className="text-ink-muted hover:text-brand-700 inline-flex items-center gap-1 py-0.5 font-medium underline-offset-2 hover:underline"
+                          >
+                            <Search className="size-3 shrink-0" aria-hidden="true" />
+                            <span>Find customer</span>
+                          </button>
                         )}
                       </td>
                       <td className="numeric px-3 py-2.5 text-end font-medium whitespace-nowrap">
@@ -615,48 +677,50 @@ export function TollsFinesPage() {
                               Add to Payables
                             </Button>
                           ) : null}
-                          {canUpdate || canDelete ? (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  aria-label={`Actions for ${record.description}`}
-                                  className="size-8 p-0"
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`Actions for ${record.description}`}
+                                className="size-8 p-0"
+                              >
+                                <MoreHorizontal className="size-4" aria-hidden="true" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onSelect={() => setInspectingToll(record)}>
+                                <User aria-hidden="true" />
+                                Check customer match
+                              </DropdownMenuItem>
+                              {showSendToAp ? (
+                                <DropdownMenuItem onSelect={() => void sendTollToAp(record)}>
+                                  <Banknote aria-hidden="true" />
+                                  Add to Payables
+                                </DropdownMenuItem>
+                              ) : null}
+                              {canUpdate ? (
+                                <DropdownMenuItem
+                                  onSelect={() => void navigate(tollFineEditPath(record.id))}
                                 >
-                                  <MoreHorizontal className="size-4" aria-hidden="true" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                {showSendToAp ? (
-                                  <DropdownMenuItem onSelect={() => void sendTollToAp(record)}>
-                                    <Banknote aria-hidden="true" />
-                                    Add to Payables
-                                  </DropdownMenuItem>
-                                ) : null}
-                                {canUpdate ? (
+                                  <Pencil aria-hidden="true" />
+                                  Edit
+                                </DropdownMenuItem>
+                              ) : null}
+                              {canDelete ? (
+                                <>
+                                  <DropdownMenuSeparator />
                                   <DropdownMenuItem
-                                    onSelect={() => void navigate(tollFineEditPath(record.id))}
+                                    tone="critical"
+                                    onSelect={() => setDeleting(record)}
                                   >
-                                    <Pencil aria-hidden="true" />
-                                    Edit
+                                    <Trash2 aria-hidden="true" />
+                                    Delete
                                   </DropdownMenuItem>
-                                ) : null}
-                                {canDelete ? (
-                                  <>
-                                    {canUpdate ? <DropdownMenuSeparator /> : null}
-                                    <DropdownMenuItem
-                                      tone="critical"
-                                      onSelect={() => setDeleting(record)}
-                                    >
-                                      <Trash2 aria-hidden="true" />
-                                      Delete
-                                    </DropdownMenuItem>
-                                  </>
-                                ) : null}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          ) : null}
+                                </>
+                              ) : null}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </td>
                     </tr>
@@ -737,12 +801,26 @@ export function TollsFinesPage() {
                     </div>
                   </div>
 
-                  <p className="text-ink-subtle text-xs">
-                    {TOLL_KIND_LABELS[record.kind]}
-                    {record.authority_or_plaza ? ` · ${record.authority_or_plaza}` : ''}
-                    {rental ? ` · ${rental.reference} (${rental.customer_name})` : ''}
-                    {!rental && suggested ? ` · Suggested: ${suggested.reference}` : ''}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                    <span className="text-ink-subtle">
+                      {TOLL_KIND_LABELS[record.kind]}
+                      {record.authority_or_plaza ? ` · ${record.authority_or_plaza}` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setInspectingToll(record)}
+                      className="text-brand-700 inline-flex items-center gap-1 font-medium hover:underline"
+                    >
+                      <User className="size-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {rental
+                          ? `${rental.reference} · ${rental.customer_name}`
+                          : suggested
+                            ? `Suggested: ${suggested.customer_name}`
+                            : 'Find customer'}
+                      </span>
+                    </button>
+                  </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -777,42 +855,41 @@ export function TollsFinesPage() {
                         </Button>
                       ) : null}
                     </div>
-                    {canUpdate || canDelete ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Actions for ${record.description}`}
-                            className="size-8 p-0"
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Actions for ${record.description}`}
+                          className="size-8 p-0"
+                        >
+                          <MoreHorizontal className="size-4" aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => setInspectingToll(record)}>
+                          <User aria-hidden="true" />
+                          Check customer match
+                        </DropdownMenuItem>
+                        {canUpdate ? (
+                          <DropdownMenuItem
+                            onSelect={() => void navigate(tollFineEditPath(record.id))}
                           >
-                            <MoreHorizontal className="size-4" aria-hidden="true" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {canUpdate ? (
-                            <DropdownMenuItem
-                              onSelect={() => void navigate(tollFineEditPath(record.id))}
-                            >
-                              <Pencil aria-hidden="true" />
-                              Edit
+                            <Pencil aria-hidden="true" />
+                            Edit
+                          </DropdownMenuItem>
+                        ) : null}
+                        {canDelete ? (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem tone="critical" onSelect={() => setDeleting(record)}>
+                              <Trash2 aria-hidden="true" />
+                              Delete
                             </DropdownMenuItem>
-                          ) : null}
-                          {canDelete ? (
-                            <>
-                              {canUpdate ? <DropdownMenuSeparator /> : null}
-                              <DropdownMenuItem
-                                tone="critical"
-                                onSelect={() => setDeleting(record)}
-                              >
-                                <Trash2 aria-hidden="true" />
-                                Delete
-                              </DropdownMenuItem>
-                            </>
-                          ) : null}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    ) : null}
+                          </>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </li>
               )
@@ -828,6 +905,17 @@ export function TollsFinesPage() {
           />
         </Card>
       )}
+
+      <TollCustomerMatchDialog
+        record={inspectingToll}
+        vehicle={inspectingToll ? vehicleMap.get(inspectingToll.vehicle_id) : undefined}
+        cachedRentals={rentals}
+        canUpdate={canUpdate}
+        canBill={canBill}
+        isBillingPending={billToRental.isPending}
+        onOpenChange={(open) => !open && setInspectingToll(null)}
+        onBillToRental={handleBillRental}
+      />
 
       <ConfirmDialog
         open={deleting !== null}
