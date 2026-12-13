@@ -117,6 +117,9 @@ const VehicleDetailPage = lazyWithRetry(() =>
 const RentalsPage = lazyWithRetry(() =>
   import('@/pages/rentals/RentalsPage').then((module) => ({ default: module.RentalsPage })),
 )
+const AgreementsPage = lazyWithRetry(() =>
+  import('@/pages/rentals/AgreementsPage').then((module) => ({ default: module.AgreementsPage })),
+)
 const RentalNewPage = lazyWithRetry(() =>
   import('@/pages/rentals/RentalNewPage').then((module) => ({ default: module.RentalNewPage })),
 )
@@ -435,6 +438,7 @@ export function AppRouter() {
                       offered New rental. */}
                   <Route element={<RequirePermission permission="rentals.view" />}>
                     <Route path={paths.rentals} element={<RentalsPage />} />
+                    <Route path={paths.agreements} element={<AgreementsPage />} />
                     <Route path={paths.rentalDetail} element={<RentalDetailPage />} />
                     <Route element={<RequirePermission permission="rentals.create" />}>
                       <Route path={paths.rentalNew} element={<RentalNewPage />} />

@@ -87,6 +87,7 @@ describe('Agency Sidebar', () => {
 
     renderSidebar('/')
     expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Agreements' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Reports' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Dispatch' })).toHaveAttribute(
       'aria-expanded',

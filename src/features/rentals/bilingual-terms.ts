@@ -92,12 +92,6 @@ export const DEFAULT_BILINGUAL_CLAUSES: readonly BilingualClause[] = [
   },
 ]
 
-export const DEFAULT_ENGLISH_TERMS_TEXT = DEFAULT_BILINGUAL_CLAUSES.map(
-  (c) => `${c.number}. ${c.en}`,
-).join('\n\n')
-
-export const DEFAULT_ARABIC_TERMS_TEXT = DEFAULT_BILINGUAL_CLAUSES.map((c) => c.ar).join('\n\n')
-
 function splitClauses(raw: string | null | undefined): string[] {
   if (!raw || !raw.trim()) return []
   return raw

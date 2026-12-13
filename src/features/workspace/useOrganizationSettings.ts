@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
 
+import { isPlanFeatureEnabled } from '@/features/subscription/features'
 import { DEFAULT_COMPLIANCE_LEAD_DAYS, type ComplianceOptions } from '@/lib/compliance/expiry'
+import { useAppTranslation } from '@/lib/i18n/i18n'
+import { isRtlLocale } from '@/lib/i18n/regions'
 import { queryKeys } from '@/lib/query/keys'
 
 import { fetchOrganizationSettings } from './api'
-import { useOrganization } from './workspace-context'
+import { WorkspaceContext, useOrganization } from './workspace-context'
 
 /** Operational preferences for the active agency. */
 export function useOrganizationSettings() {
@@ -42,4 +45,23 @@ export function useComplianceOptions(): ComplianceOptions {
 export function useDistanceUnit(): 'km' | 'mi' {
   const { data: settings } = useOrganizationSettings()
   return settings?.distance_unit === 'mi' ? 'mi' : 'km'
+}
+
+/**
+ * Show Arabic-specific fields only for Arabic users/workspaces (active Arabic UI
+ * locale, Arabic workspace locale, or the bilingual Arabic agreement plan feature).
+ * Reads `WorkspaceContext` directly so standalone component tests without a provider stay safe.
+ */
+export function useShowArabicFields(): boolean {
+  const { locale: uiLocale } = useAppTranslation()
+  const workspace = useContext(WorkspaceContext)
+
+  return (
+    isRtlLocale(uiLocale) ||
+    Boolean(
+      workspace &&
+      ((workspace.organization !== null && isRtlLocale(workspace.organization.locale)) ||
+        isPlanFeatureEnabled(workspace.planLimits, 'bilingual_arabic_agreement')),
+    )
+  )
 }

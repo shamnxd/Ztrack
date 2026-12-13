@@ -39,4 +39,34 @@ describe('payment receipt PDF', () => {
     expect(buffer.byteLength).toBeGreaterThan(2000)
     expect(receiptFileName('RCP-2026-0007')).toBe('RCP-2026-0007.pdf')
   }, 30_000)
+
+  it('renders a single-language payment receipt PDF without Arabic labels for non-Arabic agencies', async () => {
+    const element = await paymentReceiptElement({
+      receiptNumber: 'RCP-2026-0011',
+      paidAt: '2026-12-10T12:00:00Z',
+      amountMinor: 150_000,
+      currency: 'INR',
+      method: 'online',
+      purpose: 'rental_charge',
+      reference: 'UPI-90210',
+      notes: 'Advance payment',
+      rentalReference: 'RNT-2026-0022',
+      customerName: 'Rohan Nair',
+      agency: {
+        name: 'Kochi Mobility',
+        legalName: 'Kochi Mobility Pvt Ltd',
+        taxIdentifier: '32ABCDE1234F1Z5',
+        phone: '+91 98765 43210',
+        email: 'desk@kochimobility.example',
+        addressLine: 'MG Road, Kochi, Kerala',
+        locale: 'en-IN',
+        timeZone: 'Asia/Kolkata',
+        logoUrl: null,
+      },
+    })
+
+    const buffer = await renderToBuffer(element)
+    expect(buffer.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+    expect(buffer.byteLength).toBeGreaterThan(2000)
+  }, 30_000)
 })

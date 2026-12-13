@@ -1,8 +1,14 @@
-import { normalizeArabicSearch } from '@/lib/i18n/arabic'
+import { matchesArabicSearch, normalizeArabicSearch } from '@/lib/i18n/arabic'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
+import {
+  type PagedResult,
+  buildPagedResult,
+  resolvePaginationRange,
+} from '@/lib/supabase/pagination'
 import type {
   CommissionMode,
+  ContractStatus,
   Payment,
   PaymentDirection,
   PaymentMethod,
@@ -956,4 +962,90 @@ export async function signContract(input: SignContractInput): Promise<RentalCont
 
   if (error) throw toAppError(error)
   return data
+}
+
+export interface AgreementsQuery {
+  readonly organizationId: string
+  readonly vehicleId?: string
+  readonly status?: ContractStatus | 'all'
+  readonly search?: string
+  readonly page?: number
+  readonly pageSize?: number
+}
+
+export async function fetchAgreementsPage(
+  query: AgreementsQuery,
+): Promise<PagedResult<RentalContract>> {
+  const supabase = getSupabaseClient()
+  const { page, pageSize, from, to } = resolvePaginationRange(query.page, query.pageSize)
+
+  let rentalIdsFilter: string[] | null = null
+  if (query.vehicleId) {
+    const [rentalsRes, assignmentsRes] = await Promise.all([
+      supabase
+        .from('rentals')
+        .select('id')
+        .eq('organization_id', query.organizationId)
+        .eq('vehicle_id', query.vehicleId)
+        .limit(500),
+      supabase
+        .from('rental_vehicle_assignments')
+        .select('rental_id')
+        .eq('organization_id', query.organizationId)
+        .eq('vehicle_id', query.vehicleId)
+        .limit(500),
+    ])
+
+    if (rentalsRes.error) throw toAppError(rentalsRes.error)
+    if (assignmentsRes.error) throw toAppError(assignmentsRes.error)
+
+    rentalIdsFilter = [
+      ...new Set([
+        ...(rentalsRes.data ?? []).map((r) => r.id),
+        ...(assignmentsRes.data ?? []).map((a) => a.rental_id),
+      ]),
+    ]
+
+    if (rentalIdsFilter.length === 0) {
+      return buildPagedResult([], 0, page, pageSize)
+    }
+  }
+
+  let request = supabase
+    .from('rental_contracts')
+    .select('*')
+    .eq('organization_id', query.organizationId)
+
+  if (rentalIdsFilter) {
+    request = request.in('rental_id', rentalIdsFilter)
+  }
+  if (query.status && query.status !== 'all') {
+    request = request.eq('status', query.status)
+  }
+
+  const { data, error } = await request
+    .order('issued_at', { ascending: false })
+    .order('version', { ascending: false })
+    .limit(1000)
+
+  if (error) throw toAppError(error)
+
+  const allRows = data ?? []
+  const search = query.search?.trim() ?? ''
+  const filtered =
+    search.length > 0
+      ? allRows.filter((contract) => {
+          const snap = contract.snapshot
+          return matchesArabicSearch(search, [
+            contract.contract_number,
+            snap.renter?.display_name,
+            snap.renter?.name_ar,
+            snap.vehicle?.make,
+            snap.vehicle?.model,
+            snap.vehicle?.registration_plate,
+          ])
+        })
+      : allRows
+
+  return buildPagedResult(filtered.slice(from, to + 1), filtered.length, page, pageSize)
 }

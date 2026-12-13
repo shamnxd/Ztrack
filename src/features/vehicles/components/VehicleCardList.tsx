@@ -1,8 +1,16 @@
-import { AlertTriangle, FileSignature, Route } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { AlertTriangle, ChevronDown, Eye, FileSignature, Route } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
-import { Badge, Button, ButtonLink, Skeleton } from '@/components/ui'
+import {
+  Badge,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Skeleton,
+} from '@/components/ui'
 import { evaluateVehicleCompliance, type ComplianceOptions } from '@/lib/compliance/expiry'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
@@ -18,8 +26,7 @@ export interface VehicleCardListProps {
   locale: string
   distanceUnit: 'km' | 'mi'
   isLoading?: boolean
-  onOpenAgreement?: (vehicle: VehicleFleetEntry) => void
-  loadingAgreementVehicleId?: string | null
+  showAgreementsShortcut?: boolean
   showMovementsShortcut?: boolean
 }
 
@@ -38,10 +45,11 @@ export function VehicleCardList({
   locale,
   distanceUnit,
   isLoading = false,
-  onOpenAgreement,
-  loadingAgreementVehicleId = null,
+  showAgreementsShortcut = false,
   showMovementsShortcut = false,
 }: VehicleCardListProps) {
+  const navigate = useNavigate()
+
   if (isLoading) {
     return (
       <ul className="divide-line divide-y lg:hidden">
@@ -109,31 +117,51 @@ export function VehicleCardList({
               </div>
             </Link>
 
-            {onOpenAgreement || showMovementsShortcut ? (
-              <div className="border-line/70 flex flex-wrap items-center gap-2 border-t px-4 py-2">
-                {onOpenAgreement ? (
+            <div className="border-line/70 flex items-center justify-end border-t px-4 py-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
                   <Button
                     size="sm"
                     variant="secondary"
-                    leadingIcon={<FileSignature className="size-3.5" aria-hidden="true" />}
-                    isLoading={loadingAgreementVehicleId === vehicle.vehicle_id}
-                    onClick={() => onOpenAgreement(vehicle)}
+                    trailingIcon={<ChevronDown className="size-3.5" aria-hidden="true" />}
                   >
-                    Rental agreement
+                    Actions
                   </Button>
-                ) : null}
-                {showMovementsShortcut ? (
-                  <ButtonLink
-                    size="sm"
-                    variant="ghost"
-                    to={`${paths.movements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`}
-                    leadingIcon={<Route className="size-3.5" aria-hidden="true" />}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onSelect={() => void navigate(`${paths.vehicles}/${vehicle.vehicle_id}`)}
                   >
-                    Non-revenue movements
-                  </ButtonLink>
-                ) : null}
-              </div>
-            ) : null}
+                    <Eye className="size-4" aria-hidden="true" />
+                    View
+                  </DropdownMenuItem>
+                  {showAgreementsShortcut ? (
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        void navigate(
+                          `${paths.agreements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`,
+                        )
+                      }
+                    >
+                      <FileSignature className="size-4" aria-hidden="true" />
+                      Agreements
+                    </DropdownMenuItem>
+                  ) : null}
+                  {showMovementsShortcut ? (
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        void navigate(
+                          `${paths.movements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`,
+                        )
+                      }
+                    >
+                      <Route className="size-4" aria-hidden="true" />
+                      Non-revenue movements
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </li>
         )
       })}

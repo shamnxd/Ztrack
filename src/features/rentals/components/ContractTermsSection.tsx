@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 
 import {
   Alert,
-  Button,
   Card,
   CardBody,
   CardHeader,
@@ -14,15 +13,18 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
-import {
-  DEFAULT_ARABIC_TERMS_TEXT,
-  DEFAULT_ENGLISH_TERMS_TEXT,
-} from '@/features/rentals/bilingual-terms'
 import { updateOrganizationSettings } from '@/features/workspace/api'
-import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
+import {
+  useOrganizationSettings,
+  useShowArabicFields,
+} from '@/features/workspace/useOrganizationSettings'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { isAgencyTaxEnabled, resolveDefaultTaxLabel, shouldSplitIndiaGst } from '@/lib/money/tax'
-import { minorToDecimalString, parseMoneyToMinor } from '@/lib/money/money'
+import {
+  formatCurrencyZeroPlaceholder,
+  minorToDecimalString,
+  parseMoneyToMinor,
+} from '@/lib/money/money'
 import { queryKeys } from '@/lib/query/keys'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
@@ -89,6 +91,7 @@ const POLICIES = [
 export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSectionProps) {
   const organization = useOrganization()
   const settingsQuery = useOrganizationSettings()
+  const showArabicFields = useShowArabicFields()
   const client = useQueryClient()
   const toast = useToast()
 
@@ -117,6 +120,8 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
     contract_footer: settings?.contract_footer ?? '',
     tax_label: settings?.tax_label ?? '',
   }
+
+  const showArabicTerms = showArabicFields
 
   const savedExcessMinor = settings?.contract_accident_excess_minor ?? 150_000
   const excessInput =
@@ -365,103 +370,81 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
           </Field>
           <Field
             label={`Excess KM rate (${organization.default_currency} / KM)`}
-            hint="e.g. 0.050 per excess KM."
+            hint="Leave blank or 0 if excess KM is not charged."
           >
             <Input
               inputMode="decimal"
               disabled={!canEdit}
               value={excessKmRateInput}
-              placeholder="0.000"
+              placeholder={formatCurrencyZeroPlaceholder(organization.default_currency)}
               onChange={(event) => setExcessKmRateDraft(event.target.value)}
             />
           </Field>
         </CardBody>
       </Card>
 
-      <Card>
-        <CardHeader
-          title="Policies"
-          description="Each is printed as its own clause, in this order. Leave one empty and it is left out."
-        />
-        <CardBody className="divide-line divide-y">
-          {POLICIES.map((policy, index) => (
+      {!showArabicTerms ? (
+        <Card>
+          <CardHeader
+            title="Policies"
+            description="Each is printed as its own clause, in this order. Leave one empty and it is left out."
+          />
+          <CardBody className="divide-line divide-y">
+            {POLICIES.map((policy, index) => (
+              <Field
+                key={policy.key}
+                label={policy.label}
+                hint={policy.hint}
+                className={index === 0 ? 'pb-5' : index === POLICIES.length - 1 ? 'pt-5' : 'py-5'}
+              >
+                <Textarea
+                  value={values[policy.key]}
+                  rows={3}
+                  maxLength={2000}
+                  disabled={!canEdit}
+                  placeholder={policy.placeholder || undefined}
+                  onChange={(event) => set(policy.key, event.target.value)}
+                />
+              </Field>
+            ))}
+          </CardBody>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader
+            title="Arabic terms & accident excess"
+            description="Edit bilingual Arabic & English clauses and accident excess printed on agreements."
+          />
+          <CardBody className="space-y-4">
             <Field
-              key={policy.key}
-              label={policy.label}
-              hint={policy.hint}
-              className={index === 0 ? 'pb-5' : index === POLICIES.length - 1 ? 'pt-5' : 'py-5'}
+              label={`Accident excess indemnity (${organization.default_currency})`}
+              hint="Printed inside the renter excess clause on bilingual agreements."
             >
-              <Textarea
-                value={values[policy.key]}
-                rows={3}
-                maxLength={2000}
+              <Input
+                inputMode="decimal"
                 disabled={!canEdit}
-                placeholder={policy.placeholder || undefined}
-                onChange={(event) => set(policy.key, event.target.value)}
+                value={excessInput}
+                onChange={(event) => setExcessAmount(event.target.value)}
               />
             </Field>
-          ))}
-        </CardBody>
-      </Card>
 
-      <Card>
-        <CardHeader
-          title="Arabic terms & accident excess"
-          description="Edit bilingual Arabic & English clauses and accident excess printed on agreements."
-          actions={
-            canEdit ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setDraft((current) => ({
-                    ...(current ?? values),
-                    contract_terms: values.contract_terms?.trim()
-                      ? values.contract_terms
-                      : DEFAULT_ENGLISH_TERMS_TEXT,
-                    contract_terms_ar: DEFAULT_ARABIC_TERMS_TEXT,
-                  }))
-                  toast.success(
-                    'Bilingual clauses loaded',
-                    'Review or edit the Arabic and English clauses, then save.',
-                  )
-                }}
-              >
-                Load standard 16 bilingual clauses
-              </Button>
-            ) : undefined
-          }
-        />
-        <CardBody className="space-y-4">
-          <Field
-            label={`Accident excess indemnity (${organization.default_currency})`}
-            hint="Printed inside the renter excess clause (default 150.000)."
-          >
-            <Input
-              inputMode="decimal"
-              disabled={!canEdit}
-              value={excessInput}
-              onChange={(event) => setExcessAmount(event.target.value)}
-            />
-          </Field>
-
-          <Field
-            label="Terms and conditions in Arabic (الشروط والأحكام)"
-            hint="Printed opposite the English terms on Page 2 of bilingual agreements."
-          >
-            <Textarea
-              dir="rtl"
-              value={values.contract_terms_ar}
-              rows={10}
-              maxLength={20000}
-              disabled={!canEdit}
-              placeholder="أدخل الشروط والأحكام بالعربية..."
-              onChange={(event) => set('contract_terms_ar', event.target.value)}
-            />
-          </Field>
-        </CardBody>
-      </Card>
+            <Field
+              label="Terms and conditions in Arabic (الشروط والأحكام)"
+              hint="Printed opposite the English terms on Page 2 of bilingual agreements."
+            >
+              <Textarea
+                dir="rtl"
+                value={values.contract_terms_ar}
+                rows={10}
+                maxLength={20000}
+                disabled={!canEdit}
+                placeholder="أدخل الشروط والأحكام بالعربية..."
+                onChange={(event) => set('contract_terms_ar', event.target.value)}
+              />
+            </Field>
+          </CardBody>
+        </Card>
+      )}
 
       <Card>
         <CardHeader

@@ -94,6 +94,16 @@ export const navigationGroups: readonly NavigationGroup[] = [
         isAvailable: true,
       },
       {
+        label: 'Agreements',
+        labelKey: 'nav.items.agreements',
+        to: paths.agreements,
+        icon: FileText,
+        iconColor: '#0ea5e9',
+        keywords: ['contracts', 'agreements', 'pdf', 'signed', 'rental agreement'],
+        permission: 'rentals.view',
+        isAvailable: true,
+      },
+      {
         label: 'Calendar',
         labelKey: 'nav.items.calendar',
         to: paths.calendar,

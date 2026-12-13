@@ -1,7 +1,7 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 import { formatDateTime } from '@/lib/datetime/format'
-import { isWinAnsiLocale } from '@/lib/i18n/regions'
+import { isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import {
   PDF_MIXED_BOLD_FONT,
@@ -233,6 +233,9 @@ const styles = StyleSheet.create({
 export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceiptPdfData }) {
   const { agency } = data
   const locale = agency.locale || 'en'
+  const showArabic =
+    isRtlLocale(locale) ||
+    Boolean(agency.nameAr?.trim() || agency.addressAr?.trim() || data.customerNameAr?.trim())
   const pdfLocale = isWinAnsiLocale(locale) ? locale : 'en'
   const zone = { locale: pdfLocale, timeZone: agency.timeZone || 'UTC' }
   const amountText = formatPdfMoney(data.amountMinor, data.currency, locale)
@@ -251,12 +254,16 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
           <View style={styles.agencyCol}>
             {agency.logoUrl ? <Image src={agency.logoUrl} style={styles.logo} /> : null}
             <Text style={styles.agencyName}>{agency.legalName || agency.name}</Text>
-            {agency.nameAr ? <Text style={styles.agencyNameAr}>{agency.nameAr}</Text> : null}
+            {showArabic && agency.nameAr ? (
+              <Text style={styles.agencyNameAr}>{agency.nameAr}</Text>
+            ) : null}
             {agency.commercialRegistrationNo ? (
               <Text style={styles.muted}>C.R. No.: {agency.commercialRegistrationNo}</Text>
             ) : null}
             {agency.addressLine ? <Text style={styles.muted}>{agency.addressLine}</Text> : null}
-            {agency.addressAr ? <Text style={styles.muted}>{agency.addressAr}</Text> : null}
+            {showArabic && agency.addressAr ? (
+              <Text style={styles.muted}>{agency.addressAr}</Text>
+            ) : null}
             {agency.phone || agency.email ? (
               <Text style={styles.muted}>
                 {[agency.phone, agency.email].filter(Boolean).join(' · ')}
@@ -266,7 +273,7 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
 
           <View style={styles.titleCol}>
             <Text style={styles.titleEn}>PAYMENT RECEIPT</Text>
-            <Text style={styles.titleAr}>إيصال استلام مبلغ</Text>
+            {showArabic ? <Text style={styles.titleAr}>إيصال استلام مبلغ</Text> : null}
             <Text style={styles.receiptNo}>{data.receiptNumber}</Text>
             <Text style={styles.muted}>{paidFormatted}</Text>
           </View>
@@ -275,7 +282,7 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
         <View style={styles.amountBanner}>
           <View>
             <Text style={styles.amountLabel}>Amount Received</Text>
-            <Text style={styles.amountLabel}>المبلغ المستلم</Text>
+            {showArabic ? <Text style={styles.amountLabel}>المبلغ المستلم</Text> : null}
           </View>
           <Text style={styles.amountValue}>{amountText}</Text>
         </View>
@@ -283,44 +290,54 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
         <View style={styles.grid}>
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Received From</Text>
-            <Text style={styles.rowValue}>
-              {[data.customerName, data.customerNameAr].filter(Boolean).join(' · ')}
+            <Text style={[styles.rowValue, showArabic ? {} : { width: '68%', textAlign: 'right' }]}>
+              {showArabic
+                ? [data.customerName, data.customerNameAr].filter(Boolean).join(' · ')
+                : data.customerName}
             </Text>
-            <Text style={styles.rowLabelAr}>استلمنا من</Text>
+            {showArabic ? <Text style={styles.rowLabelAr}>استلمنا من</Text> : null}
           </View>
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Payment Method</Text>
-            <Text style={styles.rowValue}>
-              {METHOD_EN[data.method]} / {METHOD_AR[data.method]}
+            <Text style={[styles.rowValue, showArabic ? {} : { width: '68%', textAlign: 'right' }]}>
+              {showArabic
+                ? `${METHOD_EN[data.method]} / ${METHOD_AR[data.method]}`
+                : METHOD_EN[data.method]}
             </Text>
-            <Text style={styles.rowLabelAr}>طريقة الدفع</Text>
+            {showArabic ? <Text style={styles.rowLabelAr}>طريقة الدفع</Text> : null}
           </View>
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Purpose</Text>
-            <Text style={styles.rowValue}>
-              {PURPOSE_EN[data.purpose]} / {PURPOSE_AR[data.purpose]}
+            <Text style={[styles.rowValue, showArabic ? {} : { width: '68%', textAlign: 'right' }]}>
+              {showArabic
+                ? `${PURPOSE_EN[data.purpose]} / ${PURPOSE_AR[data.purpose]}`
+                : PURPOSE_EN[data.purpose]}
             </Text>
-            <Text style={styles.rowLabelAr}>وذلك عن</Text>
+            {showArabic ? <Text style={styles.rowLabelAr}>وذلك عن</Text> : null}
           </View>
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Agreement / Rental Ref</Text>
-            <Text style={styles.rowValue}>{data.rentalReference || 'Standalone receipt'}</Text>
-            <Text style={styles.rowLabelAr}>رقم العقد</Text>
+            <Text style={[styles.rowValue, showArabic ? {} : { width: '68%', textAlign: 'right' }]}>
+              {data.rentalReference || 'Standalone receipt'}
+            </Text>
+            {showArabic ? <Text style={styles.rowLabelAr}>رقم العقد</Text> : null}
           </View>
 
           <View style={[styles.row, styles.rowLast]}>
             <Text style={styles.rowLabel}>Reference / Cheque No.</Text>
-            <Text style={styles.rowValue}>{data.reference || '—'}</Text>
-            <Text style={styles.rowLabelAr}>المرجع</Text>
+            <Text style={[styles.rowValue, showArabic ? {} : { width: '68%', textAlign: 'right' }]}>
+              {data.reference || '—'}
+            </Text>
+            {showArabic ? <Text style={styles.rowLabelAr}>المرجع</Text> : null}
           </View>
         </View>
 
         {data.notes ? (
           <View style={styles.notesBox}>
-            <Text style={styles.muted}>Notes / ملاحظات</Text>
+            <Text style={styles.muted}>{showArabic ? 'Notes / ملاحظات' : 'Notes'}</Text>
             <Text>{data.notes}</Text>
           </View>
         ) : null}
@@ -328,11 +345,11 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
         <View style={styles.signatures}>
           <View style={styles.sigBlock}>
             <Text style={styles.muted}>Received By</Text>
-            <Text style={styles.muted}>توقيع المستلم</Text>
+            {showArabic ? <Text style={styles.muted}>توقيع المستلم</Text> : null}
           </View>
           <View style={styles.sigBlock}>
             <Text style={styles.muted}>Customer Signature</Text>
-            <Text style={styles.muted}>توقيع العميل</Text>
+            {showArabic ? <Text style={styles.muted}>توقيع العميل</Text> : null}
           </View>
         </View>
 

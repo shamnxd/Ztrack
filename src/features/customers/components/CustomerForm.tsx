@@ -14,6 +14,7 @@ import {
   Select,
   Textarea,
 } from '@/components/ui'
+import { useShowArabicFields } from '@/features/workspace/useOrganizationSettings'
 import { SUPPORTED_LOCALES, listCountries } from '@/lib/i18n/regions'
 import { cn } from '@/lib/utils/cn'
 
@@ -92,6 +93,7 @@ export function CustomerForm({
   const email = useWatch({ control, name: 'email' })
   const phone = useWatch({ control, name: 'phone' })
   const isCompany = customerType === 'company'
+  const showArabicName = useShowArabicFields()
 
   const submit = handleSubmit(
     (values) => {
@@ -176,13 +178,15 @@ export function CustomerForm({
             </div>
           )}
 
-          <Field
-            label="Name in Arabic (الاسم بالعربية)"
-            error={errors.nameAr?.message}
-            hint="Optional. Appears on Arabic & bilingual agreements."
-          >
-            <Input dir="rtl" placeholder="مثال: أحمد الحارثي" {...register('nameAr')} />
-          </Field>
+          {showArabicName ? (
+            <Field
+              label="Name in Arabic (الاسم بالعربية)"
+              error={errors.nameAr?.message}
+              hint="Optional. Appears on Arabic & bilingual agreements."
+            >
+              <Input dir="rtl" placeholder="مثال: أحمد الحارثي" {...register('nameAr')} />
+            </Field>
+          ) : null}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Phone" error={errors.phone?.message}>

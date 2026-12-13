@@ -9,6 +9,7 @@ export const paths = {
   pricing: '/pricing',
 
   rentals: '/rentals',
+  agreements: '/agreements',
   rentalNew: '/rentals/new',
   /** Detail route; build with `rentalDetailPath(id)`. */
   rentalDetail: '/rentals/:rentalId',

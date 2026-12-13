@@ -21,6 +21,7 @@ import {
 import { DRIVER_STATUS_OPTIONS, DRIVER_TYPE_OPTIONS } from '@/features/drivers/domain'
 import { useCreateDriver, useDriver, useUpdateDriver } from '@/features/drivers/queries'
 import { useVehicleOptions } from '@/features/expenses/queries'
+import { useShowArabicFields } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { listCountries } from '@/lib/i18n/regions'
@@ -101,6 +102,7 @@ function driverToForm(driver: Driver, currency: string): DriverFormValues {
 
 function DriverFormBody({ existing }: { existing: Driver | null }) {
   const organization = useOrganization()
+  const showArabicName = useShowArabicFields()
   const navigate = useNavigate()
   const toast = useToast()
   const createDriver = useCreateDriver()
@@ -251,15 +253,17 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
                 placeholder="e.g. Rajesh Kumar"
               />
             </Field>
-            <Field label="Name in Arabic (الاسم بالعربية)">
-              <Input
-                dir="rtl"
-                maxLength={160}
-                value={form.nameAr}
-                onChange={(e) => setForm((f) => ({ ...f, nameAr: e.target.value }))}
-                placeholder="مثال: خالد البلوشي"
-              />
-            </Field>
+            {showArabicName ? (
+              <Field label="Name in Arabic (الاسم بالعربية)">
+                <Input
+                  dir="rtl"
+                  maxLength={160}
+                  value={form.nameAr}
+                  onChange={(e) => setForm((f) => ({ ...f, nameAr: e.target.value }))}
+                  placeholder="مثال: خالد البلوشي"
+                />
+              </Field>
+            ) : null}
             <Field
               label="Date of birth"
               {...(fieldErrors.dateOfBirth ? { error: fieldErrors.dateOfBirth } : {})}

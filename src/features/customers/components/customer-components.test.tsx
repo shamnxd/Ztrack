@@ -3,10 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
+import {
+  WorkspaceContext,
+  type WorkspaceContextValue,
+} from '@/features/workspace/workspace-context'
 import type { ComplianceOptions } from '@/lib/compliance/expiry'
-import type { CustomerDirectoryEntry } from '@/types/database'
+import type { CustomerDirectoryEntry, Organization, PlanLimits } from '@/types/database'
 
-import type { CustomerFormValues } from '../schemas'
+import { type CustomerFormValues, emptyCustomerForm } from '../schemas'
 import type * as CustomerQueriesModule from '../queries'
 import { CustomerCardList } from './CustomerCardList'
 import { CustomerForm, type InitialCustomerDocumentPayload } from './CustomerForm'
@@ -319,5 +323,80 @@ describe('CustomerForm initial licence & document upload', () => {
     expect(errors.length).toBeGreaterThanOrEqual(1)
     expect(screen.getByLabelText(/Driving licence number/i)).toHaveAttribute('aria-invalid', 'true')
     expect(onSubmit).not.toHaveBeenCalled()
+  })
+})
+
+function makeWorkspaceValue(
+  locale: string,
+  planLimits: PlanLimits = { bilingual_arabic_agreement: false },
+): WorkspaceContextValue {
+  return {
+    status: 'ready',
+    memberships: [],
+    organization: { locale } as Organization,
+    membership: null,
+    role: 'admin',
+    planSelected: true,
+    planLimits,
+    error: null,
+    switchOrganization: vi.fn(),
+    refresh: vi.fn(() => Promise.resolve()),
+  }
+}
+
+describe('CustomerForm Arabic field visibility', () => {
+  it('hides Name in Arabic for non-Arabic workspaces without bilingual Arabic feature', () => {
+    render(
+      <MemoryRouter>
+        <WorkspaceContext.Provider value={makeWorkspaceValue('en-US')}>
+          <CustomerForm submitLabel="Save" onSubmit={vi.fn()} onCancel={vi.fn()} />
+        </WorkspaceContext.Provider>
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByLabelText(/Name in Arabic/i)).not.toBeInTheDocument()
+  })
+
+  it('shows Name in Arabic when the workspace locale is Arabic', () => {
+    render(
+      <MemoryRouter>
+        <WorkspaceContext.Provider value={makeWorkspaceValue('ar-OM')}>
+          <CustomerForm submitLabel="Save" onSubmit={vi.fn()} onCancel={vi.fn()} />
+        </WorkspaceContext.Provider>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByLabelText(/Name in Arabic/i)).toBeInTheDocument()
+  })
+
+  it('shows Name in Arabic when bilingual Arabic agreements are enabled on the plan', () => {
+    render(
+      <MemoryRouter>
+        <WorkspaceContext.Provider
+          value={makeWorkspaceValue('en-US', { bilingual_arabic_agreement: true })}
+        >
+          <CustomerForm submitLabel="Save" onSubmit={vi.fn()} onCancel={vi.fn()} />
+        </WorkspaceContext.Provider>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByLabelText(/Name in Arabic/i)).toBeInTheDocument()
+  })
+
+  it('keeps Name in Arabic hidden for non-Arabic workspaces even if a record previously stored nameAr', () => {
+    render(
+      <MemoryRouter>
+        <WorkspaceContext.Provider value={makeWorkspaceValue('en-IN')}>
+          <CustomerForm
+            defaultValues={{ ...emptyCustomerForm(), firstName: 'Ahmed', nameAr: 'أحمد' }}
+            submitLabel="Save"
+            onSubmit={vi.fn()}
+            onCancel={vi.fn()}
+          />
+        </WorkspaceContext.Provider>
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByLabelText(/Name in Arabic/i)).not.toBeInTheDocument()
   })
 })

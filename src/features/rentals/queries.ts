@@ -12,6 +12,7 @@ import type { RentalConditionPhoto } from '@/types/database'
 
 import {
   type AddChargeInput,
+  type AgreementsQuery,
   type CreateRentalInput,
   type ExtendRentalInput,
   type HandoverInput,
@@ -32,6 +33,7 @@ import {
   createRental,
   deleteRental,
   extendRental,
+  fetchAgreementsPage,
   fetchAvailableVehicleIds,
   fetchConditionPhotos,
   fetchOrgRentalVehicleAssignments,
@@ -72,6 +74,8 @@ export const rentalKeys = {
   all: (organizationId: string) => ['organization', organizationId, 'rentals'] as const,
   list: (organizationId: string, query: Omit<RentalQuery, 'organizationId'>) =>
     ['organization', organizationId, 'rentals', 'list', query] as const,
+  agreements: (organizationId: string, query: Omit<AgreementsQuery, 'organizationId'>) =>
+    ['organization', organizationId, 'rentals', 'agreements', query] as const,
   detail: (organizationId: string, rentalId: string) =>
     ['organization', organizationId, 'rentals', 'detail', rentalId] as const,
   board: (organizationId: string, rentalId: string) =>
@@ -145,6 +149,17 @@ export function useRentalList(query: Omit<RentalQuery, 'organizationId'>) {
     queryFn: () => fetchRentals({ organizationId: organization.id, ...query }),
     // Keeps the current page on screen while the next loads, so typing in the
     // search box does not blank the table on every keystroke.
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  })
+}
+
+export function useAgreementsPage(query: Omit<AgreementsQuery, 'organizationId'>) {
+  const organization = useOrganization()
+
+  return useQuery({
+    queryKey: rentalKeys.agreements(organization.id, query),
+    queryFn: () => fetchAgreementsPage({ organizationId: organization.id, ...query }),
     placeholderData: keepPreviousData,
     staleTime: 15_000,
   })

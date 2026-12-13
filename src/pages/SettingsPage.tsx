@@ -27,7 +27,10 @@ import { LogoUploader } from '@/features/settings/components/LogoUploader'
 import { SettingsNav } from '@/features/settings/components/SettingsNav'
 import { type AgencySettingsInput, agencySettingsSchema } from '@/features/settings/schemas'
 import { updateOrganization, updateOrganizationSettings } from '@/features/workspace/api'
-import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
+import {
+  useOrganizationSettings,
+  useShowArabicFields,
+} from '@/features/workspace/useOrganizationSettings'
 import { queryKeys } from '@/lib/query/keys'
 import {
   useOrganization,
@@ -87,6 +90,7 @@ export function SettingsPage() {
   const canEdit = usePermission('organization.update')
   const hasCustomBranding = usePlanFeature('custom_branding')
   const canEditBranding = canEdit && hasCustomBranding
+  const showArabicFieldsFromWorkspace = useShowArabicFields()
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
@@ -201,6 +205,11 @@ export function SettingsPage() {
   })
 
   const isRegional = (key: string) => (REGIONAL_FIELDS as readonly string[]).includes(key)
+  const selectedLocale = useWatch({ control, name: 'locale' })
+  const showArabicFields =
+    showArabicFieldsFromWorkspace || (selectedLocale ?? '').toLowerCase().startsWith('ar')
+  const showArabicNameField = showArabicFields
+  const showArabicAddressField = showArabicFields
 
   const onSubmit = handleSubmit(
     (values) => {
@@ -311,23 +320,25 @@ export function SettingsPage() {
                   description="Used across the workspace and on the documents you issue."
                 />
                 <CardBody className="space-y-5">
-                  <div className="grid gap-5 sm:grid-cols-2">
+                  <div className={showArabicNameField ? 'grid gap-5 sm:grid-cols-2' : 'grid gap-5'}>
                     <Field label="Agency name" error={errors.name?.message} required>
                       <Input disabled={!canEdit} {...register('name')} />
                     </Field>
 
-                    <Field
-                      label="Agency name in Arabic (اسم الشركة بالعربية)"
-                      error={errors.nameAr?.message}
-                      hint="Printed on Arabic & bilingual agreements and receipts."
-                    >
-                      <Input
-                        dir="rtl"
-                        disabled={!canEdit}
-                        placeholder="مثال: العربية الدولية للتجارة والاستثمار"
-                        {...register('nameAr')}
-                      />
-                    </Field>
+                    {showArabicNameField ? (
+                      <Field
+                        label="Agency name in Arabic (اسم الشركة بالعربية)"
+                        error={errors.nameAr?.message}
+                        hint="Printed on Arabic & bilingual agreements and receipts."
+                      >
+                        <Input
+                          dir="rtl"
+                          disabled={!canEdit}
+                          placeholder="مثال: العربية الدولية للتجارة والاستثمار"
+                          {...register('nameAr')}
+                        />
+                      </Field>
+                    ) : null}
                   </div>
 
                   <div className="grid gap-5 sm:grid-cols-2">
@@ -413,18 +424,20 @@ export function SettingsPage() {
                     </Field>
                   </div>
 
-                  <Field
-                    label="Address in Arabic (العنوان بالعربية)"
-                    error={errors.addressAr?.message}
-                    hint="Optional Arabic branch address printed on bilingual contracts."
-                  >
-                    <Input
-                      dir="rtl"
-                      disabled={!canEdit}
-                      placeholder="مثال: روي، مسقط، سلطنة عُمان"
-                      {...register('addressAr')}
-                    />
-                  </Field>
+                  {showArabicAddressField ? (
+                    <Field
+                      label="Address in Arabic (العنوان بالعربية)"
+                      error={errors.addressAr?.message}
+                      hint="Optional Arabic branch address printed on bilingual contracts."
+                    >
+                      <Input
+                        dir="rtl"
+                        disabled={!canEdit}
+                        placeholder="مثال: روي، مسقط، سلطنة عُمان"
+                        {...register('addressAr')}
+                      />
+                    </Field>
+                  ) : null}
 
                   <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                     <Field label="City" error={errors.city?.message}>

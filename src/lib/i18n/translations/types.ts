@@ -79,6 +79,7 @@ export interface TranslationDictionary {
       readonly overview: string
       readonly reports: string
       readonly rentals: string
+      readonly agreements: string
       readonly calendar: string
       readonly tollsFines: string
       readonly nonRevenueMovements: string
@@ -523,6 +524,8 @@ export interface TranslationDictionary {
       readonly driversDesc: string
       readonly rentalsTitle: string
       readonly rentalsDesc: string
+      readonly agreementsTitle: string
+      readonly agreementsDesc: string
       readonly calendarTitle: string
       readonly calendarDesc: string
       readonly tollsTitle: string

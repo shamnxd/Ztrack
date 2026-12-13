@@ -174,6 +174,27 @@ describe('VehicleTable', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(screen.getByRole('table')).toBeInTheDocument()
   })
+
+  it('shows View and Agreements quick links without Movements on desktop', () => {
+    render(
+      <MemoryRouter>
+        <VehicleTable
+          vehicles={[makeVehicle()]}
+          thumbnails={new Map()}
+          compliance={COMPLIANCE}
+          locale="en"
+          distanceUnit="km"
+          showAgreementsShortcut
+        />
+      </MemoryRouter>,
+    )
+
+    const viewLink = screen.getByRole('link', { name: 'View' })
+    expect(viewLink).toHaveAttribute('href', '/vehicles/vehicle-1')
+    const agreementsLink = screen.getByRole('link', { name: 'Agreements' })
+    expect(agreementsLink).toHaveAttribute('href', '/agreements?vehicleId=vehicle-1')
+    expect(screen.queryByRole('link', { name: /Movements/i })).not.toBeInTheDocument()
+  })
 })
 
 describe('VehicleCardList', () => {
@@ -211,6 +232,31 @@ describe('VehicleCardList', () => {
     )
 
     expect(screen.getByText('42,150 mi')).toBeInTheDocument()
+  })
+
+  it('exposes View, Agreements, and Non-revenue movements under a mobile Actions menu', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <VehicleCardList
+          vehicles={[makeVehicle()]}
+          thumbnails={new Map()}
+          compliance={COMPLIANCE}
+          locale="en"
+          distanceUnit="km"
+          showAgreementsShortcut
+          showMovementsShortcut
+        />
+      </MemoryRouter>,
+    )
+
+    const actionsBtn = screen.getByRole('button', { name: 'Actions' })
+    expect(actionsBtn).toBeInTheDocument()
+    await user.click(actionsBtn)
+
+    expect(screen.getByRole('menuitem', { name: 'View' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Agreements' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Non-revenue movements' })).toBeInTheDocument()
   })
 })
 

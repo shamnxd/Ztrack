@@ -440,17 +440,6 @@ export function RentalDetailPage() {
               </Button>
             ) : null}
 
-            {canDelete ? (
-              <Button
-                variant="secondary"
-                leadingIcon={<Trash2 aria-hidden="true" />}
-                onClick={() => setIsDeleting(true)}
-                className="text-critical-700 hover:bg-critical-50 hover:border-critical-200"
-              >
-                Delete
-              </Button>
-            ) : null}
-
             {renderMoreMenu('bottom')}
           </div>
         }

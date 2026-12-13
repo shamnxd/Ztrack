@@ -1,5 +1,3 @@
-import { useExpenseVendors } from '@/features/expenses/queries'
-import { useDrivers } from '@/features/drivers/queries'
 import { Field, Input, Select } from '@/components/ui'
 import { formatCurrencyZeroPlaceholder, formatMoney } from '@/lib/money/money'
 import type { CommissionMode } from '@/types/database'
@@ -25,58 +23,7 @@ export function CommissionFields({
   customerTotalMinor,
   disabled = false,
 }: CommissionFieldsProps) {
-  const vendorsQuery = useExpenseVendors()
-  const driversQuery = useDrivers()
-  const vendors = vendorsQuery.data ?? []
-  const drivers = driversQuery.data ?? []
-
   const breakdown = computeCommissionBreakdown(value, days, currency, customerTotalMinor)
-
-  const handlePayeeSourceChange = (nextSource: string) => {
-    if (nextSource.startsWith('vendor:')) {
-      const id = nextSource.slice('vendor:'.length)
-      const vendor = vendors.find((v) => v.id === id)
-      onChange({
-        ...value,
-        payeeMode: 'vendor',
-        vendorId: id,
-        driverId: '',
-        payeeName: vendor?.name ?? value.payeeName,
-      })
-      return
-    }
-    if (nextSource.startsWith('driver:')) {
-      const id = nextSource.slice('driver:'.length)
-      const driver = drivers.find((d) => d.id === id)
-      onChange({
-        ...value,
-        payeeMode: 'driver',
-        driverId: id,
-        vendorId: '',
-        payeeName: driver?.full_name ?? value.payeeName,
-      })
-      return
-    }
-    onChange({
-      ...value,
-      payeeMode: 'custom',
-      vendorId: '',
-      driverId: '',
-    })
-  }
-
-  const selectedSourceValue =
-    value.payeeMode === 'vendor' && value.vendorId
-      ? `vendor:${value.vendorId}`
-      : value.payeeMode === 'driver' && value.driverId
-        ? `driver:${value.driverId}`
-        : 'custom'
-
-  const recipientOptions = [
-    { value: 'custom', label: 'Custom / open name (agent, hotel, broker)' },
-    ...vendors.map((v) => ({ value: `vendor:${v.id}`, label: `Supplier / Agent · ${v.name}` })),
-    ...drivers.map((d) => ({ value: `driver:${d.id}`, label: `Driver / Staff · ${d.full_name}` })),
-  ]
 
   return (
     <div className="border-line bg-surface-muted/60 space-y-3 rounded-lg border p-4">
@@ -95,7 +42,7 @@ export function CommissionFields({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Commission type">
           <Select
             disabled={disabled}
@@ -125,16 +72,7 @@ export function CommissionFields({
           />
         </Field>
 
-        <Field label="Recipient list (optional)">
-          <Select
-            disabled={disabled}
-            value={selectedSourceValue}
-            onChange={(e) => handlePayeeSourceChange(e.target.value)}
-            options={recipientOptions}
-          />
-        </Field>
-
-        <Field label="Payee / agent name" hint="Open text or auto-filled from list.">
+        <Field label="Payee / agent name">
           <Input
             disabled={disabled}
             maxLength={160}
@@ -143,6 +81,9 @@ export function CommissionFields({
             onChange={(e) =>
               onChange({
                 ...value,
+                payeeMode: 'custom',
+                vendorId: '',
+                driverId: '',
                 payeeName: e.target.value,
               })
             }

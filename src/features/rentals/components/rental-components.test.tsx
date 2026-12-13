@@ -11,12 +11,21 @@ import {
   type WorkspaceContextValue,
 } from '@/features/workspace/workspace-context'
 import { AppError } from '@/lib/supabase/errors'
-import type { Organization, OrganizationMember, RentalBoardEntry } from '@/types/database'
+import type {
+  Organization,
+  OrganizationMember,
+  PlanLimits,
+  RentalBoardEntry,
+} from '@/types/database'
 
 import * as customerQueries from '@/features/customers/queries'
 import * as driverQueries from '@/features/drivers/queries'
+import * as workspaceSettingsHooks from '@/features/workspace/useOrganizationSettings'
 import * as rentalQueries from '../queries'
 import { quoteFromLines, type QuoteLine } from '../pricing'
+import { ContractTermsSection } from './ContractTermsSection'
+import { CommissionFields } from './CommissionFields'
+import { emptyCommissionDraft } from '../commission'
 import { DriverPicker } from './DriverPicker'
 import { HandoverDialog } from './HandoverDialog'
 import { PaymentDialog } from './PaymentDialog'
@@ -244,7 +253,10 @@ describe('the quote', () => {
   })
 })
 
-function renderWithWorkspace(ui: ReactElement) {
+function renderWithWorkspace(
+  ui: ReactElement,
+  options: { locale?: string; currency?: string; planLimits?: PlanLimits } = {},
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -254,14 +266,14 @@ function renderWithWorkspace(ui: ReactElement) {
     organization: {
       id: 'org-1',
       name: 'Test Agency',
-      default_currency: 'INR',
-      locale: 'en-IN',
-      time_zone: 'Asia/Kolkata',
+      default_currency: options.currency ?? 'INR',
+      locale: options.locale ?? 'en-IN',
+      time_zone: options.locale?.startsWith('ar') ? 'Asia/Muscat' : 'Asia/Kolkata',
     } as unknown as Organization,
     membership: { role: 'owner' } as unknown as OrganizationMember,
     role: 'owner',
     planSelected: true,
-    planLimits: {},
+    planLimits: options.planLimits ?? {},
     error: null,
     switchOrganization: vi.fn(),
     refresh: () => Promise.resolve(),
@@ -688,5 +700,102 @@ describe('driver picker and inline customer/driver creation', () => {
         driver_license_id: 'doc-dl-1',
       }),
     )
+  })
+})
+
+describe('ContractTermsSection dynamic layout by user language', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('shows Policies and hides Arabic terms & click-load button for non-Arabic users', () => {
+    vi.spyOn(workspaceSettingsHooks, 'useOrganizationSettings').mockReturnValue({
+      data: {
+        organization_id: 'org-1',
+        tax_enabled: true,
+        tax_rate_bps: 1800,
+        tax_label: 'GST',
+        contract_terms: 'Standard India terms',
+        contract_terms_ar: '١. شروط قديمة',
+        contract_accident_excess_minor: 150000,
+        fuel_policy: 'Same level',
+        mileage_policy: '',
+        late_return_policy: '',
+        damage_policy: '',
+        deposit_policy: '',
+        contract_footer: '',
+        terms_version: 1,
+      },
+    } as unknown as ReturnType<typeof workspaceSettingsHooks.useOrganizationSettings>)
+
+    renderWithWorkspace(<ContractTermsSection canEdit />, {
+      locale: 'en-IN',
+      currency: 'INR',
+    })
+
+    expect(screen.getByText('Policies')).toBeInTheDocument()
+    expect(screen.getByLabelText('Fuel')).toBeInTheDocument()
+    expect(screen.getByText('Full terms and conditions')).toBeInTheDocument()
+    expect(screen.queryByText('Arabic terms & accident excess')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Accident excess indemnity/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Terms and conditions in Arabic/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Load standard 16/i })).not.toBeInTheDocument()
+  })
+
+  it('shows Arabic terms & accident excess and hides Policies & click-load button for Arabic users', () => {
+    vi.spyOn(workspaceSettingsHooks, 'useOrganizationSettings').mockReturnValue({
+      data: {
+        organization_id: 'org-1',
+        tax_enabled: true,
+        tax_rate_bps: 500,
+        tax_label: 'VAT',
+        contract_terms: '',
+        contract_terms_ar: '',
+        contract_accident_excess_minor: 150000,
+        fuel_policy: '',
+        mileage_policy: '',
+        late_return_policy: '',
+        damage_policy: '',
+        deposit_policy: '',
+        contract_footer: '',
+        terms_version: 1,
+      },
+    } as unknown as ReturnType<typeof workspaceSettingsHooks.useOrganizationSettings>)
+
+    renderWithWorkspace(<ContractTermsSection canEdit />, {
+      locale: 'ar-OM',
+      currency: 'OMR',
+    })
+
+    expect(screen.getByText('Arabic terms & accident excess')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Accident excess indemnity \(OMR\)/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Terms and conditions in Arabic/i)).toBeInTheDocument()
+    expect(screen.queryByText('Policies')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Fuel')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Load standard 16/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('CommissionFields payee input', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('shows only Payee / agent name without Recipient list dropdown', () => {
+    renderWithWorkspace(
+      <CommissionFields
+        value={emptyCommissionDraft()}
+        onChange={vi.fn()}
+        days={3}
+        currency="INR"
+        locale="en-IN"
+        customerTotalMinor={30000}
+      />,
+    )
+
+    expect(screen.getByLabelText('Payee / agent name')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Recipient list/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Open text or auto-filled from list/i)).not.toBeInTheDocument()
   })
 })
