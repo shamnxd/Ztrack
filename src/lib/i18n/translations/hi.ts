@@ -636,6 +636,8 @@ export const hi: TranslationDictionary = {
       agencyNameArHint: 'अरबी और द्विभाषी अनुबंधों व रसीदों पर छपता है।',
       legalName: 'पंजीकृत कानूनी नाम',
       legalNameHint: 'यदि व्यापारिक नाम से अलग हो।',
+      legalNameAr: 'अरबी में पंजीकृत कानूनी नाम (الاسم القانوني بالعربية)',
+      legalNameArHint: 'द्विभाषी अनुबंधों और रसीदों के अरबी (दाएँ) हिस्से पर दिखाया जाता है।',
       commercialReg: 'वाणिज्यिक पंजीकरण संख्या (C.R. No.)',
       commercialRegHint: 'अनुबंधों पर दिखाया जाता है।',
       taxIdentifier: 'कर पहचान संख्या (GSTIN / Tax ID)',

@@ -633,6 +633,8 @@ export interface TranslationDictionary {
       readonly agencyNameArHint: string
       readonly legalName: string
       readonly legalNameHint: string
+      readonly legalNameAr: string
+      readonly legalNameArHint: string
       readonly commercialReg: string
       readonly commercialRegHint: string
       readonly taxIdentifier: string

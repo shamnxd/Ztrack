@@ -660,6 +660,8 @@ export const ar: TranslationDictionary = {
       agencyNameArHint: 'يُطبع على العقود وسندات القبض العربية وثنائية اللغة.',
       legalName: 'الاسم القانوني المسجل',
       legalNameHint: 'إذا كان يختلف عن الاسم التجاري.',
+      legalNameAr: 'الاسم القانوني بالعربية',
+      legalNameArHint: 'يظهر في الجانب العربي (الأيمن) من العقود والإيصالات ثنائية اللغة.',
       commercialReg: 'السجل التجاري (C.R. No.)',
       commercialRegHint: 'يظهر على العقود (مثال: 1477503، روي، مسقط).',
       taxIdentifier: 'الرقم الضريبي',

@@ -676,6 +676,8 @@ export const en: TranslationDictionary = {
       agencyNameArHint: 'Printed on Arabic & bilingual agreements and receipts.',
       legalName: 'Registered legal name',
       legalNameHint: 'If it differs from the trading name.',
+      legalNameAr: 'Registered legal name in Arabic (الاسم القانوني بالعربية)',
+      legalNameArHint: 'Shown on the right (Arabic) side of bilingual contracts and receipts.',
       commercialReg: 'C.R. No. / Commercial registration',
       commercialRegHint: 'Shown on contracts (e.g. 1477503, Ruwi, Muscat).',
       taxIdentifier: 'Tax identifier',

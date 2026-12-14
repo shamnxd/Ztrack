@@ -13,7 +13,7 @@ import {
 } from '@react-pdf/renderer'
 
 import { formatDate, formatIsoDate, formatTime } from '@/lib/datetime/format'
-import { formatDistinctBilingualName } from '@/lib/i18n/arabic'
+import { formatDistinctBilingualName, hasArabicScript } from '@/lib/i18n/arabic'
 import { isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import {
@@ -639,6 +639,9 @@ export function BilingualContractDocument({
     .filter((v): v is string => Boolean(v && v.trim()))
     .join(', ')
 
+  const arabicAgencyTitle =
+    agency.name_ar?.trim() || (hasArabicScript(agency.name) ? agency.name.trim() : null)
+
   const renterAddress = [
     renter.address_line1,
     renter.address_line2,
@@ -682,7 +685,9 @@ export function BilingualContractDocument({
           </View>
 
           <View style={styles.mastheadRight}>
-            <Text style={styles.agencyArTitle}>{agency.name_ar || agency.name}</Text>
+            {arabicAgencyTitle ? (
+              <Text style={styles.agencyArTitle}>{arabicAgencyTitle}</Text>
+            ) : null}
             {agency.commercial_registration_no ? (
               <Text style={styles.smallArText}>س.ت: {agency.commercial_registration_no}</Text>
             ) : null}

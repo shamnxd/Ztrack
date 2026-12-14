@@ -640,6 +640,9 @@ export const de: TranslationDictionary = {
       agencyNameArHint: 'Auf zweisprachigen Verträgen und Belegen.',
       legalName: 'Rechtlicher Firmenname',
       legalNameHint: 'Falls abweichend vom Handelsnamen.',
+      legalNameAr: 'Rechtlicher Name auf Arabisch (الاسم القانوني بالعربية)',
+      legalNameArHint:
+        'Wird auf der arabischen (rechten) Seite zweisprachiger Verträge und Belege angezeigt.',
       commercialReg: 'Handelsregister (C.R. No.)',
       commercialRegHint: 'Auf Verträgen angezeigt.',
       taxIdentifier: 'Steuernummer / USt-IdNr.',

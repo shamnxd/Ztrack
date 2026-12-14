@@ -664,6 +664,8 @@ export const fr: TranslationDictionary = {
       agencyNameArHint: 'Imprimé sur les contrats et reçus bilingues.',
       legalName: 'Raison sociale',
       legalNameHint: 'Si différente du nom commercial.',
+      legalNameAr: 'Raison sociale en arabe (الاسم القانوني بالعربية)',
+      legalNameArHint: 'Affichée du côté arabe (à droite) des contrats et reçus bilingues.',
       commercialReg: 'N° registre du commerce (C.R. No.)',
       commercialRegHint: 'Affiché sur les contrats.',
       taxIdentifier: 'Identifiant fiscal',

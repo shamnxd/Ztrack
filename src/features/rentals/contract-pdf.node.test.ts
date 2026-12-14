@@ -483,6 +483,30 @@ describe('the contract PDF', () => {
     expect(text).toContain('30/09/2030')
   }, 30_000)
 
+  it('omits English agency trading name from the right Arabic header on bilingual contracts', async () => {
+    const base = snapshot()
+    const noArabicNameSnapshot = snapshot({
+      agency: {
+        ...base.agency,
+        name: 'Al Arabia Rent a car',
+        legal_name: 'Al Arabia International Trading and Investment LLC',
+        name_ar: null,
+        commercial_registration_no: '1477503',
+        country_code: 'OM',
+        time_zone: 'Asia/Muscat',
+        locale: 'en',
+        agreement_template: 'bilingual_om',
+        bilingual_agreement_enabled: true,
+      },
+    })
+
+    const pdf = await render(noArabicNameSnapshot)
+    const text = extractText(pdf)
+    const occurrences = text.match(/Al Arabia Rent a car/g) ?? []
+    // Appears in body authorization clause & page 2 header, never duplicated in page 1 header
+    expect(occurrences.length).toBe(2)
+  }, 30_000)
+
   it.each(['classic_corporate', 'compact_desk'] as const)(
     'renders the private %s contract template cleanly with zero vendor branding',
     async (templateId) => {

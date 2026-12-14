@@ -27,7 +27,10 @@ import { LogoUploader } from '@/features/settings/components/LogoUploader'
 import { SettingsNav } from '@/features/settings/components/SettingsNav'
 import { type AgencySettingsInput, agencySettingsSchema } from '@/features/settings/schemas'
 import { updateOrganization, updateOrganizationSettings } from '@/features/workspace/api'
-import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
+import {
+  useOrganizationSettings,
+  useShowArabicFields,
+} from '@/features/workspace/useOrganizationSettings'
 import { queryKeys } from '@/lib/query/keys'
 import {
   useOrganization,
@@ -100,6 +103,7 @@ export function SettingsPage() {
   const canEdit = usePermission('organization.update')
   const hasCustomBranding = usePlanFeature('custom_branding')
   const hasBilingualAgreement = usePlanFeature('bilingual_arabic_agreement')
+  const showArabicFields = useShowArabicFields()
   const canEditBranding = canEdit && hasCustomBranding
   const toast = useToast()
   const navigate = useNavigate()
@@ -141,7 +145,7 @@ export function SettingsPage() {
     resolver: zodResolver(agencySettingsSchema),
     defaultValues: {
       name: organization.name,
-      nameAr: '',
+      nameAr: organization.name_ar ?? '',
       legalName: organization.legal_name ?? '',
       taxIdentifier: organization.tax_identifier ?? '',
       commercialRegistrationNo: organization.commercial_registration_no ?? '',
@@ -150,7 +154,7 @@ export function SettingsPage() {
       website: organization.website ?? '',
       addressLine1: organization.address_line1 ?? '',
       addressLine2: organization.address_line2 ?? '',
-      addressAr: '',
+      addressAr: organization.address_ar ?? '',
       city: organization.city ?? '',
       region: organization.region ?? '',
       postalCode: organization.postal_code ?? '',
@@ -180,7 +184,7 @@ export function SettingsPage() {
 
       const updated = await updateOrganization(organization.id, {
         name: parsed.name,
-        name_ar: null,
+        name_ar: showArabicFields ? parsed.nameAr : (organization.name_ar ?? null),
         legal_name: parsed.legalName,
         tax_identifier: parsed.taxIdentifier,
         commercial_registration_no: parsed.commercialRegistrationNo,
@@ -189,7 +193,7 @@ export function SettingsPage() {
         website: parsed.website,
         address_line1: parsed.addressLine1,
         address_line2: parsed.addressLine2,
-        address_ar: null,
+        address_ar: showArabicFields ? parsed.addressAr : (organization.address_ar ?? null),
         city: parsed.city,
         region: parsed.region,
         postal_code: parsed.postalCode,
@@ -223,7 +227,7 @@ export function SettingsPage() {
       // Re-baseline the form so `isDirty` reflects the saved state.
       reset({
         name: updated.name,
-        nameAr: '',
+        nameAr: updated.name_ar ?? '',
         legalName: updated.legal_name ?? '',
         taxIdentifier: updated.tax_identifier ?? '',
         commercialRegistrationNo: updated.commercial_registration_no ?? '',
@@ -232,7 +236,7 @@ export function SettingsPage() {
         website: updated.website ?? '',
         addressLine1: updated.address_line1 ?? '',
         addressLine2: updated.address_line2 ?? '',
-        addressAr: '',
+        addressAr: updated.address_ar ?? '',
         city: updated.city ?? '',
         region: updated.region ?? '',
         postalCode: updated.postal_code ?? '',
@@ -312,7 +316,7 @@ export function SettingsPage() {
       onDiscard={() =>
         reset({
           name: organization.name,
-          nameAr: '',
+          nameAr: organization.name_ar ?? '',
           legalName: organization.legal_name ?? '',
           taxIdentifier: organization.tax_identifier ?? '',
           commercialRegistrationNo: organization.commercial_registration_no ?? '',
@@ -321,7 +325,7 @@ export function SettingsPage() {
           website: organization.website ?? '',
           addressLine1: organization.address_line1 ?? '',
           addressLine2: organization.address_line2 ?? '',
-          addressAr: '',
+          addressAr: organization.address_ar ?? '',
           city: organization.city ?? '',
           region: organization.region ?? '',
           postalCode: organization.postal_code ?? '',
@@ -394,9 +398,7 @@ export function SettingsPage() {
                     </Field>
                   </div>
 
-                  <div
-                    className={hasBilingualAgreement ? 'grid gap-5 sm:grid-cols-2' : 'grid gap-5'}
-                  >
+                  <div className={showArabicFields ? 'grid gap-5 sm:grid-cols-2' : 'grid gap-5'}>
                     <Field
                       label={t('workspace.settingsGeneral.legalName')}
                       error={errors.legalName?.message}
@@ -405,7 +407,24 @@ export function SettingsPage() {
                       <Input disabled={!canEdit} {...register('legalName')} />
                     </Field>
 
-                    {hasBilingualAgreement ? (
+                    {showArabicFields ? (
+                      <Field
+                        label={t('workspace.settingsGeneral.legalNameAr')}
+                        error={errors.nameAr?.message}
+                        hint={t('workspace.settingsGeneral.legalNameArHint')}
+                      >
+                        <Input
+                          dir="rtl"
+                          placeholder="مثال: العربية الدولية للتجارة والاستثمار ش م م"
+                          disabled={!canEdit}
+                          {...register('nameAr')}
+                        />
+                      </Field>
+                    ) : null}
+                  </div>
+
+                  {hasBilingualAgreement ? (
+                    <div className="grid gap-5 sm:max-w-md">
                       <Field
                         label={t('workspace.settingsGeneral.commercialReg')}
                         error={errors.commercialRegistrationNo?.message}
@@ -413,8 +432,8 @@ export function SettingsPage() {
                       >
                         <Input disabled={!canEdit} {...register('commercialRegistrationNo')} />
                       </Field>
-                    ) : null}
-                  </div>
+                    </div>
+                  ) : null}
 
                   <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                     <Field
@@ -539,6 +558,21 @@ export function SettingsPage() {
                       />
                     </Field>
                   </div>
+
+                  {showArabicFields ? (
+                    <Field
+                      label={t('workspace.settingsGeneral.addressAr')}
+                      error={errors.addressAr?.message}
+                      hint={t('workspace.settingsGeneral.addressArHint')}
+                    >
+                      <Input
+                        dir="rtl"
+                        placeholder="مثال: روي، مسقط، سلطنة عُمان"
+                        disabled={!canEdit}
+                        {...register('addressAr')}
+                      />
+                    </Field>
+                  ) : null}
                 </CardBody>
               </Card>
 
