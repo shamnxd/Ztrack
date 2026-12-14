@@ -71,6 +71,7 @@ export const extraHi: ExtraWorkspaceTranslations = {
     receiptVoidedToast: 'रसीद रद्द की गई',
     voidReceiptFailedToast: 'रसीद रद्द नहीं हो सकी',
     pdfFailedToast: 'रसीद PDF नहीं बन सका',
+    downloadPdf: 'PDF डाउनलोड करें',
   },
   financeUi: {
     numberCol: '#',
@@ -177,6 +178,7 @@ export const extraHi: ExtraWorkspaceTranslations = {
     noDepositsDesc: 'तय या वसूली गई सुरक्षा जमा वाले अनुबंध यहाँ दिखते हैं।',
     noMatchingDepositsDesc: 'अन्य अनुबंध देखने के लिए जमा स्थिति फ़िल्टर बदलें।',
     applyToBalance: 'बकाया में समायोजित करें',
+    owed: 'बकाया',
     depositsTracked: 'ट्रैक की गई जमा',
     awaitingCollection: 'वसूली शेष',
     endDatePrefix: 'समाप्ति',

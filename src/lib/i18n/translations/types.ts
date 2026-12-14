@@ -83,6 +83,7 @@ export interface TranslationDictionary {
     readonly restoringSession: string
     readonly checkingAccess: string
     readonly loadingAgency: string
+    readonly moreActions: string
   }
   readonly nav: {
     readonly workspace: string
@@ -716,6 +717,7 @@ export interface TranslationDictionary {
       readonly standalone: string
       readonly nonRevenueMovements: string
       readonly searchAgreements: string
+      readonly model: string
       readonly searchAgreementsAr: string
       readonly searchReceipts: string
       readonly noAgreementsTitle: string
@@ -739,6 +741,7 @@ export interface TranslationDictionary {
       readonly statusCompleted: string
       readonly statusCancelled: string
       readonly statusDraft: string
+      readonly statusOut: string
       readonly statusPaid: string
       readonly statusUnpaid: string
       readonly statusPartiallyPaid: string

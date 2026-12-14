@@ -84,6 +84,7 @@ export const pt: TranslationDictionary = {
     restoringSession: 'Restaurando sua sessão',
     checkingAccess: 'Verificando acesso',
     loadingAgency: 'Carregando sua locadora',
+    moreActions: 'Mais ações',
   },
   nav: {
     workspace: 'Área de trabalho',
@@ -722,6 +723,7 @@ export const pt: TranslationDictionary = {
       standalone: 'Avulso',
       nonRevenueMovements: 'Movimentações internas',
       searchAgreements: 'Buscar contrato #, cliente ou placa…',
+      model: 'Modelo',
       searchAgreementsAr: 'Buscar contrato #, cliente, nome árabe ou placa…',
       searchReceipts: 'Buscar recibo #, referência ou notas…',
       noAgreementsTitle: 'Nenhum contrato corresponde aos filtros',
@@ -745,6 +747,7 @@ export const pt: TranslationDictionary = {
       statusCompleted: 'Concluído',
       statusCancelled: 'Cancelado',
       statusDraft: 'Rascunho',
+      statusOut: 'Em uso',
       statusPaid: 'Pago',
       statusUnpaid: 'Em aberto',
       statusPartiallyPaid: 'Parcial',

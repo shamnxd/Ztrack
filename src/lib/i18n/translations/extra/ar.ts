@@ -69,6 +69,7 @@ export const extraAr: ExtraWorkspaceTranslations = {
     receiptVoidedToast: 'تم إلغاء السند',
     voidReceiptFailedToast: 'تعذر إلغاء السند',
     pdfFailedToast: 'تعذر إنشاء ملف PDF للسند',
+    downloadPdf: 'تنزيل PDF',
   },
   financeUi: {
     numberCol: '#',
@@ -175,6 +176,7 @@ export const extraAr: ExtraWorkspaceTranslations = {
     noDepositsDesc: 'تظهر هنا العقود التي تتضمن مبالغ تأمين متفق عليها أو محصّلة.',
     noMatchingDepositsDesc: 'عدّل فلتر حالة التأمين لعرض العقود المسددة أو الأخرى.',
     applyToBalance: 'خصم من الرصيد',
+    owed: 'مستحق',
     depositsTracked: 'التأمينات المتتبعة',
     awaitingCollection: 'بانتظار التحصيل',
     endDatePrefix: 'الانتهاء',

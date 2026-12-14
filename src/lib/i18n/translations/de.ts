@@ -85,6 +85,7 @@ export const de: TranslationDictionary = {
     restoringSession: 'Sitzung wird wiederhergestellt',
     checkingAccess: 'Zugriff wird geprüft',
     loadingAgency: 'Agentur wird geladen',
+    moreActions: 'Weitere Aktionen',
   },
   nav: {
     workspace: 'Arbeitsbereich',
@@ -726,6 +727,7 @@ export const de: TranslationDictionary = {
       standalone: 'Eigenständig',
       nonRevenueMovements: 'Interne Fahrten',
       searchAgreements: 'Vertragsnr., Kunde oder Kennzeichen suchen…',
+      model: 'Modell',
       searchAgreementsAr: 'Vertragsnr., Kunde, arabischen Namen oder Kennzeichen suchen…',
       searchReceipts: 'Belegnr., Referenz oder Notiz suchen…',
       noAgreementsTitle: 'Keine Verträge entsprechen diesen Filtern',
@@ -749,6 +751,7 @@ export const de: TranslationDictionary = {
       statusCompleted: 'Abgeschlossen',
       statusCancelled: 'Storniert',
       statusDraft: 'Entwurf',
+      statusOut: 'Unterwegs',
       statusPaid: 'Bezahlt',
       statusUnpaid: 'Unbezahlt',
       statusPartiallyPaid: 'Teilweise bezahlt',

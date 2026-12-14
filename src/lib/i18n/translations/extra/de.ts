@@ -72,6 +72,7 @@ export const extraDe: ExtraWorkspaceTranslations = {
     receiptVoidedToast: 'Quittung storniert',
     voidReceiptFailedToast: 'Quittung konnte nicht storniert werden',
     pdfFailedToast: 'Quittungs-PDF konnte nicht erstellt werden',
+    downloadPdf: 'PDF herunterladen',
   },
   financeUi: {
     numberCol: '#',
@@ -178,6 +179,7 @@ export const extraDe: ExtraWorkspaceTranslations = {
     noDepositsDesc: 'Verträge mit vereinbarten oder erhaltenen Kautionen erscheinen hier.',
     noMatchingDepositsDesc: 'Kautionsfilter anpassen, um andere Verträge zu sehen.',
     applyToBalance: 'Mit Saldo verrechnen',
+    owed: 'Ausstehend',
     depositsTracked: 'Verfolgte Kautionen',
     awaitingCollection: 'Zahlung ausstehend',
     endDatePrefix: 'Ende',

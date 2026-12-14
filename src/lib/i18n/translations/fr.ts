@@ -85,6 +85,7 @@ export const fr: TranslationDictionary = {
     restoringSession: 'Restauration de la session',
     checkingAccess: "Vérification de l'accès",
     loadingAgency: "Chargement de l'agence",
+    moreActions: 'Plus d’actions',
   },
   nav: {
     workspace: 'Espace de travail',
@@ -749,6 +750,7 @@ export const fr: TranslationDictionary = {
       standalone: 'Indépendant',
       nonRevenueMovements: 'Mouvements internes',
       searchAgreements: 'Rechercher contrat #, client ou plaque…',
+      model: 'Modèle',
       searchAgreementsAr: 'Rechercher contrat #, client, nom arabe ou plaque…',
       searchReceipts: 'Rechercher reçu #, référence ou notes…',
       noAgreementsTitle: 'Aucun contrat ne correspond à ces filtres',
@@ -772,6 +774,7 @@ export const fr: TranslationDictionary = {
       statusCompleted: 'Terminé',
       statusCancelled: 'Annulé',
       statusDraft: 'Brouillon',
+      statusOut: 'En cours',
       statusPaid: 'Payé',
       statusUnpaid: 'Impayé',
       statusPartiallyPaid: 'Partiellement payé',

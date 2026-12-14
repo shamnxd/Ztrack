@@ -84,6 +84,7 @@ export const hi: TranslationDictionary = {
     restoringSession: 'आपका सत्र पुनर्स्थापित किया जा रहा है',
     checkingAccess: 'पहुँच जांची जा रही है',
     loadingAgency: 'आपकी एजेंसी लोड हो रही है',
+    moreActions: 'अधिक कार्रवाइयाँ',
   },
   nav: {
     workspace: 'वर्कस्पेस',
@@ -721,6 +722,7 @@ export const hi: TranslationDictionary = {
       standalone: 'स्वतंत्र',
       nonRevenueMovements: 'गैर-राजस्व आवाजाही',
       searchAgreements: 'अनुबंध #, ग्राहक या नंबर प्लेट खोजें…',
+      model: 'मॉडल',
       searchAgreementsAr: 'अनुबंध #, ग्राहक, अरबी नाम या प्लेट खोजें…',
       searchReceipts: 'रसीद #, संदर्भ या टिप्पणी खोजें…',
       noAgreementsTitle: 'इन फ़िल्टर से कोई एग्रीमेंट मेल नहीं खाता',
@@ -744,6 +746,7 @@ export const hi: TranslationDictionary = {
       statusCompleted: 'पूर्ण',
       statusCancelled: 'निरस्त',
       statusDraft: 'ड्राफ़्ट',
+      statusOut: 'बाहर',
       statusPaid: 'भुगतान पूर्ण',
       statusUnpaid: 'अवैतनिक',
       statusPartiallyPaid: 'आंशिक भुगतान',

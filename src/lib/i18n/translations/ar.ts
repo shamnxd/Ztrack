@@ -84,6 +84,7 @@ export const ar: TranslationDictionary = {
     restoringSession: 'جارٍ استعادة جلستك',
     checkingAccess: 'جارٍ التحقق من الصلاحيات',
     loadingAgency: 'جارٍ تحميل الوكالة',
+    moreActions: 'المزيد من الإجراءات',
   },
   nav: {
     workspace: 'مساحة العمل',
@@ -745,6 +746,7 @@ export const ar: TranslationDictionary = {
       standalone: 'مستقل',
       nonRevenueMovements: 'حركات بدون إيراد',
       searchAgreements: 'ابحث برقم العقد أو العميل أو اللوحة…',
+      model: 'الطراز',
       searchAgreementsAr: 'ابحث برقم العقد أو العميل أو الاسم بالعربية أو اللوحة…',
       searchReceipts: 'ابحث برقم السند أو المرجع أو الملاحظات…',
       noAgreementsTitle: 'لا توجد اتفاقيات مطابقة للتصفية',
@@ -768,6 +770,7 @@ export const ar: TranslationDictionary = {
       statusCompleted: 'مكتمل',
       statusCancelled: 'ملغى',
       statusDraft: 'مسودة',
+      statusOut: 'خارج',
       statusPaid: 'مدفوع',
       statusUnpaid: 'غير مدفوع',
       statusPartiallyPaid: 'مدفوع جزئياً',

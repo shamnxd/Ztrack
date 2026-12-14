@@ -68,6 +68,7 @@ export interface ExtraReceiptsStrings {
   readonly receiptVoidedToast: string
   readonly voidReceiptFailedToast: string
   readonly pdfFailedToast: string
+  readonly downloadPdf: string
 }
 
 export interface ExtraFinanceUiStrings {
@@ -174,6 +175,7 @@ export interface ExtraFinanceUiStrings {
   readonly noDepositsDesc: string
   readonly noMatchingDepositsDesc: string
   readonly applyToBalance: string
+  readonly owed: string
   readonly depositsTracked: string
   readonly awaitingCollection: string
   readonly endDatePrefix: string

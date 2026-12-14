@@ -71,6 +71,7 @@ export const extraFr: ExtraWorkspaceTranslations = {
     receiptVoidedToast: 'Reçu annulé',
     voidReceiptFailedToast: "Impossible d'annuler le reçu",
     pdfFailedToast: 'Impossible de générer le PDF du reçu',
+    downloadPdf: 'Télécharger PDF',
   },
   financeUi: {
     numberCol: '#',
@@ -177,6 +178,7 @@ export const extraFr: ExtraWorkspaceTranslations = {
     noDepositsDesc: 'Les contrats comportant une caution convenue ou encaissée s’affichent ici.',
     noMatchingDepositsDesc: 'Modifiez le filtre de statut pour voir les autres contrats.',
     applyToBalance: 'Imputer au solde',
+    owed: 'Dû',
     depositsTracked: 'Cautions suivies',
     awaitingCollection: 'En attente d’encaissement',
     endDatePrefix: 'Fin',

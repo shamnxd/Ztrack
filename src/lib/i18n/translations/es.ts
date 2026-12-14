@@ -84,6 +84,7 @@ export const es: TranslationDictionary = {
     restoringSession: 'Restaurando tu sesión',
     checkingAccess: 'Comprobando acceso',
     loadingAgency: 'Cargando tu agencia',
+    moreActions: 'Más acciones',
   },
   nav: {
     workspace: 'Espacio de trabajo',
@@ -725,6 +726,7 @@ export const es: TranslationDictionary = {
       standalone: 'Independiente',
       nonRevenueMovements: 'Movimientos internos',
       searchAgreements: 'Buscar contrato #, cliente o matrícula…',
+      model: 'Modelo',
       searchAgreementsAr: 'Buscar contrato #, cliente, nombre árabe o matrícula…',
       searchReceipts: 'Buscar recibo #, referencia o notas…',
       noAgreementsTitle: 'Ningún contrato coincide con los filtros',
@@ -748,6 +750,7 @@ export const es: TranslationDictionary = {
       statusCompleted: 'Completado',
       statusCancelled: 'Cancelado',
       statusDraft: 'Borrador',
+      statusOut: 'En curso',
       statusPaid: 'Pagado',
       statusUnpaid: 'Impago',
       statusPartiallyPaid: 'Pago parcial',

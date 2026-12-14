@@ -71,6 +71,7 @@ export const extraEs: ExtraWorkspaceTranslations = {
     receiptVoidedToast: 'Recibo anulado',
     voidReceiptFailedToast: 'No se pudo anular el recibo',
     pdfFailedToast: 'No se pudo generar el PDF del recibo',
+    downloadPdf: 'Descargar PDF',
   },
   financeUi: {
     numberCol: '#',
@@ -177,6 +178,7 @@ export const extraEs: ExtraWorkspaceTranslations = {
     noDepositsDesc: 'Los contratos con depósito acordado o cobrado aparecen aquí.',
     noMatchingDepositsDesc: 'Ajusta el filtro para ver otros contratos.',
     applyToBalance: 'Aplicar al saldo',
+    owed: 'Adeudado',
     depositsTracked: 'Depósitos en seguimiento',
     awaitingCollection: 'Pendiente de cobro',
     endDatePrefix: 'Fin',

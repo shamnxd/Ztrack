@@ -71,6 +71,7 @@ export const extraEn: ExtraWorkspaceTranslations = {
     receiptVoidedToast: 'Receipt voided',
     voidReceiptFailedToast: 'Could not void receipt',
     pdfFailedToast: 'Could not produce receipt PDF',
+    downloadPdf: 'Download PDF',
   },
   financeUi: {
     numberCol: '#',
@@ -180,6 +181,7 @@ export const extraEn: ExtraWorkspaceTranslations = {
     noDepositsDesc: 'Contracts with agreed or collected security deposits appear here.',
     noMatchingDepositsDesc: 'Adjust the escrow status filter to see settled or other contracts.',
     applyToBalance: 'Apply to balance',
+    owed: 'Owed',
     depositsTracked: 'Deposits tracked',
     awaitingCollection: 'Awaiting collection',
     endDatePrefix: 'End',

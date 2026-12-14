@@ -84,6 +84,7 @@ export const en: TranslationDictionary = {
     restoringSession: 'Restoring your session',
     checkingAccess: 'Checking access',
     loadingAgency: 'Loading your agency',
+    moreActions: 'More actions',
   },
   nav: {
     workspace: 'Workspace',
@@ -766,6 +767,7 @@ export const en: TranslationDictionary = {
       standalone: 'Standalone',
       nonRevenueMovements: 'Non-revenue movements',
       searchAgreements: 'Search contract #, customer, or plate…',
+      model: 'Model',
       searchAgreementsAr: 'Search contract #, customer, Arabic name, or plate…',
       searchReceipts: 'Search receipt #, reference, or notes…',
       noAgreementsTitle: 'No agreements match these filters',
@@ -791,6 +793,7 @@ export const en: TranslationDictionary = {
       statusCompleted: 'Completed',
       statusCancelled: 'Cancelled',
       statusDraft: 'Draft',
+      statusOut: 'Out',
       statusPaid: 'Paid',
       statusUnpaid: 'Unpaid',
       statusPartiallyPaid: 'Partially paid',
