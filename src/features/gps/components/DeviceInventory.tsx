@@ -14,6 +14,7 @@ import {
   Select,
   useToast,
 } from '@/components/ui'
+import { formatDateTime } from '@/lib/datetime/format'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { GpsUnitInventoryRow } from '@/types/database'
 import { Link } from 'react-router-dom'
@@ -57,11 +58,9 @@ export function DeviceInventory({ locale, timeZone, canAssign }: DeviceInventory
   const inventory = useGpsInventory({ search, assigned: filter })
   const unassign = useUnassignUnit()
 
-  const dateTime = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone,
-  })
+  const dateTime = {
+    format: (instant: Date) => formatDateTime(instant, { locale, timeZone }),
+  }
 
   const rows = inventory.data ?? []
 

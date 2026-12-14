@@ -565,6 +565,12 @@ export const fr: TranslationDictionary = {
       timeZoneHint: 'Les heures de départ et retour utilisent ce fuseau.',
       language: 'Langue',
       languageHint: "Langue par défaut de l'interface, contrats et factures.",
+      dateFormat: 'Format de date',
+      dateFormatHint: 'Utilisé dans les locations, reçus, tableaux et PDF.',
+      timeFormat: "Format d'heure",
+      timeFormatHint: 'Appliqué aux heures de départ, retour et activité.',
+      timeFormat24h: '24 heures (18:30)',
+      timeFormat12h: '12 heures (06:30 PM)',
     },
     overview: {
       title: "Vue d'ensemble",

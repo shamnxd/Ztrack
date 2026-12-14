@@ -2,11 +2,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useAuth } from '@/features/auth/auth-context'
+import { setDateTimeFormatPreferences } from '@/lib/datetime/format'
 import { syncWorkspaceLocale } from '@/lib/i18n/locale-preference'
 import { queryKeys } from '@/lib/query/keys'
 import { toAppError } from '@/lib/supabase/errors'
 
-import { fetchWorkspaces } from './api'
+import { fetchOrganizationSettings, fetchWorkspaces } from './api'
 import {
   WorkspaceContext,
   type WorkspaceContextValue,
@@ -96,9 +97,23 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const activeLocale = active?.organization.locale ?? null
   const checkedAt = useRef(0)
 
+  const { data: activeSettings } = useQuery({
+    queryKey: queryKeys.organizationSettings(activeId ?? ''),
+    queryFn: () => fetchOrganizationSettings(activeId!),
+    enabled: authStatus === 'authenticated' && activeId !== null,
+    staleTime: 5 * 60_000,
+  })
+
   useEffect(() => {
     syncWorkspaceLocale(activeLocale)
   }, [activeLocale])
+
+  useEffect(() => {
+    setDateTimeFormatPreferences({
+      dateFormat: activeSettings?.date_format,
+      timeFormat: activeSettings?.time_format,
+    })
+  }, [activeId, activeSettings?.date_format, activeSettings?.time_format])
 
   useEffect(() => {
     if (!activeId) return

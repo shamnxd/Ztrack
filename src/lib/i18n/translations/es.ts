@@ -541,6 +541,12 @@ export const es: TranslationDictionary = {
       timeZoneHint: 'Las entregas y devoluciones usan esta zona.',
       language: 'Idioma',
       languageHint: 'Idioma predeterminado para interfaz, contratos y facturas.',
+      dateFormat: 'Formato de fecha',
+      dateFormatHint: 'Usado en alquileres, recibos, tablas y PDF.',
+      timeFormat: 'Formato de hora',
+      timeFormatHint: 'Aplica a entregas, devoluciones y registros de actividad.',
+      timeFormat24h: '24 horas (18:30)',
+      timeFormat12h: '12 horas (06:30 PM)',
     },
     overview: {
       title: 'Resumen',

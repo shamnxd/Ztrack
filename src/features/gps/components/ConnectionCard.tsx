@@ -2,6 +2,7 @@ import { KeyRound, PlugZap, RefreshCw, Unplug } from 'lucide-react'
 import { useState } from 'react'
 
 import { Alert, Button, Card, CardBody, CardHeader, ConfirmDialog, useToast } from '@/components/ui'
+import { formatDateTime } from '@/lib/datetime/format'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { GpsProviderConnection, GpsSyncRun } from '@/types/database'
 
@@ -45,11 +46,9 @@ export function ConnectionCard({
   const disconnect = useDisconnectConnection()
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
 
-  const dateTime = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone,
-  })
+  const dateTime = {
+    format: (instant: Date) => formatDateTime(instant, { locale, timeZone }),
+  }
 
   const meta = CONNECTION_STATUS[connection.status]
   const disabled = connection.disabled_at !== null

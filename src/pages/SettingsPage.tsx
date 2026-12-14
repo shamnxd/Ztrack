@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -36,6 +36,12 @@ import {
   useWorkspace,
 } from '@/features/workspace/workspace-context'
 import { ROLE_LABELS } from '@/lib/authz/permissions'
+import {
+  DATE_FORMAT_OPTIONS,
+  normalizeDateFormat,
+  normalizeTimeFormat,
+  setDateTimeFormatPreferences,
+} from '@/lib/datetime/format'
 import { listTimeZones } from '@/lib/datetime/timezone'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { setLocalePreference } from '@/lib/i18n/locale-preference'
@@ -66,7 +72,13 @@ function isSectionId(value: string): value is SectionId {
 }
 
 /** Which section a field belongs to, so the rail can mark what is unsaved. */
-const REGIONAL_FIELDS = ['defaultCurrency', 'timeZone', 'locale'] as const
+const REGIONAL_FIELDS = [
+  'defaultCurrency',
+  'timeZone',
+  'locale',
+  'dateFormat',
+  'timeFormat',
+] as const
 
 /**
  * Agency settings.
@@ -83,6 +95,7 @@ const REGIONAL_FIELDS = ['defaultCurrency', 'timeZone', 'locale'] as const
 export function SettingsPage() {
   const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const { data: organizationSettings } = useOrganizationSettings()
   const { role, refresh } = useWorkspace()
   const canEdit = usePermission('organization.update')
   const hasCustomBranding = usePlanFeature('custom_branding')
@@ -114,11 +127,15 @@ export function SettingsPage() {
     [],
   )
 
+  const savedDateFormat = normalizeDateFormat(organizationSettings?.date_format)
+  const savedTimeFormat = normalizeTimeFormat(organizationSettings?.time_format)
+
   const {
     control,
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = useForm<AgencySettingsInput>({
     resolver: zodResolver(agencySettingsSchema),
@@ -141,13 +158,27 @@ export function SettingsPage() {
       defaultCurrency: organization.default_currency,
       timeZone: organization.time_zone,
       locale: organization.locale,
+      dateFormat: savedDateFormat,
+      timeFormat: savedTimeFormat,
     },
   })
+
+  useEffect(() => {
+    if (!dirtyFields.dateFormat) {
+      setValue('dateFormat', savedDateFormat, { shouldDirty: false })
+    }
+    if (!dirtyFields.timeFormat) {
+      setValue('timeFormat', savedTimeFormat, { shouldDirty: false })
+    }
+  }, [savedDateFormat, savedTimeFormat, dirtyFields.dateFormat, dirtyFields.timeFormat, setValue])
 
   const mutation = useMutation({
     mutationFn: async (values: AgencySettingsInput) => {
       const parsed = agencySettingsSchema.parse(values)
-      return updateOrganization(organization.id, {
+      const settingsChanged =
+        parsed.dateFormat !== savedDateFormat || parsed.timeFormat !== savedTimeFormat
+
+      const updated = await updateOrganization(organization.id, {
         name: parsed.name,
         name_ar: null,
         legal_name: parsed.legalName,
@@ -167,9 +198,23 @@ export function SettingsPage() {
         time_zone: parsed.timeZone,
         locale: parsed.locale,
       })
+
+      let nextDateFormat = parsed.dateFormat
+      let nextTimeFormat = parsed.timeFormat
+      if (settingsChanged) {
+        const updatedSettings = await updateOrganizationSettings(organization.id, {
+          date_format: parsed.dateFormat,
+          time_format: parsed.timeFormat,
+        })
+        nextDateFormat = normalizeDateFormat(updatedSettings.date_format)
+        nextTimeFormat = normalizeTimeFormat(updatedSettings.time_format)
+      }
+
+      return { updated, dateFormat: nextDateFormat, timeFormat: nextTimeFormat }
     },
-    onSuccess: async (updated) => {
+    onSuccess: async ({ updated, dateFormat, timeFormat }) => {
       setFormError(null)
+      setDateTimeFormatPreferences({ dateFormat, timeFormat })
       if (dirtyFields.locale) {
         await setLocalePreference('auto')
       }
@@ -195,6 +240,8 @@ export function SettingsPage() {
         defaultCurrency: updated.default_currency,
         timeZone: updated.time_zone,
         locale: updated.locale,
+        dateFormat,
+        timeFormat,
       })
       toast.success(t('workspace.settingsGeneral.settingsSaved'))
     },
@@ -262,7 +309,30 @@ export function SettingsPage() {
     <SaveBar
       isDirty={isDirty}
       isSaving={isBusy}
-      onDiscard={() => reset()}
+      onDiscard={() =>
+        reset({
+          name: organization.name,
+          nameAr: '',
+          legalName: organization.legal_name ?? '',
+          taxIdentifier: organization.tax_identifier ?? '',
+          commercialRegistrationNo: organization.commercial_registration_no ?? '',
+          email: organization.email ?? '',
+          phone: organization.phone ?? '',
+          website: organization.website ?? '',
+          addressLine1: organization.address_line1 ?? '',
+          addressLine2: organization.address_line2 ?? '',
+          addressAr: '',
+          city: organization.city ?? '',
+          region: organization.region ?? '',
+          postalCode: organization.postal_code ?? '',
+          countryCode: organization.country_code ?? '',
+          defaultCurrency: organization.default_currency,
+          timeZone: organization.time_zone,
+          locale: organization.locale,
+          dateFormat: savedDateFormat,
+          timeFormat: savedTimeFormat,
+        })
+      }
       onSave={() => void onSubmit()}
       message={t('workspace.settings.unsavedChanges')}
     />
@@ -519,7 +589,7 @@ export function SettingsPage() {
                     error={errors.locale?.message}
                     hint={t('workspace.settings.languageHint')}
                     required
-                    className="pt-5"
+                    className="py-5"
                   >
                     <Select
                       disabled={!canEdit}
@@ -528,6 +598,42 @@ export function SettingsPage() {
                         label: `${opt.label} (${opt.englishLabel})`,
                       }))}
                       {...register('locale')}
+                    />
+                  </Field>
+
+                  <Field
+                    layout="row"
+                    label={t('workspace.settings.dateFormat')}
+                    error={errors.dateFormat?.message}
+                    hint={t('workspace.settings.dateFormatHint')}
+                    required
+                    className="py-5"
+                  >
+                    <Select
+                      disabled={!canEdit}
+                      options={DATE_FORMAT_OPTIONS.map((opt) => ({
+                        value: opt.value,
+                        label: opt.label,
+                      }))}
+                      {...register('dateFormat')}
+                    />
+                  </Field>
+
+                  <Field
+                    layout="row"
+                    label={t('workspace.settings.timeFormat')}
+                    error={errors.timeFormat?.message}
+                    hint={t('workspace.settings.timeFormatHint')}
+                    required
+                    className="pt-5"
+                  >
+                    <Select
+                      disabled={!canEdit}
+                      options={[
+                        { value: '24h', label: t('workspace.settings.timeFormat24h') },
+                        { value: '12h', label: t('workspace.settings.timeFormat12h') },
+                      ]}
+                      {...register('timeFormat')}
                     />
                   </Field>
                 </CardBody>

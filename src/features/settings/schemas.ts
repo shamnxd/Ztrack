@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { DATE_FORMATS, TIME_FORMATS } from '@/lib/datetime/format'
 import { isValidTimeZone } from '@/lib/datetime/timezone'
 import { isCountryCode, isSupportedLocale } from '@/lib/i18n/regions'
 import { isValidCurrencyCode } from '@/lib/money/money'
@@ -81,6 +82,8 @@ export const agencySettingsSchema = z.object({
   defaultCurrency: z.string().refine(isValidCurrencyCode, 'Choose a currency.'),
   timeZone: z.string().refine(isValidTimeZone, 'Choose a time zone.'),
   locale: z.string().refine(isSupportedLocale, 'Choose a language.'),
+  dateFormat: z.enum(DATE_FORMATS),
+  timeFormat: z.enum(TIME_FORMATS),
 })
 
 export type AgencySettingsInput = z.input<typeof agencySettingsSchema>

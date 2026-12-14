@@ -476,6 +476,11 @@ describe('the contract PDF', () => {
     expect(text).toContain('AGREEMENT NO.: ATL-2028-00042')
     expect(text).toContain('Vehicle Check Report')
     expect(text).toContain('Terms & Conditions')
+    expect(text).toContain('03/04/2028')
+    expect(text).toContain('13:00')
+    expect(text).toContain('08/04/2028 13:00')
+    expect(text).toContain('14/06/1992')
+    expect(text).toContain('30/09/2030')
   }, 30_000)
 
   it.each(['classic_corporate', 'compact_desk'] as const)(

@@ -562,6 +562,12 @@ export const ar: TranslationDictionary = {
       timeZoneHint: 'تُحسب مواعيد التسليم والإرجاع وبداية اليوم وفق هذه المنطقة.',
       language: 'اللغة',
       languageHint: 'اللغة الافتراضية لتنسيق الواجهة والعقود والفواتير.',
+      dateFormat: 'تنسيق التاريخ',
+      dateFormatHint: 'يُستخدم في العقود والإيصالات والجداول وملفات PDF.',
+      timeFormat: 'تنسيق الساعة',
+      timeFormatHint: 'ينطبق على أوقات الاستلام والإرجاع وسجل النشاط.',
+      timeFormat24h: 'نظام 24 ساعة (18:30)',
+      timeFormat12h: 'نظام 12 ساعة (06:30 PM)',
     },
     overview: {
       title: 'نظرة عامة',

@@ -541,6 +541,12 @@ export const de: TranslationDictionary = {
       timeZoneHint: 'Übergaben und Rückgaben nutzen diese Zeitzone.',
       language: 'Sprache',
       languageHint: 'Standardsprache für Oberfläche, Verträge und Rechnungen.',
+      dateFormat: 'Datumsformat',
+      dateFormatHint: 'Wird für Vermietungen, Belege, Tabellen und PDFs verwendet.',
+      timeFormat: 'Zeitformat',
+      timeFormatHint: 'Gilt für Abhol-, Rückgabe- und Aktivitätszeiten.',
+      timeFormat24h: '24-Stunden (18:30)',
+      timeFormat12h: '12-Stunden (06:30 PM)',
     },
     overview: {
       title: 'Übersicht',

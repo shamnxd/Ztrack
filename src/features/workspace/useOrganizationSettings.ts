@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { useContext, useMemo } from 'react'
+import { useContext, useEffect, useMemo } from 'react'
 
 import { isPlanFeatureEnabled } from '@/features/subscription/features'
 import { DEFAULT_COMPLIANCE_LEAD_DAYS, type ComplianceOptions } from '@/lib/compliance/expiry'
+import { setDateTimeFormatPreferences } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { isRtlLocale } from '@/lib/i18n/regions'
 import { queryKeys } from '@/lib/query/keys'
@@ -14,11 +15,22 @@ import { WorkspaceContext, useOrganization } from './workspace-context'
 export function useOrganizationSettings() {
   const organization = useOrganization()
 
-  return useQuery({
+  const query = useQuery({
     queryKey: queryKeys.organizationSettings(organization.id),
     queryFn: () => fetchOrganizationSettings(organization.id),
     staleTime: 5 * 60_000,
   })
+
+  useEffect(() => {
+    if (query.data) {
+      setDateTimeFormatPreferences({
+        dateFormat: query.data.date_format,
+        timeFormat: query.data.time_format,
+      })
+    }
+  }, [query.data])
+
+  return query
 }
 
 /**

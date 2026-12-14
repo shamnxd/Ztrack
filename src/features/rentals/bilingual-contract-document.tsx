@@ -12,7 +12,7 @@ import {
   View,
 } from '@react-pdf/renderer'
 
-import { formatDate, formatTime } from '@/lib/datetime/format'
+import { formatDate, formatIsoDate, formatTime } from '@/lib/datetime/format'
 import { formatDistinctBilingualName } from '@/lib/i18n/arabic'
 import { isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
@@ -709,7 +709,7 @@ export function BilingualContractDocument({
 
             <View style={styles.box}>
               <BilingualLabel en="User's Name" ar="إسم المستخدم" />
-              <Text style={styles.valueNormal}>
+              <Text style={styles.valueStrong}>
                 {primaryDriver
                   ? formatDistinctBilingualName(primaryDriver.display_name, primaryDriver.name_ar)
                   : '—'}
@@ -719,25 +719,25 @@ export function BilingualContractDocument({
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
                 <BilingualLabel en="Driving Licence No" ar="رقم الرخصة" />
-                <Text style={styles.valueNormal}>{licenceSource?.license_number ?? '—'}</Text>
+                <Text style={styles.valueStrong}>{licenceSource?.license_number ?? '—'}</Text>
               </View>
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="Issued at" ar="صادرة في" />
-                <Text style={styles.valueNormal}>{licenceSource?.license_country ?? '—'}</Text>
+                <Text style={styles.valueStrong}>{licenceSource?.license_country ?? '—'}</Text>
               </View>
             </View>
 
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
                 <BilingualLabel en="Issued on" ar="تاريخ الإصدار" />
-                <Text style={styles.valueNormal}>
-                  {licenceSource?.license_issued_on || identityDoc?.issued_on || '—'}
+                <Text style={styles.valueStrong}>
+                  {formatIsoDate(licenceSource?.license_issued_on || identityDoc?.issued_on)}
                 </Text>
               </View>
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="Valid Upto" ar="تاريخ الإنتهاء" />
-                <Text style={styles.valueNormal}>
-                  {licenceSource?.license_expires_on || identityDoc?.expires_on || '—'}
+                <Text style={styles.valueStrong}>
+                  {formatIsoDate(licenceSource?.license_expires_on || identityDoc?.expires_on)}
                 </Text>
               </View>
             </View>
@@ -745,27 +745,27 @@ export function BilingualContractDocument({
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
                 <BilingualLabel en="Nationality" ar="الجنسية" />
-                <Text style={styles.valueNormal}>{renter.nationality_country_code ?? '—'}</Text>
+                <Text style={styles.valueStrong}>{renter.nationality_country_code ?? '—'}</Text>
               </View>
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="Date of Birth" ar="تاريخ الميلاد" />
-                <Text style={styles.valueNormal}>{renter.date_of_birth ?? '—'}</Text>
+                <Text style={styles.valueStrong}>{formatIsoDate(renter.date_of_birth)}</Text>
               </View>
             </View>
 
             <View style={styles.box}>
               <BilingualLabel en="ADDRESS" ar="العنوان" />
-              <Text style={styles.valueNormal}>{renterAddress || '—'}</Text>
+              <Text style={styles.valueStrong}>{renterAddress || '—'}</Text>
             </View>
 
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
                 <BilingualLabel en="Mobile" ar="هاتف" />
-                <Text style={styles.valueNormal}>{renter.phone ?? '—'}</Text>
+                <Text style={styles.valueStrong}>{renter.phone ?? '—'}</Text>
               </View>
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="E-mail ID" ar="بريد إلكتروني" />
-                <Text style={styles.valueNormal}>{renter.email ?? '—'}</Text>
+                <Text style={styles.valueStrong}>{renter.email ?? '—'}</Text>
               </View>
             </View>
 
@@ -777,7 +777,7 @@ export function BilingualContractDocument({
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
                 <BilingualLabel en="Name" ar="الإسم" />
-                <Text style={styles.valueNormal}>
+                <Text style={styles.valueStrong}>
                   {additionalDriver
                     ? formatDistinctBilingualName(
                         additionalDriver.display_name,
@@ -789,7 +789,7 @@ export function BilingualContractDocument({
               </View>
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="Nationality" ar="الجنسية" />
-                <Text style={styles.valueNormal}>
+                <Text style={styles.valueStrong}>
                   {additionalDriver?.nationality_country_code ?? ' '}
                 </Text>
               </View>
@@ -797,7 +797,7 @@ export function BilingualContractDocument({
 
             <View style={styles.box}>
               <BilingualLabel en="Driving Licence No" ar="رقم الرخصة" />
-              <Text style={styles.valueNormal}>{additionalDriver?.license_number ?? ' '}</Text>
+              <Text style={styles.valueStrong}>{additionalDriver?.license_number ?? ' '}</Text>
             </View>
 
             {/* Accident excess clause */}
@@ -847,7 +847,7 @@ export function BilingualContractDocument({
 
             <View style={styles.remarksBox}>
               <Text style={styles.enLabel}>REMARKS / ملاحظات</Text>
-              <Text style={styles.valueNormal}>
+              <Text style={styles.valueStrong}>
                 {[
                   handover.pickup_condition_notes,
                   handover.return_condition_notes,
@@ -869,11 +869,11 @@ export function BilingualContractDocument({
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
                 <BilingualLabel en="Delivery by" ar="التسليم بمعرفة" />
-                <Text style={styles.valueNormal}>{rental.delivered_by ?? ' '}</Text>
+                <Text style={styles.valueStrong}>{rental.delivered_by ?? ' '}</Text>
               </View>
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="Collected by" ar="التي جمعتها" />
-                <Text style={styles.valueNormal}>{rental.collected_by ?? ' '}</Text>
+                <Text style={styles.valueStrong}>{rental.collected_by ?? ' '}</Text>
               </View>
             </View>
 
@@ -892,11 +892,11 @@ export function BilingualContractDocument({
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
                 <BilingualLabel en="Checked out LOC" ar="موقع الخروج" />
-                <Text style={styles.valueNormal}>{rental.pickup_location ?? '—'}</Text>
+                <Text style={styles.valueStrong}>{rental.pickup_location ?? '—'}</Text>
               </View>
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="Checked In LOC" ar="موقع إرجاع السيارة" />
-                <Text style={styles.valueNormal}>{rental.return_location ?? '—'}</Text>
+                <Text style={styles.valueStrong}>{rental.return_location ?? '—'}</Text>
               </View>
             </View>
 
@@ -923,7 +923,7 @@ export function BilingualContractDocument({
               </View>
               <View style={styles.table3CellLast}>
                 <BilingualLabel en="Kms Out" ar="كم عند الخروج" />
-                <Text style={styles.valueNormal}>
+                <Text style={styles.valueStrong}>
                   {handover.pickup_odometer !== null ? String(handover.pickup_odometer) : ' '}
                 </Text>
               </View>
@@ -936,11 +936,11 @@ export function BilingualContractDocument({
               </View>
               <View style={styles.table3Cell}>
                 <BilingualLabel en="Colour" ar="اللون" />
-                <Text style={styles.valueNormal}>{vehicle.color ?? '—'}</Text>
+                <Text style={styles.valueStrong}>{vehicle.color ?? '—'}</Text>
               </View>
               <View style={styles.table3CellLast}>
                 <BilingualLabel en="Kms In" ar="كم عند الدخول" />
-                <Text style={styles.valueNormal}>
+                <Text style={styles.valueStrong}>
                   {handover.return_odometer !== null ? String(handover.return_odometer) : ' '}
                 </Text>
               </View>
@@ -949,15 +949,15 @@ export function BilingualContractDocument({
             <View style={styles.table3Row}>
               <View style={styles.table3Cell}>
                 <BilingualLabel en="Date out" ar="تاريخ الخروج" />
-                <Text style={styles.valueNormal}>{dateOut}</Text>
+                <Text style={styles.valueStrong}>{dateOut}</Text>
               </View>
               <View style={styles.table3Cell}>
                 <BilingualLabel en="Time out" ar="وقت الخروج" />
-                <Text style={styles.valueNormal}>{timeOut}</Text>
+                <Text style={styles.valueStrong}>{timeOut}</Text>
               </View>
               <View style={styles.table3CellLast}>
                 <BilingualLabel en="Kms Allowed" ar="كم للمسموح" />
-                <Text style={styles.valueNormal}>
+                <Text style={styles.valueStrong}>
                   {rental.kms_allowed !== null && rental.kms_allowed !== undefined
                     ? String(rental.kms_allowed)
                     : ' '}
@@ -968,15 +968,15 @@ export function BilingualContractDocument({
             <View style={styles.table3Row}>
               <View style={styles.table3Cell}>
                 <BilingualLabel en="Date in" ar="تاريخ الدخول" />
-                <Text style={styles.valueNormal}>{dateIn || ' '}</Text>
+                <Text style={styles.valueStrong}>{dateIn || ' '}</Text>
               </View>
               <View style={styles.table3Cell}>
                 <BilingualLabel en="Time in" ar="وقت الدخول" />
-                <Text style={styles.valueNormal}>{timeIn || ' '}</Text>
+                <Text style={styles.valueStrong}>{timeIn || ' '}</Text>
               </View>
               <View style={styles.table3CellLast}>
                 <BilingualLabel en="Kms Driven" ar="كم الفعلي" />
-                <Text style={styles.valueNormal}>
+                <Text style={styles.valueStrong}>
                   {kmsDriven !== null ? String(kmsDriven) : ' '}
                 </Text>
               </View>
@@ -1009,7 +1009,7 @@ export function BilingualContractDocument({
                     <Text style={styles.enLabel}>{phase === 'Out' ? 'Excess Kms' : ' '}</Text>
                     <Text style={styles.arLabel}>{phase === 'Out' ? 'كم زائد' : ' '}</Text>
                     {phase === 'In' && excessKmsCount !== null ? (
-                      <Text style={styles.valueNormal}>{String(excessKmsCount)}</Text>
+                      <Text style={styles.valueStrong}>{String(excessKmsCount)}</Text>
                     ) : null}
                   </View>
                 </View>
@@ -1106,7 +1106,7 @@ export function BilingualContractDocument({
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
                 <BilingualLabel en="PAYMENT BY" ar="نوعية الدفع" />
-                <Text style={styles.valueNormal}>
+                <Text style={styles.valueStrong}>
                   {pricing.last_payment_method
                     ? pricing.last_payment_method.toUpperCase()
                     : 'Cash / Card'}
@@ -1114,7 +1114,7 @@ export function BilingualContractDocument({
               </View>
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="Receipt / Memo No" ar="رقم الفاتورة" />
-                <Text style={styles.valueNormal}>
+                <Text style={styles.valueStrong}>
                   {pricing.last_payment_receipt_number || pricing.last_payment_reference || ' '}
                 </Text>
               </View>
@@ -1123,11 +1123,13 @@ export function BilingualContractDocument({
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
                 <BilingualLabel en="Docs Deposited (PP/ID/L.Card)" ar="إيداع المستندات" />
-                <Text style={styles.valueNormal}>{rental.documents_deposited ?? ' '}</Text>
+                <Text style={styles.valueStrong}>{rental.documents_deposited ?? ' '}</Text>
               </View>
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="Expiry Date" ar="تاريخ الإنتهاء" />
-                <Text style={styles.valueNormal}>{rental.documents_deposited_expiry ?? ' '}</Text>
+                <Text style={styles.valueStrong}>
+                  {formatIsoDate(rental.documents_deposited_expiry, ' ')}
+                </Text>
               </View>
             </View>
 
@@ -1217,7 +1219,7 @@ function ChargeLine({
         <Text style={[styles.chargeDescTitle, strong ? styles.valueStrong : {}]}>{en}</Text>
         <Text style={styles.chargeDescAr}>{ar}</Text>
       </View>
-      <Text style={[styles.chargeAmt, strong ? styles.valueStrong : {}]}>{amount}</Text>
+      <Text style={[styles.chargeAmt, styles.valueStrong]}>{amount}</Text>
     </View>
   )
 }

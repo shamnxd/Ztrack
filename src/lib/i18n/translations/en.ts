@@ -575,6 +575,12 @@ export const en: TranslationDictionary = {
       timeZoneHint: "Pick-up and return times, and the agency's own idea of today, use this zone.",
       language: 'Language',
       languageHint: 'Default language for UI formatting, contracts, and invoices.',
+      dateFormat: 'Date format',
+      dateFormatHint: 'Used across rentals, receipts, tables, and contract PDFs.',
+      timeFormat: 'Hour format',
+      timeFormatHint: 'Applies to pickup, return, and activity timestamps.',
+      timeFormat24h: '24-hour (18:30)',
+      timeFormat12h: '12-hour (06:30 PM)',
     },
     overview: {
       title: 'Overview',

@@ -2,6 +2,7 @@ import { CarFront, MapPin, MapPinOff } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
 import { Badge } from '@/components/ui'
+import { formatDateTime } from '@/lib/datetime/format'
 import { cn } from '@/lib/utils/cn'
 import type { GpsFleetRow } from '@/types/database'
 
@@ -53,13 +54,9 @@ export function FleetList({
     }
   }, [selectedVehicleId])
 
-  const time = new Intl.DateTimeFormat(locale, {
-    hour: '2-digit',
-    minute: '2-digit',
-    day: '2-digit',
-    month: 'short',
-    timeZone,
-  })
+  const time = {
+    format: (instant: Date) => formatDateTime(instant, { locale, timeZone }),
+  }
 
   return (
     <ul className={cn('divide-line divide-y', className)} aria-label="Tracked vehicles">

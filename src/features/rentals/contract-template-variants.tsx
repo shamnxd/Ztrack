@@ -1,6 +1,6 @@
 import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
-import { formatDate, formatDateTime } from '@/lib/datetime/format'
+import { formatDate, formatDateTime, formatIsoDate } from '@/lib/datetime/format'
 import { isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import { computeTaxBreakdown } from '@/lib/money/tax'
@@ -368,7 +368,10 @@ export function ClassicCorporateContractDocument({
                   {doc.document_type === 'passport' ? 'Passport' : 'ID'}
                 </Text>
                 <Text style={classicStyles.kvValue}>
-                  {[doc.document_number, doc.expires_on ? `exp ${doc.expires_on}` : null]
+                  {[
+                    doc.document_number,
+                    doc.expires_on ? `exp ${formatIsoDate(doc.expires_on)}` : null,
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>

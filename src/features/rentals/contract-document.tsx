@@ -1,6 +1,6 @@
 import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
-import { formatDate, formatDateTime } from '@/lib/datetime/format'
+import { formatDate, formatDateTime, formatIsoDate } from '@/lib/datetime/format'
 import { isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import { computeTaxBreakdown } from '@/lib/money/tax'
@@ -348,7 +348,7 @@ export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentP
                   value={[
                     document.document_number,
                     document.issuing_country,
-                    document.expires_on ? `expires ${document.expires_on}` : null,
+                    document.expires_on ? `expires ${formatIsoDate(document.expires_on)}` : null,
                   ]
                     .filter(Boolean)
                     .join('  ·  ')}
@@ -443,7 +443,7 @@ export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentP
                   .filter(Boolean)
                   .join('  ·  ')}
               </Text>
-              <Text style={styles.cellAmount}>{driver.license_expires_on ?? '—'}</Text>
+              <Text style={styles.cellAmount}>{formatIsoDate(driver.license_expires_on)}</Text>
             </View>
           ))}
         </View>

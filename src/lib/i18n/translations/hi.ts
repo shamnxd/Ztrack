@@ -538,6 +538,12 @@ export const hi: TranslationDictionary = {
       timeZoneHint: 'पिकअप और वापसी समय इसी क्षेत्र पर आधारित हैं।',
       language: 'भाषा',
       languageHint: 'इंटरफ़ेस, अनुबंध और इनवॉइस के लिए डिफ़ॉल्ट भाषा।',
+      dateFormat: 'दिनांक प्रारूप',
+      dateFormatHint: 'रेंटल, रसीद, तालिकाओं और अनुबंध PDF में उपयोग होता है।',
+      timeFormat: 'समय प्रारूप',
+      timeFormatHint: 'पिकअप, वापसी और गतिविधि समय पर लागू होता है।',
+      timeFormat24h: '24-घंटे (18:30)',
+      timeFormat12h: '12-घंटे (06:30 PM)',
     },
     overview: {
       title: 'ओवरव्यू',

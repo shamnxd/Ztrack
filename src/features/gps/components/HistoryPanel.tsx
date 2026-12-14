@@ -1,6 +1,7 @@
 import { Suspense, lazy, useMemo, useState } from 'react'
 
 import { Alert, Button, Select, Spinner } from '@/components/ui'
+import { formatDateTime } from '@/lib/datetime/format'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { GpsTrackPoint } from '@/types/database'
 
@@ -86,11 +87,9 @@ export function HistoryPanel({ vehicleId, plate, locale, timeZone }: HistoryPane
     .filter((value): value is number => value !== undefined)
   const topSpeed = speeds.length > 0 ? Math.max(...speeds) : null
 
-  const dateTime = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone,
-  })
+  const dateTime = {
+    format: (instant: Date) => formatDateTime(instant, { locale, timeZone }),
+  }
 
   return (
     <div className="space-y-4">

@@ -536,6 +536,12 @@ export interface TranslationDictionary {
       readonly timeZoneHint: string
       readonly language: string
       readonly languageHint: string
+      readonly dateFormat: string
+      readonly dateFormatHint: string
+      readonly timeFormat: string
+      readonly timeFormatHint: string
+      readonly timeFormat24h: string
+      readonly timeFormat12h: string
     }
     readonly overview: {
       readonly title: string

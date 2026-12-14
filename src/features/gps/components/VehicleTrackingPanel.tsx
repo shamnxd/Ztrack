@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { rentalDetailPath, vehicleDetailPath } from '@/app/routes/paths'
 import { Button } from '@/components/ui'
+import { formatDateTime } from '@/lib/datetime/format'
 import { cn } from '@/lib/utils/cn'
 import type { GpsFleetRow } from '@/types/database'
 
@@ -61,11 +62,9 @@ export function VehicleTrackingPanel({
   canViewHistory = false,
   className,
 }: VehicleTrackingPanelProps) {
-  const dateTime = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone,
-  })
+  const dateTime = {
+    format: (instant: Date) => formatDateTime(instant, { locale, timeZone }),
+  }
 
   const reportsNothing =
     row.speed_kph === null &&

@@ -539,6 +539,12 @@ export const pt: TranslationDictionary = {
       timeZoneHint: 'Horários de retirada e devolução usam este fuso.',
       language: 'Idioma',
       languageHint: 'Idioma padrão para interface, contratos e faturas.',
+      dateFormat: 'Formato de data',
+      dateFormatHint: 'Usado em locações, recibos, tabelas e PDFs.',
+      timeFormat: 'Formato de hora',
+      timeFormatHint: 'Aplica-se a retiradas, devoluções e horários de atividade.',
+      timeFormat24h: '24 horas (18:30)',
+      timeFormat12h: '12 horas (06:30 PM)',
     },
     overview: {
       title: 'Visão geral',

@@ -8,13 +8,101 @@
 
 import { getZonedParts, isValidTimeZone } from './timezone'
 
+export const DATE_FORMATS = ['dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd', 'dd.MM.yyyy'] as const
+export type DateFormatPattern = (typeof DATE_FORMATS)[number]
+
+export const TIME_FORMATS = ['24h', '12h'] as const
+export type TimeFormatPattern = (typeof TIME_FORMATS)[number]
+
+export const DEFAULT_DATE_FORMAT: DateFormatPattern = 'dd/MM/yyyy'
+export const DEFAULT_TIME_FORMAT: TimeFormatPattern = '24h'
+
+export const DATE_FORMAT_OPTIONS: ReadonlyArray<{
+  readonly value: DateFormatPattern
+  readonly label: string
+}> = [
+  { value: 'dd/MM/yyyy', label: 'DD/MM/YYYY (14/12/2026)' },
+  { value: 'MM/dd/yyyy', label: 'MM/DD/YYYY (12/14/2026)' },
+  { value: 'yyyy-MM-dd', label: 'YYYY-MM-DD (2026-12-14)' },
+  { value: 'dd.MM.yyyy', label: 'DD.MM.YYYY (14.12.2026)' },
+]
+
 export interface DateDisplayOptions {
   readonly locale?: string
   readonly timeZone: string
+  readonly dateFormat?: DateFormatPattern
+  readonly timeFormat?: TimeFormatPattern
+}
+
+let activeDateFormat: DateFormatPattern = DEFAULT_DATE_FORMAT
+let activeTimeFormat: TimeFormatPattern = DEFAULT_TIME_FORMAT
+
+export function normalizeDateFormat(value: string | null | undefined): DateFormatPattern {
+  return (DATE_FORMATS as readonly string[]).includes(value ?? '')
+    ? (value as DateFormatPattern)
+    : DEFAULT_DATE_FORMAT
+}
+
+export function normalizeTimeFormat(value: string | null | undefined): TimeFormatPattern {
+  return value === '12h' ? '12h' : DEFAULT_TIME_FORMAT
+}
+
+export function setDateTimeFormatPreferences(prefs: {
+  readonly dateFormat?: string | null
+  readonly timeFormat?: string | null
+}): void {
+  activeDateFormat = normalizeDateFormat(prefs.dateFormat)
+  activeTimeFormat = normalizeTimeFormat(prefs.timeFormat)
+}
+
+export function getDateTimeFormatPreferences(): {
+  readonly dateFormat: DateFormatPattern
+  readonly timeFormat: TimeFormatPattern
+} {
+  return {
+    dateFormat: activeDateFormat,
+    timeFormat: activeTimeFormat,
+  }
 }
 
 function safeZone(timeZone: string): string {
   return isValidTimeZone(timeZone) ? timeZone : 'UTC'
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+function formatDateFromParts(
+  year: number,
+  month: number,
+  day: number,
+  pattern: DateFormatPattern,
+): string {
+  const dd = pad2(day)
+  const mm = pad2(month)
+  const yyyy = String(year)
+
+  switch (pattern) {
+    case 'MM/dd/yyyy':
+      return `${mm}/${dd}/${yyyy}`
+    case 'yyyy-MM-dd':
+      return `${yyyy}-${mm}-${dd}`
+    case 'dd.MM.yyyy':
+      return `${dd}.${mm}.${yyyy}`
+    case 'dd/MM/yyyy':
+      return `${dd}/${mm}/${yyyy}`
+  }
+}
+
+function formatTimeFromParts(hour: number, minute: number, pattern: TimeFormatPattern): string {
+  const mm = pad2(minute)
+  if (pattern === '12h') {
+    const period = hour >= 12 ? 'PM' : 'AM'
+    const hour12 = hour % 12 || 12
+    return `${pad2(hour12)}:${mm} ${period}`
+  }
+  return `${pad2(hour)}:${mm}`
 }
 
 function format(
@@ -28,25 +116,52 @@ function format(
   )
 }
 
-/** e.g. "14 Mar 2026" */
-export function formatDate(instant: Date, options: DateDisplayOptions): string {
-  return format(instant, options, { day: '2-digit', month: 'short', year: 'numeric' })
+/** Formats a date according to the workspace's configured date format (default DD/MM/YYYY). */
+export function formatDate(instant: Date, { timeZone, dateFormat }: DateDisplayOptions): string {
+  if (Number.isNaN(instant.getTime())) return '—'
+  const parts = getZonedParts(instant, safeZone(timeZone))
+  return formatDateFromParts(parts.year, parts.month, parts.day, dateFormat ?? activeDateFormat)
 }
 
-/** e.g. "14 Mar 2026, 09:30" */
-export function formatDateTime(instant: Date, options: DateDisplayOptions): string {
-  return format(instant, options, {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+/** Formats date + time according to the workspace's configured date & hour formats. */
+export function formatDateTime(
+  instant: Date,
+  { timeZone, dateFormat, timeFormat }: DateDisplayOptions,
+): string {
+  if (Number.isNaN(instant.getTime())) return '—'
+  const parts = getZonedParts(instant, safeZone(timeZone))
+  const datePart = formatDateFromParts(
+    parts.year,
+    parts.month,
+    parts.day,
+    dateFormat ?? activeDateFormat,
+  )
+  const timePart = formatTimeFromParts(parts.hour, parts.minute, timeFormat ?? activeTimeFormat)
+  return `${datePart} ${timePart}`
 }
 
-/** e.g. "09:30" */
-export function formatTime(instant: Date, options: DateDisplayOptions): string {
-  return format(instant, options, { hour: '2-digit', minute: '2-digit' })
+/** Formats time according to the workspace's configured 24h / 12h preference. */
+export function formatTime(instant: Date, { timeZone, timeFormat }: DateDisplayOptions): string {
+  if (Number.isNaN(instant.getTime())) return '—'
+  const parts = getZonedParts(instant, safeZone(timeZone))
+  return formatTimeFromParts(parts.hour, parts.minute, timeFormat ?? activeTimeFormat)
+}
+
+/** Formats a calendar ISO date (`YYYY-MM-DD`) using the workspace date format, or fallback. */
+export function formatIsoDate(
+  value: string | null | undefined,
+  fallback = '—',
+  dateFormat?: DateFormatPattern,
+): string {
+  if (!value) return fallback
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim())
+  if (!match) return value
+  return formatDateFromParts(
+    Number(match[1]),
+    Number(match[2]),
+    Number(match[3]),
+    dateFormat ?? activeDateFormat,
+  )
 }
 
 /** e.g. "March 2026" — for chart axes and period headings. */

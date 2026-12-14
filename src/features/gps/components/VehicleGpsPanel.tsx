@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { paths } from '@/app/routes/paths'
 import { Card, CardBody, CardHeader, Skeleton } from '@/components/ui'
 import { usePermission } from '@/features/workspace/workspace-context'
+import { formatDateTime } from '@/lib/datetime/format'
 
 import {
   UNKNOWN,
@@ -48,11 +49,9 @@ export function VehicleGpsPanel({ vehicleId, locale, timeZone }: VehicleGpsPanel
   // is not shown that this section exists.
   if (!canView) return null
 
-  const dateTime = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone,
-  })
+  const dateTime = {
+    format: (instant: Date) => formatDateTime(instant, { locale, timeZone }),
+  }
 
   const row = query.data ?? null
 
