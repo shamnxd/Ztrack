@@ -1,7 +1,7 @@
 import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 import { formatDate, formatDateTime, formatIsoDate } from '@/lib/datetime/format'
-import { isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
+import { getCountryName, isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import { computeTaxBreakdown } from '@/lib/money/tax'
 import {
@@ -274,7 +274,7 @@ export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentP
                 agency.city,
                 agency.region,
                 agency.postal_code,
-                agency.country_code,
+                agency.country_code ? getCountryName(agency.country_code, pdfLocale) : null,
               ])}
             </Text>
             <Text style={[styles.agencyLine, isRtl ? { textAlign: 'right' } : {}]}>
@@ -324,7 +324,10 @@ export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentP
                 />
               ) : null}
               {renter.nationality_country_code ? (
-                <Row label="Nationality" value={renter.nationality_country_code} />
+                <Row
+                  label="Nationality"
+                  value={getCountryName(renter.nationality_country_code, pdfLocale)}
+                />
               ) : null}
               {renter.phone ? <Row label="Phone" value={renter.phone} /> : null}
               {renter.email ? <Row label="Email" value={renter.email} /> : null}
@@ -337,7 +340,7 @@ export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentP
                     renter.city,
                     renter.region,
                     renter.postal_code,
-                    renter.country_code,
+                    renter.country_code ? getCountryName(renter.country_code, pdfLocale) : null,
                   ]) || '—'
                 }
               />
@@ -347,7 +350,9 @@ export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentP
                   label={document.document_type === 'passport' ? 'Passport' : 'Identification'}
                   value={[
                     document.document_number,
-                    document.issuing_country,
+                    document.issuing_country
+                      ? getCountryName(document.issuing_country, pdfLocale)
+                      : null,
                     document.expires_on ? `expires ${formatIsoDate(document.expires_on)}` : null,
                   ]
                     .filter(Boolean)
@@ -437,7 +442,7 @@ export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentP
               <Text style={styles.cellDescription}>
                 {[
                   driver.license_number ?? '—',
-                  driver.license_country,
+                  driver.license_country ? getCountryName(driver.license_country, pdfLocale) : null,
                   driver.license_classes?.length ? driver.license_classes.join('/') : null,
                 ]
                   .filter(Boolean)

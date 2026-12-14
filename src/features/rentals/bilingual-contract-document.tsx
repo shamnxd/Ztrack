@@ -14,7 +14,7 @@ import {
 
 import { formatDate, formatIsoDate, formatTime } from '@/lib/datetime/format'
 import { formatDistinctBilingualName, hasArabicScript } from '@/lib/i18n/arabic'
-import { isWinAnsiLocale } from '@/lib/i18n/regions'
+import { getCountryName, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import {
   PDF_MIXED_BOLD_FONT,
@@ -634,7 +634,7 @@ export function BilingualContractDocument({
     agency.address_line1,
     agency.address_line2,
     agency.city,
-    agency.country_code,
+    agency.country_code ? getCountryName(agency.country_code, pdfLocale) : null,
   ]
     .filter((v): v is string => Boolean(v && v.trim()))
     .join(', ')
@@ -648,10 +648,12 @@ export function BilingualContractDocument({
     renter.city,
     renter.region,
     renter.postal_code,
-    renter.country_code,
+    renter.country_code ? getCountryName(renter.country_code, pdfLocale) : null,
   ]
     .filter((v): v is string => Boolean(v && v.trim()))
     .join(', ')
+
+  const licenceCountryCode = licenceSource?.license_country || identityDoc?.issuing_country
 
   return (
     <Document
@@ -728,7 +730,9 @@ export function BilingualContractDocument({
               </View>
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="Issued at" ar="صادرة في" />
-                <Text style={styles.valueStrong}>{licenceSource?.license_country ?? '—'}</Text>
+                <Text style={styles.valueStrong}>
+                  {licenceCountryCode ? getCountryName(licenceCountryCode, pdfLocale) : '—'}
+                </Text>
               </View>
             </View>
 
@@ -750,7 +754,11 @@ export function BilingualContractDocument({
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
                 <BilingualLabel en="Nationality" ar="الجنسية" />
-                <Text style={styles.valueStrong}>{renter.nationality_country_code ?? '—'}</Text>
+                <Text style={styles.valueStrong}>
+                  {renter.nationality_country_code
+                    ? getCountryName(renter.nationality_country_code, pdfLocale)
+                    : '—'}
+                </Text>
               </View>
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="Date of Birth" ar="تاريخ الميلاد" />
@@ -795,7 +803,9 @@ export function BilingualContractDocument({
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="Nationality" ar="الجنسية" />
                 <Text style={styles.valueStrong}>
-                  {additionalDriver?.nationality_country_code ?? ' '}
+                  {additionalDriver?.nationality_country_code
+                    ? getCountryName(additionalDriver.nationality_country_code, pdfLocale)
+                    : ' '}
                 </Text>
               </View>
             </View>

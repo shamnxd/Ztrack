@@ -498,6 +498,16 @@ describe('the contract PDF', () => {
         agreement_template: 'bilingual_om',
         bilingual_agreement_enabled: true,
       },
+      renter: {
+        ...base.renter,
+        nationality_country_code: 'IN',
+      },
+      drivers: [
+        {
+          ...base.drivers[0]!,
+          license_country: 'OM',
+        },
+      ],
     })
 
     const pdf = await render(noArabicNameSnapshot)
@@ -505,6 +515,8 @@ describe('the contract PDF', () => {
     const occurrences = text.match(/Al Arabia Rent a car/g) ?? []
     // Appears in body authorization clause & page 2 header, never duplicated in page 1 header
     expect(occurrences.length).toBe(2)
+    expect(text).toContain('Oman')
+    expect(text).toContain('India')
   }, 30_000)
 
   it.each(['classic_corporate', 'compact_desk'] as const)(
