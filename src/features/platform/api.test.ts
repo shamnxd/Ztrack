@@ -1,8 +1,19 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
+import { AppError } from '@/lib/supabase/errors'
+import { getSupabaseClient } from '@/lib/supabase/client'
+import { invokeEdgeFunction } from '@/lib/supabase/invoke-function'
 import type { PlatformPlanRow } from '@/types/database'
 
-import { sanitizeAgencyOverrides, toAdminPlanSelectOptions } from './api'
+import { sanitizeAgencyOverrides, toAdminPlanSelectOptions, wipeAgencyData } from './api'
+
+vi.mock('@/lib/supabase/invoke-function', () => ({
+  invokeEdgeFunction: vi.fn(),
+}))
+
+vi.mock('@/lib/supabase/client', () => ({
+  getSupabaseClient: vi.fn(),
+}))
 
 function mockPlan(overrides: Partial<PlatformPlanRow>): PlatformPlanRow {
   return {
@@ -64,5 +75,59 @@ describe('sanitizeAgencyOverrides', () => {
       max_drivers: null,
       max_vehicles: 20,
     })
+  })
+})
+
+describe('wipeAgencyData', () => {
+  it('uses platform-admins edge function when available and returns normalized counts', async () => {
+    vi.mocked(invokeEdgeFunction).mockResolvedValueOnce({
+      ok: true,
+      storage_removed: 4,
+      summary: {
+        organization_id: 'org-1',
+        vehicles_deleted: '3',
+        customers_deleted: 2,
+        rentals_deleted: 5,
+      },
+    })
+
+    const result = await wipeAgencyData('org-1')
+    expect(invokeEdgeFunction).toHaveBeenCalledWith('platform-admins', {
+      action: 'wipe-agency-data',
+      organization_id: 'org-1',
+    })
+    expect(result).toMatchObject({
+      organization_id: 'org-1',
+      vehicles_deleted: 3,
+      customers_deleted: 2,
+      rentals_deleted: 5,
+      storage_removed: 4,
+    })
+  })
+
+  it('falls back to platform_wipe_agency_data RPC if edge function lacks the action yet', async () => {
+    vi.mocked(invokeEdgeFunction).mockRejectedValueOnce(
+      new AppError('validation', 'That is not something admin accounts can do.'),
+    )
+    const rpc = vi.fn().mockResolvedValueOnce({
+      data: { organization_id: 'org-2', vehicles_deleted: 1, rentals_deleted: 2 },
+      error: null,
+    })
+    vi.mocked(getSupabaseClient).mockReturnValueOnce({ rpc } as never)
+
+    const result = await wipeAgencyData('org-2')
+    expect(rpc).toHaveBeenCalledWith('platform_wipe_agency_data', {
+      p_organization_id: 'org-2',
+    })
+    expect(result.vehicles_deleted).toBe(1)
+    expect(result.rentals_deleted).toBe(2)
+  })
+
+  it('rethrows permission errors without falling back silently', async () => {
+    vi.mocked(invokeEdgeFunction).mockRejectedValueOnce(
+      new AppError('permission', 'Only an admin account can do this.'),
+    )
+
+    await expect(wipeAgencyData('org-3')).rejects.toThrow('Only an admin account can do this.')
   })
 })

@@ -132,6 +132,7 @@ Deno.serve(
           return await sendResetEmail(asUser, asService, admins, body)
         }
         if (action === 'remove') return await removeAdmin(asUser, asService, body)
+        if (action === 'wipe-agency-data') return await wipeAgencyData(asUser, asService, body)
         return failure('malformed_request', 'That is not something admin accounts can do.')
       } catch (error) {
         const category = error instanceof Error ? error.name : 'unknown'
@@ -187,6 +188,119 @@ async function createAdmin(
   }
 
   return json({ ok: true })
+}
+
+const OPERATIONAL_STORAGE_BUCKETS = [
+  'vehicle-photos',
+  'vehicle-documents',
+  'customer-documents',
+  'rental-documents',
+  'expense-receipts',
+  'financing-documents',
+] as const
+
+function isSafeOrgStoragePath(organizationId: string, path: string): boolean {
+  if (!UUID.test(organizationId) || !path) return false
+  const segments = path.split('/')
+  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
+    return false
+  }
+  return segments[0] === organizationId
+}
+
+async function listPrefixPaths(
+  asService: SupabaseClient,
+  bucket: string,
+  organizationId: string,
+): Promise<string[]> {
+  const found: string[] = []
+  const queue = [organizationId]
+  const pageSize = 100
+
+  while (queue.length > 0) {
+    const current = queue.shift()
+    if (!current) continue
+    let offset = 0
+
+    for (;;) {
+      const { data, error } = await asService.storage
+        .from(bucket)
+        .list(current, { limit: pageSize, offset, sortBy: { column: 'name', order: 'asc' } })
+
+      if (error) {
+        const message = (error.message ?? '').toLowerCase()
+        if (message.includes('not found') || message.includes('does not exist')) {
+          return found
+        }
+        throw error
+      }
+
+      const entries = data ?? []
+      for (const entry of entries) {
+        const path = `${current}/${entry.name}`
+        if (entry.id === null || entry.id === undefined) {
+          queue.push(path)
+        } else if (isSafeOrgStoragePath(organizationId, path)) {
+          found.push(path)
+        }
+      }
+
+      if (entries.length < pageSize) break
+      offset += pageSize
+    }
+  }
+
+  return found
+}
+
+async function wipeAgencyData(
+  asUser: SupabaseClient,
+  asService: SupabaseClient,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const organizationId = text(body.organization_id, 36)
+  if (!UUID.test(organizationId)) {
+    return failure('malformed_request', 'Choose an agency to wipe.')
+  }
+
+  const { data: org, error: orgError } = await asService
+    .from('organizations')
+    .select('id')
+    .eq('id', organizationId)
+    .maybeSingle()
+
+  if (orgError) {
+    return failure('unexpected', 'Could not verify the agency before wiping.', 500)
+  }
+  if (!org) {
+    return failure('not_found', 'Agency not found.', 404)
+  }
+
+  let storageRemoved = 0
+  for (const bucket of OPERATIONAL_STORAGE_BUCKETS) {
+    const paths = await listPrefixPaths(asService, bucket, organizationId)
+    for (let i = 0; i < paths.length; i += 100) {
+      const batch = paths.slice(i, i + 100)
+      const { error } = await asService.storage.from(bucket).remove(batch)
+      if (error) {
+        return failure('unexpected', 'Agency files could not be cleared cleanly.', 500)
+      }
+      storageRemoved += batch.length
+    }
+  }
+
+  const { data, error } = await asUser.rpc('platform_wipe_agency_data', {
+    p_organization_id: organizationId,
+  })
+  if (error) {
+    return failure(
+      'unexpected',
+      sanitizeRpcMessage(error, 'Agency operational data could not be wiped.'),
+      500,
+    )
+  }
+
+  return json({ ok: true, summary: data, storage_removed: storageRemoved })
 }
 
 async function setOwnPassword(
@@ -259,6 +373,119 @@ async function setOwnPassword(
   return json({ ok: true })
 }
 
+const OPERATIONAL_STORAGE_BUCKETS = [
+  'vehicle-photos',
+  'vehicle-documents',
+  'customer-documents',
+  'rental-documents',
+  'expense-receipts',
+  'financing-documents',
+] as const
+
+function isSafeOrgStoragePath(organizationId: string, path: string): boolean {
+  if (!UUID.test(organizationId) || !path) return false
+  const segments = path.split('/')
+  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
+    return false
+  }
+  return segments[0] === organizationId
+}
+
+async function listPrefixPaths(
+  asService: SupabaseClient,
+  bucket: string,
+  organizationId: string,
+): Promise<string[]> {
+  const found: string[] = []
+  const queue = [organizationId]
+  const pageSize = 100
+
+  while (queue.length > 0) {
+    const current = queue.shift()
+    if (!current) continue
+    let offset = 0
+
+    for (;;) {
+      const { data, error } = await asService.storage
+        .from(bucket)
+        .list(current, { limit: pageSize, offset, sortBy: { column: 'name', order: 'asc' } })
+
+      if (error) {
+        const message = (error.message ?? '').toLowerCase()
+        if (message.includes('not found') || message.includes('does not exist')) {
+          return found
+        }
+        throw error
+      }
+
+      const entries = data ?? []
+      for (const entry of entries) {
+        const path = `${current}/${entry.name}`
+        if (entry.id === null || entry.id === undefined) {
+          queue.push(path)
+        } else if (isSafeOrgStoragePath(organizationId, path)) {
+          found.push(path)
+        }
+      }
+
+      if (entries.length < pageSize) break
+      offset += pageSize
+    }
+  }
+
+  return found
+}
+
+async function wipeAgencyData(
+  asUser: SupabaseClient,
+  asService: SupabaseClient,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const organizationId = text(body.organization_id, 36)
+  if (!UUID.test(organizationId)) {
+    return failure('malformed_request', 'Choose an agency to wipe.')
+  }
+
+  const { data: org, error: orgError } = await asService
+    .from('organizations')
+    .select('id')
+    .eq('id', organizationId)
+    .maybeSingle()
+
+  if (orgError) {
+    return failure('unexpected', 'Could not verify the agency before wiping.', 500)
+  }
+  if (!org) {
+    return failure('not_found', 'Agency not found.', 404)
+  }
+
+  let storageRemoved = 0
+  for (const bucket of OPERATIONAL_STORAGE_BUCKETS) {
+    const paths = await listPrefixPaths(asService, bucket, organizationId)
+    for (let i = 0; i < paths.length; i += 100) {
+      const batch = paths.slice(i, i + 100)
+      const { error } = await asService.storage.from(bucket).remove(batch)
+      if (error) {
+        return failure('unexpected', 'Agency files could not be cleared cleanly.', 500)
+      }
+      storageRemoved += batch.length
+    }
+  }
+
+  const { data, error } = await asUser.rpc('platform_wipe_agency_data', {
+    p_organization_id: organizationId,
+  })
+  if (error) {
+    return failure(
+      'unexpected',
+      sanitizeRpcMessage(error, 'Agency operational data could not be wiped.'),
+      500,
+    )
+  }
+
+  return json({ ok: true, summary: data, storage_removed: storageRemoved })
+}
+
 async function sendResetEmail(
   asUser: SupabaseClient,
   asService: SupabaseClient,
@@ -302,6 +529,119 @@ async function sendResetEmail(
   return json({ ok: true })
 }
 
+const OPERATIONAL_STORAGE_BUCKETS = [
+  'vehicle-photos',
+  'vehicle-documents',
+  'customer-documents',
+  'rental-documents',
+  'expense-receipts',
+  'financing-documents',
+] as const
+
+function isSafeOrgStoragePath(organizationId: string, path: string): boolean {
+  if (!UUID.test(organizationId) || !path) return false
+  const segments = path.split('/')
+  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
+    return false
+  }
+  return segments[0] === organizationId
+}
+
+async function listPrefixPaths(
+  asService: SupabaseClient,
+  bucket: string,
+  organizationId: string,
+): Promise<string[]> {
+  const found: string[] = []
+  const queue = [organizationId]
+  const pageSize = 100
+
+  while (queue.length > 0) {
+    const current = queue.shift()
+    if (!current) continue
+    let offset = 0
+
+    for (;;) {
+      const { data, error } = await asService.storage
+        .from(bucket)
+        .list(current, { limit: pageSize, offset, sortBy: { column: 'name', order: 'asc' } })
+
+      if (error) {
+        const message = (error.message ?? '').toLowerCase()
+        if (message.includes('not found') || message.includes('does not exist')) {
+          return found
+        }
+        throw error
+      }
+
+      const entries = data ?? []
+      for (const entry of entries) {
+        const path = `${current}/${entry.name}`
+        if (entry.id === null || entry.id === undefined) {
+          queue.push(path)
+        } else if (isSafeOrgStoragePath(organizationId, path)) {
+          found.push(path)
+        }
+      }
+
+      if (entries.length < pageSize) break
+      offset += pageSize
+    }
+  }
+
+  return found
+}
+
+async function wipeAgencyData(
+  asUser: SupabaseClient,
+  asService: SupabaseClient,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const organizationId = text(body.organization_id, 36)
+  if (!UUID.test(organizationId)) {
+    return failure('malformed_request', 'Choose an agency to wipe.')
+  }
+
+  const { data: org, error: orgError } = await asService
+    .from('organizations')
+    .select('id')
+    .eq('id', organizationId)
+    .maybeSingle()
+
+  if (orgError) {
+    return failure('unexpected', 'Could not verify the agency before wiping.', 500)
+  }
+  if (!org) {
+    return failure('not_found', 'Agency not found.', 404)
+  }
+
+  let storageRemoved = 0
+  for (const bucket of OPERATIONAL_STORAGE_BUCKETS) {
+    const paths = await listPrefixPaths(asService, bucket, organizationId)
+    for (let i = 0; i < paths.length; i += 100) {
+      const batch = paths.slice(i, i + 100)
+      const { error } = await asService.storage.from(bucket).remove(batch)
+      if (error) {
+        return failure('unexpected', 'Agency files could not be cleared cleanly.', 500)
+      }
+      storageRemoved += batch.length
+    }
+  }
+
+  const { data, error } = await asUser.rpc('platform_wipe_agency_data', {
+    p_organization_id: organizationId,
+  })
+  if (error) {
+    return failure(
+      'unexpected',
+      sanitizeRpcMessage(error, 'Agency operational data could not be wiped.'),
+      500,
+    )
+  }
+
+  return json({ ok: true, summary: data, storage_removed: storageRemoved })
+}
+
 async function removeAdmin(
   asUser: SupabaseClient,
   asService: SupabaseClient,
@@ -331,4 +671,117 @@ async function removeAdmin(
   }
 
   return json({ ok: true })
+}
+
+const OPERATIONAL_STORAGE_BUCKETS = [
+  'vehicle-photos',
+  'vehicle-documents',
+  'customer-documents',
+  'rental-documents',
+  'expense-receipts',
+  'financing-documents',
+] as const
+
+function isSafeOrgStoragePath(organizationId: string, path: string): boolean {
+  if (!UUID.test(organizationId) || !path) return false
+  const segments = path.split('/')
+  if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
+    return false
+  }
+  return segments[0] === organizationId
+}
+
+async function listPrefixPaths(
+  asService: SupabaseClient,
+  bucket: string,
+  organizationId: string,
+): Promise<string[]> {
+  const found: string[] = []
+  const queue = [organizationId]
+  const pageSize = 100
+
+  while (queue.length > 0) {
+    const current = queue.shift()
+    if (!current) continue
+    let offset = 0
+
+    for (;;) {
+      const { data, error } = await asService.storage
+        .from(bucket)
+        .list(current, { limit: pageSize, offset, sortBy: { column: 'name', order: 'asc' } })
+
+      if (error) {
+        const message = (error.message ?? '').toLowerCase()
+        if (message.includes('not found') || message.includes('does not exist')) {
+          return found
+        }
+        throw error
+      }
+
+      const entries = data ?? []
+      for (const entry of entries) {
+        const path = `${current}/${entry.name}`
+        if (entry.id === null || entry.id === undefined) {
+          queue.push(path)
+        } else if (isSafeOrgStoragePath(organizationId, path)) {
+          found.push(path)
+        }
+      }
+
+      if (entries.length < pageSize) break
+      offset += pageSize
+    }
+  }
+
+  return found
+}
+
+async function wipeAgencyData(
+  asUser: SupabaseClient,
+  asService: SupabaseClient,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  const organizationId = text(body.organization_id, 36)
+  if (!UUID.test(organizationId)) {
+    return failure('malformed_request', 'Choose an agency to wipe.')
+  }
+
+  const { data: org, error: orgError } = await asService
+    .from('organizations')
+    .select('id')
+    .eq('id', organizationId)
+    .maybeSingle()
+
+  if (orgError) {
+    return failure('unexpected', 'Could not verify the agency before wiping.', 500)
+  }
+  if (!org) {
+    return failure('not_found', 'Agency not found.', 404)
+  }
+
+  let storageRemoved = 0
+  for (const bucket of OPERATIONAL_STORAGE_BUCKETS) {
+    const paths = await listPrefixPaths(asService, bucket, organizationId)
+    for (let i = 0; i < paths.length; i += 100) {
+      const batch = paths.slice(i, i + 100)
+      const { error } = await asService.storage.from(bucket).remove(batch)
+      if (error) {
+        return failure('unexpected', 'Agency files could not be cleared cleanly.', 500)
+      }
+      storageRemoved += batch.length
+    }
+  }
+
+  const { data, error } = await asUser.rpc('platform_wipe_agency_data', {
+    p_organization_id: organizationId,
+  })
+  if (error) {
+    return failure(
+      'unexpected',
+      sanitizeRpcMessage(error, 'Agency operational data could not be wiped.'),
+      500,
+    )
+  }
+
+  return json({ ok: true, summary: data, storage_removed: storageRemoved })
 }

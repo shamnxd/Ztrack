@@ -219,6 +219,7 @@ describe('nothing in the schema can bypass RLS', () => {
       'platform_update_plan',
       'platform_update_settings',
       'platform_update_support_ticket_status',
+      'platform_wipe_agency_data',
       'preview_team_invitation',
       'public_pricing_plans',
       'record_invitation_delivery',

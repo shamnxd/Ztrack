@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Check, Eye } from 'lucide-react'
+import { ArrowLeft, Check, Eye, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 
@@ -13,6 +13,8 @@ import {
   CardBody,
   CardHeader,
   ConfirmDialog,
+  Dialog,
+  DialogContent,
   Field,
   Input,
   PageHeader,
@@ -26,6 +28,7 @@ import {
   setAgencyFeatureOverrides,
   setAgencyPlan,
   toAdminPlanSelectOptions,
+  wipeAgencyData,
 } from '@/features/platform/api'
 import {
   useAgencyContractTemplate,
@@ -883,6 +886,147 @@ function PrivateContractTemplateCard({ agency }: { agency: PlatformAgencyDetailR
   )
 }
 
+function WipeAgencyDataCard({ agency }: { agency: PlatformAgencyDetailRow }) {
+  const client = useQueryClient()
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const [confirmText, setConfirmText] = useState('')
+  const [wiping, setWiping] = useState(false)
+
+  const expectedName = agency.name.trim()
+  const isConfirmed = confirmText.trim() === expectedName
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (wiping) return
+    setOpen(nextOpen)
+    if (!nextOpen) {
+      setConfirmText('')
+    }
+  }
+
+  const handleWipe = async () => {
+    if (!isConfirmed || wiping) return
+    setWiping(true)
+    try {
+      const summary = await wipeAgencyData(agency.organization_id)
+      await client.invalidateQueries({ queryKey: ['platform'] })
+      setOpen(false)
+      setConfirmText('')
+
+      const details = [
+        `${summary.vehicles_deleted} vehicles`,
+        `${summary.customers_deleted} customers`,
+        `${summary.rentals_deleted} rentals`,
+        `${summary.invoices_deleted} invoices`,
+        `${summary.payments_deleted} payments`,
+      ].join(', ')
+      toast.success(`Operational data cleared for ${agency.name}`, details)
+    } catch (error) {
+      toast.error('Could not wipe agency data', toErrorMessage(error))
+    } finally {
+      setWiping(false)
+    }
+  }
+
+  return (
+    <>
+      <Card className="border-danger-200/80">
+        <CardHeader
+          title="Reset operational data"
+          description="Clear old or test records so this agency can start fresh. Cannot be undone."
+        />
+        <CardBody className="space-y-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="border-line bg-surface rounded-md border p-3.5 text-[0.8125rem]">
+              <p className="text-ink font-semibold">Deleted automatically</p>
+              <p className="text-ink-subtle mt-1 leading-relaxed">
+                Vehicles, vehicle photos and documents, maintenance records, vehicle movements,
+                customers, drivers, rentals, contracts, payments and receipts, invoices, expenses,
+                AP bills, tolls and fines, financing records, GPS devices and logs, notifications,
+                and team activity logs. Reference counters reset to 1.
+              </p>
+            </div>
+            <div className="border-line bg-surface rounded-md border p-3.5 text-[0.8125rem]">
+              <p className="text-ink font-semibold">Kept intact</p>
+              <p className="text-ink-subtle mt-1 leading-relaxed">
+                Agency details, logo and branding, regional/date/time/currency settings, contract
+                terms and assigned private template, expense categories, team members and pending
+                invites, custom quotas and features, and all billing and subscription history.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p className="text-ink-subtle text-[0.75rem]">
+              Active agency settings and subscription access remain unchanged.
+            </p>
+            <Button
+              type="button"
+              variant="danger"
+              leadingIcon={<Trash2 className="size-4" aria-hidden="true" />}
+              onClick={() => handleOpenChange(true)}
+            >
+              Clear agency data
+            </Button>
+          </div>
+        </CardBody>
+      </Card>
+
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent
+          title={`Clear data for ${agency.name}?`}
+          description="This permanently removes every vehicle, customer, driver, rental, payment, invoice, expense, maintenance log, movement, GPS log, notification, and team audit log for this agency. Settings, team members, and billing history are preserved."
+          size="md"
+          footer={
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => handleOpenChange(false)}
+                disabled={wiping}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                disabled={!isConfirmed || wiping}
+                isLoading={wiping}
+                onClick={() => void handleWipe()}
+              >
+                Wipe agency data
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <div className="border-danger-200 bg-danger-50/60 text-ink rounded-md border p-3 text-[0.8125rem] leading-relaxed">
+              Once wiped, deleted rentals, receipts, invoices, files, and logs cannot be recovered.
+            </div>
+            <Field
+              label={
+                <>
+                  Type <span className="font-mono font-semibold">{expectedName}</span> to confirm
+                </>
+              }
+              required
+            >
+              <Input
+                id="wipe-agency-confirm-input"
+                value={confirmText}
+                onChange={(event) => setConfirmText(event.target.value)}
+                placeholder={expectedName}
+                autoComplete="off"
+                disabled={wiping}
+              />
+            </Field>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
 /** One agency's account and subscription. Its renters, contracts and vehicles stay hidden. */
 export function AdminAgencyDetailPage() {
   const { organizationId = '' } = useParams<{ organizationId: string }>()
@@ -983,6 +1127,8 @@ export function AdminAgencyDetailPage() {
       <CustomFeaturesCard agency={row} />
 
       <PrivateContractTemplateCard agency={row} />
+
+      <WipeAgencyDataCard agency={row} />
 
       <Card>
         <CardHeader title="Payments" description="Razorpay charges for this agency." />

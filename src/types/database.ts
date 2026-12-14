@@ -2166,6 +2166,26 @@ export type PlatformAgencyDetailRow = {
   trial_used_at?: string | null
 }
 
+export type PlatformAgencyWipeSummary = {
+  organization_id: string
+  vehicles_deleted: number
+  customers_deleted: number
+  drivers_deleted: number
+  rentals_deleted: number
+  movements_deleted: number
+  invoices_deleted: number
+  payments_deleted: number
+  expenses_deleted: number
+  ap_bills_deleted: number
+  maintenance_deleted: number
+  tolls_deleted: number
+  financing_deleted: number
+  gps_units_deleted: number
+  notifications_deleted: number
+  team_events_deleted: number
+  storage_removed?: number
+}
+
 export type PlatformPlanRow = {
   id: string
   name: string
@@ -4200,6 +4220,10 @@ export interface Database {
       platform_set_agency_contract_template: {
         Args: { p_organization_id: string; p_template: AgreementTemplateId }
         Returns: AgreementTemplateId
+      }
+      platform_wipe_agency_data: {
+        Args: { p_organization_id: string }
+        Returns: PlatformAgencyWipeSummary
       }
       rental_set_commission: {
         Args: {

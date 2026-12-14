@@ -1,7 +1,7 @@
 import { ALL_FEATURES, type PlanFeatureKey } from '@/features/subscription/features'
 import { asNumber, priceLabel } from '@/features/subscription/domain'
 import { getSupabaseClient } from '@/lib/supabase/client'
-import { toAppError } from '@/lib/supabase/errors'
+import { AppError, toAppError } from '@/lib/supabase/errors'
 import { invokeEdgeFunction } from '@/lib/supabase/invoke-function'
 import type {
   AgreementTemplateId,
@@ -11,6 +11,7 @@ import type {
   PlatformAdminRow,
   PlatformAgencyDetailRow,
   PlatformAgencyRow,
+  PlatformAgencyWipeSummary,
   PlatformDashboardRow,
   PlatformDemoRequestRow,
   PlatformPaymentRow,
@@ -470,4 +471,58 @@ export async function setAgencyContractTemplate(
   })
   if (error) throw toAppError(error)
   return data ?? template
+}
+
+function normalizeWipeSummary(
+  organizationId: string,
+  raw: Partial<PlatformAgencyWipeSummary> | null | undefined,
+  storageRemoved?: number,
+): PlatformAgencyWipeSummary {
+  return {
+    organization_id: raw?.organization_id ?? organizationId,
+    vehicles_deleted: asNumber(raw?.vehicles_deleted),
+    customers_deleted: asNumber(raw?.customers_deleted),
+    drivers_deleted: asNumber(raw?.drivers_deleted),
+    rentals_deleted: asNumber(raw?.rentals_deleted),
+    movements_deleted: asNumber(raw?.movements_deleted),
+    invoices_deleted: asNumber(raw?.invoices_deleted),
+    payments_deleted: asNumber(raw?.payments_deleted),
+    expenses_deleted: asNumber(raw?.expenses_deleted),
+    ap_bills_deleted: asNumber(raw?.ap_bills_deleted),
+    maintenance_deleted: asNumber(raw?.maintenance_deleted),
+    tolls_deleted: asNumber(raw?.tolls_deleted),
+    financing_deleted: asNumber(raw?.financing_deleted),
+    gps_units_deleted: asNumber(raw?.gps_units_deleted),
+    notifications_deleted: asNumber(raw?.notifications_deleted),
+    team_events_deleted: asNumber(raw?.team_events_deleted),
+    ...(storageRemoved !== undefined ? { storage_removed: storageRemoved } : {}),
+  }
+}
+
+export async function wipeAgencyData(organizationId: string): Promise<PlatformAgencyWipeSummary> {
+  try {
+    const response = await invokeEdgeFunction<{
+      ok: boolean
+      summary?: PlatformAgencyWipeSummary
+      storage_removed?: number
+    }>('platform-admins', {
+      action: 'wipe-agency-data',
+      organization_id: organizationId,
+    })
+    return normalizeWipeSummary(organizationId, response?.summary, response?.storage_removed)
+  } catch (error) {
+    const canFallbackToRpc =
+      error instanceof AppError &&
+      (error.kind === 'network' ||
+        error.kind === 'unknown' ||
+        (error.kind === 'validation' &&
+          error.message.includes('not something admin accounts can do')))
+    if (!canFallbackToRpc) throw error
+  }
+
+  const { data, error } = await getSupabaseClient().rpc('platform_wipe_agency_data', {
+    p_organization_id: organizationId,
+  })
+  if (error) throw toAppError(error)
+  return normalizeWipeSummary(organizationId, data)
 }

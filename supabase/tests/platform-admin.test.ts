@@ -1147,4 +1147,322 @@ describe('agency subscriptions through Razorpay', () => {
     )
     expect(subState?.is_expired).toBe(false)
   })
+
+  it('wipes all operational agency data and logs while preserving settings, team, and billing', async () => {
+    // Seed a control vehicle in ownerOrg so cross-tenant isolation is also proved.
+    await db.asUser(cast.owner, (session) =>
+      session.sql(
+        `insert into public.vehicles (organization_id, make, model, registration_plate, currency)
+         values ($1, 'Toyota', 'Corolla', 'KEEP-001', 'OMR')`,
+        [cast.ownerOrg],
+      ),
+    )
+
+    // Ensure thirdOrg is on an active plan with all features before seeding operational records.
+    await db.asUser(cast.admin, (session) =>
+      session.sql(`select public.platform_set_agency_plan($1, $2, 'active')`, [thirdOrg, growthId]),
+    )
+    await db.asUser(cast.admin, (session) =>
+      session.sql(
+        `select public.platform_set_agency_feature_overrides($1, '{"extra_vehicles": 10, "agreement_template": "al_arabia_bilingual"}'::jsonb)`,
+        [thirdOrg],
+      ),
+    )
+
+    // Seed custom settings and operational records for thirdOrg.
+    await db.asUser(thirdOwner, async (session) => {
+      await session.sql(
+        `update public.organization_settings
+            set rental_reference_prefix = 'WPE',
+                date_format = 'MM/dd/yyyy'
+          where organization_id = $1`,
+        [thirdOrg],
+      )
+
+      const [veh] = await session.sql<{ id: string }>(
+        `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+         values ($1, 'Nissan', 'Sunny', 'WIPE-101', 'USD', 5000, 12000)
+         returning id`,
+        [thirdOrg],
+      )
+      const [cust] = await session.sql<{ id: string }>(
+        `insert into public.customers (organization_id, first_name, last_name)
+         values ($1, 'Wipe', 'Customer')
+         returning id`,
+        [thirdOrg],
+      )
+      const [drv] = await session.sql<{ id: string }>(
+        `insert into public.drivers (organization_id, full_name, phone, currency)
+         values ($1, 'Wipe Driver', '+15550001111', 'USD')
+         returning id`,
+        [thirdOrg],
+      )
+      const [rental] = await session.sql<{ id: string }>(
+        `insert into public.rentals (
+           organization_id, vehicle_id, customer_id, status,
+           starts_at, ends_at, daily_rate_minor, subtotal_minor, total_minor, currency
+         )
+         values (
+           $1, $2, $3, 'reserved',
+           now(), now() + interval '2 days', 5000, 10000, 10000, 'USD'
+         )
+         returning id`,
+        [thirdOrg, veh!.id, cust!.id],
+      )
+
+      await session.sql(
+        `insert into public.payments (
+           organization_id, rental_id, customer_id, amount_minor, currency, method, purpose
+         )
+         values ($1, $2, $3, 5000, 'USD', 'cash', 'rental_charge')`,
+        [thirdOrg, rental!.id, cust!.id],
+      )
+
+      await session.sql(
+        `insert into public.invoices (
+           organization_id, rental_id, customer_id, document_type, status,
+           invoice_number, subtotal_minor, tax_minor, total_minor, currency, line_summary
+         )
+         values ($1, $2, $3, 'tax_invoice', 'issued', 'INV-WIPE-1', 10000, 0, 10000, 'USD', 'Rental charges')`,
+        [thirdOrg, rental!.id, cust!.id],
+      )
+
+      const [bill] = await session.sql<{ id: string }>(
+        `insert into public.ap_bills (
+           organization_id, driver_id, payee_name, description, due_on, total_minor, currency
+         )
+         values ($1, $2, 'Wipe Driver', 'Chauffeur fee', current_date + 7, 1000, 'USD')
+         returning id`,
+        [thirdOrg, drv!.id],
+      )
+      await session.sql(
+        `insert into public.ap_bill_payments (
+           organization_id, bill_id, amount_minor, currency
+         )
+         values ($1, $2, 500, 'USD')`,
+        [thirdOrg, bill!.id],
+      )
+
+      await session.sql(
+        `insert into public.vehicle_movements (
+           organization_id, vehicle_id, operator_name, movement_type, purpose, started_at
+         )
+         values ($1, $2, 'Staff Driver', 'workshop', 'Service transfer', now())`,
+        [thirdOrg, veh!.id],
+      )
+
+      await session.sql(
+        `insert into public.maintenance_records (
+           organization_id, vehicle_id, service_type, title, status, estimated_cost_minor, currency
+         )
+         values ($1, $2, 'preventive', 'Oil change', 'scheduled', 2500, 'USD')`,
+        [thirdOrg, veh!.id],
+      )
+
+      await session.sql(
+        `insert into public.tolls_and_fines (
+           organization_id, vehicle_id, rental_id, kind, occurred_at, description, amount_minor, currency
+         )
+         values ($1, $2, $3, 'toll', now(), 'Salik gate', 500, 'USD')`,
+        [thirdOrg, veh!.id, rental!.id],
+      )
+
+      const [vendor] = await session.sql<{ id: string }>(
+        `insert into public.expense_vendors (organization_id, name)
+         values ($1, 'Test Garage')
+         returning id`,
+        [thirdOrg],
+      )
+      const [expCategory] = await session.sql<{ id: string }>(
+        `select id from public.expense_categories where organization_id = $1 limit 1`,
+        [thirdOrg],
+      )
+      await session.sql(
+        `insert into public.expenses (
+           organization_id, category_id, vendor_id, vehicle_id, allocation, description, amount_minor, currency, incurred_on, status
+         )
+         values ($1, $2, $3, $4, 'vehicle', 'Tyre service', 3000, 'USD', current_date, 'recorded')`,
+        [thirdOrg, expCategory!.id, vendor!.id, veh!.id],
+      )
+      const [voidExp] = await session.sql<{ id: string }>(
+        `insert into public.expenses (
+           organization_id, category_id, vehicle_id, allocation, description, amount_minor, currency, incurred_on, status
+         )
+         values ($1, $2, $3, 'vehicle', 'Duplicate entry', 1500, 'USD', current_date, 'recorded')
+         returning id`,
+        [thirdOrg, expCategory!.id, veh!.id],
+      )
+      await session.sql(
+        `update public.expenses set status = 'voided', voided_at = now() where id = $1`,
+        [voidExp!.id],
+      )
+
+      const [lender] = await session.sql<{ id: string }>(
+        `insert into public.lenders (organization_id, name, kind)
+         values ($1, 'Test Bank', 'bank')
+         returning id`,
+        [thirdOrg],
+      )
+      const [agreement] = await session.sql<{ id: string }>(
+        `insert into public.financing_agreements (
+           organization_id, vehicle_id, lender_id, agreement_status, currency,
+           starts_on, schedule_anchor_day, financed_amount_minor, installment_amount_minor, installments_count, first_payment_on
+         )
+         values ($1, $2, $3, 'active', 'USD', current_date, 1, 500000, 25000, 20, current_date)
+         returning id`,
+        [thirdOrg, veh!.id, lender!.id],
+      )
+      await session.sql(
+        `insert into public.financing_payments (
+           organization_id, agreement_id, paid_on, amount_minor, unallocated_minor, currency
+         )
+         values ($1, $2, current_date, 25000, 25000, 'USD')`,
+        [thirdOrg, agreement!.id],
+      )
+    })
+
+    // Non-operators cannot wipe any agency.
+    await db.asUser(thirdOwner, (session) =>
+      session.expectRejection(
+        () => session.sql(`select public.platform_wipe_agency_data($1)`, [thirdOrg]),
+        /only platform operators/i,
+      ),
+    )
+
+    // Platform operator can wipe even if the agency's subscription subsequently expired.
+    await db.asUser(cast.admin, (session) =>
+      session.sql(`select public.platform_set_agency_plan($1, $2, 'canceled')`, [thirdOrg, growthId]),
+    )
+
+    const [wipeResult] = await db.asUser(cast.admin, (session) =>
+      session.sql<{ platform_wipe_agency_data: Record<string, number | string> }>(
+        `select public.platform_wipe_agency_data($1)`,
+        [thirdOrg],
+      ),
+    )
+
+    const summary = wipeResult?.platform_wipe_agency_data
+    expect(Number(summary?.vehicles_deleted)).toBeGreaterThanOrEqual(1)
+    expect(Number(summary?.customers_deleted)).toBeGreaterThanOrEqual(1)
+    expect(Number(summary?.drivers_deleted)).toBe(1)
+    expect(Number(summary?.rentals_deleted)).toBe(1)
+    expect(Number(summary?.movements_deleted)).toBe(1)
+    expect(Number(summary?.invoices_deleted)).toBe(1)
+    expect(Number(summary?.payments_deleted)).toBe(1)
+    expect(Number(summary?.expenses_deleted)).toBe(2)
+    expect(Number(summary?.ap_bills_deleted)).toBe(1)
+    expect(Number(summary?.maintenance_deleted)).toBe(1)
+    expect(Number(summary?.tolls_deleted)).toBe(1)
+    expect(Number(summary?.financing_deleted)).toBe(1)
+
+    // Verify all operational & log tables are completely cleared for thirdOrg.
+    const countsAfter = await db.sql<{ table_name: string; remaining: number }>(
+      `select 'vehicles' as table_name, count(*)::int as remaining from public.vehicles where organization_id = $1
+       union all select 'customers', count(*)::int from public.customers where organization_id = $1
+       union all select 'drivers', count(*)::int from public.drivers where organization_id = $1
+       union all select 'rentals', count(*)::int from public.rentals where organization_id = $1
+       union all select 'payments', count(*)::int from public.payments where organization_id = $1
+       union all select 'invoices', count(*)::int from public.invoices where organization_id = $1
+       union all select 'expenses', count(*)::int from public.expenses where organization_id = $1
+       union all select 'expense_vendors', count(*)::int from public.expense_vendors where organization_id = $1
+       union all select 'ap_bills', count(*)::int from public.ap_bills where organization_id = $1
+       union all select 'tolls_and_fines', count(*)::int from public.tolls_and_fines where organization_id = $1
+       union all select 'financing_agreements', count(*)::int from public.financing_agreements where organization_id = $1
+       union all select 'financing_payments', count(*)::int from public.financing_payments where organization_id = $1
+       union all select 'lenders', count(*)::int from public.lenders where organization_id = $1
+       union all select 'maintenance_records', count(*)::int from public.maintenance_records where organization_id = $1
+       union all select 'vehicle_movements', count(*)::int from public.vehicle_movements where organization_id = $1
+       union all select 'notification_events', count(*)::int from public.notification_events where organization_id = $1
+       union all select 'organization_team_events', count(*)::int from public.organization_team_events where organization_id = $1`,
+      [thirdOrg],
+    )
+    for (const entry of countsAfter) {
+      expect(entry.remaining, `${entry.table_name} should be empty`).toBe(0)
+    }
+
+    // Settings (with counters reset to 1), team members, categories, overrides, and billing history stay intact.
+    const [settingsAfter] = await db.sql<{
+      rental_reference_prefix: string
+      date_format: string
+      rental_reference_next: number
+      invoice_number_next: number
+      receipt_number_next: number
+    }>(
+      `select rental_reference_prefix, date_format, rental_reference_next, invoice_number_next, receipt_number_next
+         from public.organization_settings where organization_id = $1`,
+      [thirdOrg],
+    )
+    expect(settingsAfter).toMatchObject({
+      rental_reference_prefix: 'WPE',
+      date_format: 'MM/dd/yyyy',
+      rental_reference_next: 1,
+      invoice_number_next: 1,
+      receipt_number_next: 1,
+    })
+
+    const [preservedCounts] = await db.sql<{
+      members: number
+      categories: number
+      overrides: number
+      subscriptions: number
+      platform_payments: number
+      audit_events: number
+    }>(
+      `select
+         (select count(*)::int from public.organization_members where organization_id = $1) as members,
+         (select count(*)::int from public.expense_categories where organization_id = $1) as categories,
+         (select count(*)::int from public.organization_feature_overrides where organization_id = $1) as overrides,
+         (select count(*)::int from public.platform_subscriptions where organization_id = $1) as subscriptions,
+         (select count(*)::int from public.platform_payments where organization_id = $1) as platform_payments,
+         (select count(*)::int from public.platform_admin_events where target_organization_id = $1 and event_type = 'agency_data_wiped') as audit_events`,
+      [thirdOrg],
+    )
+    expect(preservedCounts).toMatchObject({
+      members: 2,
+      subscriptions: 1,
+      platform_payments: 1,
+      audit_events: 1,
+    })
+    expect(preservedCounts!.categories).toBeGreaterThan(0)
+    expect(preservedCounts!.overrides).toBe(1)
+
+    // Verify another agency's operational data is completely untouched.
+    const [otherOrgVehicles] = await db.sql<{ count: number }>(
+      `select count(*)::int as count from public.vehicles where organization_id = $1`,
+      [cast.ownerOrg],
+    )
+    expect(otherOrgVehicles!.count).toBeGreaterThanOrEqual(1)
+
+    // Verify the wiped agency can immediately start fresh once active.
+    await db.asUser(cast.admin, (session) =>
+      session.sql(`select public.platform_set_agency_plan($1, $2, 'active')`, [thirdOrg, growthId]),
+    )
+    await db.asUser(thirdOwner, async (session) => {
+      const [freshVeh] = await session.sql<{ id: string }>(
+        `insert into public.vehicles (organization_id, make, model, registration_plate, currency)
+         values ($1, 'Honda', 'Civic', 'FRESH-001', 'USD')
+         returning id`,
+        [thirdOrg],
+      )
+      const [freshCust] = await session.sql<{ id: string }>(
+        `insert into public.customers (organization_id, first_name, last_name)
+         values ($1, 'Fresh', 'Renter')
+         returning id`,
+        [thirdOrg],
+      )
+      const [freshRental] = await session.sql<{ reference: string }>(
+        `insert into public.rentals (
+           organization_id, vehicle_id, customer_id, status,
+           starts_at, ends_at, daily_rate_minor, subtotal_minor, total_minor, currency
+         )
+         values (
+           $1, $2, $3, 'reserved',
+           now(), now() + interval '1 day', 4000, 4000, 4000, 'USD'
+         )
+         returning reference`,
+        [thirdOrg, freshVeh!.id, freshCust!.id],
+      )
+      expect(freshRental?.reference).toMatch(/-00001$/)
+    })
+  })
 })
