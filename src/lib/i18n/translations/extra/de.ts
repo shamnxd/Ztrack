@@ -368,8 +368,6 @@ export const extraDe: ExtraWorkspaceTranslations = {
     vehicleMovementsTitle: 'Fahrzeugbewegungen',
     vehicleMovementsDesc:
       'Alle Mietverträge und internen Fahrten Ihrer Flotte, filterbar nach Fahrzeug und Zeitraum.',
-    vehicleMovementsFineHint:
-      'Filtern Sie nach Fahrzeug sowie Von-/Bis-Datum, um bei einem Bußgeld oder einer Maut den Fahrer zu ermitteln.',
     searchUnifiedMovementsPlaceholder:
       'Vertragsnr., Kunde, Fahrer, Nutzer oder Kennzeichen suchen…',
     allVehiclesOption: 'Alle Fahrzeuge',

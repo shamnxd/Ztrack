@@ -365,8 +365,6 @@ export const extraAr: ExtraWorkspaceTranslations = {
     vehicleMovementsTitle: 'تحركات المركبات',
     vehicleMovementsDesc:
       'جميع تحركات الإيجار والتحركات غير الإيرادية لأسطولك، مع إمكانية التصفية حسب المركبة ونطاق التاريخ.',
-    vehicleMovementsFineHint:
-      'قم بالتصفية حسب المركبة وتاريخ البداية والنهاية لمعرفة من كانت بحوزته المركبة وقت المخالفة المرورية أو الرسوم.',
     searchUnifiedMovementsPlaceholder: 'ابحث برقم العقد أو العميل أو السائق أو المشغل أو اللوحة…',
     allVehiclesOption: 'جميع المركبات',
     movementSourceLabel: 'نوع الحركة',

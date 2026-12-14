@@ -19,7 +19,6 @@ import {
 } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
-  Alert,
   Badge,
   Button,
   ButtonLink,
@@ -249,8 +248,6 @@ export function VehicleMovementsPage() {
           ) : undefined
         }
       />
-
-      <Alert tone="info">{t('workspace.extra.fleetOpsUi.vehicleMovementsFineHint')}</Alert>
 
       {selectedVehicle ? (
         <div className="border-line bg-surface-muted flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-sm">

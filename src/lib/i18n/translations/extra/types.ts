@@ -361,7 +361,6 @@ export interface ExtraFleetOpsUiStrings {
   readonly movementsQuickLink: string
   readonly vehicleMovementsTitle: string
   readonly vehicleMovementsDesc: string
-  readonly vehicleMovementsFineHint: string
   readonly searchUnifiedMovementsPlaceholder: string
   readonly allVehiclesOption: string
   readonly movementSourceLabel: string

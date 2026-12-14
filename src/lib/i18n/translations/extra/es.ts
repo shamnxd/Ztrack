@@ -365,8 +365,6 @@ export const extraEs: ExtraWorkspaceTranslations = {
     vehicleMovementsTitle: 'Movimientos de vehículos',
     vehicleMovementsDesc:
       'Todos los alquileres y movimientos internos de tu flota, filtrables por vehículo y rango de fechas.',
-    vehicleMovementsFineHint:
-      'Filtra por vehículo y fechas Desde / Hasta para rastrear quién tenía el vehículo ante una multa o peaje.',
     searchUnifiedMovementsPlaceholder:
       'Buscar contrato #, cliente, conductor, operador o matrícula…',
     allVehiclesOption: 'Todos los vehículos',

@@ -366,8 +366,6 @@ export const extraHi: ExtraWorkspaceTranslations = {
     vehicleMovementsTitle: 'वाहन आवाजाही',
     vehicleMovementsDesc:
       'आपके बेड़े की सभी रेंटल और गैर-राजस्व आवाजाही, वाहन और तिथि सीमा के अनुसार फ़िल्टर योग्य।',
-    vehicleMovementsFineHint:
-      'ट्रैफिक जुर्माने या टोल के समय वाहन किसके पास था यह देखने के लिए वाहन और प्रारंभ/समाप्ति तिथि से फ़िल्टर करें।',
     searchUnifiedMovementsPlaceholder: 'अनुबंध #, ग्राहक, ड्राइवर, ऑपरेटर या नंबर प्लेट खोजें…',
     allVehiclesOption: 'सभी वाहन',
     movementSourceLabel: 'आवाजाही का प्रकार',

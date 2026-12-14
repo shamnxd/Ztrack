@@ -373,8 +373,6 @@ export const extraEn: ExtraWorkspaceTranslations = {
     vehicleMovementsTitle: 'Vehicle movements',
     vehicleMovementsDesc:
       'All rental and non-revenue movements across your fleet, filterable by vehicle and date range.',
-    vehicleMovementsFineHint:
-      'Filter by vehicle and From / To dates to trace who had the vehicle during a traffic fine or toll.',
     searchUnifiedMovementsPlaceholder: 'Search contract #, customer, driver, operator, or plate…',
     allVehiclesOption: 'All vehicles',
     movementSourceLabel: 'Movement type',

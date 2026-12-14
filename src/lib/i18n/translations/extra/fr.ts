@@ -365,8 +365,6 @@ export const extraFr: ExtraWorkspaceTranslations = {
     vehicleMovementsTitle: 'Mouvements des véhicules',
     vehicleMovementsDesc:
       'Toutes les locations et mouvements internes de votre flotte, filtrables par véhicule et plage de dates.',
-    vehicleMovementsFineHint:
-      'Filtrez par véhicule et dates de début / fin pour identifier le conducteur lors d’une amende ou d’un péage.',
     searchUnifiedMovementsPlaceholder:
       'Rechercher contrat #, client, conducteur, opérateur ou plaque…',
     allVehiclesOption: 'Tous les véhicules',
