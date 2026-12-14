@@ -1,9 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import {
   AlertCircle,
-  Banknote,
   CalendarClock,
-  CarFront,
   CheckCircle2,
   FileSignature,
   Info,
@@ -11,7 +9,6 @@ import {
   ReceiptText,
   ShieldCheck,
   TrendingUp,
-  UserRound,
   Users,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -75,7 +72,6 @@ export function OverviewPage() {
   const canViewRentals = usePermission('rentals.view')
   const canCreateRentals = usePermission('rentals.create')
   const canCreateVehicles = usePermission('vehicles.create')
-  const canCreateCustomers = usePermission('customers.create')
   const canCreateExpenses = usePermission('expenses.create')
   const hasFinancing = usePlanFeature('financing')
   const hasExpenses = usePlanFeature('expenses')
@@ -458,41 +454,6 @@ export function OverviewPage() {
                 isLoading={overviewQuery.isPending}
               />
             </div>
-
-            {(canCreateRentals ||
-              canCreateVehicles ||
-              canCreateCustomers ||
-              (canCreateExpenses && hasExpenses)) &&
-            isSetupComplete ? (
-              <section
-                aria-label={t('workspace.overview.quickActionsLabel')}
-                className="flex flex-wrap items-center gap-2"
-              >
-                <span className="eyebrow w-full sm:me-1 sm:w-auto">
-                  {t('workspace.overview.startSomething')}
-                </span>
-                {canCreateRentals ? (
-                  <ButtonLink size="sm" leadingIcon={<Plus />} to={paths.rentalNew}>
-                    {t('workspace.overview.newRental')}
-                  </ButtonLink>
-                ) : null}
-                {canCreateCustomers ? (
-                  <ButtonLink size="sm" leadingIcon={<UserRound />} to={paths.customerNew}>
-                    {t('workspace.overview.addCustomer')}
-                  </ButtonLink>
-                ) : null}
-                {canCreateVehicles ? (
-                  <ButtonLink size="sm" leadingIcon={<CarFront />} to={paths.vehicleNew}>
-                    {t('workspace.overview.addVehicle')}
-                  </ButtonLink>
-                ) : null}
-                {canCreateExpenses && hasExpenses ? (
-                  <ButtonLink size="sm" leadingIcon={<Banknote />} to={paths.expenseNew}>
-                    {t('workspace.overview.recordCost')}
-                  </ButtonLink>
-                ) : null}
-              </section>
-            ) : null}
           </>
         )
       })()}
