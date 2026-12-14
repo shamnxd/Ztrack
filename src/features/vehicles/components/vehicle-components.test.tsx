@@ -234,7 +234,7 @@ describe('VehicleCardList', () => {
     expect(screen.getByText('42,150 mi')).toBeInTheDocument()
   })
 
-  it('exposes View, Movements, and Non-revenue movements under a mobile Actions menu', async () => {
+  it('exposes View and Movements under a mobile Actions menu', async () => {
     const user = userEvent.setup()
     render(
       <MemoryRouter>
@@ -245,7 +245,6 @@ describe('VehicleCardList', () => {
           locale="en"
           distanceUnit="km"
           showMovementsShortcut
-          showNonRevenueShortcut
         />
       </MemoryRouter>,
     )
@@ -256,7 +255,6 @@ describe('VehicleCardList', () => {
 
     expect(screen.getByRole('menuitem', { name: 'View' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Movements' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Non-revenue movements' })).toBeInTheDocument()
   })
 })
 

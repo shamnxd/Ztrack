@@ -381,7 +381,7 @@ export const extraAr: ExtraWorkspaceTranslations = {
     holderOperatorCol: 'العميل / المشغل',
     dueSuffix: 'موعد الإرجاع {{date}}',
     openRentalBtn: 'فتح العقد',
-    manageNonRevenueBtn: 'إدارة',
+    backToVehicleMovements: 'العودة إلى تحركات المركبات',
     noUnifiedMovementsTitle: 'لا توجد تحركات مطابقة للتصفية',
     noUnifiedMovementsDesc: 'جرّب توسيع نطاق التاريخ أو مسح فلتر المركبة أو نوع الحركة أو البحث.',
   },

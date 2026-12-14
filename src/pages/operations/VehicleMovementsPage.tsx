@@ -1,8 +1,22 @@
-import { ExternalLink, ReceiptText, Route } from 'lucide-react'
+import {
+  CheckCircle2,
+  ExternalLink,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  ReceiptText,
+  Route,
+  Trash2,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { paths, rentalDetailPath, vehicleDetailPath } from '@/app/routes/paths'
+import {
+  paths,
+  rentalDetailPath,
+  vehicleDetailPath,
+  vehicleMovementEditPath,
+} from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
   Alert,
@@ -11,6 +25,12 @@ import {
   ButtonLink,
   Card,
   CardBody,
+  ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   Field,
   Input,
@@ -19,6 +39,7 @@ import {
   PageHeader,
   Select,
   SkeletonTable,
+  useToast,
 } from '@/components/ui'
 import { useVehicleOptions } from '@/features/expenses/queries'
 import {
@@ -26,6 +47,7 @@ import {
   MOVEMENT_STATUS_TONES,
   MOVEMENT_TYPE_LABELS,
 } from '@/features/movements/domain'
+import { useDeleteVehicleMovement } from '@/features/movements/queries'
 import {
   type UnifiedMovementKind,
   type UnifiedVehicleMovement,
@@ -41,7 +63,13 @@ import {
 } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
-import type { RentalStatus, VehicleMovementStatus, VehicleMovementType } from '@/types/database'
+import { toErrorMessage } from '@/lib/supabase/errors'
+import type {
+  RentalStatus,
+  VehicleMovement,
+  VehicleMovementStatus,
+  VehicleMovementType,
+} from '@/types/database'
 
 const PAGE_SIZE = 25
 
@@ -54,17 +82,26 @@ export function VehicleMovementsPage() {
   const { t, locale } = useAppTranslation()
   const organization = useOrganization()
   const distanceUnit = useDistanceUnit()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const canViewRentals = usePermission('rentals.view')
   const canViewMovements = usePermission('movements.view')
   const canCreateMovement = usePermission('movements.create')
+  const canUpdateMovement = usePermission('movements.update')
+  const canDeleteMovement = usePermission('movements.delete')
   const canCreateTollPerm = usePermission('tolls.create')
   const hasMovementsFeature = usePlanFeature('non_revenue_movements')
   const hasTollsFeature = usePlanFeature('tolls_and_fines')
   const canViewNonRevenue = hasMovementsFeature && canViewMovements
   const canCreateNonRevenue = canCreateMovement && canViewNonRevenue
+  const canUpdateNonRevenue = canUpdateMovement && canViewNonRevenue
+  const canDeleteNonRevenue = canDeleteMovement && canViewNonRevenue
   const canCreateToll = canCreateTollPerm && hasTollsFeature
+
+  const toast = useToast()
+  const deleteMovement = useDeleteVehicleMovement()
+  const [deleteTarget, setDeleteTarget] = useState<VehicleMovement | null>(null)
 
   const vehicleFilter = searchParams.get('vehicleId') ?? ''
   const fromDate = searchParams.get('from') ?? ''
@@ -199,13 +236,13 @@ export function VehicleMovementsPage() {
         actions={
           canCreateNonRevenue ? (
             <ButtonLink
-              variant="secondary"
+              variant="primary"
               to={
                 vehicleFilter
-                  ? `${paths.movements}?vehicleId=${encodeURIComponent(vehicleFilter)}`
-                  : paths.movements
+                  ? `${paths.vehicleMovementNew}?vehicleId=${encodeURIComponent(vehicleFilter)}`
+                  : paths.vehicleMovementNew
               }
-              leadingIcon={<Route />}
+              leadingIcon={<Plus />}
             >
               {t('workspace.extra.opsFinancingDeep.logMovementBtn')}
             </ButtonLink>
@@ -403,29 +440,110 @@ export function VehicleMovementsPage() {
                       <td className="numeric px-4 py-3 whitespace-nowrap">{renderOdometer(row)}</td>
                       <td className="px-4 py-3">{renderStatus(row)}</td>
                       <td className="px-4 py-3 text-end whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1">
-                          <ButtonLink
-                            size="sm"
-                            variant="ghost"
-                            to={row.detailHref}
-                            leadingIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
-                          >
-                            {row.kind === 'rental'
-                              ? t('workspace.extra.fleetOpsUi.openRentalBtn')
-                              : t('workspace.extra.fleetOpsUi.manageNonRevenueBtn')}
-                          </ButtonLink>
-                          {canCreateToll ? (
+                        {row.kind === 'rental' ? (
+                          <div className="inline-flex items-center justify-end gap-1">
                             <ButtonLink
                               size="sm"
                               variant="ghost"
-                              to={row.logFineHref}
-                              leadingIcon={<ReceiptText className="size-3.5" aria-hidden="true" />}
-                              title={t('workspace.extra.fleetOpsUi.logTollOrFine')}
+                              to={row.detailHref}
+                              leadingIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
                             >
-                              {t('workspace.extra.fleetOpsUi.logTollOrFine')}
+                              {t('workspace.extra.fleetOpsUi.openRentalBtn')}
                             </ButtonLink>
-                          ) : null}
-                        </div>
+                            {canCreateToll ? (
+                              <ButtonLink
+                                size="sm"
+                                variant="ghost"
+                                to={row.logFineHref}
+                                leadingIcon={
+                                  <ReceiptText className="size-3.5" aria-hidden="true" />
+                                }
+                                title={t('workspace.extra.fleetOpsUi.logTollOrFine')}
+                              >
+                                {t('workspace.extra.fleetOpsUi.logTollOrFine')}
+                              </ButtonLink>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center justify-end gap-1">
+                            {canUpdateNonRevenue && row.status === 'out' ? (
+                              <ButtonLink
+                                size="sm"
+                                variant="secondary"
+                                leadingIcon={
+                                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                                }
+                                to={`${vehicleMovementEditPath(row.sourceId)}?action=return${
+                                  vehicleFilter
+                                    ? `&vehicleId=${encodeURIComponent(vehicleFilter)}`
+                                    : ''
+                                }`}
+                              >
+                                {t('workspace.extra.opsFinancingDeep.returnBtn')}
+                              </ButtonLink>
+                            ) : null}
+                            {canCreateToll ? (
+                              <ButtonLink
+                                size="sm"
+                                variant="ghost"
+                                to={row.logFineHref}
+                                leadingIcon={
+                                  <ReceiptText className="size-3.5" aria-hidden="true" />
+                                }
+                                title={t('workspace.extra.fleetOpsUi.logTollOrFine')}
+                              >
+                                {t('workspace.extra.fleetOpsUi.logTollOrFine')}
+                              </ButtonLink>
+                            ) : null}
+                            {(canUpdateNonRevenue || canDeleteNonRevenue) && row.rawMovement ? (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    aria-label={t(
+                                      'workspace.extra.opsFinancingDeep.actionsForMovementAria',
+                                      { name: row.personName },
+                                    )}
+                                    className="size-8 p-0"
+                                  >
+                                    <MoreHorizontal className="size-4" aria-hidden="true" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  {canUpdateNonRevenue ? (
+                                    <DropdownMenuItem
+                                      onSelect={() =>
+                                        void navigate(
+                                          `${vehicleMovementEditPath(row.sourceId)}${
+                                            vehicleFilter
+                                              ? `?vehicleId=${encodeURIComponent(vehicleFilter)}`
+                                              : ''
+                                          }`,
+                                        )
+                                      }
+                                    >
+                                      <Pencil aria-hidden="true" />
+                                      {t('workspace.extra.opsFinancingDeep.editBtn')}
+                                    </DropdownMenuItem>
+                                  ) : null}
+                                  {canDeleteNonRevenue ? (
+                                    <>
+                                      {canUpdateNonRevenue ? <DropdownMenuSeparator /> : null}
+                                      <DropdownMenuItem
+                                        tone="critical"
+                                        onSelect={() => setDeleteTarget(row.rawMovement ?? null)}
+                                      >
+                                        <Trash2 aria-hidden="true" />
+                                        {t('workspace.extra.opsFinancingDeep.deleteBtn')}
+                                      </DropdownMenuItem>
+                                    </>
+                                  ) : null}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            ) : null}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -515,11 +633,45 @@ export function VehicleMovementsPage() {
                   </dl>
 
                   <div className="border-line flex flex-wrap gap-2 border-t pt-2.5">
-                    <ButtonLink size="sm" variant="secondary" to={row.detailHref}>
-                      {row.kind === 'rental'
-                        ? t('workspace.extra.fleetOpsUi.openRentalBtn')
-                        : t('workspace.extra.fleetOpsUi.manageNonRevenueBtn')}
-                    </ButtonLink>
+                    {row.kind === 'rental' ? (
+                      <ButtonLink size="sm" variant="secondary" to={row.detailHref}>
+                        {t('workspace.extra.fleetOpsUi.openRentalBtn')}
+                      </ButtonLink>
+                    ) : (
+                      <>
+                        {canUpdateNonRevenue && row.status === 'out' ? (
+                          <ButtonLink
+                            size="sm"
+                            variant="secondary"
+                            to={`${vehicleMovementEditPath(row.sourceId)}?action=return${
+                              vehicleFilter ? `&vehicleId=${encodeURIComponent(vehicleFilter)}` : ''
+                            }`}
+                          >
+                            {t('workspace.extra.opsFinancingDeep.returnBtn')}
+                          </ButtonLink>
+                        ) : null}
+                        {canUpdateNonRevenue ? (
+                          <ButtonLink
+                            size="sm"
+                            variant="secondary"
+                            to={`${vehicleMovementEditPath(row.sourceId)}${
+                              vehicleFilter ? `?vehicleId=${encodeURIComponent(vehicleFilter)}` : ''
+                            }`}
+                          >
+                            {t('workspace.extra.opsFinancingDeep.editBtn')}
+                          </ButtonLink>
+                        ) : null}
+                        {canDeleteNonRevenue && row.rawMovement ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setDeleteTarget(row.rawMovement ?? null)}
+                          >
+                            {t('workspace.extra.opsFinancingDeep.deleteBtn')}
+                          </Button>
+                        ) : null}
+                      </>
+                    )}
                     {canCreateToll ? (
                       <ButtonLink size="sm" variant="ghost" to={row.logFineHref}>
                         {t('workspace.extra.fleetOpsUi.logTollOrFine')}
@@ -542,6 +694,29 @@ export function VehicleMovementsPage() {
           </div>
         </>
       )}
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={t('workspace.extra.opsFinancingDeep.deleteMovementTitle')}
+        description={t('workspace.extra.opsFinancingDeep.deleteMovementDesc')}
+        confirmLabel={t('workspace.extra.opsFinancingDeep.deleteBtn')}
+        tone="danger"
+        isPending={deleteMovement.isPending}
+        onConfirm={async () => {
+          if (!deleteTarget) return
+          try {
+            await deleteMovement.mutateAsync(deleteTarget.id)
+            toast.success(t('workspace.extra.opsFinancingDeep.movementDeletedToast'))
+            setDeleteTarget(null)
+          } catch (error) {
+            toast.error(
+              t('workspace.extra.opsFinancingDeep.couldNotDeleteMovementToast'),
+              toErrorMessage(error),
+            )
+          }
+        }}
+      />
     </div>
   )
 }

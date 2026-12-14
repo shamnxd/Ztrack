@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronDown, Eye, History, Route } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Eye, History } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
@@ -28,7 +28,6 @@ export interface VehicleCardListProps {
   distanceUnit: 'km' | 'mi'
   isLoading?: boolean
   showMovementsShortcut?: boolean
-  showNonRevenueShortcut?: boolean
 }
 
 /**
@@ -47,7 +46,6 @@ export function VehicleCardList({
   distanceUnit,
   isLoading = false,
   showMovementsShortcut = false,
-  showNonRevenueShortcut = false,
 }: VehicleCardListProps) {
   const navigate = useNavigate()
   const { t } = useAppTranslation()
@@ -147,18 +145,6 @@ export function VehicleCardList({
                     >
                       <History className="size-4" aria-hidden="true" />
                       {t('workspace.extra.fleetOpsUi.movementsQuickLink')}
-                    </DropdownMenuItem>
-                  ) : null}
-                  {showNonRevenueShortcut ? (
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        void navigate(
-                          `${paths.movements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`,
-                        )
-                      }
-                    >
-                      <Route className="size-4" aria-hidden="true" />
-                      {t('workspace.ui.nonRevenueMovements')}
                     </DropdownMenuItem>
                   ) : null}
                 </DropdownMenuContent>

@@ -376,7 +376,7 @@ export interface ExtraFleetOpsUiStrings {
   readonly holderOperatorCol: string
   readonly dueSuffix: string
   readonly openRentalBtn: string
-  readonly manageNonRevenueBtn: string
+  readonly backToVehicleMovements: string
   readonly noUnifiedMovementsTitle: string
   readonly noUnifiedMovementsDesc: string
 }

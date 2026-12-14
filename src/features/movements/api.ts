@@ -178,6 +178,17 @@ export async function updateVehicleMovement(
   return data
 }
 
+export async function fetchVehicleMovement(movementId: string): Promise<VehicleMovement> {
+  const { data, error } = await getSupabaseClient()
+    .from('vehicle_movements')
+    .select('*')
+    .eq('id', movementId)
+    .single()
+
+  if (error) throw toAppError(error)
+  return data
+}
+
 export async function deleteVehicleMovement(movementId: string): Promise<void> {
   const { error } = await getSupabaseClient()
     .from('vehicle_movements')

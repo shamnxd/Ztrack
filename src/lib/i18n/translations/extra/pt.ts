@@ -382,7 +382,7 @@ export const extraPt: ExtraWorkspaceTranslations = {
     holderOperatorCol: 'Cliente / Operador',
     dueSuffix: 'Previsto {{date}}',
     openRentalBtn: 'Abrir contrato',
-    manageNonRevenueBtn: 'Gerir',
+    backToVehicleMovements: 'Voltar para movimentos de veículos',
     noUnifiedMovementsTitle: 'Nenhum movimento corresponde aos filtros',
     noUnifiedMovementsDesc:
       'Tente ampliar o intervalo de datas ou limpar os filtros de veículo, tipo ou pesquisa.',

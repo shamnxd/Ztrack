@@ -8,6 +8,7 @@ import {
   type UpdateVehicleMovementInput,
   createVehicleMovement,
   deleteVehicleMovement,
+  fetchVehicleMovement,
   fetchVehicleMovementsForMatching,
   fetchVehicleMovementsPage,
   updateVehicleMovement,
@@ -19,6 +20,8 @@ export const movementKeys = {
     ['organization', organizationId, 'movements', 'paged', query] as const,
   matching: (organizationId: string, vehicleId: string) =>
     ['organization', organizationId, 'movements', 'matching', vehicleId] as const,
+  detail: (organizationId: string, movementId: string) =>
+    ['organization', organizationId, 'movements', 'detail', movementId] as const,
 }
 
 export function useVehicleMovementsPage(query: Omit<MovementQuery, 'organizationId'>) {
@@ -36,6 +39,15 @@ export function useVehicleMovementsForMatching(vehicleId: string | undefined) {
     queryKey: movementKeys.matching(organization.id, vehicleId ?? 'none'),
     queryFn: () => fetchVehicleMovementsForMatching(organization.id, vehicleId!),
     enabled: Boolean(vehicleId),
+  })
+}
+
+export function useVehicleMovement(movementId: string | undefined) {
+  const organization = useOrganization()
+  return useQuery({
+    queryKey: movementKeys.detail(organization.id, movementId ?? 'none'),
+    queryFn: () => fetchVehicleMovement(movementId!),
+    enabled: Boolean(movementId),
   })
 }
 

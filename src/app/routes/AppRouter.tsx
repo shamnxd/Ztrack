@@ -1,11 +1,13 @@
 import { Suspense, useEffect } from 'react'
 import {
+  Navigate,
   NavigationType,
   Route,
   BrowserRouter as Router,
   Routes,
   useLocation,
   useNavigationType,
+  useSearchParams,
 } from 'react-router-dom'
 
 import { FullPageLoader } from '@/components/feedback/FullPageLoader'
@@ -200,9 +202,9 @@ const VehicleMovementsPage = lazyWithRetry(() =>
     default: module.VehicleMovementsPage,
   })),
 )
-const NonRevenueMovementsPage = lazyWithRetry(() =>
-  import('@/pages/operations/NonRevenueMovementsPage').then((module) => ({
-    default: module.NonRevenueMovementsPage,
+const NonRevenueMovementFormPage = lazyWithRetry(() =>
+  import('@/pages/operations/NonRevenueMovementFormPage').then((module) => ({
+    default: module.NonRevenueMovementFormPage,
   })),
 )
 
@@ -501,10 +503,22 @@ export function AppRouter() {
                     </Route>
                   </Route>
 
-                  {/* Dispatch -> Non-revenue movements. */}
+                  {/* Dispatch -> Non-revenue movements create/edit & legacy redirect. */}
                   <Route element={<RequirePlanFeature feature="non_revenue_movements" />}>
+                    <Route element={<RequirePermission permission="movements.create" />}>
+                      <Route
+                        path={paths.vehicleMovementNew}
+                        element={<NonRevenueMovementFormPage />}
+                      />
+                    </Route>
+                    <Route element={<RequirePermission permission="movements.update" />}>
+                      <Route
+                        path={paths.vehicleMovementEdit}
+                        element={<NonRevenueMovementFormPage />}
+                      />
+                    </Route>
                     <Route element={<RequirePermission permission="movements.view" />}>
-                      <Route path={paths.movements} element={<NonRevenueMovementsPage />} />
+                      <Route path={paths.movements} element={<LegacyMovementsRedirect />} />
                     </Route>
                   </Route>
 
@@ -628,4 +642,11 @@ export function AppRouter() {
       </Suspense>
     </Router>
   )
+}
+
+function LegacyMovementsRedirect() {
+  const [searchParams] = useSearchParams()
+  const next = new URLSearchParams(searchParams)
+  if (!next.has('kind')) next.set('kind', 'non_revenue')
+  return <Navigate to={`${paths.vehicleMovements}?${next.toString()}`} replace />
 }

@@ -142,7 +142,7 @@ export function MatchedCustomerCard({
               <ButtonLink
                 size="sm"
                 variant="secondary"
-                to={`${paths.movements}?vehicleId=${encodeURIComponent(matchedMovement.vehicle_id)}`}
+                to={`${paths.vehicleMovements}?vehicleId=${encodeURIComponent(matchedMovement.vehicle_id)}&kind=non_revenue`}
               >
                 View movement log
               </ButtonLink>

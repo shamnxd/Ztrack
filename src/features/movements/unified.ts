@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { paths, rentalDetailPath } from '@/app/routes/paths'
+import { paths, rentalDetailPath, vehicleMovementEditPath } from '@/app/routes/paths'
+import { movementKeys } from '@/features/movements/queries'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { addDaysInTimeZone, fromDateTimeLocalValue } from '@/lib/datetime/timezone'
 import { matchesArabicSearch } from '@/lib/i18n/arabic'
@@ -31,6 +32,7 @@ export interface UnifiedVehicleMovement {
   readonly purpose: string | null
   readonly detailHref: string
   readonly logFineHref: string
+  readonly rawMovement?: VehicleMovement
 }
 
 export interface UnifiedMovementDateBounds {
@@ -233,8 +235,9 @@ function mapNonRevenueToUnified(
     odometerOut: movement.odometer_out,
     odometerIn: movement.odometer_in,
     purpose: movement.purpose,
-    detailHref: `${paths.movements}?vehicleId=${encodeURIComponent(movement.vehicle_id)}`,
+    detailHref: vehicleMovementEditPath(movement.id),
     logFineHref: buildLogFineHref(movement.vehicle_id),
+    rawMovement: movement,
   }
 }
 
@@ -475,9 +478,8 @@ export function useUnifiedVehicleMovements(
 
   return useQuery({
     queryKey: [
-      'movements',
+      ...movementKeys.all(organization.id),
       'unified',
-      organization.id,
       {
         vehicleId: query.vehicleId ?? 'all',
         kind: query.kind ?? 'all',

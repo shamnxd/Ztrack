@@ -385,7 +385,7 @@ export const extraDe: ExtraWorkspaceTranslations = {
     holderOperatorCol: 'Kunde / Fahrer',
     dueSuffix: 'Fällig {{date}}',
     openRentalBtn: 'Vertrag öffnen',
-    manageNonRevenueBtn: 'Verwalten',
+    backToVehicleMovements: 'Zurück zu den Fahrzeugbewegungen',
     noUnifiedMovementsTitle: 'Keine passenden Bewegungen gefunden',
     noUnifiedMovementsDesc:
       'Erweitern Sie den Zeitraum oder setzen Sie Fahrzeug-, Art- oder Suchfilter zurück.',

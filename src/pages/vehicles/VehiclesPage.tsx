@@ -310,7 +310,6 @@ export function VehiclesPage() {
               locale={locale}
               distanceUnit={distanceUnit}
               showMovementsShortcut={canViewRentals || (hasMovementsFeature && canViewMovements)}
-              showNonRevenueShortcut={hasMovementsFeature && canViewMovements}
             />
           </>
         )}

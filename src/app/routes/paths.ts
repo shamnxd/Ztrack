@@ -29,6 +29,9 @@ export const paths = {
   /** Edit route; build with `tollFineEditPath(id)`. */
   tollsFinesEdit: '/tolls-fines/:recordId/edit',
   vehicleMovements: '/vehicle-movements',
+  vehicleMovementNew: '/vehicle-movements/new',
+  /** Edit route; build with `vehicleMovementEditPath(id)`. */
+  vehicleMovementEdit: '/vehicle-movements/:movementId/edit',
   movements: '/movements',
 
   vehicles: '/vehicles',
@@ -149,4 +152,8 @@ export function financingDetailPath(agreementId: string): string {
 
 export function adminAgencyDetailPath(organizationId: string): string {
   return `/admin/agencies/${organizationId}`
+}
+
+export function vehicleMovementEditPath(movementId: string): string {
+  return `/vehicle-movements/${movementId}/edit`
 }

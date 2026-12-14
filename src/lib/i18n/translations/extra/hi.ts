@@ -382,7 +382,7 @@ export const extraHi: ExtraWorkspaceTranslations = {
     holderOperatorCol: 'ग्राहक / संचालक',
     dueSuffix: 'वापसी {{date}}',
     openRentalBtn: 'रेंटल खोलें',
-    manageNonRevenueBtn: 'प्रबंधित करें',
+    backToVehicleMovements: 'वाहन आवाजाही पर वापस जाएं',
     noUnifiedMovementsTitle: 'इन फ़िल्टर से कोई आवाजाही मेल नहीं खाती',
     noUnifiedMovementsDesc: 'तिथि सीमा बढ़ाकर देखें या वाहन, प्रकार अथवा खोज फ़िल्टर साफ़ करें।',
   },

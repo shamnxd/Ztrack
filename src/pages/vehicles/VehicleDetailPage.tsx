@@ -257,16 +257,16 @@ export function VehicleDetailPage() {
                       {t('nav.items.agreements')}
                     </DropdownMenuItem>
                   ) : null}
-                  {hasMovements && canViewMovements ? (
+                  {canViewRentals || (hasMovements && canViewMovements) ? (
                     <DropdownMenuItem
                       onSelect={() =>
                         void navigate(
-                          `${paths.movements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`,
+                          `${paths.vehicleMovements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`,
                         )
                       }
                     >
                       <Route aria-hidden="true" />
-                      {t('workspace.extra.fleetPeopleDeep.nonRevenueMovementsLink')}
+                      {t('nav.items.vehicleMovements')}
                     </DropdownMenuItem>
                   ) : null}
                   {(canViewRentals || (hasMovements && canViewMovements)) && canEdit ? (

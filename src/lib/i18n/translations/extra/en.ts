@@ -389,7 +389,7 @@ export const extraEn: ExtraWorkspaceTranslations = {
     holderOperatorCol: 'Customer / Operator',
     dueSuffix: 'Due {{date}}',
     openRentalBtn: 'Open rental',
-    manageNonRevenueBtn: 'Manage',
+    backToVehicleMovements: 'Back to vehicle movements',
     noUnifiedMovementsTitle: 'No movements match these filters',
     noUnifiedMovementsDesc:
       'Try widening the date range or clearing the vehicle, movement type, or search filter.',
