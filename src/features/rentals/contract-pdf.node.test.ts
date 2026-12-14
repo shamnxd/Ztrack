@@ -565,4 +565,45 @@ describe('the contract PDF', () => {
     expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
     expect(pdf.length).toBeGreaterThan(2000)
   }, 30_000)
+
+  it('embeds bold Noto Sans Arabic font for Arabic customer and vehicle values', async () => {
+    const base = snapshot()
+    const bilingualBoldArabic = snapshot({
+      agency: {
+        ...base.agency,
+        name: 'Al Arabia Rent a car',
+        name_ar: 'العربية الدولية للتجارة والاستثمار ش م م',
+        commercial_registration_no: '1477503',
+        country_code: 'OM',
+        time_zone: 'Asia/Muscat',
+        agreement_template: 'bilingual_om',
+        bilingual_agreement_enabled: true,
+      },
+      vehicle: {
+        ...base.vehicle,
+        make: 'نيسان Nissan',
+        model: 'صاني sunny',
+        registration_plate: '4111 ط',
+        color: 'ابيض WHITE',
+      },
+      renter: {
+        ...base.renter,
+        display_name: 'ايكوب كونيل',
+        name_ar: 'ايكوب كونيل',
+      },
+      drivers: [
+        {
+          ...base.drivers[0]!,
+          display_name: 'ايكوب كونيل',
+          name_ar: 'ايكوب كونيل',
+        },
+      ],
+    })
+
+    const pdf = await render(bilingualBoldArabic)
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+    const rawPdf = pdf.toString('latin1')
+    expect(rawPdf).toContain('NotoSansArabic-Bold')
+    expect(rawPdf).toContain('NotoSansArabic-Regular')
+  }, 30_000)
 })
