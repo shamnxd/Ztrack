@@ -301,7 +301,7 @@ export function VehiclesPage() {
               locale={locale}
               distanceUnit={distanceUnit}
               serialStart={serialStart}
-              showAgreementsShortcut={canViewRentals}
+              showMovementsShortcut={canViewRentals || (hasMovementsFeature && canViewMovements)}
             />
             <VehicleCardList
               vehicles={vehicles}
@@ -309,8 +309,8 @@ export function VehiclesPage() {
               compliance={compliance}
               locale={locale}
               distanceUnit={distanceUnit}
-              showAgreementsShortcut={canViewRentals}
-              showMovementsShortcut={hasMovementsFeature && canViewMovements}
+              showMovementsShortcut={canViewRentals || (hasMovementsFeature && canViewMovements)}
+              showNonRevenueShortcut={hasMovementsFeature && canViewMovements}
             />
           </>
         )}

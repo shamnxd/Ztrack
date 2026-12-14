@@ -364,6 +364,31 @@ export const extraDe: ExtraWorkspaceTranslations = {
     ignitionLabel: 'Zündung',
     noProviderTitle: 'Kein GPS-Anbieter verbunden',
     devicesTitle: 'Geräte',
+    movementsQuickLink: 'Bewegungen',
+    vehicleMovementsTitle: 'Fahrzeugbewegungen',
+    vehicleMovementsDesc:
+      'Alle Mietverträge und internen Fahrten Ihrer Flotte, filterbar nach Fahrzeug und Zeitraum.',
+    vehicleMovementsFineHint:
+      'Filtern Sie nach Fahrzeug sowie Von-/Bis-Datum, um bei einem Bußgeld oder einer Maut den Fahrer zu ermitteln.',
+    searchUnifiedMovementsPlaceholder:
+      'Vertragsnr., Kunde, Fahrer, Nutzer oder Kennzeichen suchen…',
+    allVehiclesOption: 'Alle Fahrzeuge',
+    movementSourceLabel: 'Bewegungsart',
+    allMovementSources: 'Alle Bewegungen',
+    kindRentalsOption: 'Mietverträge',
+    kindNonRevenueOption: 'Interne Fahrten',
+    kindRentalBadge: 'Vermietung',
+    kindNonRevenueBadge: 'Intern',
+    replacementLegBadge: 'Ersatzfahrzeug',
+    fromDateLabel: 'Von Datum',
+    toDateLabel: 'Bis Datum',
+    holderOperatorCol: 'Kunde / Fahrer',
+    dueSuffix: 'Fällig {{date}}',
+    openRentalBtn: 'Vertrag öffnen',
+    manageNonRevenueBtn: 'Verwalten',
+    noUnifiedMovementsTitle: 'Keine passenden Bewegungen gefunden',
+    noUnifiedMovementsDesc:
+      'Erweitern Sie den Zeitraum oder setzen Sie Fahrzeug-, Art- oder Suchfilter zurück.',
   },
   peopleAndSettingsUi: {
     addCustomer: 'Kunden hinzufügen',

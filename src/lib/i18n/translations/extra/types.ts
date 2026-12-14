@@ -358,6 +358,27 @@ export interface ExtraFleetOpsUiStrings {
   readonly ignitionLabel: string
   readonly noProviderTitle: string
   readonly devicesTitle: string
+  readonly movementsQuickLink: string
+  readonly vehicleMovementsTitle: string
+  readonly vehicleMovementsDesc: string
+  readonly vehicleMovementsFineHint: string
+  readonly searchUnifiedMovementsPlaceholder: string
+  readonly allVehiclesOption: string
+  readonly movementSourceLabel: string
+  readonly allMovementSources: string
+  readonly kindRentalsOption: string
+  readonly kindNonRevenueOption: string
+  readonly kindRentalBadge: string
+  readonly kindNonRevenueBadge: string
+  readonly replacementLegBadge: string
+  readonly fromDateLabel: string
+  readonly toDateLabel: string
+  readonly holderOperatorCol: string
+  readonly dueSuffix: string
+  readonly openRentalBtn: string
+  readonly manageNonRevenueBtn: string
+  readonly noUnifiedMovementsTitle: string
+  readonly noUnifiedMovementsDesc: string
 }
 
 export interface ExtraPeopleAndSettingsUiStrings {

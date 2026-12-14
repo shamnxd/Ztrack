@@ -175,7 +175,7 @@ describe('VehicleTable', () => {
     expect(screen.getByRole('table')).toBeInTheDocument()
   })
 
-  it('shows View and Agreements quick links without Movements on desktop', () => {
+  it('shows View and Movements quick links on desktop', () => {
     render(
       <MemoryRouter>
         <VehicleTable
@@ -184,16 +184,16 @@ describe('VehicleTable', () => {
           compliance={COMPLIANCE}
           locale="en"
           distanceUnit="km"
-          showAgreementsShortcut
+          showMovementsShortcut
         />
       </MemoryRouter>,
     )
 
     const viewLink = screen.getByRole('link', { name: 'View' })
     expect(viewLink).toHaveAttribute('href', '/vehicles/vehicle-1')
-    const agreementsLink = screen.getByRole('link', { name: 'Agreements' })
-    expect(agreementsLink).toHaveAttribute('href', '/agreements?vehicleId=vehicle-1')
-    expect(screen.queryByRole('link', { name: /Movements/i })).not.toBeInTheDocument()
+    const movementsLink = screen.getByRole('link', { name: 'Movements' })
+    expect(movementsLink).toHaveAttribute('href', '/vehicle-movements?vehicleId=vehicle-1')
+    expect(screen.queryByRole('link', { name: 'Agreements' })).not.toBeInTheDocument()
   })
 })
 
@@ -234,7 +234,7 @@ describe('VehicleCardList', () => {
     expect(screen.getByText('42,150 mi')).toBeInTheDocument()
   })
 
-  it('exposes View, Agreements, and Non-revenue movements under a mobile Actions menu', async () => {
+  it('exposes View, Movements, and Non-revenue movements under a mobile Actions menu', async () => {
     const user = userEvent.setup()
     render(
       <MemoryRouter>
@@ -244,8 +244,8 @@ describe('VehicleCardList', () => {
           compliance={COMPLIANCE}
           locale="en"
           distanceUnit="km"
-          showAgreementsShortcut
           showMovementsShortcut
+          showNonRevenueShortcut
         />
       </MemoryRouter>,
     )
@@ -255,7 +255,7 @@ describe('VehicleCardList', () => {
     await user.click(actionsBtn)
 
     expect(screen.getByRole('menuitem', { name: 'View' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Agreements' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Movements' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Non-revenue movements' })).toBeInTheDocument()
   })
 })

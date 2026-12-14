@@ -361,6 +361,31 @@ export const extraFr: ExtraWorkspaceTranslations = {
     ignitionLabel: 'Contact',
     noProviderTitle: 'Aucun fournisseur GPS connecté',
     devicesTitle: 'Boîtiers',
+    movementsQuickLink: 'Mouvements',
+    vehicleMovementsTitle: 'Mouvements des véhicules',
+    vehicleMovementsDesc:
+      'Toutes les locations et mouvements internes de votre flotte, filtrables par véhicule et plage de dates.',
+    vehicleMovementsFineHint:
+      'Filtrez par véhicule et dates de début / fin pour identifier le conducteur lors d’une amende ou d’un péage.',
+    searchUnifiedMovementsPlaceholder:
+      'Rechercher contrat #, client, conducteur, opérateur ou plaque…',
+    allVehiclesOption: 'Tous les véhicules',
+    movementSourceLabel: 'Type de mouvement',
+    allMovementSources: 'Tous les mouvements',
+    kindRentalsOption: 'Locations',
+    kindNonRevenueOption: 'Mouvements internes',
+    kindRentalBadge: 'Location',
+    kindNonRevenueBadge: 'Hors location',
+    replacementLegBadge: 'Remplacement',
+    fromDateLabel: 'Date de début',
+    toDateLabel: 'Date de fin',
+    holderOperatorCol: 'Client / Opérateur',
+    dueSuffix: 'Échéance {{date}}',
+    openRentalBtn: 'Ouvrir contrat',
+    manageNonRevenueBtn: 'Gérer',
+    noUnifiedMovementsTitle: 'Aucun mouvement trouvé',
+    noUnifiedMovementsDesc:
+      'Essayez d’élargir la plage de dates ou d’effacer le filtre véhicule, type ou recherche.',
   },
   peopleAndSettingsUi: {
     addCustomer: 'Ajouter un client',

@@ -112,6 +112,7 @@ export const pt: TranslationDictionary = {
       agreements: 'Contratos',
       calendar: 'Calendário',
       tollsFines: 'Pedágios e multas',
+      vehicleMovements: 'Movimentos de veículos',
       nonRevenueMovements: 'Movimentos internos',
       customers: 'Clientes',
       drivers: 'Motoristas',

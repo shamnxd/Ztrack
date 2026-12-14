@@ -195,6 +195,11 @@ const TollFineFormPage = lazyWithRetry(() =>
     default: module.TollFineFormPage,
   })),
 )
+const VehicleMovementsPage = lazyWithRetry(() =>
+  import('@/pages/operations/VehicleMovementsPage').then((module) => ({
+    default: module.VehicleMovementsPage,
+  })),
+)
 const NonRevenueMovementsPage = lazyWithRetry(() =>
   import('@/pages/operations/NonRevenueMovementsPage').then((module) => ({
     default: module.NonRevenueMovementsPage,
@@ -403,6 +408,7 @@ export function AppRouter() {
                   <Route element={<RequirePermission permission="vehicles.view" />}>
                     <Route path={paths.vehicles} element={<VehiclesPage />} />
                     <Route path={paths.vehicleDetail} element={<VehicleDetailPage />} />
+                    <Route path={paths.vehicleMovements} element={<VehicleMovementsPage />} />
                     <Route element={<RequirePermission permission="vehicles.create" />}>
                       <Route path={paths.vehicleNew} element={<VehicleNewPage />} />
                     </Route>

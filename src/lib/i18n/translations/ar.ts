@@ -112,6 +112,7 @@ export const ar: TranslationDictionary = {
       agreements: 'الاتفاقيات',
       calendar: 'التقويم',
       tollsFines: 'الرسوم والمخالفات',
+      vehicleMovements: 'تحركات المركبات',
       nonRevenueMovements: 'حركات بدون إيراد',
       customers: 'العملاء',
       drivers: 'السائقون',

@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronDown, Eye, FileSignature, Route } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Eye, History, Route } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
@@ -27,8 +27,8 @@ export interface VehicleCardListProps {
   locale: string
   distanceUnit: 'km' | 'mi'
   isLoading?: boolean
-  showAgreementsShortcut?: boolean
   showMovementsShortcut?: boolean
+  showNonRevenueShortcut?: boolean
 }
 
 /**
@@ -46,8 +46,8 @@ export function VehicleCardList({
   locale,
   distanceUnit,
   isLoading = false,
-  showAgreementsShortcut = false,
   showMovementsShortcut = false,
+  showNonRevenueShortcut = false,
 }: VehicleCardListProps) {
   const navigate = useNavigate()
   const { t } = useAppTranslation()
@@ -137,19 +137,19 @@ export function VehicleCardList({
                     <Eye className="size-4" aria-hidden="true" />
                     {t('common.view')}
                   </DropdownMenuItem>
-                  {showAgreementsShortcut ? (
+                  {showMovementsShortcut ? (
                     <DropdownMenuItem
                       onSelect={() =>
                         void navigate(
-                          `${paths.agreements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`,
+                          `${paths.vehicleMovements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`,
                         )
                       }
                     >
-                      <FileSignature className="size-4" aria-hidden="true" />
-                      {t('nav.items.agreements')}
+                      <History className="size-4" aria-hidden="true" />
+                      {t('workspace.extra.fleetOpsUi.movementsQuickLink')}
                     </DropdownMenuItem>
                   ) : null}
-                  {showMovementsShortcut ? (
+                  {showNonRevenueShortcut ? (
                     <DropdownMenuItem
                       onSelect={() =>
                         void navigate(

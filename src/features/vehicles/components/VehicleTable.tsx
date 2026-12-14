@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronRight, Eye, FileSignature } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Eye, Route } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
@@ -21,7 +21,7 @@ export interface VehicleTableProps {
   distanceUnit: 'km' | 'mi'
   serialStart?: number
   isLoading?: boolean
-  showAgreementsShortcut?: boolean
+  showMovementsShortcut?: boolean
 }
 
 function formatOdometer(value: number, locale: string, unit: 'km' | 'mi'): string {
@@ -57,7 +57,7 @@ export function VehicleTable({
   distanceUnit,
   serialStart = 1,
   isLoading = false,
-  showAgreementsShortcut = false,
+  showMovementsShortcut = false,
 }: VehicleTableProps) {
   const { t } = useAppTranslation()
   return (
@@ -234,15 +234,15 @@ export function VehicleTable({
                         >
                           {t('common.view')}
                         </ButtonLink>
-                        {showAgreementsShortcut ? (
+                        {showMovementsShortcut ? (
                           <ButtonLink
                             size="sm"
                             variant="ghost"
-                            to={`${paths.agreements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`}
-                            leadingIcon={<FileSignature className="size-3.5" aria-hidden="true" />}
-                            title={t('nav.items.agreements')}
+                            to={`${paths.vehicleMovements}?vehicleId=${encodeURIComponent(vehicle.vehicle_id)}`}
+                            leadingIcon={<Route className="size-3.5" aria-hidden="true" />}
+                            title={t('workspace.extra.fleetOpsUi.movementsQuickLink')}
                           >
-                            {t('nav.items.agreements')}
+                            {t('workspace.extra.fleetOpsUi.movementsQuickLink')}
                           </ButtonLink>
                         ) : null}
                       </div>

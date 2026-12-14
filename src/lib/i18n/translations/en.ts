@@ -112,6 +112,7 @@ export const en: TranslationDictionary = {
       agreements: 'Agreements',
       calendar: 'Calendar',
       tollsFines: 'Tolls & fines',
+      vehicleMovements: 'Vehicle movements',
       nonRevenueMovements: 'Non-revenue movements',
       customers: 'Customers',
       drivers: 'Drivers',

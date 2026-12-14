@@ -111,6 +111,7 @@ export interface TranslationDictionary {
       readonly agreements: string
       readonly calendar: string
       readonly tollsFines: string
+      readonly vehicleMovements: string
       readonly nonRevenueMovements: string
       readonly customers: string
       readonly drivers: string

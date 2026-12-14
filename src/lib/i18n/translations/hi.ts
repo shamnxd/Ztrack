@@ -112,6 +112,7 @@ export const hi: TranslationDictionary = {
       agreements: 'एग्रीमेंट',
       calendar: 'कैलेंडर',
       tollsFines: 'टोल और जुर्माना',
+      vehicleMovements: 'वाहन आवाजाही',
       nonRevenueMovements: 'गैर-राजस्व मूवमेंट',
       customers: 'ग्राहक',
       drivers: 'ड्राइवर',
