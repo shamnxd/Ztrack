@@ -472,6 +472,8 @@ describe('the contract PDF', () => {
 
     const pdf = await render(bilingualSnapshot)
     expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+    const rawPageCheck = pdf.toString('latin1')
+    expect(rawPageCheck.match(/\/Type\s*\/Page\b/g)).toHaveLength(2)
     const text = extractText(pdf)
     expect(text).toContain('AGREEMENT NO.: ATL-2028-00042')
     expect(text).toContain('Vehicle Check Report')
@@ -566,7 +568,7 @@ describe('the contract PDF', () => {
     expect(pdf.length).toBeGreaterThan(2000)
   }, 30_000)
 
-  it('embeds bold Noto Sans Arabic font for Arabic customer and vehicle values', async () => {
+  it('embeds bold IBM Plex Sans Arabic font for Arabic customer and vehicle values', async () => {
     const base = snapshot()
     const bilingualBoldArabic = snapshot({
       agency: {
@@ -603,7 +605,10 @@ describe('the contract PDF', () => {
     const pdf = await render(bilingualBoldArabic)
     expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
     const rawPdf = pdf.toString('latin1')
-    expect(rawPdf).toContain('NotoSansArabic-Bold')
-    expect(rawPdf).toContain('NotoSansArabic-Regular')
+    expect(rawPdf).toContain('IBMPlexSansArabic-Bold')
+    expect(rawPdf).toContain('IBMPlexSansArabic-Regular')
+    expect(rawPdf).toContain('IBMPlexSansArabic-Medium')
+    const pageMatches = rawPdf.match(/\/Type\s*\/Page\b/g) ?? []
+    expect(pageMatches).toHaveLength(2)
   }, 30_000)
 })

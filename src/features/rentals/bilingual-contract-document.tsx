@@ -17,6 +17,9 @@ import { formatDistinctBilingualName, hasArabicScript } from '@/lib/i18n/arabic'
 import { getCountryName, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import {
+  PDF_ARABIC_BOLD_FONT,
+  PDF_ARABIC_FONT,
+  PDF_ARABIC_MEDIUM_FONT,
   PDF_MIXED_BOLD_FONT,
   PDF_MIXED_FONT,
   ensureArabicPdfFontsRegistered,
@@ -31,17 +34,21 @@ const BORDER = '#262B28'
 const RULE = '#9CA3AF'
 const WASH = '#F3F4F6'
 const INK = '#111827'
-const MUTED = '#4B5563'
+const MUTED = '#374151'
+
+function valueFontFamily(value: string): string {
+  return (hasArabicScript(value) ? PDF_ARABIC_BOLD_FONT : PDF_MIXED_BOLD_FONT) as unknown as string
+}
 
 const styles = StyleSheet.create({
   page: {
-    paddingTop: 18,
-    paddingBottom: 18,
-    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 12,
+    paddingHorizontal: 15,
     fontFamily: PDF_MIXED_FONT as unknown as string,
-    fontSize: 6.8,
+    fontSize: 8.0,
     color: INK,
-    lineHeight: 1.25,
+    lineHeight: 1.3,
     backgroundColor: '#FFFFFF',
   },
   masthead: {
@@ -50,8 +57,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderBottomWidth: 1.2,
     borderBottomColor: BORDER,
-    paddingBottom: 6,
-    marginBottom: 5,
+    paddingBottom: 5,
+    marginBottom: 4,
     gap: 8,
   },
   mastheadLeft: {
@@ -68,53 +75,73 @@ const styles = StyleSheet.create({
     width: '34%',
     alignItems: 'flex-end',
     textAlign: 'right',
-    gap: 2.5,
+    gap: 2,
+  },
+  mastheadArCrRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'baseline',
+    gap: 4,
   },
   logo: {
-    maxWidth: 98,
-    maxHeight: 32,
+    maxWidth: 102,
+    maxHeight: 30,
     objectFit: 'contain',
-    marginBottom: 3,
+    marginBottom: 2,
   },
   agencyEnTitle: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 9,
+    fontSize: 10.0,
+    lineHeight: 1.25,
     color: INK,
-    marginBottom: 2,
+    marginBottom: 1.5,
   },
   agencyArTitle: {
-    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 9.5,
-    lineHeight: 1.35,
-    marginBottom: 5,
+    fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
+    fontSize: 10.6,
+    lineHeight: 1.42,
+    marginBottom: 3,
+    paddingHorizontal: 1.5,
     color: INK,
     textAlign: 'right',
   },
   smallText: {
-    fontSize: 6.3,
+    fontSize: 7.4,
+    lineHeight: 1.25,
     color: MUTED,
   },
   smallArText: {
-    fontSize: 6.5,
-    lineHeight: 1.25,
+    fontFamily: PDF_ARABIC_MEDIUM_FONT as unknown as string,
+    fontSize: 7.8,
+    lineHeight: 1.4,
+    paddingHorizontal: 1.5,
     color: MUTED,
     textAlign: 'right',
   },
   agreementHeading: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 8.5,
+    fontSize: 9.6,
+    lineHeight: 1.25,
     color: INK,
+  },
+  agreementHeadingAr: {
+    fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
+    fontSize: 10.2,
+    lineHeight: 1.4,
+    paddingHorizontal: 1.5,
+    color: INK,
+    textAlign: 'center',
   },
   agreementNoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: 3,
     paddingHorizontal: 2,
   },
   agreementNoText: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 7.8,
+    fontSize: 8.8,
   },
   mainGrid: {
     flexDirection: 'row',
@@ -122,18 +149,18 @@ const styles = StyleSheet.create({
     borderColor: BORDER,
   },
   leftCol: {
-    width: '51%',
+    width: '50.5%',
     borderRightWidth: 1,
     borderRightColor: BORDER,
   },
   rightCol: {
-    width: '49%',
+    width: '49.5%',
   },
   box: {
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
     paddingHorizontal: 4,
-    paddingVertical: 2.5,
+    paddingVertical: 2,
   },
   splitRow: {
     flexDirection: 'row',
@@ -145,35 +172,42 @@ const styles = StyleSheet.create({
     borderRightWidth: 0.7,
     borderRightColor: BORDER,
     paddingHorizontal: 4,
-    paddingVertical: 2.5,
+    paddingVertical: 2,
   },
   halfCellRight: {
     width: '50%',
     paddingHorizontal: 4,
-    paddingVertical: 2.5,
+    paddingVertical: 2,
   },
   bilingualLabelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 1,
+    gap: 4,
+    marginBottom: 0.5,
   },
   enLabel: {
-    fontSize: 6,
+    fontSize: 7.0,
+    lineHeight: 1.25,
     color: MUTED,
   },
   arLabel: {
-    fontSize: 6.2,
+    fontFamily: PDF_ARABIC_MEDIUM_FONT as unknown as string,
+    fontSize: 7.4,
+    lineHeight: 1.4,
+    paddingHorizontal: 1.5,
     color: MUTED,
     textAlign: 'right',
   },
   valueStrong: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 7.2,
+    fontSize: 8.3,
+    lineHeight: 1.32,
     color: INK,
   },
   valueNormal: {
-    fontSize: 7,
+    fontSize: 8.0,
+    lineHeight: 1.3,
     color: INK,
   },
   bandHeader: {
@@ -181,38 +215,50 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
     paddingHorizontal: 4,
-    paddingVertical: 2,
+    paddingVertical: 1.8,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   bandHeaderText: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 6.6,
+    fontSize: 7.5,
+    lineHeight: 1.25,
     color: INK,
+  },
+  bandHeaderArText: {
+    fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
+    fontSize: 8.0,
+    lineHeight: 1.4,
+    paddingHorizontal: 1.5,
+    color: INK,
+    textAlign: 'right',
   },
   excessBox: {
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
     paddingHorizontal: 4,
-    paddingVertical: 3,
-    gap: 2,
+    paddingVertical: 2.5,
+    gap: 1.5,
   },
   excessAr: {
-    fontSize: 5.9,
+    fontFamily: PDF_ARABIC_MEDIUM_FONT as unknown as string,
+    fontSize: 7.2,
     textAlign: 'right',
-    lineHeight: 1.25,
+    lineHeight: 1.38,
+    paddingHorizontal: 1.5,
     color: INK,
   },
   excessEn: {
-    fontSize: 5.8,
-    lineHeight: 1.2,
+    fontSize: 7.0,
+    lineHeight: 1.26,
     color: INK,
   },
   inspectionWrap: {
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
-    padding: 4,
+    paddingHorizontal: 4,
+    paddingVertical: 3,
   },
   diagramGrid: {
     flexDirection: 'row',
@@ -234,7 +280,7 @@ const styles = StyleSheet.create({
     borderColor: BORDER,
     paddingHorizontal: 3,
     paddingVertical: 0.5,
-    fontSize: 5.8,
+    fontSize: 6.8,
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     marginBottom: 1,
   },
@@ -250,29 +296,29 @@ const styles = StyleSheet.create({
     borderColor: BORDER,
   },
   legendBox: {
-    marginTop: 3,
+    marginTop: 2.5,
     borderWidth: 0.8,
     borderColor: BORDER,
     flexDirection: 'row',
     justifyContent: 'space-around',
-    paddingVertical: 2,
+    paddingVertical: 1.8,
   },
   legendItem: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 6.1,
+    fontSize: 7.0,
   },
   remarksBox: {
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
     paddingHorizontal: 4,
-    paddingVertical: 3,
-    minHeight: 42,
+    paddingVertical: 2.5,
+    minHeight: 28,
   },
   signaturesBox: {
     flexDirection: 'row',
     paddingHorizontal: 6,
-    paddingTop: 14,
-    paddingBottom: 4,
+    paddingTop: 12,
+    paddingBottom: 3,
     justifyContent: 'space-between',
     gap: 12,
   },
@@ -281,6 +327,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 0.6,
     borderTopColor: RULE,
     paddingTop: 2,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
   },
   table3Row: {
@@ -293,18 +341,18 @@ const styles = StyleSheet.create({
     borderRightWidth: 0.7,
     borderRightColor: BORDER,
     paddingHorizontal: 3.5,
-    paddingVertical: 2,
+    paddingVertical: 1.8,
   },
   table3CellLast: {
     width: '33.34%',
     paddingHorizontal: 3.5,
-    paddingVertical: 2,
+    paddingVertical: 1.8,
   },
   fuelNoteRow: {
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
     paddingHorizontal: 4,
-    paddingVertical: 2,
+    paddingVertical: 1.8,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -321,9 +369,9 @@ const styles = StyleSheet.create({
     borderRightWidth: 0.7,
     borderRightColor: BORDER,
     paddingHorizontal: 3.5,
-    paddingVertical: 2,
+    paddingVertical: 1.8,
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 6.3,
+    fontSize: 7.3,
   },
   fuelQuarter: {
     width: '10.5%',
@@ -331,8 +379,8 @@ const styles = StyleSheet.create({
     borderRightColor: BORDER,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 2,
-    fontSize: 6.3,
+    paddingVertical: 1.8,
+    fontSize: 7.3,
   },
   fuelQuarterActive: {
     backgroundColor: '#E5E7EB',
@@ -341,7 +389,7 @@ const styles = StyleSheet.create({
   excessKmsCell: {
     width: '36%',
     paddingHorizontal: 3.5,
-    paddingVertical: 2,
+    paddingVertical: 1.8,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -357,24 +405,29 @@ const styles = StyleSheet.create({
     borderRightWidth: 0.7,
     borderRightColor: BORDER,
     paddingHorizontal: 3.5,
-    paddingVertical: 2,
+    paddingVertical: 1.8,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 4,
   },
   chargeAmt: {
     width: '33%',
     paddingHorizontal: 4,
-    paddingVertical: 2,
+    paddingVertical: 1.8,
     textAlign: 'right',
-    fontSize: 6.8,
+    fontSize: 7.8,
   },
   chargeDescTitle: {
-    fontSize: 6.3,
+    fontSize: 7.2,
+    lineHeight: 1.25,
     color: INK,
   },
   chargeDescAr: {
-    fontSize: 6.1,
+    fontFamily: PDF_ARABIC_MEDIUM_FONT as unknown as string,
+    fontSize: 7.5,
+    lineHeight: 1.4,
+    paddingHorizontal: 1.5,
     color: MUTED,
     textAlign: 'right',
   },
@@ -383,7 +436,7 @@ const styles = StyleSheet.create({
     borderColor: BORDER,
     paddingHorizontal: 3,
     paddingVertical: 0.5,
-    fontSize: 6,
+    fontSize: 7.0,
     marginLeft: 2,
   },
   hireTypeActive: {
@@ -398,29 +451,31 @@ const styles = StyleSheet.create({
   },
   declBox: {
     paddingHorizontal: 4,
-    paddingVertical: 2.5,
+    paddingVertical: 2.2,
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
-    gap: 1.5,
+    gap: 1.2,
   },
   declAr: {
-    fontSize: 5.5,
+    fontFamily: PDF_ARABIC_MEDIUM_FONT as unknown as string,
+    fontSize: 7.0,
     textAlign: 'right',
-    lineHeight: 1.2,
+    lineHeight: 1.38,
+    paddingHorizontal: 1.5,
   },
   declEn: {
-    fontSize: 5.7,
-    lineHeight: 1.18,
+    fontSize: 6.9,
+    lineHeight: 1.24,
   },
   // Page 2 - Bilingual Terms
   termsPage: {
-    paddingTop: 22,
-    paddingBottom: 22,
-    paddingHorizontal: 26,
+    paddingTop: 18,
+    paddingBottom: 18,
+    paddingHorizontal: 22,
     fontFamily: PDF_MIXED_FONT as unknown as string,
-    fontSize: 7.4,
+    fontSize: 8.2,
     color: INK,
-    lineHeight: 1.32,
+    lineHeight: 1.34,
     backgroundColor: '#FFFFFF',
   },
   termsHeader: {
@@ -430,44 +485,58 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
     paddingBottom: 5,
-    marginBottom: 8,
+    marginBottom: 7,
   },
   termsHeaderTitle: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 10.5,
+    fontSize: 11.8,
+  },
+  termsHeaderTitleAr: {
+    fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
+    fontSize: 12.2,
+    lineHeight: 1.4,
+    paddingHorizontal: 2,
   },
   clauseRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 14,
-    marginBottom: 4.5,
+    gap: 12,
+    marginBottom: 4,
   },
   clauseEn: {
     width: '49%',
-    fontSize: 6.9,
+    fontSize: 7.7,
     lineHeight: 1.28,
     textAlign: 'left',
   },
   clauseAr: {
+    fontFamily: PDF_ARABIC_FONT as unknown as string,
     width: '49%',
-    fontSize: 7.1,
-    lineHeight: 1.32,
+    fontSize: 8.1,
+    lineHeight: 1.38,
+    paddingHorizontal: 1.5,
+    paddingBottom: 1.5,
     textAlign: 'right',
   },
   termsFooterSig: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 12,
+    marginTop: 10,
     borderTopWidth: 0.7,
     borderTopColor: RULE,
     paddingTop: 6,
+  },
+  termsFooterPair: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
 })
 
 function BilingualLabel({ en, ar }: { en: string; ar: string }) {
   return (
     <View style={styles.bilingualLabelRow}>
-      <Text style={styles.enLabel}>{en}</Text>
+      <Text style={[styles.enLabel, { flexShrink: 1 }]}>{en}</Text>
       <Text style={styles.arLabel}>{ar}</Text>
     </View>
   )
@@ -475,7 +544,7 @@ function BilingualLabel({ en, ar }: { en: string; ar: string }) {
 
 function CarCheckDiagramSvg() {
   return (
-    <Svg width={90} height={122} viewBox="0 0 100 136">
+    <Svg width={72} height={94} viewBox="0 0 100 136">
       {/* Top & bottom labels */}
       {/* Car body outer silhouette */}
       <Rect
@@ -659,6 +728,32 @@ export function BilingualContractDocument({
 
   const licenceCountryCode = licenceSource?.license_country || identityDoc?.issuing_country
 
+  const renterNameText = formatDistinctBilingualName(renter.display_name, renter.name_ar)
+  const userNameText = primaryDriver
+    ? formatDistinctBilingualName(primaryDriver.display_name, primaryDriver.name_ar)
+    : '—'
+  const additionalDriverNameText = additionalDriver
+    ? formatDistinctBilingualName(additionalDriver.display_name, additionalDriver.name_ar, ' / ')
+    : ' '
+  const vehicleModelText = [vehicle.model, vehicle.model_year].filter(Boolean).join(' ')
+  const colourText = vehicle.color ?? '—'
+  const remarksText =
+    [
+      handover.pickup_condition_notes,
+      handover.return_condition_notes,
+      rental.notes,
+      vehicleAssignments && vehicleAssignments.length > 1
+        ? `Vehicles: ${vehicleAssignments
+            .map(
+              (leg) =>
+                `#${leg.sequence_no} ${leg.registration_plate} (${leg.odometer_out}-${leg.odometer_in ?? 'Out'})`,
+            )
+            .join(' -> ')}`
+        : null,
+    ]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .join(' · ') || ' '
+
   return (
     <Document
       title={`Car Rental Agreement ${snapshot.contract_number}`}
@@ -687,7 +782,7 @@ export function BilingualContractDocument({
           <View style={styles.mastheadCenter}>
             {logoUrl ? <Image src={logoUrl} style={styles.logo} /> : null}
             <Text style={styles.agreementHeading}>Car Rental Agreement</Text>
-            <Text style={styles.agreementHeading}>عقد تأجير سيارة</Text>
+            <Text style={styles.agreementHeadingAr}>عقد تأجير سيارة</Text>
           </View>
 
           <View style={styles.mastheadRight}>
@@ -695,10 +790,13 @@ export function BilingualContractDocument({
               <Text style={styles.agencyArTitle}>{arabicAgencyTitle}</Text>
             ) : null}
             {agency.commercial_registration_no ? (
-              <Text style={styles.smallArText}>س.ت: {agency.commercial_registration_no}</Text>
+              <View style={styles.mastheadArCrRow}>
+                <Text style={styles.smallText}>{agency.commercial_registration_no}</Text>
+                <Text style={styles.smallArText}>س.ت:</Text>
+              </View>
             ) : null}
             {agency.address_ar ? <Text style={styles.smallArText}>{agency.address_ar}</Text> : null}
-            {agency.phone ? <Text style={styles.smallArText}>{agency.phone}</Text> : null}
+            {agency.phone ? <Text style={styles.smallText}>{agency.phone}</Text> : null}
           </View>
         </View>
 
@@ -713,17 +811,15 @@ export function BilingualContractDocument({
           <View style={styles.leftCol}>
             <View style={styles.box}>
               <BilingualLabel en="Renter's Name" ar="إسم المستأجر" />
-              <Text style={styles.valueStrong}>
-                {formatDistinctBilingualName(renter.display_name, renter.name_ar)}
+              <Text style={[styles.valueStrong, { fontFamily: valueFontFamily(renterNameText) }]}>
+                {renterNameText}
               </Text>
             </View>
 
             <View style={styles.box}>
               <BilingualLabel en="User's Name" ar="إسم المستخدم" />
-              <Text style={styles.valueStrong}>
-                {primaryDriver
-                  ? formatDistinctBilingualName(primaryDriver.display_name, primaryDriver.name_ar)
-                  : '—'}
+              <Text style={[styles.valueStrong, { fontFamily: valueFontFamily(userNameText) }]}>
+                {userNameText}
               </Text>
             </View>
 
@@ -788,20 +884,19 @@ export function BilingualContractDocument({
 
             <View style={styles.bandHeader}>
               <Text style={styles.bandHeaderText}>ADDITIONAL DRIVER</Text>
-              <Text style={styles.bandHeaderText}>المستخدم الآخر</Text>
+              <Text style={styles.bandHeaderArText}>المستخدم الآخر</Text>
             </View>
 
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
                 <BilingualLabel en="Name" ar="الإسم" />
-                <Text style={styles.valueStrong}>
-                  {additionalDriver
-                    ? formatDistinctBilingualName(
-                        additionalDriver.display_name,
-                        additionalDriver.name_ar,
-                        ' / ',
-                      )
-                    : ' '}
+                <Text
+                  style={[
+                    styles.valueStrong,
+                    { fontFamily: valueFontFamily(additionalDriverNameText) },
+                  ]}
+                >
+                  {additionalDriverNameText}
                 </Text>
               </View>
               <View style={styles.halfCellRight}>
@@ -836,7 +931,7 @@ export function BilingualContractDocument({
             <View style={styles.inspectionWrap}>
               <View style={styles.bilingualLabelRow}>
                 <Text style={styles.bandHeaderText}>Vehicle Check Report</Text>
-                <Text style={styles.bandHeaderText}>تقرير تفتيش للمركبة</Text>
+                <Text style={styles.bandHeaderArText}>تقرير تفتيش للمركبة</Text>
               </View>
 
               <View style={styles.diagramGrid}>
@@ -865,23 +960,9 @@ export function BilingualContractDocument({
             </View>
 
             <View style={styles.remarksBox}>
-              <Text style={styles.enLabel}>REMARKS / ملاحظات</Text>
-              <Text style={styles.valueStrong}>
-                {[
-                  handover.pickup_condition_notes,
-                  handover.return_condition_notes,
-                  rental.notes,
-                  vehicleAssignments && vehicleAssignments.length > 1
-                    ? `Vehicles: ${vehicleAssignments
-                        .map(
-                          (leg) =>
-                            `#${leg.sequence_no} ${leg.registration_plate} (${leg.odometer_out}-${leg.odometer_in ?? 'Out'})`,
-                        )
-                        .join(' -> ')}`
-                    : null,
-                ]
-                  .filter((v): v is string => Boolean(v && v.trim()))
-                  .join(' · ') || ' '}
+              <BilingualLabel en="REMARKS" ar="ملاحظات" />
+              <Text style={[styles.valueStrong, { fontFamily: valueFontFamily(remarksText) }]}>
+                {remarksText}
               </Text>
             </View>
 
@@ -898,10 +979,12 @@ export function BilingualContractDocument({
 
             <View style={styles.signaturesBox}>
               <View style={styles.sigCol}>
-                <Text style={styles.enLabel}>Manager Signature / توقيع المدير</Text>
+                <Text style={styles.enLabel}>Manager Signature</Text>
+                <Text style={styles.arLabel}>توقيع المدير</Text>
               </View>
               <View style={styles.sigCol}>
-                <Text style={styles.enLabel}>Sig. Of Renter / توقيع المستأجر</Text>
+                <Text style={styles.enLabel}>Sig. Of Renter</Text>
+                <Text style={styles.arLabel}>توقيع المستأجر</Text>
               </View>
             </View>
           </View>
@@ -926,18 +1009,22 @@ export function BilingualContractDocument({
 
             <View style={styles.bandHeader}>
               <Text style={styles.bandHeaderText}>VEHICLE DETAILS</Text>
-              <Text style={styles.bandHeaderText}>تفاصيل المركبة</Text>
+              <Text style={styles.bandHeaderArText}>تفاصيل المركبة</Text>
             </View>
 
             <View style={styles.table3Row}>
               <View style={styles.table3Cell}>
                 <BilingualLabel en="Make" ar="نوع" />
-                <Text style={styles.valueStrong}>{vehicle.make}</Text>
+                <Text style={[styles.valueStrong, { fontFamily: valueFontFamily(vehicle.make) }]}>
+                  {vehicle.make}
+                </Text>
               </View>
               <View style={styles.table3Cell}>
                 <BilingualLabel en="Model" ar="الطراز" />
-                <Text style={styles.valueStrong}>
-                  {[vehicle.model, vehicle.model_year].filter(Boolean).join(' ')}
+                <Text
+                  style={[styles.valueStrong, { fontFamily: valueFontFamily(vehicleModelText) }]}
+                >
+                  {vehicleModelText}
                 </Text>
               </View>
               <View style={styles.table3CellLast}>
@@ -951,11 +1038,20 @@ export function BilingualContractDocument({
             <View style={styles.table3Row}>
               <View style={styles.table3Cell}>
                 <BilingualLabel en="Reg No" ar="رقم التسجيل" />
-                <Text style={styles.valueStrong}>{vehicle.registration_plate}</Text>
+                <Text
+                  style={[
+                    styles.valueStrong,
+                    { fontFamily: valueFontFamily(vehicle.registration_plate) },
+                  ]}
+                >
+                  {vehicle.registration_plate}
+                </Text>
               </View>
               <View style={styles.table3Cell}>
                 <BilingualLabel en="Colour" ar="اللون" />
-                <Text style={styles.valueStrong}>{vehicle.color ?? '—'}</Text>
+                <Text style={[styles.valueStrong, { fontFamily: valueFontFamily(colourText) }]}>
+                  {colourText}
+                </Text>
               </View>
               <View style={styles.table3CellLast}>
                 <BilingualLabel en="Kms In" ar="كم عند الدخول" />
@@ -1038,7 +1134,10 @@ export function BilingualContractDocument({
             {/* Hire type & Charges */}
             <View style={styles.chargeRow}>
               <View style={styles.chargeDesc}>
-                <Text style={styles.chargeDescTitle}>Type of Hire / نوع الإيجار</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <Text style={styles.chargeDescTitle}>Type of Hire</Text>
+                  <Text style={styles.chargeDescAr}>/ نوع الإيجار</Text>
+                </View>
                 <View style={{ flexDirection: 'row' }}>
                   {(['D', 'W', 'M'] as const).map((tier) => (
                     <Text
@@ -1141,7 +1240,7 @@ export function BilingualContractDocument({
 
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
-                <BilingualLabel en="Docs Deposited (PP/ID/L.Card)" ar="إيداع المستندات" />
+                <BilingualLabel en="Docs (PP/ID/L.Card)" ar="إيداع المستندات" />
                 <Text style={styles.valueStrong}>{rental.documents_deposited ?? ' '}</Text>
               </View>
               <View style={styles.halfCellRight}>
@@ -1173,10 +1272,16 @@ export function BilingualContractDocument({
                 3. I/We have read and agree to the terms and conditions on both sides of this
                 agreement and certify that all details given are true and correct.
               </Text>
-              <View style={[styles.bilingualLabelRow, { marginTop: 4 }]}>
+              <View style={[styles.bilingualLabelRow, { marginTop: 3 }]}>
                 <Text style={styles.valueStrong}>REF: {snapshot.contract_number}</Text>
-                <Text style={styles.enLabel}>Signature / توقيع</Text>
-                <Text style={styles.enLabel}>Date / التاريخ</Text>
+                <View style={styles.termsFooterPair}>
+                  <Text style={styles.enLabel}>Signature</Text>
+                  <Text style={styles.arLabel}>توقيع</Text>
+                </View>
+                <View style={styles.termsFooterPair}>
+                  <Text style={styles.enLabel}>Date</Text>
+                  <Text style={styles.arLabel}>التاريخ</Text>
+                </View>
               </View>
             </View>
           </View>
@@ -1190,7 +1295,7 @@ export function BilingualContractDocument({
           <Text style={styles.smallText}>
             {agency.name} · {snapshot.contract_number}
           </Text>
-          <Text style={styles.termsHeaderTitle}>الشروط والأحكام</Text>
+          <Text style={styles.termsHeaderTitleAr}>الشروط والأحكام</Text>
         </View>
 
         {clauses.map((clause) => (
@@ -1207,14 +1312,22 @@ export function BilingualContractDocument({
             I hereby confirm that I have read and agreed to the above-mentioned terms and
             conditions.
           </Text>
-          <Text style={[styles.clauseAr, { fontFamily: PDF_MIXED_BOLD_FONT as unknown as string }]}>
+          <Text
+            style={[styles.clauseAr, { fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string }]}
+          >
             أنا بموجب هذا أؤكد أنني قد قرأت ووافقت على الشروط والأحكام المذكورة أعلاه.
           </Text>
         </View>
 
         <View style={styles.termsFooterSig}>
-          <Text style={styles.smallText}>Signature ________________________ توقيع</Text>
-          <Text style={styles.smallText}>Date ________________________ تاريخ</Text>
+          <View style={styles.termsFooterPair}>
+            <Text style={styles.smallText}>Signature ________________________</Text>
+            <Text style={styles.smallArText}>توقيع</Text>
+          </View>
+          <View style={styles.termsFooterPair}>
+            <Text style={styles.smallText}>Date ________________________</Text>
+            <Text style={styles.smallArText}>تاريخ</Text>
+          </View>
         </View>
       </Page>
     </Document>
