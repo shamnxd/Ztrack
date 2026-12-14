@@ -1,6 +1,7 @@
 import { Wallet } from 'lucide-react'
 
 import { Alert, Card, CardBody, CardHeader, EmptyState } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import type { ReportBusinessSummaryRow, ReportPositionSummaryRow } from '@/types/database'
 
@@ -56,6 +57,7 @@ export function BusinessSection({
   compare,
   isLoading,
 }: BusinessSectionProps) {
+  const { t } = useAppTranslation()
   const series = useFinancialSeries(window, granularity, currency)
   const taxSummaryQuery = useReportTaxSummary(window, currency !== null)
   const taxRow = taxSummaryQuery.data?.find((row) => row.currency === currency) ?? null
@@ -66,8 +68,8 @@ export function BusinessSection({
         <CardBody>
           <EmptyState
             icon={Wallet}
-            title="Nothing was recorded in this period"
-            description="No payments, costs or financing activity fall inside the selected dates. Choose a wider period, or record the first contract."
+            title={t('workspace.extra.reportsDeep.nothingRecordedPeriodTitle')}
+            description={t('workspace.extra.reportsDeep.nothingRecordedBusinessDesc')}
           />
         </CardBody>
       </Card>
@@ -103,36 +105,36 @@ export function BusinessSection({
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
-          label="Rental revenue"
+          label={t('workspace.extra.peopleAndSettingsUi.rentalRevenue')}
           value={money(summary?.rental_revenue_minor)}
-          caption="Rental-charge payments received, net of refunds."
+          caption={t('workspace.extra.reportsDeep.rentalRevenueCaption')}
           change={change((row) => row.rental_revenue_minor)}
           isLoading={isLoading}
           emphasis="strong"
         />
         <ReportMetric
-          label="Operating cost"
+          label={t('workspace.extra.peopleAndSettingsUi.operatingCost')}
           value={money(summary?.operating_expense_minor)}
-          caption="Recorded costs dated inside the period."
+          caption={t('workspace.extra.reportsDeep.operatingCostCaption')}
           change={change((row) => row.operating_expense_minor)}
           invertChange
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Operating result"
+          label={t('workspace.extra.peopleAndSettingsUi.operatingResult')}
           value={money(summary?.operating_result_minor)}
-          caption="Revenue less operating cost. Before financing and depreciation."
+          caption={t('workspace.extra.reportsDeep.operatingResultCaption')}
           change={change((row) => row.operating_result_minor)}
           isLoading={isLoading}
           emphasis="strong"
         />
         <ReportMetric
-          label="Financing cash paid"
+          label={t('workspace.extra.reportsDeep.financingCashPaidLabel')}
           value={money(summary?.financing_cash_paid_minor)}
           caption={
             summary && !summary.financing_cost_complete
-              ? 'Includes payments whose split was not stated.'
-              : 'Principal, interest and fees paid to lenders.'
+              ? t('workspace.extra.reportsDeep.financingCashSplitMissingCaption')
+              : t('workspace.extra.reportsDeep.financingCashPaidCaption')
           }
           change={change((row) => row.financing_cash_paid_minor)}
           invertChange
@@ -141,19 +143,25 @@ export function BusinessSection({
       </div>
 
       {summary && !summary.financing_cost_complete ? (
-        <Alert tone="caution" title="Financing cost breakdown incomplete">
-          {COST_INCOMPLETE_NOTE} Known interest and fees so far:{' '}
-          {money(summary.financing_cost_minor)} of {money(summary.financing_cash_paid_minor)} paid.
+        <Alert
+          tone="caution"
+          title={t('workspace.extra.reportsDeep.financingBreakdownIncompleteTitle')}
+        >
+          {COST_INCOMPLETE_NOTE}
+          {t('workspace.extra.reportsDeep.financingInterestKnownPrefix', {
+            known: money(summary.financing_cost_minor),
+            paid: money(summary.financing_cash_paid_minor),
+          })}
         </Alert>
       ) : null}
 
       <Card className="min-w-0 overflow-hidden">
         <CardHeader
-          title="Revenue and cost over the period"
+          title={t('workspace.extra.reportsDeep.revenueAndCostTitle')}
           description={
             currencyCount > 1
-              ? `Drawn in ${currency}. Records in other currencies are shown by selecting them above; nothing is converted.`
-              : 'Revenue is money received for hires; cost is what was recorded as spent.'
+              ? t('workspace.extra.reportsDeep.revenueAndCostMultiCurrencyDesc', { currency })
+              : t('workspace.extra.reportsDeep.revenueAndCostDesc')
           }
         />
         <CardBody className="p-0">
@@ -172,42 +180,47 @@ export function BusinessSection({
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
         <Card className="min-w-0 overflow-hidden">
-          <CardHeader title="Money in and out" description="What happened during the period." />
+          <CardHeader
+            title={t('workspace.extra.reportsDeep.moneyInAndOutTitle')}
+            description={t('workspace.extra.reportsDeep.moneyInAndOutDesc')}
+          />
           <CardBody>
             <dl className="divide-line divide-y">
               <Line
-                label="Charges received"
+                label={t('workspace.extra.reportsDeep.chargesReceivedLabel')}
                 value={money(summary?.rental_charges_in_minor)}
-                hint="Inbound payments for the hire itself."
+                hint={t('workspace.extra.reportsDeep.chargesReceivedHint')}
               />
               <Line
-                label="Refunds paid"
+                label={t('workspace.extra.reportsDeep.refundsPaidLabel')}
                 value={money(summary?.rental_refunds_out_minor)}
-                hint="Outbound rental-charge payments, already netted from revenue."
+                hint={t('workspace.extra.reportsDeep.refundsPaidHint')}
               />
               <Line
-                label="Deposits taken"
+                label={t('workspace.extra.reportsDeep.depositsTakenLabel')}
                 value={money(summary?.deposit_in_minor)}
-                hint="The customer's money, never revenue."
+                hint={t('workspace.extra.reportsDeep.depositsTakenHint')}
               />
               <Line
-                label="Deposits returned"
+                label={t('workspace.extra.reportsDeep.depositsReturnedLabel')}
                 value={money(summary?.deposit_out_minor)}
-                hint="Refunded to customers."
+                hint={t('workspace.extra.reportsDeep.depositsReturnedHint')}
               />
               <Line
-                label="Financing interest and fees"
+                label={t('workspace.extra.reportsDeep.financingInterestFeesLabel')}
                 value={
                   summary && !summary.financing_cost_complete
-                    ? `At least ${money(summary.financing_cost_minor)}`
+                    ? t('workspace.extra.reportsDeep.atLeastPrefix', {
+                        amount: money(summary.financing_cost_minor),
+                      })
                     : money(summary?.financing_cost_minor)
                 }
-                hint="The cost of borrowing. Principal repayment is not a cost."
+                hint={t('workspace.extra.reportsDeep.borrowingCostHint')}
               />
               <Line
-                label="Financing principal repaid"
+                label={t('workspace.extra.reportsDeep.financingPrincipalRepaidLabel')}
                 value={money(summary?.financing_principal_minor)}
-                hint="Reduces what is owed. Never an operating expense."
+                hint={t('workspace.extra.reportsDeep.financingPrincipalRepaidHint')}
               />
             </dl>
           </CardBody>
@@ -215,13 +228,13 @@ export function BusinessSection({
 
         <Card className="min-w-0 overflow-hidden">
           <CardHeader
-            title="Where things stand"
-            description="Balances as at now — not filtered by the period above."
+            title={t('workspace.extra.reportsDeep.whereThingsStandTitle')}
+            description={t('workspace.extra.reportsDeep.whereThingsStandDesc')}
           />
           <CardBody>
             <dl className="divide-line divide-y">
               <Line
-                label="Owed by customers"
+                label={t('workspace.extra.reportsDeep.owedByCustomersLabel')}
                 value={
                   positions && currency
                     ? formatMoney(positions.outstanding_minor, currency, { locale })
@@ -229,38 +242,46 @@ export function BusinessSection({
                 }
                 hint={
                   positions
-                    ? `${formatCount(positions.outstanding_rental_count, locale)} ${positions.outstanding_rental_count === 1 ? 'contract' : 'contracts'} with a balance.`
+                    ? t('workspace.extra.reportsDeep.contractsWithBalanceHint', {
+                        count: formatCount(positions.outstanding_rental_count, locale),
+                        unit:
+                          positions.outstanding_rental_count === 1
+                            ? t('workspace.extra.reportsDeep.contractWordSingle')
+                            : t('workspace.extra.reportsDeep.contractWordPlural'),
+                      })
                     : undefined
                 }
               />
               <Line
-                label="Deposits held"
+                label={t('workspace.extra.reportsDeep.depositsHeldLabel')}
                 value={
                   positions && currency
                     ? formatMoney(positions.deposits_held_minor, currency, { locale })
                     : '—'
                 }
-                hint="Refundable. Not revenue, and not part of the operating result."
+                hint={t('workspace.extra.reportsDeep.depositsHeldHint')}
               />
               <Line
-                label="Remaining principal"
+                label={t('workspace.extra.reportsDeep.remainingPrincipalLabel')}
                 value={
                   positions === null
                     ? '—'
                     : positions.remaining_principal_minor === null
-                      ? 'Not derivable'
+                      ? t('workspace.extra.reportsDeep.notDerivableValue')
                       : currency
                         ? formatMoney(positions.remaining_principal_minor, currency, { locale })
                         : '—'
                 }
                 hint={
                   positions && positions.principal_unknown_count > 0
-                    ? `${formatCount(positions.principal_unknown_count, locale)} agreement(s) have no derivable balance and are excluded.`
-                    : 'Across active agreements where the arithmetic supports a figure.'
+                    ? t('workspace.extra.reportsDeep.agreementsExcludedHint', {
+                        count: formatCount(positions.principal_unknown_count, locale),
+                      })
+                    : t('workspace.extra.reportsDeep.agreementsSupportedHint')
                 }
               />
               <Line
-                label="Overdue to lenders"
+                label={t('workspace.extra.reportsDeep.overdueToLendersLabel')}
                 value={
                   positions && currency
                     ? formatMoney(positions.financing_overdue_minor, currency, { locale })
@@ -268,12 +289,14 @@ export function BusinessSection({
                 }
                 hint={
                   positions
-                    ? `${formatCount(positions.financing_overdue_count, locale)} instalment(s) past their due date.`
+                    ? t('workspace.extra.reportsDeep.instalmentsOverdueHint', {
+                        count: formatCount(positions.financing_overdue_count, locale),
+                      })
                     : undefined
                 }
               />
               <Line
-                label="Open payables (AP)"
+                label={t('workspace.extra.reportsDeep.openPayablesLabel')}
                 value={
                   positions && currency
                     ? formatMoney(positions.open_payables_minor, currency, { locale })
@@ -281,12 +304,14 @@ export function BusinessSection({
                 }
                 hint={
                   positions
-                    ? `${formatCount(positions.open_payables_count, locale)} unpaid or partial vendor bill(s).`
+                    ? t('workspace.extra.reportsDeep.unpaidBillsHint', {
+                        count: formatCount(positions.open_payables_count, locale),
+                      })
                     : undefined
                 }
               />
               <Line
-                label="Unbilled tolls & fines"
+                label={t('workspace.extra.reportsDeep.unbilledTollsLabel')}
                 value={
                   positions && currency
                     ? formatMoney(positions.unbilled_tolls_minor, currency, { locale })
@@ -294,15 +319,19 @@ export function BusinessSection({
                 }
                 hint={
                   positions
-                    ? `${formatCount(positions.unbilled_tolls_count, locale)} charge(s) pending pass-through to rentals.`
+                    ? t('workspace.extra.reportsDeep.chargesPendingHint', {
+                        count: formatCount(positions.unbilled_tolls_count, locale),
+                      })
                     : undefined
                 }
               />
               {positions && currency && positions.overpaid_minor > 0 ? (
                 <Line
-                  label="Customer overpayments due"
+                  label={t('workspace.extra.reportsDeep.customerOverpaymentsLabel')}
                   value={formatMoney(positions.overpaid_minor, currency, { locale })}
-                  hint={`${formatCount(positions.overpaid_rental_count, locale)} contract(s) with credit balance to refund.`}
+                  hint={t('workspace.extra.reportsDeep.creditContractsHint', {
+                    count: formatCount(positions.overpaid_rental_count, locale),
+                  })}
                 />
               ) : null}
             </dl>
@@ -316,35 +345,35 @@ export function BusinessSection({
         taxRow.gross_collected_minor > 0) ? (
         <Card className="min-w-0">
           <CardHeader
-            title="GST & tax summary"
-            description="Output tax collected on rentals and input tax recorded on expenses during this period."
+            title={t('workspace.extra.reportsDeep.gstTaxSummaryTitle')}
+            description={t('workspace.extra.reportsDeep.gstTaxSummaryDesc')}
           />
           <CardBody>
             <dl className="divide-line divide-y">
               <Line
-                label="Gross collected (incl. tax)"
+                label={t('workspace.extra.reportsDeep.grossCollectedLabel')}
                 value={money(taxRow.gross_collected_minor)}
-                hint="Total rental payments collected in period."
+                hint={t('workspace.extra.reportsDeep.grossCollectedHint')}
               />
               <Line
-                label="Net revenue (excl. output tax)"
+                label={t('workspace.extra.reportsDeep.netRevenueLabel')}
                 value={money(taxRow.net_revenue_minor)}
-                hint="Revenue base net of proportional output GST/VAT."
+                hint={t('workspace.extra.reportsDeep.netRevenueHint')}
               />
               <Line
-                label="Output GST / tax collected"
+                label={t('workspace.extra.reportsDeep.outputTaxCollectedLabel')}
                 value={money(taxRow.output_tax_minor)}
-                hint="Proportional tax portion of rental collections."
+                hint={t('workspace.extra.reportsDeep.outputTaxCollectedHint')}
               />
               <Line
-                label="Input GST / tax credit"
+                label={t('workspace.extra.reportsDeep.inputTaxCreditLabel')}
                 value={money(taxRow.input_tax_minor)}
-                hint="Tax paid on recorded Fleet Expenses."
+                hint={t('workspace.extra.reportsDeep.inputTaxCreditHint')}
               />
               <Line
-                label="Net tax position"
+                label={t('workspace.extra.reportsDeep.netTaxPositionLabel')}
                 value={money(taxRow.net_tax_payable_minor)}
-                hint="Output tax less input tax credit."
+                hint={t('workspace.extra.reportsDeep.netTaxPositionHint')}
               />
             </dl>
           </CardBody>

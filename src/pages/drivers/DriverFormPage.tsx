@@ -135,26 +135,26 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
 
     const fullName = form.fullName.trim()
     if (!fullName) {
-      nextErrors.fullName = 'Enter the driver full name.'
+      nextErrors.fullName = t('workspace.extra.fleetPeopleDeep.driverNameRequired')
     }
 
     const trimmedPhone = form.phone.trim()
     if (trimmedPhone) {
       const digits = trimmedPhone.replace(/\D/g, '')
       if (!/^[\d\s+().-]+$/.test(trimmedPhone) || digits.length < 6) {
-        nextErrors.phone = 'Enter a valid phone number with at least 6 digits.'
+        nextErrors.phone = t('workspace.extra.fleetPeopleDeep.driverPhoneInvalid')
       }
     }
 
     const trimmedEmail = form.email.trim()
     if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      nextErrors.email = 'Enter a valid email address.'
+      nextErrors.email = t('workspace.extra.fleetPeopleDeep.driverEmailInvalid')
     }
 
     if (form.dateOfBirth) {
       const todayIso = new Date().toISOString().slice(0, 10)
       if (form.dateOfBirth > todayIso) {
-        nextErrors.dateOfBirth = 'Date of birth cannot be in the future.'
+        nextErrors.dateOfBirth = t('workspace.extra.fleetPeopleDeep.dobFutureError')
       } else {
         const dob = new Date(`${form.dateOfBirth}T00:00:00Z`)
         const now = new Date()
@@ -162,7 +162,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
           Date.UTC(now.getUTCFullYear() - 18, now.getUTCMonth(), now.getUTCDate()),
         )
         if (!Number.isNaN(dob.getTime()) && dob > minBirth) {
-          nextErrors.dateOfBirth = 'Driver must be at least 18 years old.'
+          nextErrors.dateOfBirth = t('workspace.extra.fleetPeopleDeep.driverMinAgeError')
         }
       }
     }
@@ -170,7 +170,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
     const allowanceMinor =
       form.dailyAllowance.trim() === '' ? 0 : parseMoneyToMinor(form.dailyAllowance, currency)
     if (allowanceMinor === null || allowanceMinor < 0) {
-      nextErrors.dailyAllowance = 'Enter a valid non-negative daily driver rate.'
+      nextErrors.dailyAllowance = t('workspace.extra.fleetPeopleDeep.driverRateInvalid')
     }
 
     if (
@@ -178,12 +178,12 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
       form.licenseExpiresOn &&
       form.licenseExpiresOn < form.licenseIssuedOn
     ) {
-      nextErrors.licenseExpiresOn = 'Licence expiry date cannot be before issue date.'
+      nextErrors.licenseExpiresOn = t('workspace.extra.fleetPeopleDeep.expiryAfterIssueError')
     }
 
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors)
-      setSubmitError('Check the highlighted fields below.')
+      setSubmitError(t('workspace.extra.fleetPeopleDeep.checkHighlightedBelow'))
       return
     }
     setFieldErrors({})
@@ -212,10 +212,16 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
     try {
       if (existing) {
         await updateDriver.mutateAsync({ driverId: existing.id, input: payload })
-        toast.success('Driver updated', `${fullName} has been updated.`)
+        toast.success(
+          t('workspace.extra.fleetPeopleDeep.driverUpdatedToast'),
+          t('workspace.extra.fleetPeopleDeep.driverUpdatedDesc', { name: fullName }),
+        )
       } else {
         await createDriver.mutateAsync(payload)
-        toast.success('Driver added', `${fullName} added to the directory.`)
+        toast.success(
+          t('workspace.extra.fleetPeopleDeep.driverAddedToast'),
+          t('workspace.extra.fleetPeopleDeep.driverAddedDesc', { name: fullName }),
+        )
       }
       void navigate(paths.drivers, { replace: true })
     } catch (cause) {
@@ -235,7 +241,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
             <Field
-              label="Full name"
+              label={t('workspace.extra.fleetPeopleDeep.fullNameLabel')}
               required
               {...(fieldErrors.fullName ? { error: fieldErrors.fullName } : {})}
             >
@@ -247,11 +253,11 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
                   clearFieldError('fullName')
                   setForm((f) => ({ ...f, fullName: e.target.value }))
                 }}
-                placeholder="e.g. Rajesh Kumar"
+                placeholder={t('workspace.extra.fleetPeopleDeep.driverNamePlaceholder')}
               />
             </Field>
             <Field
-              label="Date of birth"
+              label={t('workspace.extra.fleetPeopleDeep.dateOfBirthLabel')}
               {...(fieldErrors.dateOfBirth ? { error: fieldErrors.dateOfBirth } : {})}
             >
               <Input
@@ -263,7 +269,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
                 }}
               />
             </Field>
-            <Field label="Driver type">
+            <Field label={t('workspace.extra.fleetPeopleDeep.driverTypeLabel')}>
               <Select
                 value={form.driverType}
                 options={[...DRIVER_TYPE_OPTIONS]}
@@ -275,7 +281,10 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Phone" {...(fieldErrors.phone ? { error: fieldErrors.phone } : {})}>
+            <Field
+              label={t('workspace.extra.fleetPeopleDeep.phoneLabel')}
+              {...(fieldErrors.phone ? { error: fieldErrors.phone } : {})}
+            >
               <Input
                 maxLength={40}
                 value={form.phone}
@@ -286,7 +295,10 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
                 placeholder="+91 98765 43210"
               />
             </Field>
-            <Field label="Email" {...(fieldErrors.email ? { error: fieldErrors.email } : {})}>
+            <Field
+              label={t('workspace.extra.fleetPeopleDeep.emailLabel')}
+              {...(fieldErrors.email ? { error: fieldErrors.email } : {})}
+            >
               <Input
                 type="email"
                 maxLength={320}
@@ -298,7 +310,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
                 placeholder="driver@agency.com"
               />
             </Field>
-            <Field label="Status">
+            <Field label={t('workspace.extra.fleetPeopleDeep.statusLabel')}>
               <Select
                 value={form.status}
                 options={[...DRIVER_STATUS_OPTIONS]}
@@ -307,11 +319,11 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
             </Field>
           </div>
 
-          <Field label="Default assigned vehicle">
+          <Field label={t('workspace.extra.fleetPeopleDeep.defaultAssignedVehicle')}>
             <Select
               value={form.defaultVehicleId}
               options={[
-                { value: '', label: 'Unassigned' },
+                { value: '', label: t('workspace.extra.fleetPeopleDeep.unassignedOption') },
                 ...vehicles.map((v) => ({
                   value: v.id,
                   label: `${v.registration_plate} · ${v.make} ${v.model}`,
@@ -325,37 +337,40 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
 
       <Card>
         <CardHeader
-          title="Licence & commercial permit"
-          description="Tracked in Compliance & renewals with expiry reminders."
+          title={t('workspace.extra.fleetPeopleDeep.licencePermitTitle')}
+          description={t('workspace.extra.fleetPeopleDeep.licencePermitDesc')}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Licence number">
+            <Field label={t('workspace.extra.fleetPeopleDeep.licenceNumberLabel')}>
               <Input
                 maxLength={64}
                 value={form.licenseNumber}
                 onChange={(e) => setForm((f) => ({ ...f, licenseNumber: e.target.value }))}
               />
             </Field>
-            <Field label="Licence class">
+            <Field label={t('workspace.extra.fleetPeopleDeep.licenceClassLabel')}>
               <Input
                 maxLength={40}
-                placeholder="LMV / HMV"
+                placeholder={t('workspace.extra.fleetPeopleDeep.licenceClassPlaceholder')}
                 value={form.licenseClass}
                 onChange={(e) => setForm((f) => ({ ...f, licenseClass: e.target.value }))}
               />
             </Field>
-            <Field label="Issuing country">
+            <Field label={t('workspace.extra.fleetPeopleDeep.issuingCountryLabel')}>
               <Select
                 value={form.licenseCountry}
-                options={[{ value: '', label: 'Select country' }, ...countries]}
+                options={[
+                  { value: '', label: t('workspace.extra.fleetPeopleDeep.selectCountryOption') },
+                  ...countries,
+                ]}
                 onChange={(e) => setForm((f) => ({ ...f, licenseCountry: e.target.value }))}
               />
             </Field>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="Issued on">
+            <Field label={t('workspace.extra.fleetPeopleDeep.issuedOn')}>
               <Input
                 type="date"
                 value={form.licenseIssuedOn}
@@ -366,7 +381,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
               />
             </Field>
             <Field
-              label="Licence expires on"
+              label={t('workspace.extra.fleetPeopleDeep.licenceExpiresOnLabel')}
               {...(fieldErrors.licenseExpiresOn ? { error: fieldErrors.licenseExpiresOn } : {})}
             >
               <Input
@@ -378,14 +393,14 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
                 }}
               />
             </Field>
-            <Field label="Commercial badge / permit">
+            <Field label={t('workspace.extra.fleetPeopleDeep.commercialBadgeLabel')}>
               <Input
                 maxLength={64}
                 value={form.commercialPermitNumber}
                 onChange={(e) => setForm((f) => ({ ...f, commercialPermitNumber: e.target.value }))}
               />
             </Field>
-            <Field label="Permit expires on">
+            <Field label={t('workspace.extra.fleetPeopleDeep.permitExpiresOnLabel')}>
               <Input
                 type="date"
                 value={form.commercialPermitExpiresOn}
@@ -400,14 +415,14 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
 
       <Card>
         <CardHeader
-          title="Daily driver charge & notes"
-          description="Set the daily staff rate billed when this driver is assigned to a rental contract."
+          title={t('workspace.extra.fleetPeopleDeep.dailyDriverChargeTitle')}
+          description={t('workspace.extra.fleetPeopleDeep.dailyDriverChargeDesc')}
         />
         <CardBody className="space-y-4">
           <div className="sm:max-w-sm">
             <Field
-              label={`Daily driver rate (${currency})`}
-              hint="Per-day charge calculated automatically on rentals when this driver is selected."
+              label={t('workspace.extra.fleetPeopleDeep.dailyDriverRateLabel', { currency })}
+              hint={t('workspace.extra.fleetPeopleDeep.dailyDriverRateHint')}
               {...(fieldErrors.dailyAllowance ? { error: fieldErrors.dailyAllowance } : {})}
             >
               <Input
@@ -422,7 +437,7 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
               />
             </Field>
           </div>
-          <Field label="Notes">
+          <Field label={t('workspace.extra.fleetPeopleDeep.notesLabel')}>
             <Textarea
               rows={3}
               maxLength={2000}
@@ -440,10 +455,12 @@ function DriverFormBody({ existing }: { existing: Driver | null }) {
           onClick={() => void navigate(paths.drivers)}
           disabled={isSaving}
         >
-          Cancel
+          {t('workspace.extra.fleetPeopleDeep.cancelBtn')}
         </Button>
         <Button type="submit" variant="primary" isLoading={isSaving}>
-          {existing ? 'Save driver' : 'Add driver'}
+          {existing
+            ? t('workspace.extra.fleetPeopleDeep.saveDriverBtn')
+            : t('workspace.extra.fleetPeopleDeep.addDriverBtn')}
         </Button>
       </div>
     </form>
@@ -481,12 +498,12 @@ export function DriverFormPage() {
           <CardBody>
             <ErrorState
               error={driverQuery.error}
-              title="Driver could not be loaded"
+              title={t('workspace.extra.fleetPeopleDeep.driverNotFoundError')}
               onRetry={() => void driverQuery.refetch()}
             />
             <div className="mt-4">
               <Button variant="secondary" onClick={() => void navigate(paths.drivers)}>
-                Back to drivers
+                {t('workspace.extra.fleetPeopleDeep.backToDrivers')}
               </Button>
             </div>
           </CardBody>

@@ -26,20 +26,6 @@ export interface CustomerToolbarProps {
   onClearAll: () => void
 }
 
-const LICENCE_OPTIONS: { value: LicenceFilter; label: string }[] = [
-  { value: 'any', label: 'Any licence state' },
-  { value: 'valid', label: 'Licence valid' },
-  { value: 'expired', label: 'Licence expired' },
-  { value: 'missing', label: 'No licence on file' },
-]
-
-const RENTAL_OPTIONS: { value: RentalFilter; label: string }[] = [
-  { value: 'any', label: 'Any rental history' },
-  { value: 'active', label: 'Renting now' },
-  { value: 'outstanding', label: 'Has an outstanding balance' },
-  { value: 'never', label: 'Never rented' },
-]
-
 /**
  * Search, filters and sort for customers.
  *
@@ -56,6 +42,18 @@ export function CustomerToolbar({
   onClearAll,
 }: CustomerToolbarProps) {
   const { t } = useAppTranslation()
+  const licenceOptions: { value: LicenceFilter; label: string }[] = [
+    { value: 'any', label: t('workspace.extra.fleetPeopleDeep.anyLicenceState') },
+    { value: 'valid', label: t('workspace.extra.fleetPeopleDeep.licenceValid') },
+    { value: 'expired', label: t('workspace.extra.fleetPeopleDeep.licenceExpired') },
+    { value: 'missing', label: t('workspace.extra.fleetPeopleDeep.noLicenceOnFile') },
+  ]
+  const rentalOptions: { value: RentalFilter; label: string }[] = [
+    { value: 'any', label: t('workspace.extra.fleetPeopleDeep.anyRentalHistory') },
+    { value: 'active', label: t('workspace.extra.fleetPeopleDeep.rentingNowLabel') },
+    { value: 'outstanding', label: t('workspace.extra.fleetPeopleDeep.hasOutstandingBalance') },
+    { value: 'never', label: t('workspace.extra.fleetPeopleDeep.neverRented') },
+  ]
   const [searchDraft, setSearchDraft] = useState(filters.search)
   const [lastApplied, setLastApplied] = useState(filters.search)
   const [showFilters, setShowFilters] = useState(false)
@@ -86,8 +84,8 @@ export function CustomerToolbar({
             type="search"
             value={searchDraft}
             onChange={(event) => setSearchDraft(event.target.value)}
-            placeholder="Search customers"
-            aria-label="Search customers"
+            placeholder={t('workspace.extra.fleetPeopleDeep.searchCustomersPlaceholder')}
+            aria-label={t('workspace.extra.fleetPeopleDeep.searchCustomersAria')}
             className="ps-9"
           />
         </div>
@@ -109,7 +107,7 @@ export function CustomerToolbar({
 
         <div className="ms-auto w-full sm:w-52">
           <Select
-            aria-label="Sort customers"
+            aria-label={t('workspace.extra.fleetPeopleDeep.sortCustomersAria')}
             value={filters.sort}
             onChange={(event) => onChange({ sort: event.target.value as CustomerSort })}
             options={Object.entries(CUSTOMER_SORTS).map(([value, config]) => ({
@@ -126,14 +124,16 @@ export function CustomerToolbar({
           className="border-line bg-surface grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4"
         >
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Nationality</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.fleetPeopleDeep.nationalityLabel')}
+            </span>
             <Select
               value={filters.countries[0] ?? ''}
               onChange={(event) =>
                 onChange({ countries: event.target.value === '' ? [] : [event.target.value] })
               }
               options={[
-                { value: '', label: 'Any nationality' },
+                { value: '', label: t('workspace.extra.fleetPeopleDeep.anyNationality') },
                 ...availableCountries.map((code) => ({
                   value: code,
                   label: getCountryName(code, locale),
@@ -143,25 +143,31 @@ export function CustomerToolbar({
           </label>
 
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Driving licence</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.fleetPeopleDeep.drivingLicenceFilter')}
+            </span>
             <Select
               value={filters.licence}
               onChange={(event) => onChange({ licence: event.target.value as LicenceFilter })}
-              options={LICENCE_OPTIONS}
+              options={licenceOptions}
             />
           </label>
 
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Rental history</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.fleetPeopleDeep.rentalHistoryFilter')}
+            </span>
             <Select
               value={filters.rental}
               onChange={(event) => onChange({ rental: event.target.value as RentalFilter })}
-              options={RENTAL_OPTIONS}
+              options={rentalOptions}
             />
           </label>
 
           <div className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Archived</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.fleetPeopleDeep.archivedLabel')}
+            </span>
             <label
               className={cn(
                 'border-line-strong bg-surface flex h-9 cursor-pointer items-center gap-2.5 rounded-md border px-3',
@@ -174,7 +180,9 @@ export function CustomerToolbar({
                 onChange={(event) => onChange({ includeArchived: event.target.checked })}
                 className="accent-brand-700 size-3.5"
               />
-              <span className="text-[0.8125rem]">Include archived customers</span>
+              <span className="text-[0.8125rem]">
+                {t('workspace.extra.fleetPeopleDeep.includeArchivedCustomers')}
+              </span>
             </label>
           </div>
 

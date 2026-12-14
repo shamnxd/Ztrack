@@ -1,3 +1,10 @@
+import { expensesDeepDe } from './deep/expensesDeepDe'
+import { financePagesDeepDe } from './deep/financePagesDeepDe'
+import { fleetPeopleDeepDe } from './deep/fleetPeopleDeepDe'
+import { opsFinancingDeepDe } from './deep/opsFinancingDeepDe'
+import { calendarOverviewDe, rentalOpsDe } from './deep/rentalsAndCalendarDe'
+import { reportsDeepDe } from './deep/reportsDeepDe'
+import { workspaceOpsDeepDe } from './deep/workspaceOpsDeepDe'
 import type { ExtraWorkspaceTranslations } from './types'
 
 export const extraDe: ExtraWorkspaceTranslations = {
@@ -428,4 +435,12 @@ export const extraDe: ExtraWorkspaceTranslations = {
     operatingCost: 'Betriebskosten',
     operatingResult: 'Betriebsergebnis',
   },
+  rentalOps: rentalOpsDe,
+  calendarOverview: calendarOverviewDe,
+  fleetPeopleDeep: fleetPeopleDeepDe,
+  workspaceOpsDeep: workspaceOpsDeepDe,
+  financePagesDeep: financePagesDeepDe,
+  expensesDeep: expensesDeepDe,
+  opsFinancingDeep: opsFinancingDeepDe,
+  reportsDeep: reportsDeepDe,
 }

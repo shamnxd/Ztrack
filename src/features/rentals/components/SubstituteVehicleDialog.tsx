@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { Alert, Button, Dialog, DialogContent, useToast } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { VehicleFleetEntry } from '@/types/database'
 
@@ -37,6 +38,7 @@ export function SubstituteVehicleDialog({
   endsAt,
   locale,
 }: SubstituteVehicleDialogProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const substitute = useSubstituteVehicle(rentalId)
   const [chosen, setChosen] = useState<VehicleFleetEntry | null>(null)
@@ -49,23 +51,25 @@ export function SubstituteVehicleDialog({
     try {
       await substitute.mutateAsync(chosen.vehicle_id)
       toast.success(
-        'Vehicle changed',
-        `${chosen.registration_plate} is now on this contract, and the previous vehicle is free again.`,
+        t('workspace.extra.rentalOps.vehicleChangedToast'),
+        t('workspace.extra.rentalOps.vehicleChangedBody', { plate: chosen.registration_plate }),
       )
       onOpenChange(false)
       setChosen(null)
     } catch (error) {
       const message = toErrorMessage(error)
       setSubmitError(message)
-      toast.error('Could not change the vehicle', message)
+      toast.error(t('workspace.extra.rentalOps.couldNotChangeVehicle'), message)
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Change the vehicle"
-        description={`${currentVehicleLabel} is on this contract now.`}
+        title={t('workspace.extra.rentalOps.changeVehicleTitle')}
+        description={t('workspace.extra.rentalOps.currentlyOnContract', {
+          vehicle: currentVehicleLabel,
+        })}
         size="lg"
         footer={
           <>
@@ -74,7 +78,7 @@ export function SubstituteVehicleDialog({
               onClick={() => onOpenChange(false)}
               disabled={substitute.isPending}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="primary"
@@ -82,7 +86,7 @@ export function SubstituteVehicleDialog({
               isLoading={substitute.isPending}
               disabled={!chosen}
             >
-              Move to this vehicle
+              {t('workspace.extra.rentalOps.moveToThisVehicle')}
             </Button>
           </>
         }
@@ -90,9 +94,8 @@ export function SubstituteVehicleDialog({
         <div className="space-y-4">
           {submitError ? <Alert tone="critical">{submitError}</Alert> : null}
 
-          <Alert tone="info" title="The pricing does not change by itself">
-            If the replacement is priced differently, adjust the charges afterwards and reissue the
-            contract.
+          <Alert tone="info" title={t('workspace.extra.rentalOps.pricingNoChangeTitle')}>
+            {t('workspace.extra.rentalOps.pricingNoChangeBody')}
           </Alert>
 
           <VehiclePicker

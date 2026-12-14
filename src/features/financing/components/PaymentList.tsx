@@ -2,6 +2,7 @@ import { Ban, Coins } from 'lucide-react'
 
 import { Badge, Button, EmptyState, Skeleton } from '@/components/ui'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type { FinancingPayment } from '@/types/database'
@@ -33,6 +34,17 @@ const METHOD_LABELS: Readonly<Record<string, string>> = {
  * record of a correction is part of the correction.
  */
 export function PaymentList({ payments, locale, isLoading, canVoid, onVoid }: PaymentListProps) {
+  const { t } = useAppTranslation()
+
+  const methodLabels: Readonly<Record<string, string>> = {
+    cash: t('workspace.extra.opsFinancingDeep.methodCash'),
+    card: t('workspace.extra.opsFinancingDeep.methodCard'),
+    bank_transfer: t('workspace.extra.opsFinancingDeep.methodBankTransfer'),
+    cheque: t('workspace.extra.opsFinancingDeep.methodCheque'),
+    online: t('workspace.extra.opsFinancingDeep.methodOnline'),
+    other: t('workspace.extra.opsFinancingDeep.methodOther'),
+  }
+
   if (isLoading) {
     return (
       <div className="space-y-2 p-5">
@@ -48,8 +60,8 @@ export function PaymentList({ payments, locale, isLoading, canVoid, onVoid }: Pa
       <EmptyState
         icon={Coins}
         size="sm"
-        title="Nothing paid yet"
-        description="Record a payment as soon as one leaves the account, and the position below follows from it."
+        title={t('workspace.extra.opsFinancingDeep.nothingPaidYetTitle')}
+        description={t('workspace.extra.opsFinancingDeep.nothingPaidYetDesc')}
       />
     )
   }
@@ -74,7 +86,11 @@ export function PaymentList({ payments, locale, isLoading, canVoid, onVoid }: Pa
                   >
                     {money(payment.amount_minor)}
                   </span>
-                  {voided ? <Badge tone="critical">Voided</Badge> : null}
+                  {voided ? (
+                    <Badge tone="critical">
+                      {t('workspace.extra.opsFinancingDeep.voidedBadge')}
+                    </Badge>
+                  ) : null}
                   {payment.purpose !== 'installment' ? (
                     <Badge tone="neutral">{PAYMENT_PURPOSE_LABELS[payment.purpose]}</Badge>
                   ) : null}
@@ -85,7 +101,9 @@ export function PaymentList({ payments, locale, isLoading, canVoid, onVoid }: Pa
                     locale,
                     timeZone: 'UTC',
                   })}
-                  {payment.method ? ` · ${METHOD_LABELS[payment.method] ?? payment.method}` : ''}
+                  {payment.method
+                    ? ` · ${methodLabels[payment.method] ?? METHOD_LABELS[payment.method] ?? payment.method}`
+                    : ''}
                   {payment.reference ? ` · ${payment.reference}` : ''}
                 </p>
 
@@ -93,22 +111,22 @@ export function PaymentList({ payments, locale, isLoading, canVoid, onVoid }: Pa
                 <p className="text-ink-muted mt-1 text-[0.75rem]">
                   {payment.unallocated_minor === payment.amount_minor ? (
                     <span className="text-ink-subtle">
-                      Split not recorded — counted as cash paid, not as interest or principal.
+                      {t('workspace.extra.opsFinancingDeep.splitNotRecordedNote')}
                     </span>
                   ) : (
                     <>
                       {payment.principal_minor > 0
-                        ? `${money(payment.principal_minor)} principal`
+                        ? `${money(payment.principal_minor)} ${t('workspace.extra.opsFinancingDeep.principalWord')}`
                         : null}
                       {payment.principal_minor > 0 && payment.interest_minor > 0 ? ' · ' : ''}
                       {payment.interest_minor > 0
-                        ? `${money(payment.interest_minor)} interest`
+                        ? `${money(payment.interest_minor)} ${t('workspace.extra.opsFinancingDeep.interestWord')}`
                         : null}
                       {payment.fees_minor > 0
-                        ? `${payment.principal_minor > 0 || payment.interest_minor > 0 ? ' · ' : ''}${money(payment.fees_minor)} fees`
+                        ? `${payment.principal_minor > 0 || payment.interest_minor > 0 ? ' · ' : ''}${money(payment.fees_minor)} ${t('workspace.extra.opsFinancingDeep.feesWord')}`
                         : null}
                       {payment.unallocated_minor > 0
-                        ? ` · ${money(payment.unallocated_minor)} unallocated`
+                        ? ` · ${money(payment.unallocated_minor)} ${t('workspace.extra.opsFinancingDeep.unallocatedWord')}`
                         : null}
                     </>
                   )}
@@ -120,7 +138,9 @@ export function PaymentList({ payments, locale, isLoading, canVoid, onVoid }: Pa
 
                 {voided && payment.void_reason ? (
                   <p className="text-critical-700 mt-1 text-[0.75rem]">
-                    Voided: {payment.void_reason}
+                    {t('workspace.extra.opsFinancingDeep.voidedReasonPrefix', {
+                      reason: payment.void_reason,
+                    })}
                   </p>
                 ) : null}
               </div>
@@ -132,7 +152,7 @@ export function PaymentList({ payments, locale, isLoading, canVoid, onVoid }: Pa
                   leadingIcon={<Ban />}
                   onClick={() => onVoid?.(payment)}
                 >
-                  Void
+                  {t('workspace.extra.opsFinancingDeep.voidBtn')}
                 </Button>
               ) : null}
             </div>

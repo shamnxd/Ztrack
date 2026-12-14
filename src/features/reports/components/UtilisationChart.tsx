@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 
 import { EmptyState, Skeleton } from '@/components/ui'
 import { formatDate, formatMonth, parseIsoDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useElementWidth } from '@/lib/utils/useElementWidth'
 import type { ReportUtilisationRow } from '@/types/database'
 
@@ -55,6 +56,7 @@ export function UtilisationChart({
   granularity,
   isLoading = false,
 }: UtilisationChartProps) {
+  const { t } = useAppTranslation()
   const { ref: containerRef, width } = useElementWidth()
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
@@ -120,8 +122,8 @@ export function UtilisationChart({
       <EmptyState
         icon={CalendarRange}
         size="sm"
-        title="No fleet time to measure"
-        description="Utilisation needs vehicles that existed during the period."
+        title={t('workspace.extra.reportsDeep.noFleetTimeTitle')}
+        description={t('workspace.extra.reportsDeep.noFleetTimeDesc')}
       />
     )
   }
@@ -147,7 +149,7 @@ export function UtilisationChart({
             width={width}
             height={HEIGHT}
             role="img"
-            aria-label={`Fleet utilisation per ${granularity}`}
+            aria-label={t('workspace.extra.reportsDeep.fleetUtilisationAria', { granularity })}
             onMouseLeave={() => setHoveredIndex(null)}
           >
             {[0, 2500, 5000, 7500, 10000].map((tick) => {
@@ -250,8 +252,10 @@ export function UtilisationChart({
               {formatBps(hovered.bps, locale)}
             </p>
             <p className="text-ink-muted text-[0.75rem]">
-              {formatDays(hovered.rented, locale)} of {formatDays(hovered.available, locale)}{' '}
-              vehicle-days
+              {t('workspace.extra.reportsDeep.vehicleDaysProgress', {
+                rented: formatDays(hovered.rented, locale),
+                available: formatDays(hovered.available, locale),
+              })}
             </p>
           </div>
         ) : null}
@@ -267,13 +271,13 @@ export function UtilisationChart({
       */}
       <div className="sr-only">
         <table>
-          <caption>Fleet utilisation per period</caption>
+          <caption>{t('workspace.extra.reportsDeep.fleetUtilisationTableCaption')}</caption>
           <thead>
             <tr>
-              <th scope="col">Period</th>
-              <th scope="col">Utilisation</th>
-              <th scope="col">Days on hire</th>
-              <th scope="col">Days available</th>
+              <th scope="col">{t('workspace.extra.reportsDeep.periodLabel')}</th>
+              <th scope="col">{t('workspace.extra.reportsDeep.utilisationColHeader')}</th>
+              <th scope="col">{t('workspace.extra.reportsDeep.daysOnHireColHeader')}</th>
+              <th scope="col">{t('workspace.extra.reportsDeep.daysAvailableColHeader')}</th>
             </tr>
           </thead>
           <tbody>

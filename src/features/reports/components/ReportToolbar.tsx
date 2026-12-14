@@ -2,6 +2,7 @@ import { CalendarRange, Download, GitCompareArrows } from 'lucide-react'
 import { useId } from 'react'
 
 import { Button, Input, Select } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 
 import { REPORT_PERIODS, type ReportPeriod, type ReportPeriodKey } from '../period'
@@ -58,10 +59,12 @@ export function ReportToolbar({
   onCompareChange,
   comparisonLabel,
   onExport,
-  exportLabel = 'Export CSV',
+  exportLabel,
   exportDisabled = false,
   className,
 }: ReportToolbarProps) {
+  const { t } = useAppTranslation()
+  const resolvedExportLabel = exportLabel ?? t('workspace.extra.reportsDeep.exportCsvBtn')
   const fromId = useId()
   const toId = useId()
 
@@ -73,7 +76,7 @@ export function ReportToolbar({
             className="text-ink-muted mb-1 block text-[0.75rem] font-medium"
             htmlFor="report-period"
           >
-            Period
+            {t('workspace.extra.reportsDeep.periodLabel')}
           </label>
           <Select
             id="report-period"
@@ -84,13 +87,13 @@ export function ReportToolbar({
         </div>
 
         {periodKey === 'custom' ? (
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:gap-2">
+          <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:gap-2">
             <div className="min-w-0 sm:min-w-[9rem]">
               <label
                 className="text-ink-muted mb-1 block text-[0.75rem] font-medium"
                 htmlFor={fromId}
               >
-                From
+                {t('workspace.extra.reportsDeep.fromLabel')}
               </label>
               <Input
                 id={fromId}
@@ -105,7 +108,7 @@ export function ReportToolbar({
                 className="text-ink-muted mb-1 block text-[0.75rem] font-medium"
                 htmlFor={toId}
               >
-                To
+                {t('workspace.extra.reportsDeep.toLabel')}
               </label>
               <Input
                 id={toId}
@@ -124,7 +127,7 @@ export function ReportToolbar({
               className="text-ink-muted mb-1 block text-[0.75rem] font-medium"
               htmlFor="report-currency"
             >
-              Currency
+              {t('workspace.extra.reportsDeep.currencyLabel')}
             </label>
             <Select
               id="report-currency"
@@ -147,9 +150,11 @@ export function ReportToolbar({
             onClick={() => onCompareChange(!compare)}
             aria-pressed={compare}
             className="w-full justify-center sm:w-auto"
-            title={`Compare with the ${comparisonLabel.toLowerCase()}`}
+            title={t('workspace.extra.reportsDeep.compareWithTooltip', {
+              label: comparisonLabel.toLowerCase(),
+            })}
           >
-            Compare
+            {t('workspace.extra.reportsDeep.compareBtn')}
           </Button>
 
           {onExport ? (
@@ -160,7 +165,7 @@ export function ReportToolbar({
               disabled={exportDisabled}
               className="w-full justify-center sm:w-auto"
             >
-              {exportLabel}
+              {resolvedExportLabel}
             </Button>
           ) : null}
         </div>
@@ -169,15 +174,23 @@ export function ReportToolbar({
       <div className="border-line text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-2 text-[0.75rem]">
         <span className="inline-flex items-center gap-1.5">
           <CalendarRange className="size-3.5" aria-hidden="true" />
-          {period.label} · {period.days} {period.days === 1 ? 'day' : 'days'}
+          {period.label} · {period.days}{' '}
+          {period.days === 1
+            ? t('workspace.extra.reportsDeep.periodDaySingle')
+            : t('workspace.extra.reportsDeep.periodDayPlural')}
         </span>
         {currencies.length > 1 ? (
           <span>
-            {currencies.length} currencies in this period. The selector filters records; it does not
-            convert them.
+            {t('workspace.extra.reportsDeep.currencyFilterBanner', { count: currencies.length })}
           </span>
         ) : null}
-        {compare ? <span>Compared with the {comparisonLabel.toLowerCase()}.</span> : null}
+        {compare ? (
+          <span>
+            {t('workspace.extra.reportsDeep.comparedWithBanner', {
+              label: comparisonLabel.toLowerCase(),
+            })}
+          </span>
+        ) : null}
       </div>
     </div>
   )

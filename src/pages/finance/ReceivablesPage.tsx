@@ -125,25 +125,31 @@ export function ReceivablesPage() {
         isLoading={receivablesQuery.isLoading}
         items={[
           {
-            label: 'Total receivable',
+            label: t('workspace.extra.financePagesDeep.totalReceivableLabel'),
             value: formatMultiCurrency(kpis.total),
-            hint: `${rows.length} ${rows.length === 1 ? 'contract' : 'contracts'} with balance due`,
+            hint: t('workspace.extra.financePagesDeep.contractsBalanceDueHint', {
+              count: rows.length,
+              unit:
+                rows.length === 1
+                  ? t('workspace.extra.financePagesDeep.contractSingle')
+                  : t('workspace.extra.financePagesDeep.contractPlural'),
+            }),
             icon: ArrowDownLeft,
           },
           {
-            label: '1–30 days overdue',
+            label: t('workspace.extra.financePagesDeep.overdue1to30Label'),
             value: formatMultiCurrency(kpis.bucket1to30),
             tone: kpis.bucket1to30.size > 0 ? 'caution' : 'default',
             icon: Clock,
           },
           {
-            label: '31–60 days overdue',
+            label: t('workspace.extra.financePagesDeep.overdue31to60Label'),
             value: formatMultiCurrency(kpis.bucket31to60),
             tone: kpis.bucket31to60.size > 0 ? 'caution' : 'default',
             icon: AlertTriangle,
           },
           {
-            label: '60+ days overdue',
+            label: t('workspace.extra.financePagesDeep.overdue60PlusLabel'),
             value: formatMultiCurrency(kpis.bucket61Plus),
             tone: kpis.bucket61Plus.size > 0 ? 'critical' : 'default',
             icon: AlertTriangle,
@@ -287,7 +293,7 @@ export function ReceivablesPage() {
                           <RentalStatusBadge status={row.status} />
                         </div>
                         <p className="text-ink-subtle mt-0.5 text-xs">
-                          End{' '}
+                          {t('workspace.extra.financeUi.endDatePrefix')}{' '}
                           {formatDate(new Date(row.ends_at), {
                             locale,
                             timeZone: organization.time_zone,
@@ -305,7 +311,13 @@ export function ReceivablesPage() {
                         <Badge tone={AR_BUCKET_TONES[bucket]}>{AR_BUCKET_LABELS[bucket]}</Badge>
                         {daysPast > 0 ? (
                           <p className="text-ink-subtle mt-0.5 text-xs">
-                            {daysPast} {daysPast === 1 ? 'day' : 'days'} past end date
+                            {t('workspace.extra.financePagesDeep.daysPastEndDate', {
+                              count: daysPast,
+                              unit:
+                                daysPast === 1
+                                  ? t('workspace.extra.financePagesDeep.daySingle')
+                                  : t('workspace.extra.financePagesDeep.dayPlural'),
+                            })}
                           </p>
                         ) : null}
                       </td>
@@ -316,7 +328,7 @@ export function ReceivablesPage() {
                           })}
                         </p>
                         <p className="text-ink-subtle text-xs">
-                          Paid{' '}
+                          {t('workspace.extra.financeUi.paidPrefix')}{' '}
                           {formatMoney(row.amount_paid_minor, row.currency, {
                             locale,
                           })}
@@ -330,7 +342,7 @@ export function ReceivablesPage() {
                         </p>
                         {row.deposit_held_minor > 0 ? (
                           <p className="text-ink-subtle text-xs">
-                            Escrow{' '}
+                            {t('workspace.extra.financeUi.escrowPrefix')}{' '}
                             {formatMoney(row.deposit_held_minor, row.currency, {
                               locale,
                             })}
@@ -401,22 +413,26 @@ export function ReceivablesPage() {
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <RentalStatusBadge status={row.status} />
                     <span className="text-ink-subtle">
-                      End{' '}
+                      {t('workspace.extra.financeUi.endDatePrefix')}{' '}
                       {formatDate(new Date(row.ends_at), {
                         locale,
                         timeZone: organization.time_zone,
                       })}
-                      {daysPast > 0 ? ` · ${daysPast}d overdue` : ''}
+                      {daysPast > 0
+                        ? t('workspace.extra.financePagesDeep.daysOverdueCompact', {
+                            days: daysPast,
+                          })
+                        : ''}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-0.5">
                     <span className="text-ink-subtle text-xs">
-                      Paid{' '}
+                      {t('workspace.extra.financeUi.paidPrefix')}{' '}
                       {formatMoney(row.amount_paid_minor, row.currency, {
                         locale,
                       })}{' '}
-                      of{' '}
+                      {t('workspace.extra.financePagesDeep.ofAmountWord')}{' '}
                       {formatMoney(row.total_minor, row.currency, {
                         locale,
                       })}
@@ -451,9 +467,15 @@ export function ReceivablesPage() {
       {overpaymentRows.length > 0 ? (
         <Card className="overflow-hidden">
           <CardHeader
-            title="Customer overpayments due"
-            description="Issue an outbound refund to bring overpaid contracts to zero."
-            actions={<Badge tone="caution">{overpaymentRows.length} overpaid</Badge>}
+            title={t('workspace.extra.financePagesDeep.overpaymentsDueTitle')}
+            description={t('workspace.extra.financePagesDeep.overpaymentsDueDesc')}
+            actions={
+              <Badge tone="caution">
+                {t('workspace.extra.financePagesDeep.overpaidBadgeCount', {
+                  count: overpaymentRows.length,
+                })}
+              </Badge>
+            }
           />
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-[0.8125rem]">
@@ -463,25 +485,25 @@ export function ReceivablesPage() {
                     scope="col"
                     className="w-10 py-2.5 ps-4 pe-2 text-start font-medium whitespace-nowrap"
                   >
-                    #
+                    {t('workspace.extra.financeUi.numberCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Contract
+                    {t('workspace.extra.financeUi.contractCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Customer &amp; vehicle
+                    {t('workspace.extra.financeUi.customerAndVehicleCol')}
                   </th>
                   <th
                     scope="col"
                     className="hidden px-3 py-2.5 text-end font-medium whitespace-nowrap xl:table-cell"
                   >
-                    Contract / Paid
+                    {t('workspace.extra.financePagesDeep.contractPaidCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    Credit due
+                    {t('workspace.extra.financePagesDeep.creditDueCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    <span className="sr-only">Action</span>
+                    <span className="sr-only">{t('workspace.extra.financeUi.actionsSrOnly')}</span>
                   </th>
                 </tr>
               </thead>
@@ -519,7 +541,7 @@ export function ReceivablesPage() {
                         })}
                       </p>
                       <p className="text-ink-subtle text-xs">
-                        Paid{' '}
+                        {t('workspace.extra.financeUi.paidPrefix')}{' '}
                         {formatMoney(row.amount_paid_minor, row.currency, {
                           locale,
                         })}
@@ -540,14 +562,14 @@ export function ReceivablesPage() {
                           leadingIcon={<RotateCcw />}
                           onClick={() => setRefundTarget(row)}
                         >
-                          Refund overpayment
+                          {t('workspace.extra.financePagesDeep.refundOverpaymentBtn')}
                         </Button>
                       ) : (
                         <Link
                           to={rentalDetailPath(row.id)}
                           className="text-brand-600 text-xs font-medium hover:underline"
                         >
-                          View
+                          {t('workspace.extra.financePagesDeep.viewLink')}
                         </Link>
                       )}
                     </td>
@@ -590,7 +612,7 @@ export function ReceivablesPage() {
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-0.5">
                   <span className="text-ink-subtle text-xs">
-                    Paid{' '}
+                    {t('workspace.extra.financeUi.paidPrefix')}{' '}
                     {formatMoney(row.amount_paid_minor, row.currency, {
                       locale,
                     })}
@@ -602,14 +624,14 @@ export function ReceivablesPage() {
                       leadingIcon={<RotateCcw />}
                       onClick={() => setRefundTarget(row)}
                     >
-                      Refund overpayment
+                      {t('workspace.extra.financePagesDeep.refundOverpaymentBtn')}
                     </Button>
                   ) : (
                     <Link
                       to={rentalDetailPath(row.id)}
                       className="text-brand-700 text-xs font-medium hover:underline"
                     >
-                      View
+                      {t('workspace.extra.financePagesDeep.viewLink')}
                     </Link>
                   )}
                 </div>

@@ -30,6 +30,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         : 'auto')
 
   const isWidePrefix = typeof prefix === 'string' && prefix.trim().length > 2
+  const isTemporal =
+    type === 'date' ||
+    type === 'datetime-local' ||
+    type === 'time' ||
+    type === 'month' ||
+    type === 'week'
 
   const input = (
     <input
@@ -40,6 +46,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         controlBaseClasses,
         controlStateClasses(hasError),
         'h-11 px-3 sm:h-9',
+        isTemporal && 'flex appearance-none items-center overflow-hidden text-start',
         numeric && 'text-end tabular-nums',
         prefix && (isWidePrefix ? 'ps-12' : 'ps-9'),
         suffix && 'pe-12',
@@ -53,7 +60,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   if (!prefix && !suffix) return input
 
   return (
-    <div className="relative">
+    <div className="relative min-w-0 max-w-full">
       {prefix ? (
         <span
           className={cn(

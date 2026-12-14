@@ -402,11 +402,11 @@ export function CalendarPage() {
               onClick={() => setShowAvailability((open) => !open)}
               aria-expanded={showAvailability}
             >
-              Find a free vehicle
+              {t('workspace.extra.calendarOverview.findFreeVehicle')}
             </Button>
             {canCreate ? (
               <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.rentalNew}>
-                New rental
+                {t('workspace.extra.calendarOverview.newRental')}
               </ButtonLink>
             ) : null}
           </div>
@@ -425,15 +425,17 @@ export function CalendarPage() {
       />
 
       <p className="text-ink-subtle -mt-2 text-xs">
-        {isTodayInRange ? 'Today' : formatDate(selectedDay, { locale, timeZone })} ·{' '}
-        {formatTimeZoneLabel(organization.time_zone)}
+        {isTodayInRange
+          ? t('workspace.extra.calendarOverview.today')
+          : formatDate(selectedDay, { locale, timeZone })}{' '}
+        · {formatTimeZoneLabel(organization.time_zone)}
       </p>
 
       {showAvailability ? (
         <Card>
           <CardHeader
-            title="Find a free vehicle"
-            description="Uses the same availability check the booking flow does."
+            title={t('workspace.extra.calendarOverview.findFreeVehicle')}
+            description={t('workspace.extra.calendarOverview.findFreeVehicleDesc')}
           />
           <CardBody>
             <AvailabilitySearch
@@ -489,15 +491,17 @@ export function CalendarPage() {
       ) : null}
 
       {rentals.length >= 1000 ? (
-        <Alert tone="caution" title="This window is very full">
-          Only the first 1,000 bookings are drawn. Narrow the span or filter by make to see the
-          rest.
+        <Alert tone="caution" title={t('workspace.extra.calendarOverview.windowFullTitle')}>
+          {t('workspace.extra.calendarOverview.windowFullDesc')}
         </Alert>
       ) : null}
 
       {vehicles.length >= 1000 ? (
-        <Alert tone="caution" title="Showing the first 1,000 vehicles">
-          Filter by make to narrow the fleet list.
+        <Alert
+          tone="caution"
+          title={t('workspace.extra.calendarOverview.showingFirstVehiclesTitle')}
+        >
+          {t('workspace.extra.calendarOverview.showingFirstVehiclesDesc')}
         </Alert>
       ) : null}
 
@@ -517,12 +521,14 @@ export function CalendarPage() {
           <EmptyState
             icon={CarFront}
             title={
-              activeGroup === 'free' ? 'Nothing is free on this day' : 'No vehicles to schedule'
+              activeGroup === 'free'
+                ? t('workspace.extra.calendarOverview.nothingFreeToday')
+                : t('workspace.extra.calendarOverview.noVehiclesToSchedule')
             }
             description={
               activeGroup === 'free'
-                ? 'Every vehicle is committed or off the road for this day.'
-                : 'Add a vehicle to the fleet and it will appear on the board.'
+                ? t('workspace.extra.calendarOverview.everyVehicleCommitted')
+                : t('workspace.extra.calendarOverview.addVehiclePrompt')
             }
             action={
               activeGroup === 'free' ? (
@@ -531,11 +537,11 @@ export function CalendarPage() {
                   size="sm"
                   onClick={() => updateParams((params) => params.delete('focus'))}
                 >
-                  Show the whole fleet
+                  {t('workspace.extra.calendarOverview.showWholeFleet')}
                 </Button>
               ) : (
                 <ButtonLink variant="primary" to={paths.vehicleNew}>
-                  Add a vehicle
+                  {t('workspace.extra.calendarOverview.addVehicle')}
                 </ButtonLink>
               )
             }
@@ -566,12 +572,14 @@ export function CalendarPage() {
           title={
             range.dayCount === 1
               ? isTodayInRange
-                ? 'Today'
+                ? t('workspace.extra.calendarOverview.today')
                 : formatDate(selectedDay, { locale, timeZone })
               : rangeLabel
           }
           description={
-            range.dayCount === 1 ? 'Pickups, returns and what is out.' : 'Day-by-day schedule'
+            range.dayCount === 1
+              ? t('workspace.extra.calendarOverview.pickupsReturnsOutDesc')
+              : t('workspace.extra.calendarOverview.dayByDaySchedule')
           }
         />
         {isLoading ? (

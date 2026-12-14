@@ -217,15 +217,23 @@ export function ReportsPage() {
   const exportContext = useMemo(
     () => ({
       agencyName: organization.name,
-      reportName: REPORT_SECTIONS.find((entry) => entry.key === section)?.label ?? 'Report',
+      reportName:
+        REPORT_SECTIONS.find((entry) => entry.key === section)?.label ??
+        t('workspace.extra.reportsDeep.reportFallbackName'),
       periodLabel: period.label,
       from: window.from,
       to: window.to,
       currency: scope.currency,
       generatedAt: toIsoDateInTimeZone(now, timeZone),
-      filters: scope.isMixed ? [`Currency filter: ${scope.currency ?? 'none'}`] : [],
+      filters: scope.isMixed
+        ? [
+            t('workspace.extra.reportsDeep.currencyFilterNote', {
+              currency: scope.currency ?? 'none',
+            }),
+          ]
+        : [],
     }),
-    [organization.name, section, period.label, window, scope, now, timeZone],
+    [organization.name, section, period.label, window, scope, now, timeZone, t],
   )
 
   const onExport = useCallback(() => {
@@ -268,16 +276,19 @@ export function ReportsPage() {
       if (!output) {
         toast.toast({
           tone: 'info',
-          title: 'Nothing to export here',
-          description: 'This section is a snapshot rather than a table.',
+          title: t('workspace.extra.reportsDeep.nothingToExportTitle'),
+          description: t('workspace.extra.reportsDeep.snapshotNotTableDesc'),
         })
         return
       }
 
       downloadCsv(output.filename, output.contents)
-      toast.success('Report exported', output.filename)
+      toast.success(t('workspace.extra.reportsDeep.reportExportedToast'), output.filename)
     } catch {
-      toast.error('The export could not be produced', 'Try again, or narrow the period.')
+      toast.error(
+        t('workspace.extra.reportsDeep.exportFailedTitle'),
+        t('workspace.extra.reportsDeep.exportFailedDesc'),
+      )
     }
   }, [
     section,
@@ -292,6 +303,7 @@ export function ReportsPage() {
     scope.currency,
     timeZone,
     toast,
+    t,
   ])
 
   const exportable =
@@ -343,7 +355,7 @@ export function ReportsPage() {
     <>
       <div className="sm:hidden">
         <Select
-          aria-label="Report section"
+          aria-label={t('workspace.extra.peopleAndSettingsUi.reportSection')}
           value={section}
           onChange={(event) => {
             const next = event.target.value
@@ -357,7 +369,7 @@ export function ReportsPage() {
 
       <nav
         className="border-line -mb-px hidden gap-1 overflow-x-auto border-b sm:flex"
-        aria-label="Report sections"
+        aria-label={t('workspace.extra.reportsDeep.reportSectionsAria')}
       >
         {REPORT_SECTIONS.map((entry) => (
           <button
@@ -426,17 +438,21 @@ export function ReportsPage() {
       {tabs}
 
       {period.truncated ? (
-        <Alert tone="caution" title="This range was shortened">
-          A report can cover at most {MAX_CUSTOM_DAYS} days at once. The figures below end on{' '}
-          {toIsoDateInTimeZone(period.inclusiveEnd, timeZone)}.
+        <Alert tone="caution" title={t('workspace.extra.reportsDeep.rangeShortenedTitle')}>
+          {t('workspace.extra.reportsDeep.rangeShortenedDesc', {
+            max: MAX_CUSTOM_DAYS,
+            date: toIsoDateInTimeZone(period.inclusiveEnd, timeZone),
+          })}
         </Alert>
       ) : null}
 
       {scope.isMixed ? (
         <Alert tone="info">
-          This period contains {scope.available.length} currencies ({scope.available.join(', ')}).
-          Figures are shown in {scope.currency} — records in other currencies are not converted and
-          are never added to these totals.
+          {t('workspace.extra.reportsDeep.mixedCurrenciesAlert', {
+            count: scope.available.length,
+            list: scope.available.join(', '),
+            currency: scope.currency ?? '',
+          })}
         </Alert>
       ) : null}
 

@@ -200,11 +200,17 @@ export function TollsFinesPage() {
         setInspectingToll(updated)
       }
       toast.success(
-        'Billed to rental',
-        `${formatMoney(record.amount_minor, record.currency, { locale })} added to ${matched.reference}.`,
+        t('workspace.extra.opsFinancingDeep.billedToRentalToast'),
+        t('workspace.extra.opsFinancingDeep.addedToRentalDesc', {
+          amount: formatMoney(record.amount_minor, record.currency, { locale }),
+          reference: matched.reference,
+        }),
       )
     } catch (cause) {
-      toast.error('Could not bill charge to rental', toErrorMessage(cause))
+      toast.error(
+        t('workspace.extra.opsFinancingDeep.couldNotBillRentalToast'),
+        toErrorMessage(cause),
+      )
     }
   }
 
@@ -221,9 +227,8 @@ export function TollsFinesPage() {
     if (!matched) {
       toast.toast({
         tone: 'info',
-        title: 'Select a rental first',
-        description:
-          'No contract matched that timestamp automatically — choose one on the edit page.',
+        title: t('workspace.extra.opsFinancingDeep.selectRentalFirstToast'),
+        description: t('workspace.extra.opsFinancingDeep.selectRentalFirstDesc'),
       })
       void navigate(tollFineEditPath(record.id))
       return
@@ -236,10 +241,13 @@ export function TollsFinesPage() {
     if (!deleting) return
     try {
       await deleteToll.mutateAsync(deleting.id)
-      toast.success('Entry deleted', deleting.description)
+      toast.success(t('workspace.extra.opsFinancingDeep.entryDeletedToast'), deleting.description)
       setDeleting(null)
     } catch (cause) {
-      toast.error('Could not delete entry', toErrorMessage(cause))
+      toast.error(
+        t('workspace.extra.opsFinancingDeep.couldNotDeleteEntryToast'),
+        toErrorMessage(cause),
+      )
     }
   }
 
@@ -252,7 +260,10 @@ export function TollsFinesPage() {
           : ['fines', 'tolls']
     const categoryId = resolveExpenseCategoryId(categories, preferredKeys)
     if (!categoryId) {
-      toast.error('Missing category', 'Add an expense category before logging costs.')
+      toast.error(
+        t('workspace.extra.opsFinancingDeep.missingCategoryToast'),
+        t('workspace.extra.opsFinancingDeep.addExpenseCategoryToastDesc'),
+      )
       return
     }
     setBusyTollId(record.id)
@@ -273,17 +284,26 @@ export function TollsFinesPage() {
           vendorId: null,
           paymentMethod: null,
           reference: record.reference_number,
-          notes: record.authority_or_plaza ? `Authority: ${record.authority_or_plaza}` : null,
+          notes: record.authority_or_plaza
+            ? t('workspace.extra.opsFinancingDeep.authorityNotePrefix', {
+                authority: record.authority_or_plaza,
+              })
+            : null,
           odometer: null,
         },
         links: { tollFineId: record.id },
       })
       toast.success(
-        'Expense recorded',
-        `${formatMoney(record.amount_minor, record.currency, { locale })} logged to Fleet Expenses.`,
+        t('workspace.extra.opsFinancingDeep.expenseRecordedToast'),
+        t('workspace.extra.opsFinancingDeep.loggedToFleetExpensesDesc', {
+          amount: formatMoney(record.amount_minor, record.currency, { locale }),
+        }),
       )
     } catch (cause) {
-      toast.error('Could not log expense', toErrorMessage(cause))
+      toast.error(
+        t('workspace.extra.opsFinancingDeep.couldNotLogExpenseToast'),
+        toErrorMessage(cause),
+      )
     } finally {
       setBusyTollId(null)
     }
@@ -306,7 +326,9 @@ export function TollsFinesPage() {
         vehicleId: record.vehicle_id,
         categoryId,
         tollFineId: record.id,
-        payeeName: record.authority_or_plaza || 'Traffic / Toll Authority',
+        payeeName:
+          record.authority_or_plaza ||
+          t('workspace.extra.opsFinancingDeep.defaultTollAuthorityPayee'),
         billNumber: record.reference_number,
         description: record.description,
         currency: record.currency,
@@ -316,11 +338,16 @@ export function TollsFinesPage() {
         notes: record.notes,
       })
       toast.success(
-        'Added to Accounts Payable',
-        `${record.description} queued as an unpaid payable.`,
+        t('workspace.extra.opsFinancingDeep.addedToApToast'),
+        t('workspace.extra.opsFinancingDeep.queuedUnpaidPayableDesc', {
+          description: record.description,
+        }),
       )
     } catch (cause) {
-      toast.error('Could not create AP bill', toErrorMessage(cause))
+      toast.error(
+        t('workspace.extra.opsFinancingDeep.couldNotCreateApBillToast'),
+        toErrorMessage(cause),
+      )
     } finally {
       setBusyTollId(null)
     }
@@ -349,30 +376,32 @@ export function TollsFinesPage() {
           isLoading={tollsQuery.isLoading}
           items={[
             {
-              label: 'Unbilled recovery',
+              label: t('workspace.extra.opsFinancingDeep.kpiUnbilledRecovery'),
               value: formatMultiCurrency(kpis.unbilledTotal),
-              hint: `${kpis.unbilledCount} entries awaiting pass-through`,
+              hint: t('workspace.extra.opsFinancingDeep.kpiUnbilledRecoveryHint', {
+                count: kpis.unbilledCount,
+              }),
               icon: Receipt,
               tone: kpis.unbilledCount > 0 ? 'caution' : 'default',
             },
             {
-              label: 'Billed to rentals',
+              label: t('workspace.extra.opsFinancingDeep.kpiBilledToRentals'),
               value: formatMultiCurrency(kpis.billedTotal),
-              hint: 'Posted onto rental contract line items',
+              hint: t('workspace.extra.opsFinancingDeep.kpiBilledToRentalsHint'),
               icon: CheckCircle2,
               tone: 'positive',
             },
             {
-              label: 'Disputed',
+              label: t('workspace.extra.opsFinancingDeep.kpiDisputed'),
               value: String(kpis.disputedCount),
-              hint: 'Under review with authority or customer',
+              hint: t('workspace.extra.opsFinancingDeep.kpiDisputedHint'),
               icon: AlertTriangle,
               tone: kpis.disputedCount > 0 ? 'critical' : 'default',
             },
             {
-              label: 'Absorbed by agency',
+              label: t('workspace.extra.opsFinancingDeep.kpiAbsorbedByAgency'),
               value: formatMultiCurrency(kpis.absorbedTotal),
-              hint: 'Written off or non-recoverable fines',
+              hint: t('workspace.extra.opsFinancingDeep.kpiAbsorbedByAgencyHint'),
               icon: Receipt,
             },
           ]}
@@ -385,8 +414,8 @@ export function TollsFinesPage() {
           setSearch(value)
           if (page !== 1) setPage(1)
         }}
-        searchPlaceholder="Search tolls & fines"
-        searchAriaLabel="Search tolls and fines"
+        searchPlaceholder={t('workspace.extra.opsFinancingDeep.searchTollsPlaceholder')}
+        searchAriaLabel={t('workspace.extra.opsFinancingDeep.searchTollsAria')}
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}
         filterGridClassName="lg:grid-cols-2"
@@ -428,7 +457,7 @@ export function TollsFinesPage() {
           <CardBody>
             <ErrorState
               error={pagedQuery.error}
-              title="Tolls & fines could not be loaded"
+              title={t('workspace.extra.opsFinancingDeep.tollsLoadError')}
               onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
@@ -439,17 +468,19 @@ export function TollsFinesPage() {
             <EmptyState
               icon={Receipt}
               title={
-                records.length === 0 ? 'No tolls or fines logged' : 'No entries match these filters'
+                records.length === 0
+                  ? t('workspace.extra.opsFinancingDeep.noTollsTitle')
+                  : t('workspace.extra.opsFinancingDeep.noMatchingTollsTitle')
               }
               description={
                 records.length === 0
-                  ? 'Record FASTag tolls, parking tickets, or speeding notices and bill them straight to the active renter.'
-                  : 'Clear the search or adjust status filters to view other records.'
+                  ? t('workspace.extra.opsFinancingDeep.noTollsDesc')
+                  : t('workspace.extra.opsFinancingDeep.noMatchingTollsDesc')
               }
               action={
                 records.length === 0 && canCreate ? (
                   <ButtonLink variant="primary" size="sm" to={newTollHref}>
-                    Log first toll or fine
+                    {t('workspace.extra.opsFinancingDeep.logFirstTollBtn')}
                   </ButtonLink>
                 ) : undefined
               }
@@ -469,25 +500,27 @@ export function TollsFinesPage() {
                     #
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Vehicle &amp; date
+                    {t('workspace.extra.opsFinancingDeep.colVehicleAndDate')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Details
+                    {t('workspace.extra.opsFinancingDeep.colDetails')}
                   </th>
                   <th
                     scope="col"
                     className="hidden px-3 py-2.5 text-start font-medium whitespace-nowrap lg:table-cell"
                   >
-                    Matched rental
+                    {t('workspace.extra.opsFinancingDeep.colMatchedRental')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    Amount
+                    {t('workspace.extra.opsFinancingDeep.colAmount')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Status
+                    {t('workspace.extra.opsFinancingDeep.statusLabel')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">
+                      {t('workspace.extra.opsFinancingDeep.actionsSrOnly')}
+                    </span>
                   </th>
                 </tr>
               </thead>
@@ -537,7 +570,9 @@ export function TollsFinesPage() {
                             {vehicle.registration_plate}
                           </Link>
                         ) : (
-                          <span className="text-ink-subtle">Unknown</span>
+                          <span className="text-ink-subtle">
+                            {t('workspace.extra.opsFinancingDeep.unknownLabel')}
+                          </span>
                         )}
                         <p className="text-ink-subtle text-xs">
                           {formatDate(new Date(record.occurred_at), {
@@ -576,7 +611,9 @@ export function TollsFinesPage() {
                             onClick={() => setInspectingToll(record)}
                             className="text-brand-700 block truncate text-xs font-medium hover:underline lg:hidden"
                           >
-                            Suggested: {suggested.reference} · {suggested.customer_name}
+                            {t('workspace.extra.opsFinancingDeep.suggestedRentalPrefix', {
+                              value: `${suggested.reference} · ${suggested.customer_name}`,
+                            })}
                           </button>
                         ) : (
                           <button
@@ -585,7 +622,7 @@ export function TollsFinesPage() {
                             className="text-ink-muted hover:text-brand-700 inline-flex items-center gap-1 text-xs font-medium hover:underline lg:hidden"
                           >
                             <Search className="size-3 shrink-0" aria-hidden="true" />
-                            <span>Find customer</span>
+                            <span>{t('workspace.extra.opsFinancingDeep.findCustomerBtn')}</span>
                           </button>
                         )}
                       </td>
@@ -614,7 +651,9 @@ export function TollsFinesPage() {
                             className="group block text-start"
                           >
                             <span className="text-brand-700 font-medium underline-offset-2 group-hover:underline">
-                              Suggested: {suggested.reference}
+                              {t('workspace.extra.opsFinancingDeep.suggestedRentalPrefix', {
+                                value: suggested.reference,
+                              })}
                             </span>
                             <span className="text-ink-subtle group-hover:text-ink mt-0.5 flex items-center gap-1">
                               <User className="size-3 shrink-0" aria-hidden="true" />
@@ -628,7 +667,7 @@ export function TollsFinesPage() {
                             className="text-ink-muted hover:text-brand-700 inline-flex items-center gap-1 py-0.5 font-medium underline-offset-2 hover:underline"
                           >
                             <Search className="size-3 shrink-0" aria-hidden="true" />
-                            <span>Find customer</span>
+                            <span>{t('workspace.extra.opsFinancingDeep.findCustomerBtn')}</span>
                           </button>
                         )}
                       </td>
@@ -645,12 +684,16 @@ export function TollsFinesPage() {
                           {linkedBill ? (
                             <Link to={paths.payables}>
                               <Badge tone={AP_STATUS_TONES[linkedBill.status]}>
-                                Payable · {AP_STATUS_LABELS[linkedBill.status]}
+                                {t('workspace.extra.opsFinancingDeep.payableBadgePrefix', {
+                                  status: AP_STATUS_LABELS[linkedBill.status],
+                                })}
                               </Badge>
                             </Link>
                           ) : null}
                           {expenseLinks?.tollFineIds.has(record.id) ? (
-                            <Badge tone="info">In Expenses</Badge>
+                            <Badge tone="info">
+                              {t('workspace.extra.opsFinancingDeep.inExpensesBadge')}
+                            </Badge>
                           ) : null}
                         </div>
                       </td>
@@ -663,7 +706,7 @@ export function TollsFinesPage() {
                               isLoading={billToRental.isPending}
                               onClick={() => void handleBill(record)}
                             >
-                              Bill to rental
+                              {t('workspace.extra.opsFinancingDeep.billToRentalBtn')}
                             </Button>
                           ) : showLogExpense ? (
                             <Button
@@ -673,7 +716,7 @@ export function TollsFinesPage() {
                               onClick={() => void logTollExpense(record)}
                             >
                               <Banknote className="size-3.5" aria-hidden="true" />
-                              Log expense
+                              {t('workspace.extra.opsFinancingDeep.logExpenseBtn')}
                             </Button>
                           ) : showSendToAp ? (
                             <Button
@@ -682,7 +725,7 @@ export function TollsFinesPage() {
                               isLoading={busyTollId === record.id}
                               onClick={() => void sendTollToAp(record)}
                             >
-                              Add to Payables
+                              {t('workspace.extra.opsFinancingDeep.addToPayablesBtn')}
                             </Button>
                           ) : null}
                           <DropdownMenu>
@@ -690,7 +733,12 @@ export function TollsFinesPage() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                aria-label={`Actions for ${record.description}`}
+                                aria-label={t(
+                                  'workspace.extra.opsFinancingDeep.actionsForNamedAria',
+                                  {
+                                    name: record.description,
+                                  },
+                                )}
                                 className="size-8 p-0"
                               >
                                 <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -699,12 +747,12 @@ export function TollsFinesPage() {
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem onSelect={() => setInspectingToll(record)}>
                                 <User aria-hidden="true" />
-                                Check customer match
+                                {t('workspace.extra.opsFinancingDeep.checkCustomerMatchBtn')}
                               </DropdownMenuItem>
                               {showSendToAp ? (
                                 <DropdownMenuItem onSelect={() => void sendTollToAp(record)}>
                                   <Banknote aria-hidden="true" />
-                                  Add to Payables
+                                  {t('workspace.extra.opsFinancingDeep.addToPayablesBtn')}
                                 </DropdownMenuItem>
                               ) : null}
                               {canUpdate ? (
@@ -712,7 +760,7 @@ export function TollsFinesPage() {
                                   onSelect={() => void navigate(tollFineEditPath(record.id))}
                                 >
                                   <Pencil aria-hidden="true" />
-                                  Edit
+                                  {t('workspace.extra.opsFinancingDeep.editBtn')}
                                 </DropdownMenuItem>
                               ) : null}
                               {canDelete ? (
@@ -723,7 +771,7 @@ export function TollsFinesPage() {
                                     onSelect={() => setDeleting(record)}
                                   >
                                     <Trash2 aria-hidden="true" />
-                                    Delete
+                                    {t('workspace.extra.opsFinancingDeep.deleteBtn')}
                                   </DropdownMenuItem>
                                 </>
                               ) : null}
@@ -783,7 +831,7 @@ export function TollsFinesPage() {
                             {vehicle.registration_plate}
                           </Link>
                         ) : (
-                          'Unknown'
+                          t('workspace.extra.opsFinancingDeep.unknownLabel')
                         )}{' '}
                         ·{' '}
                         {formatDate(new Date(record.occurred_at), {
@@ -807,7 +855,9 @@ export function TollsFinesPage() {
                       {linkedBill ? (
                         <Link to={paths.payables}>
                           <Badge tone={AP_STATUS_TONES[linkedBill.status]}>
-                            Payable · {AP_STATUS_LABELS[linkedBill.status]}
+                            {t('workspace.extra.opsFinancingDeep.payableBadgePrefix', {
+                              status: AP_STATUS_LABELS[linkedBill.status],
+                            })}
                           </Badge>
                         </Link>
                       ) : null}
@@ -829,8 +879,10 @@ export function TollsFinesPage() {
                         {rental
                           ? `${rental.reference} · ${rental.customer_name}`
                           : suggested
-                            ? `Suggested: ${suggested.customer_name}`
-                            : 'Find customer'}
+                            ? t('workspace.extra.opsFinancingDeep.suggestedRentalPrefix', {
+                                value: suggested.customer_name,
+                              })
+                            : t('workspace.extra.opsFinancingDeep.findCustomerBtn')}
                       </span>
                     </button>
                   </div>
@@ -844,7 +896,7 @@ export function TollsFinesPage() {
                           isLoading={billToRental.isPending}
                           onClick={() => void handleBill(record)}
                         >
-                          Bill to rental
+                          {t('workspace.extra.opsFinancingDeep.billToRentalBtn')}
                         </Button>
                       ) : showLogExpense ? (
                         <Button
@@ -854,7 +906,7 @@ export function TollsFinesPage() {
                           onClick={() => void logTollExpense(record)}
                         >
                           <Banknote className="size-3.5" aria-hidden="true" />
-                          Log expense
+                          {t('workspace.extra.opsFinancingDeep.logExpenseBtn')}
                         </Button>
                       ) : null}
                       {showSendToAp ? (
@@ -864,7 +916,7 @@ export function TollsFinesPage() {
                           isLoading={busyTollId === record.id}
                           onClick={() => void sendTollToAp(record)}
                         >
-                          Add to Payables
+                          {t('workspace.extra.opsFinancingDeep.addToPayablesBtn')}
                         </Button>
                       ) : null}
                     </div>
@@ -873,7 +925,9 @@ export function TollsFinesPage() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          aria-label={`Actions for ${record.description}`}
+                          aria-label={t('workspace.extra.opsFinancingDeep.actionsForNamedAria', {
+                            name: record.description,
+                          })}
                           className="size-8 p-0"
                         >
                           <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -882,14 +936,14 @@ export function TollsFinesPage() {
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => setInspectingToll(record)}>
                           <User aria-hidden="true" />
-                          Check customer match
+                          {t('workspace.extra.opsFinancingDeep.checkCustomerMatchBtn')}
                         </DropdownMenuItem>
                         {canUpdate ? (
                           <DropdownMenuItem
                             onSelect={() => void navigate(tollFineEditPath(record.id))}
                           >
                             <Pencil aria-hidden="true" />
-                            Edit
+                            {t('workspace.extra.opsFinancingDeep.editBtn')}
                           </DropdownMenuItem>
                         ) : null}
                         {canDelete ? (
@@ -897,7 +951,7 @@ export function TollsFinesPage() {
                             <DropdownMenuSeparator />
                             <DropdownMenuItem tone="critical" onSelect={() => setDeleting(record)}>
                               <Trash2 aria-hidden="true" />
-                              Delete
+                              {t('workspace.extra.opsFinancingDeep.deleteBtn')}
                             </DropdownMenuItem>
                           </>
                         ) : null}
@@ -933,13 +987,15 @@ export function TollsFinesPage() {
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title="Delete toll or fine"
+        title={t('workspace.extra.opsFinancingDeep.deleteTollTitle')}
         description={
           deleting
-            ? `Remove "${deleting.description}"? Any line item already posted to a contract remains on the contract.`
+            ? t('workspace.extra.opsFinancingDeep.deleteTollDesc', {
+                description: deleting.description,
+              })
             : ''
         }
-        confirmLabel="Delete entry"
+        confirmLabel={t('workspace.extra.opsFinancingDeep.deleteEntryBtn')}
         tone="danger"
         isPending={deleteToll.isPending}
         onConfirm={() => void handleDelete()}

@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
 import { Check, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -77,12 +78,17 @@ function isOverviewExpired(overview: AgencyPlanOverviewRow): boolean {
 function findDowngradeImpacts(
   overview: AgencyPlanOverviewRow,
   target: AgencyPlanRow,
+  t: TFunction,
 ): { quotaWarnings: string[]; removedFeatures: string[] } {
   const quotaWarnings: string[] = []
   const limits = target.limits ?? {}
   if (typeof limits.max_vehicles === 'number' && overview.vehicle_count > limits.max_vehicles) {
     quotaWarnings.push(
-      `You currently have ${overview.vehicle_count} active vehicles, above ${target.name}’s limit of ${limits.max_vehicles}. New vehicles will be blocked until usage is under the limit.`,
+      t('workspace.extra.workspaceOpsDeep.quotaVehiclesWarning', {
+        count: overview.vehicle_count,
+        plan: target.name,
+        limit: limits.max_vehicles,
+      }),
     )
   }
   if (
@@ -90,7 +96,11 @@ function findDowngradeImpacts(
     overview.member_count > limits.max_team_members
   ) {
     quotaWarnings.push(
-      `You currently have ${overview.member_count} team members, above ${target.name}’s limit of ${limits.max_team_members}.`,
+      t('workspace.extra.workspaceOpsDeep.quotaMembersWarning', {
+        count: overview.member_count,
+        plan: target.name,
+        limit: limits.max_team_members,
+      }),
     )
   }
   const driverCount = overview.driver_count ?? 0
@@ -100,7 +110,11 @@ function findDowngradeImpacts(
     driverCount > limits.max_drivers
   ) {
     quotaWarnings.push(
-      `You currently have ${driverCount} active drivers, above ${target.name}’s limit of ${limits.max_drivers}.`,
+      t('workspace.extra.workspaceOpsDeep.quotaDriversWarning', {
+        count: driverCount,
+        plan: target.name,
+        limit: limits.max_drivers,
+      }),
     )
   }
   const removedFeatures = PLAN_FEATURES.filter(
@@ -127,6 +141,7 @@ function CurrentPlan({
   onDismissPending: () => void
   dismissingPending: boolean
 }) {
+  const { t, locale: activeLocale } = useAppTranslation()
   const isPaid = (overview.amount_minor ?? 0) > 0
   const isTrial = overview.status === 'trialing'
   const isPastDue = overview.status === 'past_due'
@@ -148,20 +163,34 @@ function CurrentPlan({
       <CardBody className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-ink-subtle text-[0.75rem]">Current plan</p>
-            <p className="text-[1.25rem] font-semibold">{overview.plan_name ?? 'No plan'}</p>
+            <p className="text-ink-subtle text-[0.75rem]">
+              {t('workspace.extra.workspaceOpsDeep.currentPlanLabel')}
+            </p>
+            <p className="text-[1.25rem] font-semibold">
+              {overview.plan_name ?? t('workspace.extra.workspaceOpsDeep.noPlanLabel')}
+            </p>
             <p className="text-ink-muted text-[0.8125rem]">
               {priceLabel(overview.amount_minor, overview.currency, overview.billing_interval)}
               {isPaid && overview.current_period_end
                 ? isExpired
-                  ? ` · expired ${shortDate(overview.current_period_end)}`
+                  ? t('workspace.extra.workspaceOpsDeep.periodExpiredSuffix', {
+                      date: shortDate(overview.current_period_end, activeLocale),
+                    })
                   : cancelAtPeriodEnd
-                    ? ` · access ends ${shortDate(overview.current_period_end)}`
+                    ? t('workspace.extra.workspaceOpsDeep.periodAccessEndsSuffix', {
+                        date: shortDate(overview.current_period_end, activeLocale),
+                      })
                     : isTrial
-                      ? ` · trial ends ${shortDate(overview.current_period_end)}`
+                      ? t('workspace.extra.workspaceOpsDeep.periodTrialEndsSuffix', {
+                          date: shortDate(overview.current_period_end, activeLocale),
+                        })
                       : overview.provider === 'manual'
-                        ? ` · expires ${shortDate(overview.current_period_end)}`
-                        : ` · next charge ${shortDate(overview.current_period_end)}`
+                        ? t('workspace.extra.workspaceOpsDeep.periodExpiresSuffix', {
+                            date: shortDate(overview.current_period_end, activeLocale),
+                          })
+                        : t('workspace.extra.workspaceOpsDeep.periodNextChargeSuffix', {
+                            date: shortDate(overview.current_period_end, activeLocale),
+                          })
                 : ''}
             </p>
           </div>
@@ -173,13 +202,13 @@ function CurrentPlan({
                 isLoading={cancelingAutopay}
                 onClick={onCancelAutopay}
               >
-                Cancel auto-renewal
+                {t('workspace.extra.workspaceOpsDeep.cancelAutoRenewalBtn')}
               </Button>
             ) : null}
             {overview.status ? (
               <Badge tone={isExpired ? 'critical' : statusTone(overview.status)}>
                 {isExpired && overview.status === 'active'
-                  ? 'Expired'
+                  ? t('workspace.extra.workspaceOpsDeep.expiredBadge')
                   : STATUS_LABEL[overview.status]}
               </Badge>
             ) : null}
@@ -188,33 +217,47 @@ function CurrentPlan({
 
         <div className="border-line grid gap-3 border-t pt-3 sm:grid-cols-3">
           <div className="text-[0.8125rem]">
-            <span className="text-ink-subtle">Active vehicles: </span>
+            <span className="text-ink-subtle">
+              {t('workspace.extra.workspaceOpsDeep.activeVehiclesLabel')}
+            </span>
             <span className="font-medium tabular-nums">
               {overview.vehicle_count}
-              {typeof maxVehicles === 'number' ? ` of ${maxVehicles}` : ' · Unlimited'}
+              {typeof maxVehicles === 'number'
+                ? t('workspace.extra.workspaceOpsDeep.countOfMax', { max: maxVehicles })
+                : t('workspace.extra.workspaceOpsDeep.unlimitedDotSuffix')}
             </span>
           </div>
           <div className="text-[0.8125rem]">
-            <span className="text-ink-subtle">Team members: </span>
+            <span className="text-ink-subtle">
+              {t('workspace.extra.workspaceOpsDeep.teamMembersLabel')}
+            </span>
             <span className="font-medium tabular-nums">
               {overview.member_count}
-              {typeof maxMembers === 'number' ? ` of ${maxMembers}` : ' · Unlimited'}
+              {typeof maxMembers === 'number'
+                ? t('workspace.extra.workspaceOpsDeep.countOfMax', { max: maxMembers })
+                : t('workspace.extra.workspaceOpsDeep.unlimitedDotSuffix')}
             </span>
           </div>
           <div className="text-[0.8125rem]">
-            <span className="text-ink-subtle">Active drivers: </span>
+            <span className="text-ink-subtle">
+              {t('workspace.extra.workspaceOpsDeep.activeDriversLabel')}
+            </span>
             <span className="font-medium tabular-nums">
               {!driversEnabled
-                ? 'Not in plan'
+                ? t('workspace.extra.workspaceOpsDeep.notInPlanLabel')
                 : `${overview.driver_count ?? 0}${
-                    typeof maxDrivers === 'number' ? ` of ${maxDrivers}` : ' · Unlimited'
+                    typeof maxDrivers === 'number'
+                      ? t('workspace.extra.workspaceOpsDeep.countOfMax', { max: maxDrivers })
+                      : t('workspace.extra.workspaceOpsDeep.unlimitedDotSuffix')
                   }`}
             </span>
           </div>
         </div>
         {disabledFeatures.length > 0 ? (
           <div className="border-line border-t pt-3 text-[0.75rem]">
-            <span className="text-ink-subtle">Not included in this plan: </span>
+            <span className="text-ink-subtle">
+              {t('workspace.extra.workspaceOpsDeep.notIncludedInPlanLabel')}
+            </span>
             <span className="text-ink-muted">
               {disabledFeatures.map((feature) => feature.label).join(' · ')}
             </span>
@@ -223,25 +266,30 @@ function CurrentPlan({
       </CardBody>
       {isExpired ? (
         <CardBody className="pt-0">
-          <Alert tone="critical" title="Your subscription has expired">
-            Workspace access is paused until you renew or choose an active plan below.
+          <Alert
+            tone="critical"
+            title={t('workspace.extra.workspaceOpsDeep.subscriptionExpiredTitle')}
+          >
+            {t('workspace.extra.workspaceOpsDeep.subscriptionExpiredDesc')}
           </Alert>
         </CardBody>
       ) : cancelAtPeriodEnd ? (
         <CardBody className="pt-0">
-          <Alert tone="info" title="Auto-renewal is turned off">
-            Your subscription will stay active until{' '}
-            {overview.current_period_end
-              ? shortDate(overview.current_period_end)
-              : 'the end of this billing period'}
-            , and Razorpay will not charge you again unless you choose a plan below.
+          <Alert tone="info" title={t('workspace.extra.workspaceOpsDeep.autoRenewalOffTitle')}>
+            {t('workspace.extra.workspaceOpsDeep.autoRenewalOffDesc', {
+              date: overview.current_period_end
+                ? shortDate(overview.current_period_end, activeLocale)
+                : t('workspace.extra.workspaceOpsDeep.endOfBillingPeriodFallback'),
+            })}
           </Alert>
         </CardBody>
       ) : isPastDue ? (
         <CardBody className="pt-0">
-          <Alert tone="caution" title="The last payment did not go through">
-            Razorpay will try again. Check the card or UPI mandate you used, or choose the plan
-            again to pay with another method.
+          <Alert
+            tone="caution"
+            title={t('workspace.extra.workspaceOpsDeep.lastPaymentFailedTitle')}
+          >
+            {t('workspace.extra.workspaceOpsDeep.lastPaymentFailedDesc')}
           </Alert>
         </CardBody>
       ) : null}
@@ -249,8 +297,9 @@ function CurrentPlan({
         <CardBody className="pt-0">
           <div className="border-line bg-surface-muted/40 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
             <p className="text-ink-subtle text-[0.8125rem]">
-              Waiting for payment for {overview.pending_plan_name}. If you closed the payment
-              window, choose the plan again or dismiss this reminder.
+              {t('workspace.extra.workspaceOpsDeep.waitingForPaymentMsg', {
+                plan: overview.pending_plan_name,
+              })}
             </p>
             <Button
               size="sm"
@@ -258,7 +307,7 @@ function CurrentPlan({
               isLoading={dismissingPending}
               onClick={onDismissPending}
             >
-              Dismiss
+              {t('workspace.extra.workspaceOpsDeep.dismissBtn')}
             </Button>
           </div>
         </CardBody>
@@ -282,6 +331,7 @@ function PlanCard({
   disabled: boolean
   onChoose: () => void
 }) {
+  const { t } = useAppTranslation()
   const isFree = plan.amount_minor === 0
   const hasTrial = !isFree && !trialUsed && plan.trial_days > 0
   const perMonthMinor =
@@ -305,8 +355,14 @@ function PlanCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-ink text-lg font-semibold">{plan.name}</h3>
           <div className="flex flex-wrap items-center gap-1.5">
-            {plan.is_current ? <Badge tone="brand">Current</Badge> : null}
-            {hasTrial ? <Badge tone="positive">{plan.trial_days}-day trial</Badge> : null}
+            {plan.is_current ? (
+              <Badge tone="brand">{t('workspace.extra.workspaceOpsDeep.currentBadge')}</Badge>
+            ) : null}
+            {hasTrial ? (
+              <Badge tone="positive">
+                {t('workspace.extra.workspaceOpsDeep.dayTrialBadge', { days: plan.trial_days })}
+              </Badge>
+            ) : null}
             {!plan.is_current && plan.badge_text ? (
               <Badge tone="info">{plan.badge_text}</Badge>
             ) : null}
@@ -328,16 +384,24 @@ function PlanCard({
               {formatCompactPlanMoney(perMonthMinor, plan.currency)}
             </span>
             <span className="text-ink-subtle text-xs sm:text-sm">
-              {isFree ? 'forever' : '/ month'}
+              {isFree
+                ? t('workspace.extra.workspaceOpsDeep.foreverUnit')
+                : t('workspace.extra.workspaceOpsDeep.perMonthUnit')}
             </span>
           </div>
           <p className="text-ink-subtle mt-1 text-[0.75rem]">
             {isFree
-              ? 'No credit card required'
+              ? t('workspace.extra.workspaceOpsDeep.noCreditCardRequired')
               : plan.billing_interval === 'year'
-                ? `Billed ${formatCompactPlanMoney(plan.amount_minor, plan.currency)} yearly per agency`
-                : 'Billed monthly per agency'}
-            {hasTrial ? ` · ${plan.trial_days}-day trial included` : ''}
+                ? t('workspace.extra.workspaceOpsDeep.billedYearlyPerAgency', {
+                    amount: formatCompactPlanMoney(plan.amount_minor, plan.currency),
+                  })
+                : t('workspace.extra.workspaceOpsDeep.billedMonthlyPerAgency')}
+            {hasTrial
+              ? t('workspace.extra.workspaceOpsDeep.dayTrialIncludedSuffix', {
+                  days: plan.trial_days,
+                })
+              : ''}
           </p>
         </div>
 
@@ -370,7 +434,8 @@ function PlanCard({
       <div className="mt-5">
         {showCurrentOnly ? (
           <p className="text-ink-subtle flex items-center justify-center gap-1.5 py-2 text-[0.8125rem] font-medium">
-            <Check className="size-4" aria-hidden="true" /> Your plan
+            <Check className="size-4" aria-hidden="true" />{' '}
+            {t('workspace.extra.workspaceOpsDeep.yourPlanLabel')}
           </p>
         ) : (
           <Button
@@ -382,12 +447,14 @@ function PlanCard({
             onClick={onChoose}
           >
             {isFree
-              ? 'Select'
+              ? t('workspace.extra.workspaceOpsDeep.selectPlanBtn')
               : plan.is_current && allowRenewCurrent
-                ? 'Renew plan'
+                ? t('workspace.extra.workspaceOpsDeep.renewPlanBtn')
                 : hasTrial
-                  ? `Start ${plan.trial_days}-day trial`
-                  : 'Buy'}
+                  ? t('workspace.extra.workspaceOpsDeep.startDayTrialBtn', {
+                      days: plan.trial_days,
+                    })
+                  : t('workspace.extra.workspaceOpsDeep.buyPlanBtn')}
           </Button>
         )}
       </div>
@@ -400,7 +467,7 @@ function PlanCard({
  * database refuses everyone else.
  */
 export function BillingPage() {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const { refresh: refreshWorkspace } = useWorkspace()
   const client = useQueryClient()
@@ -492,7 +559,7 @@ export function BillingPage() {
     try {
       const result = await subscribeToPlan(organization.id, plan.id)
       if (result.state === 'switched') {
-        toast.success(`You are on ${plan.name}`)
+        toast.success(t('workspace.extra.workspaceOpsDeep.youAreOnPlanToast', { plan: plan.name }))
         return
       }
 
@@ -526,7 +593,9 @@ export function BillingPage() {
           throw verifyError
         }
       }
-      toast.success(`Payment received. You are on ${plan.name}.`)
+      toast.success(
+        t('workspace.extra.workspaceOpsDeep.paymentReceivedOnPlanToast', { plan: plan.name }),
+      )
     } catch (chooseError) {
       setError(toErrorMessage(chooseError))
     } finally {
@@ -542,7 +611,9 @@ export function BillingPage() {
     setError(null)
     try {
       await subscribeToPlan(organization.id, confirmFree.id)
-      toast.success(`You are on ${confirmFree.name}`)
+      toast.success(
+        t('workspace.extra.workspaceOpsDeep.youAreOnPlanToast', { plan: confirmFree.name }),
+      )
     } catch (freeError) {
       setError(toErrorMessage(freeError))
     } finally {
@@ -559,8 +630,8 @@ export function BillingPage() {
       const result = await cancelSubscription(organization.id)
       toast.success(
         result.state === 'cancel_scheduled'
-          ? 'Auto-renewal turned off. Access stays active until the end of this period.'
-          : 'Subscription cancelled.',
+          ? t('workspace.extra.workspaceOpsDeep.autoRenewalOffToast')
+          : t('workspace.extra.workspaceOpsDeep.subscriptionCancelledToast'),
       )
       setConfirmCancelAutopay(false)
     } catch (cancelError) {
@@ -576,7 +647,7 @@ export function BillingPage() {
     setError(null)
     try {
       await dismissPendingCheckout(organization.id)
-      toast.success('Pending checkout dismissed')
+      toast.success(t('workspace.extra.workspaceOpsDeep.pendingCheckoutDismissedToast'))
     } catch (dismissError) {
       setError(toErrorMessage(dismissError))
     } finally {
@@ -596,7 +667,7 @@ export function BillingPage() {
       return
     }
     if (overview.data) {
-      const impacts = findDowngradeImpacts(overview.data, plan)
+      const impacts = findDowngradeImpacts(overview.data, plan, t)
       if (impacts.quotaWarnings.length > 0 || impacts.removedFeatures.length > 0) {
         setConfirmDowngrade(plan)
         return
@@ -606,9 +677,11 @@ export function BillingPage() {
   }
 
   const freeImpacts =
-    confirmFree && overview.data ? findDowngradeImpacts(overview.data, confirmFree) : null
+    confirmFree && overview.data ? findDowngradeImpacts(overview.data, confirmFree, t) : null
   const downgradeImpacts =
-    confirmDowngrade && overview.data ? findDowngradeImpacts(overview.data, confirmDowngrade) : null
+    confirmDowngrade && overview.data
+      ? findDowngradeImpacts(overview.data, confirmDowngrade, t)
+      : null
 
   return (
     <div className="flex flex-col gap-6">
@@ -633,14 +706,16 @@ export function BillingPage() {
       ) : null}
 
       {error ? (
-        <Alert tone="critical" title="That did not work">
+        <Alert tone="critical" title={t('workspace.extra.workspaceOpsDeep.billingErrorTitle')}>
           {error}
         </Alert>
       ) : null}
 
       <section className="space-y-5">
         <div className="space-y-3">
-          <h2 className="text-[0.9375rem] font-semibold">Plans</h2>
+          <h2 className="text-[0.9375rem] font-semibold">
+            {t('workspace.extra.workspaceOpsDeep.plansSectionTitle')}
+          </h2>
           {hasMonthlyPlans || hasYearlyPlans ? (
             <div className="flex justify-center">
               <BillingCycleToggle value={billingCycle} onChange={setBillingCycleOverride} />
@@ -657,8 +732,11 @@ export function BillingPage() {
           <ErrorState error={plans.error} onRetry={() => void plans.refetch()} />
         ) : visiblePlans.length === 0 ? (
           <p className="text-ink-muted py-6 text-center text-sm">
-            No {isYearly ? 'annual' : 'monthly'} plans published yet. Switch billing cycle above to
-            view available plans.
+            {t('workspace.extra.workspaceOpsDeep.noCyclePlansPublished', {
+              cycle: isYearly
+                ? t('workspace.extra.workspaceOpsDeep.annualWord')
+                : t('workspace.extra.workspaceOpsDeep.monthlyWord'),
+            })}
           </p>
         ) : (
           <div
@@ -687,7 +765,7 @@ export function BillingPage() {
       </section>
 
       <Card>
-        <CardHeader title="Payment history" />
+        <CardHeader title={t('workspace.extra.peopleAndSettingsUi.paymentHistory')} />
         {payments.isError ? (
           <CardBody>
             <ErrorState error={payments.error} onRetry={() => void payments.refetch()} />
@@ -695,7 +773,9 @@ export function BillingPage() {
         ) : (payments.data ?? []).length === 0 ? (
           <CardBody>
             <p className="text-ink-subtle text-[0.8125rem]">
-              {payments.isLoading ? 'Loading payments…' : 'No payments yet.'}
+              {payments.isLoading
+                ? t('workspace.extra.workspaceOpsDeep.loadingPaymentsMsg')
+                : t('workspace.extra.workspaceOpsDeep.noPaymentsYetMsg')}
             </p>
           </CardBody>
         ) : (
@@ -703,15 +783,17 @@ export function BillingPage() {
             {(payments.data ?? []).map((payment) => (
               <li key={payment.id} className="flex items-center justify-between gap-3 px-5 py-3">
                 <div className="min-w-0">
-                  <p className="text-[0.8125rem] font-medium">{payment.plan_name ?? 'Plan'}</p>
+                  <p className="text-[0.8125rem] font-medium">
+                    {payment.plan_name ?? t('workspace.extra.workspaceOpsDeep.planFallbackLabel')}
+                  </p>
                   <p className="text-ink-subtle text-[0.75rem]">
-                    {shortDate(payment.paid_at ?? payment.created_at)}
+                    {shortDate(payment.paid_at ?? payment.created_at, activeLocale)}
                     {payment.failure_reason ? ` · ${payment.failure_reason}` : ''}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className="text-[0.8125rem] tabular-nums" data-numeric="">
-                    {formatMoney(payment.amount_minor, payment.currency, { locale: 'en' })}
+                    {formatMoney(payment.amount_minor, payment.currency, { locale: activeLocale })}
                   </span>
                   <Badge tone={paymentTone(payment.status)}>
                     {PAYMENT_STATUS_LABEL[payment.status]}
@@ -725,7 +807,7 @@ export function BillingPage() {
 
       {overview.data?.support_email ? (
         <p className="text-ink-subtle text-[0.8125rem]">
-          Questions about billing? Write to{' '}
+          {t('workspace.extra.workspaceOpsDeep.billingQuestionsPrompt')}
           <a className="underline" href={`mailto:${overview.data.support_email}`}>
             {overview.data.support_email}
           </a>
@@ -736,16 +818,24 @@ export function BillingPage() {
       <ConfirmDialog
         open={confirmCancelAutopay}
         onOpenChange={setConfirmCancelAutopay}
-        title={overview.data?.status === 'trialing' ? 'Cancel free trial?' : 'Cancel auto-renewal?'}
+        title={
+          overview.data?.status === 'trialing'
+            ? t('workspace.extra.workspaceOpsDeep.cancelFreeTrialTitle')
+            : t('workspace.extra.workspaceOpsDeep.cancelAutoRenewalTitle')
+        }
         description={
           overview.data?.status === 'trialing'
-            ? 'Razorpay will cancel your trial mandate now so you are not charged, and workspace access will pause until you choose an active plan.'
+            ? t('workspace.extra.workspaceOpsDeep.cancelTrialDesc')
             : overview.data?.current_period_end
-              ? `Razorpay will stop automatic charges. Your agency keeps access until ${shortDate(overview.data.current_period_end)}, and nothing is deleted.`
-              : 'Razorpay will stop automatic charges at the end of your current period. Nothing in your agency is deleted.'
+              ? t('workspace.extra.workspaceOpsDeep.cancelAutopayDateDesc', {
+                  date: shortDate(overview.data.current_period_end, activeLocale),
+                })
+              : t('workspace.extra.workspaceOpsDeep.cancelAutopayPeriodEndDesc')
         }
         confirmLabel={
-          overview.data?.status === 'trialing' ? 'Cancel free trial' : 'Cancel auto-renewal'
+          overview.data?.status === 'trialing'
+            ? t('workspace.extra.workspaceOpsDeep.cancelFreeTrialConfirmBtn')
+            : t('workspace.extra.workspaceOpsDeep.cancelAutoRenewalBtn')
         }
         tone="danger"
         isPending={cancelingAutopay}
@@ -757,15 +847,23 @@ export function BillingPage() {
         onOpenChange={(open) => {
           if (!open) setConfirmFree(null)
         }}
-        title={`Move to ${confirmFree?.name ?? 'Free'}?`}
+        title={t('workspace.extra.workspaceOpsDeep.moveToPlanTitle', {
+          plan: confirmFree?.name ?? t('workspace.extra.workspaceOpsDeep.freeFallbackName'),
+        })}
         description={[
-          'Your paid subscription is cancelled now and Razorpay stops charging you. Nothing in your agency is deleted.',
+          t('workspace.extra.workspaceOpsDeep.moveToFreeDesc'),
           ...(freeImpacts?.quotaWarnings ?? []),
           ...(freeImpacts && freeImpacts.removedFeatures.length > 0
-            ? [`Removes access to: ${freeImpacts.removedFeatures.join(', ')}.`]
+            ? [
+                t('workspace.extra.workspaceOpsDeep.removesAccessToList', {
+                  features: freeImpacts.removedFeatures.join(', '),
+                }),
+              ]
             : []),
         ].join(' ')}
-        confirmLabel={`Move to ${confirmFree?.name ?? 'Free'}`}
+        confirmLabel={t('workspace.extra.workspaceOpsDeep.moveToPlanConfirmBtn', {
+          plan: confirmFree?.name ?? t('workspace.extra.workspaceOpsDeep.freeFallbackName'),
+        })}
         isPending={busyPlan !== null}
         onConfirm={() => void leaveForFree()}
       />
@@ -775,15 +873,22 @@ export function BillingPage() {
         onOpenChange={(open) => {
           if (!open) setConfirmDowngrade(null)
         }}
-        title={`Switch to ${confirmDowngrade?.name ?? 'this plan'}?`}
+        title={t('workspace.extra.workspaceOpsDeep.switchToPlanTitle', {
+          plan:
+            confirmDowngrade?.name ?? t('workspace.extra.workspaceOpsDeep.thisPlanFallbackName'),
+        })}
         description={[
           ...(downgradeImpacts?.quotaWarnings ?? []),
           ...(downgradeImpacts && downgradeImpacts.removedFeatures.length > 0
-            ? [`Removes access to: ${downgradeImpacts.removedFeatures.join(', ')}.`]
+            ? [
+                t('workspace.extra.workspaceOpsDeep.removesAccessToList', {
+                  features: downgradeImpacts.removedFeatures.join(', '),
+                }),
+              ]
             : []),
-          'Nothing is deleted from your account.',
+          t('workspace.extra.workspaceOpsDeep.nothingDeletedFromAccount'),
         ].join(' ')}
-        confirmLabel="Continue to payment"
+        confirmLabel={t('workspace.extra.workspaceOpsDeep.continueToPaymentBtn')}
         isPending={busyPlan !== null}
         onConfirm={() => {
           const target = confirmDowngrade

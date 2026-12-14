@@ -18,6 +18,7 @@ import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
 import { useOrganization, usePlanFeature } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
+import { downloadPdfBlob } from '@/lib/pdf/pdf-assets'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalContract } from '@/types/database'
 
@@ -95,12 +96,7 @@ export function ContractPanel({
       }
 
       if (download) {
-        const url = URL.createObjectURL(blob)
-        const anchor = document.createElement('a')
-        anchor.href = url
-        anchor.download = contractFileName(contract.snapshot)
-        anchor.click()
-        URL.revokeObjectURL(url)
+        downloadPdfBlob(blob, contractFileName(contract.snapshot))
       }
     } catch (error) {
       toast.error('Could not produce the contract', toErrorMessage(error))
@@ -212,9 +208,7 @@ export function ContractPanel({
         ) : null}
 
         {!hasPdfContracts && contracts.length > 0 ? (
-          <Alert tone="info">
-            PDF contract generation is not included in your current subscription plan.
-          </Alert>
+          <Alert tone="info">{t('workspace.extra.rentalOps.pdfNotInPlan')}</Alert>
         ) : null}
       </CardBody>
 
@@ -226,7 +220,10 @@ export function ContractPanel({
           rentalId={rentalId}
           onSign={async (input) => {
             await signContract.mutateAsync(input)
-            toast.success('Contract signed', 'The signed version is on file.')
+            toast.success(
+              t('workspace.extra.rentalOps.contractSignedToast'),
+              t('workspace.extra.rentalOps.contractSignedBody'),
+            )
             setSigning(null)
           }}
           isPending={signContract.isPending}
@@ -276,7 +273,7 @@ function SignContractDialog({
         agencySignatureName: agencyName.trim() || null,
       })
     } catch (error) {
-      toast.error('Could not save the signature', toErrorMessage(error))
+      toast.error(t('workspace.extra.rentalOps.couldNotSaveSignature'), toErrorMessage(error))
     } finally {
       setIsSaving(false)
     }
@@ -308,7 +305,7 @@ function SignContractDialog({
           <Field
             label={t('workspace.extra.rentalsUi.signedBy')}
             required
-            hint="The name as the person gives it at the counter."
+            hint={t('workspace.extra.rentalOps.signedDialogHint')}
           >
             <Input
               value={renterName}
@@ -317,11 +314,14 @@ function SignContractDialog({
             />
           </Field>
 
-          <SignaturePad onChange={setSignature} label="Renter's signature — optional" />
+          <SignaturePad
+            onChange={setSignature}
+            label={t('workspace.extra.rentalOps.renterSignatureOptional')}
+          />
 
           <Field
             label={t('workspace.extra.rentalsUi.countersignedBy')}
-            hint="Whoever is at the desk. Optional."
+            hint={t('workspace.extra.rentalOps.deskCountersignHint')}
           >
             <Input
               value={agencyName}
@@ -330,10 +330,8 @@ function SignContractDialog({
             />
           </Field>
 
-          <Alert tone="info" title="What this records">
-            A signature on this screen records that the person was at the counter and agreed to the
-            document as it stands. It does not alter the document, and it is not a qualified
-            electronic signature.
+          <Alert tone="info" title={t('workspace.extra.rentalOps.whatSignatureRecordsTitle')}>
+            {t('workspace.extra.rentalOps.whatSignatureRecordsBody')}
           </Alert>
         </div>
       </DialogContent>

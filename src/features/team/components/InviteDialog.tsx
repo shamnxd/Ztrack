@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Alert, Button, Dialog, DialogContent, Field, Input, Select } from '@/components/ui'
 import { ROLE_LABELS } from '@/lib/authz/permissions'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { OrgRole } from '@/types/database'
 
@@ -22,17 +23,10 @@ import { RolePermissionsMatrix } from './RolePermissionsMatrix'
  * ownership moves through its own workflow.
  */
 
-const inviteSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(1, 'Enter an email address.')
-    .max(320, 'That address is too long.')
-    .email('Enter a valid email address, like name@agency.com.'),
-  role: z.enum(['admin', 'manager', 'staff']),
-})
-
-type InviteInput = z.infer<typeof inviteSchema>
+interface InviteInput {
+  email: string
+  role: 'admin' | 'manager' | 'staff'
+}
 
 export interface InviteDialogProps {
   open: boolean
@@ -68,10 +62,25 @@ export function InviteDialog({
   onSubmit,
   onManualLink,
 }: InviteDialogProps) {
+  const { t } = useAppTranslation()
   const [formError, setFormError] = useState<string | null>(null)
   const [permissionOverrides, setPermissionOverrides] = useState<Record<string, boolean>>({})
 
   const roles = assignableRoles.length > 0 ? assignableRoles : INVITABLE_ROLES
+
+  const inviteSchema = useMemo(
+    () =>
+      z.object({
+        email: z
+          .string()
+          .trim()
+          .min(1, t('workspace.extra.workspaceOpsDeep.inviteEmailRequired'))
+          .max(320, t('workspace.extra.workspaceOpsDeep.emailTooLong'))
+          .email(t('workspace.extra.workspaceOpsDeep.inviteEmailInvalid')),
+        role: z.enum(['admin', 'manager', 'staff']),
+      }),
+    [t],
+  )
 
   const {
     register,
@@ -100,7 +109,7 @@ export function InviteDialog({
     try {
       const outcome = await onSubmit({ ...values, permissionOverrides })
       if (outcome.outcome === 'already_member') {
-        setFormError('That person is already a member of this agency.')
+        setFormError(t('workspace.extra.workspaceOpsDeep.alreadyMemberError'))
         return
       }
       handleOpenChange(false)
@@ -121,13 +130,13 @@ export function InviteDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        title="Invite someone"
-        description="They join this agency only — nothing else in their account changes."
+        title={t('workspace.extra.workspaceOpsDeep.inviteSomeoneTitle')}
+        description={t('workspace.extra.workspaceOpsDeep.inviteSomeoneDesc')}
         size="lg"
         footer={
           <>
             <Button variant="ghost" onClick={() => handleOpenChange(false)} disabled={isPending}>
-              Cancel
+              {t('workspace.extra.workspaceOpsDeep.cancelBtn')}
             </Button>
             <Button
               variant="primary"
@@ -136,7 +145,7 @@ export function InviteDialog({
               type="submit"
               form="invite-form"
             >
-              Send invitation
+              {t('workspace.extra.workspaceOpsDeep.sendInvitationBtn')}
             </Button>
           </>
         }
@@ -149,17 +158,26 @@ export function InviteDialog({
         >
           {formError ? <Alert tone="critical">{formError}</Alert> : null}
 
-          <Field label="Email address" error={errors.email?.message} required>
+          <Field
+            label={t('workspace.extra.workspaceOpsDeep.emailAddressLabel')}
+            error={errors.email?.message}
+            required
+          >
             <Input
               type="email"
               autoComplete="off"
               autoFocus
-              placeholder="colleague@agency.com"
+              placeholder={t('workspace.extra.workspaceOpsDeep.inviteEmailPlaceholder')}
               {...register('email')}
             />
           </Field>
 
-          <Field label="Role" error={errors.role?.message} hint={ROLE_INVITE_HINT[role]} required>
+          <Field
+            label={t('workspace.extra.workspaceOpsDeep.roleLabel')}
+            error={errors.role?.message}
+            hint={ROLE_INVITE_HINT[role]}
+            required
+          >
             <Select
               options={roles.map((value) => ({ value, label: ROLE_LABELS[value] }))}
               {...register('role', {
@@ -177,8 +195,7 @@ export function InviteDialog({
           />
 
           <p className="text-ink-subtle text-[0.75rem] leading-4">
-            Ownership is not something an invitation can grant. It moves through Transfer ownership,
-            from the current owner, deliberately.
+            {t('workspace.extra.workspaceOpsDeep.ownershipInviteNote')}
           </p>
         </form>
       </DialogContent>

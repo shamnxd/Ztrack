@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 
 import { EmptyState, Skeleton } from '@/components/ui'
 import { formatDate, formatMonth, parseIsoDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { useElementWidth } from '@/lib/utils/useElementWidth'
 import type { ReportSeriesRow } from '@/types/database'
@@ -75,6 +76,7 @@ export function PerformanceChart({
   granularity,
   isLoading = false,
 }: PerformanceChartProps) {
+  const { t } = useAppTranslation()
   const { ref: containerRef, width } = useElementWidth()
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
@@ -151,8 +153,8 @@ export function PerformanceChart({
     return (
       <EmptyState
         icon={LineChart}
-        title="Nothing was recorded in this period"
-        description="Once contracts are paid and costs are logged, this compares what the fleet earned against what it cost to run."
+        title={t('workspace.extra.reportsDeep.nothingRecordedPeriodTitle')}
+        description={t('workspace.extra.reportsDeep.performanceEmptyDesc')}
       />
     )
   }
@@ -193,10 +195,22 @@ export function PerformanceChart({
   return (
     <div className="min-w-0 p-3.5 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center gap-4">
-        <LegendSwatch color="var(--color-chart-revenue)" label="Revenue" />
-        <LegendSwatch color="var(--color-chart-expenses)" label="Operating cost" />
-        <LegendSwatch color="var(--color-ink-muted)" label="Operating result" shape="line" />
-        <span className="text-ink-subtle ms-auto text-[0.75rem]">In {currency}</span>
+        <LegendSwatch
+          color="var(--color-chart-revenue)"
+          label={t('workspace.extra.reportsDeep.revenueLegendLabel')}
+        />
+        <LegendSwatch
+          color="var(--color-chart-expenses)"
+          label={t('workspace.extra.peopleAndSettingsUi.operatingCost')}
+        />
+        <LegendSwatch
+          color="var(--color-ink-muted)"
+          label={t('workspace.extra.peopleAndSettingsUi.operatingResult')}
+          shape="line"
+        />
+        <span className="text-ink-subtle ms-auto text-[0.75rem]">
+          {t('workspace.extra.reportsDeep.inCurrencyLabel', { currency })}
+        </span>
       </div>
 
       <div ref={containerRef} className="relative">
@@ -205,7 +219,10 @@ export function PerformanceChart({
             width={width}
             height={HEIGHT}
             role="img"
-            aria-label={`Revenue, operating cost and operating result per ${granularity}, in ${currency}`}
+            aria-label={t('workspace.extra.reportsDeep.performanceChartAria', {
+              granularity,
+              currency,
+            })}
             onMouseLeave={() => setHoveredIndex(null)}
           >
             {ticks.map((tick) => {
@@ -329,17 +346,17 @@ export function PerformanceChart({
             <dl className="mt-1.5 space-y-1">
               <TooltipRow
                 color="var(--color-chart-revenue)"
-                label="Revenue"
+                label={t('workspace.extra.reportsDeep.revenueLegendLabel')}
                 value={formatMoney(hovered.revenue, currency, { locale })}
               />
               <TooltipRow
                 color="var(--color-chart-expenses)"
-                label="Operating cost"
+                label={t('workspace.extra.peopleAndSettingsUi.operatingCost')}
                 value={formatMoney(hovered.expenses, currency, { locale })}
               />
               <TooltipRow
                 color="var(--color-ink-muted)"
-                label="Operating result"
+                label={t('workspace.extra.peopleAndSettingsUi.operatingResult')}
                 value={formatMoney(hovered.result, currency, { locale })}
               />
             </dl>
@@ -357,13 +374,15 @@ export function PerformanceChart({
       */}
       <div className="sr-only">
         <table>
-          <caption>Revenue, operating cost and operating result per period, in {currency}</caption>
+          <caption>
+            {t('workspace.extra.reportsDeep.performanceTableCaption', { currency })}
+          </caption>
           <thead>
             <tr>
-              <th scope="col">Period</th>
-              <th scope="col">Revenue</th>
-              <th scope="col">Operating cost</th>
-              <th scope="col">Operating result</th>
+              <th scope="col">{t('workspace.extra.reportsDeep.periodLabel')}</th>
+              <th scope="col">{t('workspace.extra.reportsDeep.revenueLegendLabel')}</th>
+              <th scope="col">{t('workspace.extra.peopleAndSettingsUi.operatingCost')}</th>
+              <th scope="col">{t('workspace.extra.peopleAndSettingsUi.operatingResult')}</th>
             </tr>
           </thead>
           <tbody>

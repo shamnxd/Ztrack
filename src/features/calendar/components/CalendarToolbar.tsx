@@ -2,10 +2,11 @@ import { CalendarDays, ChevronLeft, ChevronRight, Search, SlidersHorizontal } fr
 import { useEffect, useState } from 'react'
 
 import { Badge, Button, Input, Select } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 import type { RentalStatus } from '@/types/database'
 
-import { CALENDAR_VIEWS, CALENDAR_VIEW_LABELS, type CalendarView } from '../ranges'
+import { CALENDAR_VIEWS, type CalendarView } from '../ranges'
 import { SCHEDULE_STATUS_OPTIONS } from '../schedule'
 
 export interface CalendarFilters {
@@ -58,6 +59,7 @@ export function CalendarToolbar({
   onSearchChange,
   matchCount,
 }: CalendarToolbarProps) {
+  const { t } = useAppTranslation()
   const [draft, setDraft] = useState(search)
   const [showFilters, setShowFilters] = useState(false)
 
@@ -91,7 +93,7 @@ export function CalendarToolbar({
           <Button
             variant="ghost"
             size="sm"
-            aria-label="Previous period"
+            aria-label={t('workspace.extra.calendarOverview.previousPeriod')}
             className="rounded-e-none"
             onClick={() => onStep(-1)}
           >
@@ -104,12 +106,12 @@ export function CalendarToolbar({
             onClick={onToday}
             disabled={isToday}
           >
-            Today
+            {t('workspace.extra.calendarOverview.today')}
           </Button>
           <Button
             variant="ghost"
             size="sm"
-            aria-label="Next period"
+            aria-label={t('workspace.extra.calendarOverview.nextPeriod')}
             className="rounded-s-none"
             onClick={() => onStep(1)}
           >
@@ -119,13 +121,13 @@ export function CalendarToolbar({
 
         <p className="text-ink min-w-0 text-[0.9375rem] font-semibold">{rangeLabel}</p>
 
-        <label className="relative inline-flex items-center">
-          <span className="sr-only">Jump to date</span>
+        <label className="relative inline-flex max-w-full items-center">
+          <span className="sr-only">{t('workspace.extra.calendarOverview.jumpToDate')}</span>
           <Input
             type="date"
             value={anchorIso}
             onChange={(event) => onAnchorChange(event.target.value)}
-            className="shadow-raised relative h-11 w-[9.5rem] ps-3 pe-8 text-sm tabular-nums sm:h-8 sm:text-[0.8125rem] [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:end-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-8 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0"
+            className="shadow-raised relative h-11 w-[9.5rem] max-w-full ps-3 pe-8 text-sm tabular-nums sm:h-8 sm:text-[0.8125rem] [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:end-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-8 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0"
           />
           <CalendarDays
             className="text-ink-subtle pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2"
@@ -143,8 +145,8 @@ export function CalendarToolbar({
               type="search"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              placeholder="Find on this board"
-              aria-label="Search the visible schedule"
+              placeholder={t('workspace.extra.calendarOverview.findOnBoard')}
+              aria-label={t('workspace.extra.calendarOverview.searchVisibleSchedule')}
               className="ps-9"
             />
             {search !== '' && matchCount !== null ? (
@@ -157,7 +159,7 @@ export function CalendarToolbar({
           <div
             className="border-line-strong bg-surface shadow-raised flex items-center rounded-md border p-0.5"
             role="group"
-            aria-label="Timeline span"
+            aria-label={t('workspace.extra.calendarOverview.timelineSpan')}
           >
             {CALENDAR_VIEWS.map((entry) => (
               <button
@@ -174,7 +176,13 @@ export function CalendarToolbar({
                     : 'text-ink-muted hover:bg-surface-inset hover:text-ink',
                 )}
               >
-                {CALENDAR_VIEW_LABELS[entry]}
+                {entry === 'day'
+                  ? t('workspace.extra.calendarOverview.viewDay')
+                  : entry === 'week'
+                    ? t('workspace.extra.calendarOverview.viewWeek')
+                    : entry === 'fortnight'
+                      ? t('workspace.extra.calendarOverview.viewFortnight')
+                      : t('workspace.extra.calendarOverview.viewMonth')}
               </button>
             ))}
           </div>
@@ -186,7 +194,7 @@ export function CalendarToolbar({
             aria-expanded={showFilters}
             aria-controls="calendar-filters"
           >
-            Filters
+            {t('workspace.extra.calendarOverview.filters')}
             {activeFilterCount > 0 ? (
               <Badge tone="brand" className="ms-1">
                 {activeFilterCount}
@@ -203,11 +211,21 @@ export function CalendarToolbar({
         >
           <fieldset>
             <legend className="text-ink mb-2 block text-[0.8125rem] font-medium">
-              Show on the board
+              {t('workspace.extra.calendarOverview.showOnBoard')}
             </legend>
             <div className="flex flex-wrap gap-1.5">
               {SCHEDULE_STATUS_OPTIONS.map((option) => {
                 const isOn = filters.statuses.includes(option.value)
+                const optionLabel =
+                  option.value === 'draft'
+                    ? t('workspace.ui.statusDraft')
+                    : option.value === 'reserved'
+                      ? t('workspace.ui.statusReserved')
+                      : option.value === 'active'
+                        ? t('workspace.ui.statusOut')
+                        : option.value === 'completed'
+                          ? t('workspace.ui.statusCompleted')
+                          : t('workspace.ui.statusCancelled')
                 return (
                   <button
                     key={option.value}
@@ -223,27 +241,29 @@ export function CalendarToolbar({
                         : 'border-line text-ink-muted hover:border-line-strong',
                     )}
                   >
-                    {option.label}
+                    {optionLabel}
                   </button>
                 )
               })}
             </div>
             <p className="text-ink-subtle mt-1.5 text-xs">
-              Drafts hold no vehicle, so they are off by default and drawn as outlines when shown.
+              {t('workspace.extra.calendarOverview.draftsOutlineHint')}
             </p>
           </fieldset>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1.5">
-              <span className="text-ink block text-[0.8125rem] font-medium">Make</span>
+              <span className="text-ink block text-[0.8125rem] font-medium">
+                {t('workspace.extra.calendarOverview.makeLabel')}
+              </span>
               <Select
-                aria-label="Filter by make"
+                aria-label={t('workspace.extra.calendarOverview.filterByMake')}
                 value={filters.makes[0] ?? ''}
                 onChange={(event) =>
                   onFiltersChange({ makes: event.target.value === '' ? [] : [event.target.value] })
                 }
                 options={[
-                  { value: '', label: 'Every make' },
+                  { value: '', label: t('workspace.extra.calendarOverview.everyMake') },
                   ...availableMakes.map((make) => ({ value: make, label: make })),
                 ]}
               />
@@ -256,7 +276,7 @@ export function CalendarToolbar({
                 onChange={(event) => onFiltersChange({ includeArchived: event.target.checked })}
                 className="accent-brand-600 size-4 rounded"
               />
-              Include retired vehicles
+              {t('workspace.extra.calendarOverview.includeRetiredVehicles')}
             </label>
           </div>
         </div>

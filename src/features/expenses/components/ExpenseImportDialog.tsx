@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Alert, Badge, Button, Dialog, DialogContent, Select, useToast } from '@/components/ui'
 import { plateComparisonKey } from '@/features/vehicles/normalise'
 import { useOrganization } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
@@ -70,6 +71,7 @@ export function ExpenseImportDialog(props: ExpenseImportDialogProps) {
 }
 
 function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const toast = useToast()
   const client = useQueryClient()
@@ -194,7 +196,7 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
     setError(null)
 
     if (file.size > 5 * 1024 * 1024) {
-      setError('That file is larger than 5 MB. Split it and import each part in turn.')
+      setError(t('workspace.extra.expensesDeep.importFileTooLargeError'))
       return
     }
 
@@ -202,12 +204,15 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
     const result = parseCsv(text)
 
     if (result.headers.length === 0 || result.rows.length === 0) {
-      setError('That file has no data rows. Check it was exported as CSV.')
+      setError(t('workspace.extra.expensesDeep.importNoDataRowsError'))
       return
     }
     if (result.rows.length > MAX_ROWS) {
       setError(
-        `That file has ${result.rows.length} rows. Import up to ${MAX_ROWS} at a time so a failure part-way through stays easy to unpick.`,
+        t('workspace.extra.expensesDeep.importTooManyRowsError', {
+          count: result.rows.length,
+          max: MAX_ROWS,
+        }),
       )
       return
     }
@@ -247,9 +252,20 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
       await client.invalidateQueries({ queryKey: ['organization', organization.id, 'overview'] })
       await client.invalidateQueries({ queryKey: ['organization', organization.id, 'reports'] })
       if (result.imported > 0) {
+        const unit =
+          result.imported === 1
+            ? t('workspace.extra.expensesDeep.costSingle')
+            : t('workspace.extra.expensesDeep.costPlural')
         toast.success(
-          `${result.imported} ${result.imported === 1 ? 'cost' : 'costs'} imported`,
-          result.failed.length > 0 ? `${result.failed.length} could not be imported.` : undefined,
+          t('workspace.extra.expensesDeep.importedCostsToastTitle', {
+            count: result.imported,
+            unit,
+          }),
+          result.failed.length > 0
+            ? t('workspace.extra.expensesDeep.importFailedPartialToastDesc', {
+                count: result.failed.length,
+              })
+            : undefined,
         )
       }
     },
@@ -278,18 +294,21 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent
-        title="Import costs"
-        description="Bring a period of spending in from a spreadsheet."
+        title={t('workspace.extra.expensesDeep.importCostsTitle')}
+        description={t('workspace.extra.expensesDeep.importCostsDesc')}
         size={step === 'map' ? 'xl' : 'lg'}
         footer={
           step === 'map' ? (
             <>
               <p className="text-ink-subtle me-auto text-[0.75rem]">
-                {validation?.validCount ?? 0} ready · {validation?.errorCount ?? 0} with errors ·{' '}
-                {validation?.duplicateCount ?? 0} already recorded
+                {t('workspace.extra.expensesDeep.importCountsSummary', {
+                  valid: validation?.validCount ?? 0,
+                  errors: validation?.errorCount ?? 0,
+                  duplicates: validation?.duplicateCount ?? 0,
+                })}
               </p>
               <Button variant="ghost" onClick={() => setStep('choose')}>
-                Choose another file
+                {t('workspace.extra.expensesDeep.chooseAnotherFileBtn')}
               </Button>
               <Button
                 variant="primary"
@@ -297,16 +316,22 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
                 disabled={importable.length === 0 || lookupsLoading}
                 onClick={() => runImport.mutate(importable)}
               >
-                Import {importable.length} {importable.length === 1 ? 'cost' : 'costs'}
+                {t('workspace.extra.expensesDeep.importNCostsBtn', {
+                  count: importable.length,
+                  unit:
+                    importable.length === 1
+                      ? t('workspace.extra.expensesDeep.costSingle')
+                      : t('workspace.extra.expensesDeep.costPlural'),
+                })}
               </Button>
             </>
           ) : step === 'result' ? (
             <Button variant="primary" onClick={() => handleClose(false)}>
-              Done
+              {t('workspace.extra.expensesDeep.doneBtn')}
             </Button>
           ) : (
             <Button variant="ghost" onClick={() => handleClose(false)}>
-              Cancel
+              {t('workspace.extra.expensesDeep.cancelBtn')}
             </Button>
           )
         }
@@ -321,9 +346,11 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
           <div className="space-y-4">
             <div className="border-line-strong rounded-lg border border-dashed p-8 text-center">
               <FileSpreadsheet className="text-ink-subtle mx-auto size-8" aria-hidden="true" />
-              <p className="text-ink mt-3 text-[0.875rem] font-medium">Choose a CSV file</p>
+              <p className="text-ink mt-3 text-[0.875rem] font-medium">
+                {t('workspace.extra.expensesDeep.chooseCsvFileHeading')}
+              </p>
               <p className="text-ink-muted mx-auto mt-1 max-w-sm text-[0.8125rem] leading-5">
-                Column names do not have to match ours — you will line them up in the next step.
+                {t('workspace.extra.expensesDeep.matchColumnsLaterHint')}
               </p>
 
               <input
@@ -344,18 +371,16 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
                   leadingIcon={<Upload />}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  Select file
+                  {t('workspace.extra.expensesDeep.selectFileBtn')}
                 </Button>
                 <Button variant="secondary" leadingIcon={<Download />} onClick={downloadTemplate}>
-                  Download template
+                  {t('workspace.extra.expensesDeep.downloadTemplateBtn')}
                 </Button>
               </div>
             </div>
 
             <p className="text-ink-subtle text-[0.75rem] leading-5">
-              A date, a description, an amount and a category are required. Categories, suppliers,
-              plates and contract references have to already exist — nothing is created by an
-              import. The amount is the gross paid, tax included.
+              {t('workspace.extra.expensesDeep.importRulesDescription')}
             </p>
           </div>
         ) : null}
@@ -365,20 +390,32 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="neutral">{fileName}</Badge>
               <span className="text-ink-subtle text-[0.75rem]">
-                {parsed.rows.length} {parsed.rows.length === 1 ? 'row' : 'rows'}
+                {t('workspace.extra.expensesDeep.rowsCountLabel', {
+                  count: parsed.rows.length,
+                  unit:
+                    parsed.rows.length === 1
+                      ? t('workspace.extra.expensesDeep.rowSingle')
+                      : t('workspace.extra.expensesDeep.rowPlural'),
+                })}
               </span>
             </div>
 
             {duplicateCheckIsPartial ? (
-              <Alert tone="info" title="Duplicate checking is partial">
-                This period already holds {existingQuery.data?.total} costs, and the most recent{' '}
-                {DUPLICATE_WINDOW_PAGE_SIZE} were checked against your file. Rows past that are
-                imported without an already-recorded warning.
+              <Alert
+                tone="info"
+                title={t('workspace.extra.expensesDeep.duplicateCheckPartialTitle')}
+              >
+                {t('workspace.extra.expensesDeep.duplicateCheckPartialDesc', {
+                  total: existingQuery.data?.total ?? 0,
+                  limit: DUPLICATE_WINDOW_PAGE_SIZE,
+                })}
               </Alert>
             ) : null}
 
             <section>
-              <p className="eyebrow mb-2">Match your columns</p>
+              <p className="eyebrow mb-2">
+                {t('workspace.extra.expensesDeep.matchYourColumnsHeading')}
+              </p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {IMPORT_FIELDS.map((field) => (
                   <label key={field.key} className="space-y-1.5">
@@ -400,10 +437,12 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
                         }))
                       }
                       options={[
-                        { value: '', label: 'Not imported' },
+                        { value: '', label: t('workspace.extra.expensesDeep.notImportedOption') },
                         ...parsed.headers.map((header, index) => ({
                           value: String(index),
-                          label: header || `Column ${index + 1}`,
+                          label:
+                            header ||
+                            t('workspace.extra.expensesDeep.columnNumberOption', { n: index + 1 }),
                         })),
                       ]}
                     />
@@ -413,22 +452,22 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
             </section>
 
             <section>
-              <p className="eyebrow mb-2">Preview</p>
+              <p className="eyebrow mb-2">{t('workspace.extra.expensesDeep.previewHeading')}</p>
               <div className="border-line max-h-72 overflow-auto rounded-lg border">
                 <table className="w-full border-collapse text-[0.75rem]">
                   <thead className="bg-surface-muted sticky top-0">
                     <tr className="border-line border-b">
                       <th scope="col" className="eyebrow w-12 px-3 py-2 text-start">
-                        Row
+                        {t('workspace.extra.expensesDeep.rowColHeader')}
                       </th>
                       <th scope="col" className="eyebrow px-3 py-2 text-start">
-                        Cost
+                        {t('workspace.extra.expensesDeep.costColHeader')}
                       </th>
                       <th scope="col" className="eyebrow px-3 py-2 text-end">
-                        Amount
+                        {t('workspace.extra.expensesDeep.amountColHeader')}
                       </th>
                       <th scope="col" className="eyebrow px-3 py-2 text-start">
-                        Result
+                        {t('workspace.extra.expensesDeep.resultColHeader')}
                       </th>
                     </tr>
                   </thead>
@@ -438,9 +477,11 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
                       const reason =
                         row.issues[0]?.message ??
                         (row.duplicateOfLine !== null
-                          ? `Same supplier and invoice number as row ${row.duplicateOfLine}`
+                          ? t('workspace.extra.expensesDeep.sameSupplierInvoiceRow', {
+                              line: row.duplicateOfLine,
+                            })
                           : row.conflictsWithExisting
-                            ? 'This invoice number is already recorded against this supplier'
+                            ? t('workspace.extra.expensesDeep.invoiceAlreadyRecordedSupplier')
                             : null)
 
                       return (
@@ -467,7 +508,7 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
                             {ok ? (
                               <span className="text-positive-700 inline-flex items-center gap-1">
                                 <CheckCircle2 className="size-3" aria-hidden="true" />
-                                Ready
+                                {t('workspace.extra.expensesDeep.readyStatusLabel')}
                               </span>
                             ) : (
                               <span className="text-critical-700 inline-flex items-start gap-1">
@@ -495,20 +536,32 @@ function ImportDialogContent({ open, onOpenChange }: ExpenseImportDialogProps) {
               tone={outcome.failed.length === 0 ? 'positive' : 'caution'}
               title={
                 outcome.failed.length === 0
-                  ? `${outcome.imported} ${outcome.imported === 1 ? 'cost' : 'costs'} imported`
-                  : `${outcome.imported} imported, ${outcome.failed.length} could not be`
+                  ? t('workspace.extra.expensesDeep.importedCostsToastTitle', {
+                      count: outcome.imported,
+                      unit:
+                        outcome.imported === 1
+                          ? t('workspace.extra.expensesDeep.costSingle')
+                          : t('workspace.extra.expensesDeep.costPlural'),
+                    })
+                  : t('workspace.extra.expensesDeep.importPartialAlertTitle', {
+                      imported: outcome.imported,
+                      failed: outcome.failed.length,
+                    })
               }
             >
               {outcome.failed.length === 0
-                ? 'They count towards the period from now on, and towards the vehicles they belong to.'
-                : 'Everything that could be imported has been. Fix the rows below in your file and import them again.'}
+                ? t('workspace.extra.expensesDeep.importSuccessDesc')
+                : t('workspace.extra.expensesDeep.importPartialFixDesc')}
             </Alert>
 
             {outcome.failed.length > 0 ? (
               <ul className="divide-line border-line divide-y rounded-lg border">
                 {outcome.failed.map((failure) => (
                   <li key={failure.line} className="px-4 py-2.5 text-[0.8125rem]">
-                    <span className="text-ink-subtle">Row {failure.line}</span> {failure.label}
+                    <span className="text-ink-subtle">
+                      {t('workspace.extra.expensesDeep.rowNumberPrefix', { line: failure.line })}
+                    </span>{' '}
+                    {failure.label}
                     <p className="text-critical-700 mt-0.5 text-[0.75rem]">{failure.message}</p>
                   </li>
                 ))}

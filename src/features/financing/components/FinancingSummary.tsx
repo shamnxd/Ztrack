@@ -1,6 +1,7 @@
 import { AlertTriangle, CalendarClock, Coins, Landmark } from 'lucide-react'
 
 import { Alert, Skeleton } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type { OrganizationFinancingSummaryRow } from '@/types/database'
@@ -33,6 +34,7 @@ export function FinancingSummaryStrip({
   periodLabel,
   isLoading,
 }: FinancingSummaryStripProps) {
+  const { t } = useAppTranslation()
   if (isLoading) {
     return (
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -57,7 +59,9 @@ export function FinancingSummaryStrip({
   if (present.length === 0) {
     return (
       <div className="border-line bg-surface rounded-lg border px-4 py-6 text-center">
-        <p className="text-ink-muted text-[0.875rem]">No financing recorded yet.</p>
+        <p className="text-ink-muted text-[0.875rem]">
+          {t('workspace.extra.opsFinancingDeep.noFinancingRecordedYet')}
+        </p>
       </div>
     )
   }
@@ -65,9 +69,11 @@ export function FinancingSummaryStrip({
   if (present.length > 1) {
     return (
       <div className="space-y-2">
-        <Alert tone="info" title="Financing in more than one currency">
-          These figures are not added together — this product holds no exchange rate, and a combined
-          number would be a guess. Each currency is shown on its own.
+        <Alert
+          tone="info"
+          title={t('workspace.extra.opsFinancingDeep.multiCurrencyFinancingTitle')}
+        >
+          {t('workspace.extra.opsFinancingDeep.multiCurrencyFinancingDesc')}
         </Alert>
 
         <div className="border-line bg-surface divide-line divide-y rounded-lg border">
@@ -80,12 +86,23 @@ export function FinancingSummaryStrip({
                 {row.currency}
               </span>
               <span className="text-ink-subtle text-[0.75rem]">
-                {row.active_agreement_count} active ·{' '}
+                {t('workspace.extra.opsFinancingDeep.multiCurrencyActiveCount', {
+                  count: row.active_agreement_count,
+                })}{' '}
+                ·{' '}
                 {row.remaining_principal_minor === null
-                  ? 'principal not known'
-                  : `${formatMoney(row.remaining_principal_minor, row.currency, { locale })} principal`}{' '}
-                · {formatMoney(row.cash_paid_minor, row.currency, { locale })} paid ·{' '}
-                {formatMoney(row.overdue_minor, row.currency, { locale })} overdue
+                  ? t('workspace.extra.opsFinancingDeep.principalNotKnown')
+                  : t('workspace.extra.opsFinancingDeep.principalAmount', {
+                      amount: formatMoney(row.remaining_principal_minor, row.currency, { locale }),
+                    })}{' '}
+                ·{' '}
+                {t('workspace.extra.opsFinancingDeep.paidAmount', {
+                  amount: formatMoney(row.cash_paid_minor, row.currency, { locale }),
+                })}{' '}
+                ·{' '}
+                {t('workspace.extra.opsFinancingDeep.overdueAmount', {
+                  amount: formatMoney(row.overdue_minor, row.currency, { locale }),
+                })}
               </span>
             </div>
           ))}
@@ -103,25 +120,35 @@ export function FinancingSummaryStrip({
         icon={<Landmark className="text-brand-600 size-4 shrink-0" aria-hidden="true" />}
         value={
           only.remaining_principal_minor === null
-            ? 'Not known'
+            ? t('workspace.extra.opsFinancingDeep.principalNotKnownShort')
             : money(only.remaining_principal_minor)
         }
         label={
           only.unknown_principal_count > 0
-            ? `Principal outstanding · ${only.unknown_principal_count} not derivable`
-            : 'Principal outstanding'
+            ? t('workspace.extra.opsFinancingDeep.principalOutstandingDerived', {
+                count: only.unknown_principal_count,
+              })
+            : t('workspace.extra.opsFinancingDeep.principalOutstandingLabel')
         }
         muted={only.remaining_principal_minor === null}
       />
       <Tile
         icon={<Coins className="text-ink-subtle size-4 shrink-0" aria-hidden="true" />}
         value={money(only.cash_paid_minor)}
-        label={`Paid to lenders · ${periodLabel.toLowerCase()}`}
+        label={t('workspace.extra.opsFinancingDeep.paidToLendersPeriod', {
+          period: periodLabel.toLowerCase(),
+        })}
       />
       <Tile
         icon={<CalendarClock className="text-ink-subtle size-4 shrink-0" aria-hidden="true" />}
         value={money(only.due_soon_minor)}
-        label={`Due in 30 days · ${only.due_soon_count} payment${only.due_soon_count === 1 ? '' : 's'}`}
+        label={t('workspace.extra.opsFinancingDeep.dueIn30DaysLabel', {
+          count: only.due_soon_count,
+          unit:
+            only.due_soon_count === 1
+              ? t('workspace.extra.opsFinancingDeep.paymentSingle')
+              : t('workspace.extra.opsFinancingDeep.paymentPlural'),
+        })}
       />
       <Tile
         icon={
@@ -134,7 +161,13 @@ export function FinancingSummaryStrip({
           />
         }
         value={money(only.overdue_minor)}
-        label={`Overdue · ${only.overdue_count} payment${only.overdue_count === 1 ? '' : 's'}`}
+        label={t('workspace.extra.opsFinancingDeep.overduePaymentsCountLabel', {
+          count: only.overdue_count,
+          unit:
+            only.overdue_count === 1
+              ? t('workspace.extra.opsFinancingDeep.paymentSingle')
+              : t('workspace.extra.opsFinancingDeep.paymentPlural'),
+        })}
         critical={only.overdue_minor > 0}
       />
     </div>

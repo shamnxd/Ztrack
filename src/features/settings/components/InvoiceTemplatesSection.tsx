@@ -35,6 +35,7 @@ import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { isAgencyTaxEnabled, resolveDefaultTaxLabel } from '@/lib/money/tax'
 import { queryKeys } from '@/lib/query/keys'
 import { toErrorMessage } from '@/lib/supabase/errors'
@@ -68,6 +69,7 @@ function buildSampleDataForPreset(
 }
 
 export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTemplatesSectionProps) {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const { data: settings } = useOrganizationSettings()
   const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
@@ -181,15 +183,15 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
         tax_minor: taxMinor,
         total_minor: subtotalMinor + taxMinor,
         tax_label: taxLabel,
-        line_summary: '4-day SUV rental + airport delivery',
-        notes: 'Thank you for your business.',
+        line_summary: t('workspace.extra.workspaceOpsDeep.sampleRentalSummary'),
+        notes: t('workspace.extra.workspaceOpsDeep.sampleThankYouNote'),
         voided_at: null,
         created_by: null,
         created_at: stampIso,
         updated_at: stampIso,
       },
       organization,
-      customerNameFallback: 'Sample Customer',
+      customerNameFallback: t('workspace.extra.workspaceOpsDeep.sampleCustomerName'),
       rentalRefFallback: `${settings?.rental_reference_prefix ?? 'RNT'}-0001`,
       rentalLineItems: [
         {
@@ -197,7 +199,7 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
           organization_id: organization.id,
           rental_id: 'sample-rental',
           kind: 'base_rental',
-          description: 'Mid-size SUV · 4 rental days',
+          description: t('workspace.extra.workspaceOpsDeep.sampleLine1Desc'),
           quantity: 4,
           unit_amount_minor: 32_500,
           amount_minor: 130_000,
@@ -213,7 +215,7 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
           organization_id: organization.id,
           rental_id: 'sample-rental',
           kind: 'delivery',
-          description: 'Airport pickup & turnaround cleaning',
+          description: t('workspace.extra.workspaceOpsDeep.sampleLine2Desc'),
           quantity: 1,
           unit_amount_minor: 20_000,
           amount_minor: 20_000,
@@ -230,7 +232,7 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
       templatePrefs: draft,
       logoUrl: logoUrl ?? null,
     })
-  }, [organization, settings, draft, sampleInvoiceNumber, logoUrl, nowMs])
+  }, [organization, settings, draft, sampleInvoiceNumber, logoUrl, nowMs, t])
 
   async function handleSave() {
     setIsSaving(true)
@@ -243,13 +245,16 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
         })
       }
       toast.success(
-        'Invoice settings saved',
+        t('workspace.extra.workspaceOpsDeep.invoiceSettingsSavedToast'),
         result.savedToDatabase
-          ? 'Your invoice layout, numbering prefix, and PDF details are updated.'
-          : 'Saved on this workstation; apply pending database migration to share across devices.',
+          ? t('workspace.extra.workspaceOpsDeep.invoiceSettingsSavedDbDesc')
+          : t('workspace.extra.workspaceOpsDeep.invoiceSettingsSavedLocalDesc'),
       )
     } catch (err) {
-      toast.error('Could not save invoice settings', toErrorMessage(err))
+      toast.error(
+        t('workspace.extra.workspaceOpsDeep.couldNotSaveInvoiceSettings'),
+        toErrorMessage(err),
+      )
     } finally {
       setIsSaving(false)
     }
@@ -269,7 +274,10 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
         await openInvoicePdfForPrint(pdfData)
       }
     } catch (err) {
-      toast.error('Could not generate sample PDF', toErrorMessage(err))
+      toast.error(
+        t('workspace.extra.workspaceOpsDeep.couldNotGenerateSamplePdf'),
+        toErrorMessage(err),
+      )
     } finally {
       setPdfAction(null)
     }
@@ -284,9 +292,11 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
         <CardBody className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-ink text-sm font-semibold">PDF layout preset</h3>
+              <h3 className="text-ink text-sm font-semibold">
+                {t('workspace.extra.workspaceOpsDeep.pdfLayoutPresetTitle')}
+              </h3>
               <p className="text-ink-subtle text-xs">
-                Clean A4 accounting templates designed for printing and email delivery.
+                {t('workspace.extra.workspaceOpsDeep.pdfLayoutPresetDesc')}
               </p>
             </div>
             {canEdit && draft.invoicePreset !== DEFAULT_INVOICE_PRESET ? (
@@ -302,14 +312,14 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
                 }
               >
                 <RotateCcw className="size-3.5" aria-hidden="true" />
-                Default
+                {t('workspace.extra.workspaceOpsDeep.defaultBtn')}
               </Button>
             ) : null}
           </div>
 
           <div
             role="radiogroup"
-            aria-label="Invoice PDF template"
+            aria-label={t('workspace.extra.workspaceOpsDeep.invoicePdfTemplateAria')}
             className="grid gap-3 sm:grid-cols-2"
           >
             {INVOICE_PRESETS.map((preset) => {
@@ -379,11 +389,13 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
                       type="button"
                       size="sm"
                       variant="ghost"
-                      aria-label={`View ${preset.name}`}
+                      aria-label={t('workspace.extra.workspaceOpsDeep.viewNamedAria', {
+                        name: preset.name,
+                      })}
                       onClick={() => setViewingPreset(preset.id)}
                     >
                       <Eye className="size-3.5" aria-hidden="true" />
-                      View
+                      {t('workspace.extra.workspaceOpsDeep.viewBtn')}
                     </Button>
                   </div>
                 </div>
@@ -396,15 +408,19 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
       <Card>
         <CardBody className="space-y-4">
           <div>
-            <h3 className="text-ink text-sm font-semibold">Invoice numbering</h3>
+            <h3 className="text-ink text-sm font-semibold">
+              {t('workspace.extra.workspaceOpsDeep.invoiceNumberingTitle')}
+            </h3>
             <p className="text-ink-subtle text-xs">
-              Configure prefixes and the starting sequence used when creating new invoices and
-              credit notes.
+              {t('workspace.extra.workspaceOpsDeep.invoiceNumberingDesc')}
             </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Invoice prefix" hint="Letters, digits or hyphens (e.g. INV, KC, BILL).">
+            <Field
+              label={t('workspace.extra.workspaceOpsDeep.invoicePrefixLabel')}
+              hint={t('workspace.extra.workspaceOpsDeep.invoicePrefixHint')}
+            >
               <Input
                 disabled={!canEdit}
                 maxLength={12}
@@ -419,7 +435,10 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
               />
             </Field>
 
-            <Field label="Credit note prefix" hint="Used for credit notes (e.g. CN, CR).">
+            <Field
+              label={t('workspace.extra.workspaceOpsDeep.creditNotePrefixLabel')}
+              hint={t('workspace.extra.workspaceOpsDeep.creditNotePrefixHint')}
+            >
               <Input
                 disabled={!canEdit}
                 maxLength={12}
@@ -434,7 +453,10 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
               />
             </Field>
 
-            <Field label="Starting number" hint="Minimum sequence used for new numbers.">
+            <Field
+              label={t('workspace.extra.workspaceOpsDeep.startingNumberLabel')}
+              hint={t('workspace.extra.workspaceOpsDeep.startingNumberHint')}
+            >
               <Input
                 type="number"
                 min={1}
@@ -453,15 +475,18 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
 
           <div className="border-line bg-surface-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5">
             <div className="min-w-0 flex-1">
-              <p className="text-ink text-xs font-medium">Include year in document number</p>
+              <p className="text-ink text-xs font-medium">
+                {t('workspace.extra.workspaceOpsDeep.includeYearInDocNumber')}
+              </p>
               <p className="text-ink-subtle text-xs">
-                Preview format:{' '}
-                <code className="text-ink font-semibold">{sampleInvoiceNumber}</code> and{' '}
+                {t('workspace.extra.workspaceOpsDeep.previewFormatPrefix')}{' '}
+                <code className="text-ink font-semibold">{sampleInvoiceNumber}</code>{' '}
+                {t('workspace.extra.workspaceOpsDeep.andConjunction')}{' '}
                 <code className="text-ink font-semibold">{sampleCreditNoteNumber}</code>
               </p>
             </div>
             <Switch
-              aria-label="Include year in invoice number"
+              aria-label={t('workspace.extra.workspaceOpsDeep.includeYearInInvoiceNumberAria')}
               disabled={!canEdit}
               checked={draft.invoiceIncludeYear}
               onChange={(e) =>
@@ -478,20 +503,22 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
       <Card>
         <CardBody className="space-y-4">
           <div>
-            <h3 className="text-ink text-sm font-semibold">Default remittance &amp; footer</h3>
+            <h3 className="text-ink text-sm font-semibold">
+              {t('workspace.extra.workspaceOpsDeep.defaultRemittanceFooterTitle')}
+            </h3>
             <p className="text-ink-subtle text-xs">
-              Included at the bottom of generated invoice PDFs when configured.
+              {t('workspace.extra.workspaceOpsDeep.defaultRemittanceFooterDesc')}
             </p>
           </div>
 
           <Field
-            label="Payment instructions / bank details"
-            hint="Optional. Bank account, IBAN, SWIFT, UPI, or cheque remittance instructions."
+            label={t('workspace.extra.workspaceOpsDeep.paymentDetailsLabel')}
+            hint={t('workspace.extra.workspaceOpsDeep.paymentDetailsHint')}
           >
             <Textarea
               rows={3}
               disabled={!canEdit}
-              placeholder="e.g. Bank transfer: HDFC Bank · A/C 502000112233 · IFSC HDFC0000123"
+              placeholder={t('workspace.extra.workspaceOpsDeep.paymentDetailsPlaceholder')}
               value={draft.invoicePaymentDetails}
               onChange={(e) =>
                 setEdits((prev) => ({ ...prev, invoicePaymentDetails: e.target.value }))
@@ -500,13 +527,13 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
           </Field>
 
           <Field
-            label="Invoice footer note"
-            hint="Optional. Appears along the bottom edge of every invoice and credit note PDF."
+            label={t('workspace.extra.workspaceOpsDeep.invoiceFooterNoteLabel')}
+            hint={t('workspace.extra.workspaceOpsDeep.invoiceFooterNoteHint')}
           >
             <Textarea
               rows={2}
               disabled={!canEdit}
-              placeholder="e.g. Payment due within 7 days. Thank you for your business."
+              placeholder={t('workspace.extra.workspaceOpsDeep.invoiceFooterNotePlaceholder')}
               value={draft.invoiceFooter}
               onChange={(e) => setEdits((prev) => ({ ...prev, invoiceFooter: e.target.value }))}
             />
@@ -515,7 +542,7 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
           {canEdit && isDirty ? (
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="ghost" size="sm" disabled={isSaving} onClick={handleDiscard}>
-                Discard
+                {t('workspace.extra.workspaceOpsDeep.discardBtn')}
               </Button>
               <Button
                 variant="primary"
@@ -523,7 +550,7 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
                 isLoading={isSaving}
                 onClick={() => void handleSave()}
               >
-                Save invoice settings
+                {t('workspace.extra.workspaceOpsDeep.saveInvoiceSettingsBtn')}
               </Button>
             </div>
           ) : null}
@@ -534,8 +561,8 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
         <SaveBar
           isDirty={isDirty}
           isSaving={isSaving}
-          message="You have unsaved invoice template or numbering changes."
-          saveLabel="Save invoice settings"
+          message={t('workspace.extra.workspaceOpsDeep.unsavedInvoiceChangesMsg')}
+          saveLabel={t('workspace.extra.workspaceOpsDeep.saveInvoiceSettingsBtn')}
           onDiscard={handleDiscard}
           onSave={() => void handleSave()}
         />
@@ -550,7 +577,7 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
             footer={
               <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
                 <Button variant="ghost" onClick={() => setViewingPreset(null)}>
-                  Close
+                  {t('workspace.extra.workspaceOpsDeep.closeBtn')}
                 </Button>
                 <Button
                   variant="secondary"
@@ -559,7 +586,7 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
                   onClick={() => void handlePdfAction(viewingPreset, 'open')}
                 >
                   <ExternalLink className="size-4" aria-hidden="true" />
-                  Open PDF
+                  {t('workspace.extra.workspaceOpsDeep.openPdfBtn')}
                 </Button>
                 <Button
                   variant="primary"
@@ -568,7 +595,7 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
                   onClick={() => void handlePdfAction(viewingPreset, 'download')}
                 >
                   <Download className="size-4" aria-hidden="true" />
-                  Download sample PDF
+                  {t('workspace.extra.workspaceOpsDeep.downloadSamplePdfBtn')}
                 </Button>
               </div>
             }

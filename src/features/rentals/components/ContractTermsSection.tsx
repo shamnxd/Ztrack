@@ -39,46 +39,6 @@ export interface ContractTermsSectionProps {
 }
 
 /**
- * The five clauses that are printed as their own headed paragraphs.
- *
- * Each gets the full width of the card. Two columns of short textareas fitted
- * more onto the screen and made every one of them harder to write in, which is
- * the wrong trade for a field that holds a paragraph somebody's lawyer wrote.
- */
-const POLICIES = [
-  {
-    key: 'fuel_policy',
-    label: 'Fuel',
-    hint: 'What state the tank must come back in, and what is charged if it does not.',
-    placeholder: 'Return with the same fuel level as at collection.',
-  },
-  {
-    key: 'mileage_policy',
-    label: 'Mileage',
-    hint: 'Any distance included, and the rate beyond it.',
-    placeholder: '',
-  },
-  {
-    key: 'late_return_policy',
-    label: 'Late return',
-    hint: 'What happens when a vehicle comes back after its return time.',
-    placeholder: '',
-  },
-  {
-    key: 'damage_policy',
-    label: 'Damage',
-    hint: 'Who bears what, and the excess the renter is liable for.',
-    placeholder: '',
-  },
-  {
-    key: 'deposit_policy',
-    label: 'Deposit',
-    hint: 'When it is taken, what it covers and when it is returned.',
-    placeholder: '',
-  },
-] as const
-
-/**
  * The agency's contract wording and its tax rate.
  *
  * Every clause here is the agency's own text. The product ships no legal
@@ -91,7 +51,7 @@ const POLICIES = [
  * retroactively change what somebody signed.
  */
 export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSectionProps) {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
   const settingsQuery = useOrganizationSettings()
@@ -151,12 +111,45 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
     taxLabel: values.tax_label || resolveDefaultTaxLabel(organization.country_code),
   })
 
+  const policies = [
+    {
+      key: 'fuel_policy',
+      label: t('workspace.extra.rentalOps.policyFuelLabel'),
+      hint: t('workspace.extra.rentalOps.policyFuelHint'),
+      placeholder: t('workspace.extra.rentalOps.policyFuelPlaceholder'),
+    },
+    {
+      key: 'mileage_policy',
+      label: t('workspace.extra.rentalOps.policyMileageLabel'),
+      hint: t('workspace.extra.rentalOps.policyMileageHint'),
+      placeholder: '',
+    },
+    {
+      key: 'late_return_policy',
+      label: t('workspace.extra.rentalOps.policyLateReturnLabel'),
+      hint: t('workspace.extra.rentalOps.policyLateReturnHint'),
+      placeholder: '',
+    },
+    {
+      key: 'damage_policy',
+      label: t('workspace.extra.rentalOps.policyDamageLabel'),
+      hint: t('workspace.extra.rentalOps.policyDamageHint'),
+      placeholder: '',
+    },
+    {
+      key: 'deposit_policy',
+      label: t('workspace.extra.rentalOps.policyDepositLabel'),
+      hint: t('workspace.extra.rentalOps.policyDepositHint'),
+      placeholder: '',
+    },
+  ] as const
+
   const save = useMutation({
     mutationFn: async () => {
       const bps = parseTaxRatePercent(rate)
-      if (bps === null) throw new Error('Enter the tax rate as a percentage, such as 18.')
+      if (bps === null) throw new Error(t('workspace.extra.rentalOps.taxPercentError'))
       if (taxEnabled && bps <= 0) {
-        throw new Error('Enter a tax rate greater than 0%, or disable tax.')
+        throw new Error(t('workspace.extra.rentalOps.taxGreaterThanZeroError'))
       }
 
       const resolvedLabel =
@@ -170,22 +163,22 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
 
       const parsedDailyKm = Number.parseInt(dailyKmInput.trim(), 10)
       if (!Number.isFinite(parsedDailyKm) || parsedDailyKm < 0) {
-        throw new Error('Daily / weekly KM limit must be zero or a whole number.')
+        throw new Error(t('workspace.extra.rentalOps.dailyKmWholeError'))
       }
       const parsedMonthlyKm = Number.parseInt(monthlyKmInput.trim(), 10)
       if (!Number.isFinite(parsedMonthlyKm) || parsedMonthlyKm < 0) {
-        throw new Error('Monthly KM limit must be zero or a whole number.')
+        throw new Error(t('workspace.extra.rentalOps.monthlyKmWholeError'))
       }
       const parsedMonthlyDays = Number.parseInt(monthlyDaysInput.trim(), 10)
       if (!Number.isFinite(parsedMonthlyDays) || parsedMonthlyDays < 1 || parsedMonthlyDays > 31) {
-        throw new Error('Monthly period days must be between 1 and 31.')
+        throw new Error(t('workspace.extra.rentalOps.monthlyDaysRangeError'))
       }
       const resolvedExcessKmRateMinor =
         excessKmRateInput.trim() === ''
           ? 0
           : parseMoneyToMinor(excessKmRateInput.trim(), organization.default_currency)
       if (resolvedExcessKmRateMinor === null || resolvedExcessKmRateMinor < 0) {
-        throw new Error('Enter a valid excess KM rate, or leave blank for zero.')
+        throw new Error(t('workspace.extra.rentalOps.excessKmSettingValidError'))
       }
 
       return updateOrganizationSettings(organization.id, {
@@ -218,12 +211,15 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
       setTaxEnabledDraft(null)
       setError(null)
       await client.invalidateQueries({ queryKey: queryKeys.organizationSettings(organization.id) })
-      toast.success('Contract terms saved', 'New contracts will carry this wording.')
+      toast.success(
+        t('workspace.extra.rentalOps.termsSavedToast'),
+        t('workspace.extra.rentalOps.termsSavedDesc'),
+      )
     },
     onError: (failure) => {
       const message = toErrorMessage(failure)
       setError(message)
-      toast.error('Could not save the terms', message)
+      toast.error(t('workspace.extra.rentalOps.couldNotSaveTerms'), message)
     },
   })
 
@@ -257,16 +253,17 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
 
   return (
     <div className="space-y-5">
-      <Alert tone="info" title="Contracts already issued do not change">
-        Each contract records the version of these terms it was issued under. Editing here affects
-        contracts issued from now on.
-        {settings ? ` Currently on version ${settings.terms_version}.` : ''}
+      <Alert tone="info" title={t('workspace.extra.rentalOps.contractsUnchangedTitle')}>
+        {t('workspace.extra.rentalOps.contractsUnchangedBody')}
+        {settings
+          ? t('workspace.extra.rentalOps.currentlyOnVersion', { version: settings.terms_version })
+          : ''}
       </Alert>
 
       <Card>
         <CardHeader
-          title="Tax (GST / VAT)"
-          description="Control whether tax is enabled on new contracts, invoices, and expenses."
+          title={t('workspace.extra.rentalOps.taxCardTitle')}
+          description={t('workspace.extra.rentalOps.taxCardDesc')}
         />
         <CardBody className="divide-line divide-y">
           <div className="flex items-start justify-between gap-4 pb-5">
@@ -275,12 +272,12 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
                 htmlFor="settings-tax-enabled"
                 className="text-ink block text-[0.8125rem] leading-5 font-medium"
               >
-                Enable tax on bookings &amp; invoices
+                {t('workspace.extra.rentalOps.enableTaxLabel')}
               </label>
               <p className="text-ink-subtle text-[0.75rem]">
                 {taxEnabled
-                  ? 'Tax is active across new rental quotes, invoices, and expense entries.'
-                  : 'Tax is disabled — new quotes and invoices start with 0% tax.'}
+                  ? t('workspace.extra.rentalOps.taxEnabledHint')
+                  : t('workspace.extra.rentalOps.taxDisabledHint')}
               </p>
             </div>
             <Switch
@@ -295,11 +292,16 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
             <>
               <Field
                 layout="row"
-                label="Tax rate"
+                label={t('workspace.extra.rentalOps.taxRateFieldLabel')}
                 hint={
                   isIndiaGst && previewBps > 0
-                    ? `Applied as ${formatTaxRate(previewBps)} (CGST ${formatTaxRate(previewBps / 2)} + SGST ${formatTaxRate(previewBps / 2)} in India).`
-                    : `Entered as a percentage. Applied to new contracts as ${formatTaxRate(previewBps)}.`
+                    ? t('workspace.extra.rentalOps.taxRateHintIndia', {
+                        rate: formatTaxRate(previewBps),
+                        halfRate: formatTaxRate(previewBps / 2),
+                      })
+                    : t('workspace.extra.rentalOps.taxRateHintDefault', {
+                        rate: formatTaxRate(previewBps),
+                      })
                 }
                 className="py-5"
               >
@@ -314,11 +316,11 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
 
               <Field
                 layout="row"
-                label="What the tax is called"
+                label={t('workspace.extra.rentalOps.taxLabelField')}
                 hint={
                   organization.country_code === 'IN'
-                    ? 'Use GST for automatic CGST + SGST split, or enter VAT / IGST / custom name.'
-                    : 'Printed beside the figure, for example VAT, GST, TVA, or Sales Tax.'
+                    ? t('workspace.extra.rentalOps.taxLabelHintIndia')
+                    : t('workspace.extra.rentalOps.taxLabelHintDefault')
                 }
                 className="pt-5"
               >
@@ -326,7 +328,11 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
                   value={values.tax_label ?? ''}
                   maxLength={40}
                   disabled={!canEdit}
-                  placeholder={organization.country_code === 'IN' ? 'GST' : 'VAT / GST / Tax'}
+                  placeholder={
+                    organization.country_code === 'IN'
+                      ? 'GST'
+                      : t('workspace.extra.rentalOps.taxLabelPlaceholderDefault')
+                  }
                   onChange={(event) => set('tax_label', event.target.value)}
                 />
               </Field>
@@ -337,13 +343,13 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
 
       <Card>
         <CardHeader
-          title="Mileage allowance & excess KM defaults"
-          description="Default allowed KM for Daily, Weekly, and Monthly rentals and the automatic excess KM charge rate on return."
+          title={t('workspace.extra.rentalOps.mileageDefaultsTitle')}
+          description={t('workspace.extra.rentalOps.mileageDefaultsDesc')}
         />
         <CardBody className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field
-            label="Daily / Weekly limit (KM / day)"
-            hint="Multiplied by days (e.g. 200 × 7 = 1,400 KM)."
+            label={t('workspace.extra.rentalOps.dailyWeeklyLimitLabel')}
+            hint={t('workspace.extra.rentalOps.dailyWeeklyLimitHint')}
           >
             <Input
               type="number"
@@ -353,7 +359,10 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
               onChange={(event) => setDailyKmDraft(event.target.value)}
             />
           </Field>
-          <Field label="Monthly allowance (KM)" hint="Standard monthly KM before pro-rating.">
+          <Field
+            label={t('workspace.extra.rentalOps.monthlyAllowanceLabel')}
+            hint={t('workspace.extra.rentalOps.monthlyAllowanceHint')}
+          >
             <Input
               type="number"
               min={0}
@@ -362,7 +371,10 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
               onChange={(event) => setMonthlyKmDraft(event.target.value)}
             />
           </Field>
-          <Field label="Monthly base days" hint="Default 30 days (4,000 ÷ 30 × days).">
+          <Field
+            label={t('workspace.extra.rentalOps.monthlyBaseDaysLabel')}
+            hint={t('workspace.extra.rentalOps.monthlyBaseDaysHint')}
+          >
             <Input
               type="number"
               min={1}
@@ -373,8 +385,10 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
             />
           </Field>
           <Field
-            label={`Excess KM rate (${organization.default_currency} / KM)`}
-            hint="Leave blank or 0 if excess KM is not charged."
+            label={t('workspace.extra.rentalOps.excessKmRateSettingLabel', {
+              currency: organization.default_currency,
+            })}
+            hint={t('workspace.extra.rentalOps.excessKmRateSettingHint')}
           >
             <Input
               inputMode="decimal"
@@ -391,16 +405,16 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
       {!showArabicTerms ? (
         <Card>
           <CardHeader
-            title="Policies"
-            description="Each is printed as its own clause, in this order. Leave one empty and it is left out."
+            title={t('workspace.extra.rentalOps.policiesTitle')}
+            description={t('workspace.extra.rentalOps.policiesDesc')}
           />
           <CardBody className="divide-line divide-y">
-            {POLICIES.map((policy, index) => (
+            {policies.map((policy, index) => (
               <Field
                 key={policy.key}
                 label={policy.label}
                 hint={policy.hint}
-                className={index === 0 ? 'pb-5' : index === POLICIES.length - 1 ? 'pt-5' : 'py-5'}
+                className={index === 0 ? 'pb-5' : index === policies.length - 1 ? 'pt-5' : 'py-5'}
               >
                 <Textarea
                   value={values[policy.key]}
@@ -417,13 +431,15 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
       ) : (
         <Card>
           <CardHeader
-            title="Arabic terms & accident excess"
-            description="Edit bilingual Arabic & English clauses and accident excess printed on agreements."
+            title={t('workspace.extra.rentalOps.arabicTermsTitle')}
+            description={t('workspace.extra.rentalOps.arabicTermsDesc')}
           />
           <CardBody className="space-y-4">
             <Field
-              label={`Accident excess indemnity (${organization.default_currency})`}
-              hint="Printed inside the renter excess clause on bilingual agreements."
+              label={t('workspace.extra.rentalOps.accidentExcessLabel', {
+                currency: organization.default_currency,
+              })}
+              hint={t('workspace.extra.rentalOps.accidentExcessHint')}
             >
               <Input
                 inputMode="decimal"
@@ -436,8 +452,8 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
             </Field>
 
             <Field
-              label="Terms and conditions in Arabic (الشروط والأحكام)"
-              hint="Printed opposite the English terms on Page 2 of bilingual agreements."
+              label={t('workspace.extra.rentalOps.arabicClausesLabel')}
+              hint={t('workspace.extra.rentalOps.arabicClausesHint')}
             >
               <Textarea
                 dir="rtl"
@@ -445,7 +461,7 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
                 rows={10}
                 maxLength={20000}
                 disabled={!canEdit}
-                placeholder="أدخل الشروط والأحكام بالعربية..."
+                placeholder={t('workspace.extra.rentalOps.arabicTermsPlaceholder')}
                 onChange={(event) => set('contract_terms_ar', event.target.value)}
               />
             </Field>
@@ -455,22 +471,25 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
 
       <Card>
         <CardHeader
-          title="Full terms and conditions"
-          description="Printed after the policies above. Written by you or your lawyer — this product supplies no legal text."
+          title={t('workspace.extra.rentalOps.fullTermsTitle')}
+          description={t('workspace.extra.rentalOps.fullTermsDesc')}
         />
         <CardBody className="space-y-5">
-          <Field label="Terms and conditions" hideLabel>
+          <Field label={t('workspace.extra.rentalOps.fullTermsFieldLabel')} hideLabel>
             <Textarea
               value={values.contract_terms}
               rows={12}
               maxLength={20000}
               disabled={!canEdit}
-              aria-label="Full terms and conditions"
+              aria-label={t('workspace.extra.rentalOps.fullTermsTitle')}
               onChange={(event) => set('contract_terms', event.target.value)}
             />
           </Field>
 
-          <Field label="Contract footer" hint="One line at the foot of every page.">
+          <Field
+            label={t('workspace.extra.rentalOps.contractFooterLabel')}
+            hint={t('workspace.extra.rentalOps.contractFooterHint')}
+          >
             <Textarea
               value={values.contract_footer}
               rows={2}
@@ -500,8 +519,8 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
             setError(null)
           }}
           onSave={() => save.mutate()}
-          saveLabel="Save terms"
-          message="Unsaved changes to your contract terms."
+          saveLabel={t('workspace.extra.rentalOps.saveTermsBtn')}
+          message={t('workspace.extra.rentalOps.unsavedTermsMsg')}
         />
       ) : null}
     </div>

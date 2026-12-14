@@ -18,6 +18,7 @@ import {
   startOfMonthInTimeZone,
   toIsoDateInTimeZone,
 } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 
@@ -30,13 +31,7 @@ export interface VehicleCostPanelProps {
   canRecord: boolean
 }
 
-const RANGES = [
-  { value: '12m', label: 'Last 12 months' },
-  { value: '3m', label: 'Last 3 months' },
-  { value: 'all', label: 'All time' },
-] as const
-
-type RangeKey = (typeof RANGES)[number]['value']
+type RangeKey = '12m' | '3m' | 'all'
 
 /**
  * What one car costs to run, and what it brought in.
@@ -52,8 +47,18 @@ export function VehicleCostPanel({
   timeZone,
   canRecord,
 }: VehicleCostPanelProps) {
+  const { t } = useAppTranslation()
   const [range, setRange] = useState<RangeKey>('12m')
   const [now] = useState(() => new Date())
+
+  const ranges = useMemo<ReadonlyArray<{ value: RangeKey; label: string }>>(
+    () => [
+      { value: '12m', label: t('workspace.extra.expensesDeep.last12Months') },
+      { value: '3m', label: t('workspace.extra.expensesDeep.last3Months') },
+      { value: 'all', label: t('workspace.extra.expensesDeep.allTime') },
+    ],
+    [t],
+  )
 
   const period = useMemo(() => {
     // The upper bound is the first day of next month, so the month in progress
@@ -90,15 +95,15 @@ export function VehicleCostPanel({
   return (
     <Card>
       <CardHeader
-        title="Running costs"
-        description="What this vehicle earned and what it cost, side by side."
+        title={t('workspace.extra.expensesDeep.runningCostsTitle')}
+        description={t('workspace.extra.expensesDeep.runningCostsDesc')}
         actions={
           <div className="w-40">
             <Select
-              aria-label="Period"
+              aria-label={t('workspace.extra.expensesDeep.periodAria')}
               value={range}
               onChange={(event) => setRange(event.target.value as RangeKey)}
-              options={RANGES.map((option) => ({ value: option.value, label: option.label }))}
+              options={ranges.map((option) => ({ value: option.value, label: option.label }))}
             />
           </div>
         }
@@ -114,8 +119,8 @@ export function VehicleCostPanel({
           <EmptyState
             icon={ReceiptText}
             size="sm"
-            title="Nothing recorded in this period"
-            description="Record what this car costs and its real economics follow from it."
+            title={t('workspace.extra.expensesDeep.nothingRecordedPeriodTitle')}
+            description={t('workspace.extra.expensesDeep.recordCarCostsPrompt')}
             action={
               canRecord ? (
                 <ButtonLink
@@ -124,7 +129,7 @@ export function VehicleCostPanel({
                   leadingIcon={<Plus />}
                   to={`${paths.expenseNew}?vehicle=${vehicleId}`}
                 >
-                  Record a cost
+                  {t('workspace.extra.expensesDeep.recordCostBtn')}
                 </ButtonLink>
               ) : undefined
             }
@@ -137,36 +142,48 @@ export function VehicleCostPanel({
 
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
                   <Figure
-                    label="Rental revenue"
+                    label={t('workspace.extra.expensesDeep.rentalRevenueLabel')}
                     value={formatMoney(row.rental_revenue_minor, row.currency, { locale })}
-                    caption={`${row.rental_count} ${row.rental_count === 1 ? 'contract' : 'contracts'} paid`}
+                    caption={t('workspace.extra.expensesDeep.contractsPaidCaption', {
+                      count: row.rental_count,
+                      unit:
+                        row.rental_count === 1
+                          ? t('workspace.extra.expensesDeep.contractSingle')
+                          : t('workspace.extra.expensesDeep.contractPlural'),
+                    })}
                   />
                   <Figure
-                    label="Direct costs"
+                    label={t('workspace.extra.expensesDeep.directCostsLabel')}
                     value={formatMoney(row.direct_expense_minor, row.currency, { locale })}
-                    caption={`${row.expense_count} ${row.expense_count === 1 ? 'cost' : 'costs'} recorded`}
+                    caption={t('workspace.extra.expensesDeep.costsRecordedCaption', {
+                      count: row.expense_count,
+                      unit:
+                        row.expense_count === 1
+                          ? t('workspace.extra.expensesDeep.costSingle')
+                          : t('workspace.extra.expensesDeep.costPlural'),
+                    })}
                   />
                   <Figure
-                    label="Operating contribution"
+                    label={t('workspace.extra.expensesDeep.operatingContributionLabel')}
                     value={formatMoney(row.operating_contribution_minor, row.currency, { locale })}
-                    caption="Revenue less direct costs"
+                    caption={t('workspace.extra.expensesDeep.revenueLessDirectCosts')}
                     tone={row.operating_contribution_minor < 0 ? 'negative' : 'default'}
                   />
                 </dl>
 
                 {row.direct_expense_minor > 0 ? (
                   <p className="text-ink-subtle text-[0.75rem]">
-                    {formatMoney(row.vehicle_expense_minor, row.currency, { locale })} against the
-                    car itself · {formatMoney(row.rental_expense_minor, row.currency, { locale })}{' '}
-                    caused by individual hires.
+                    {t('workspace.extra.expensesDeep.vehicleDirectSplitBreakdown', {
+                      vehicle: formatMoney(row.vehicle_expense_minor, row.currency, { locale }),
+                      rental: formatMoney(row.rental_expense_minor, row.currency, { locale }),
+                    })}
                   </p>
                 ) : null}
               </div>
             ))}
 
             <p className="text-ink-subtle border-line border-t pt-3 text-[0.75rem] leading-4">
-              A contribution, not a profit. Agency overhead, this car’s financing and its
-              depreciation are all outside this figure.
+              {t('workspace.extra.expensesDeep.contributionNotProfitNote')}
             </p>
           </div>
         )}
@@ -174,9 +191,15 @@ export function VehicleCostPanel({
         {recent.length > 0 ? (
           <div className="border-line border-t pt-3">
             <div className="mb-1.5 flex items-center justify-between gap-3">
-              <p className="eyebrow">Recent costs</p>
+              <p className="eyebrow">{t('workspace.extra.expensesDeep.recentCostsHeading')}</p>
               <p className="text-ink-subtle text-[0.75rem]">
-                {totalRecorded} {totalRecorded === 1 ? 'cost' : 'costs'} in this period
+                {t('workspace.extra.expensesDeep.costsInPeriodCount', {
+                  count: totalRecorded,
+                  unit:
+                    totalRecorded === 1
+                      ? t('workspace.extra.expensesDeep.costSingle')
+                      : t('workspace.extra.expensesDeep.costPlural'),
+                })}
               </p>
             </div>
 
@@ -190,7 +213,7 @@ export function VehicleCostPanel({
                       to={expenseDetailPath(expense.id)}
                       className="text-ink block truncate text-[0.8125rem] hover:underline"
                     >
-                      {expense.description ?? 'Untitled cost'}
+                      {expense.description ?? t('workspace.extra.expensesDeep.untitledCost')}
                     </Link>
                     <span className="text-ink-subtle block truncate text-[0.6875rem]">
                       {expense.category_name} ·{' '}
@@ -199,7 +222,9 @@ export function VehicleCostPanel({
                         timeZone: 'UTC',
                       })}
                       {expense.allocation === 'rental' && expense.rental_reference
-                        ? ` · via ${expense.rental_reference}`
+                        ? t('workspace.extra.expensesDeep.viaRentalRef', {
+                            reference: expense.rental_reference,
+                          })
                         : ''}
                     </span>
                   </span>
@@ -222,7 +247,7 @@ export function VehicleCostPanel({
             leadingIcon={<Plus />}
             to={`${paths.expenseNew}?vehicle=${vehicleId}`}
           >
-            Record a cost for this vehicle
+            {t('workspace.extra.expensesDeep.recordCostForVehicleBtn')}
           </ButtonLink>
         ) : null}
       </CardBody>

@@ -43,10 +43,12 @@ export function InitialDocumentSection({
   disabled = false,
   compact = false,
 }: InitialDocumentSectionProps) {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const countries = useMemo(() => listCountries(activeLocale), [activeLocale])
   const isLicence = draft.documentType === 'driver_license'
-  const numberLabel = isLicence ? 'Driving licence number' : 'Document number'
+  const numberLabel = isLicence
+    ? t('workspace.extra.fleetPeopleDeep.drivingLicenceNumberLabel')
+    : t('workspace.extra.fleetPeopleDeep.docNumberLabel')
 
   const errorFor = (field: keyof InitialCustomerDocumentDraft) =>
     fieldError?.field === field ? fieldError.message : undefined
@@ -64,8 +66,8 @@ export function InitialDocumentSection({
 
   const uploadControl = (
     <Field
-      label="Upload document"
-      hint="PDF, PNG, JPEG or WebP up to 10 MB."
+      label={t('workspace.extra.fleetPeopleDeep.uploadDocumentBtn')}
+      hint={t('workspace.extra.fleetPeopleDeep.uploadFileTypesHint')}
       error={fileError ?? errorFor('file')}
     >
       <DocumentFilePicker
@@ -85,15 +87,18 @@ export function InitialDocumentSection({
       <div className="border-line space-y-3 border-t pt-4">
         <div>
           <p className="text-ink text-[0.8125rem] font-semibold">
-            Driving licence &amp; document upload
+            {t('workspace.extra.fleetPeopleDeep.drivingLicenceUploadTitle')}
           </p>
           <p className="text-ink-subtle text-xs">
-            Optional. Record the driving licence number and attach a scan right away.
+            {t('workspace.extra.fleetPeopleDeep.drivingLicenceUploadDesc')}
           </p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Document type" error={errorFor('documentType')}>
+          <Field
+            label={t('workspace.extra.fleetPeopleDeep.docTypeLabel')}
+            error={errorFor('documentType')}
+          >
             <Select
               disabled={disabled}
               value={draft.documentType}
@@ -113,13 +118,20 @@ export function InitialDocumentSection({
               autoComplete="off"
               spellCheck={false}
               className="identifier"
-              placeholder={isLicence ? 'e.g. DL-0420190012345' : 'Document number'}
+              placeholder={
+                isLicence
+                  ? t('workspace.extra.fleetPeopleDeep.docNumberPlaceholderExample')
+                  : t('workspace.extra.fleetPeopleDeep.docNumberLabel')
+              }
               value={draft.documentNumber}
               onChange={(event) => onChange({ ...draft, documentNumber: event.target.value })}
             />
           </Field>
 
-          <Field label="Expires on" error={errorFor('expiresOn')}>
+          <Field
+            label={t('workspace.extra.fleetPeopleDeep.expiresOn')}
+            error={errorFor('expiresOn')}
+          >
             <Input
               type="date"
               disabled={disabled}
@@ -137,12 +149,15 @@ export function InitialDocumentSection({
   return (
     <Card>
       <CardHeader
-        title="Driving licence & identification"
-        description="Optional. Enter a driving licence or ID number and upload a scan now, or add it later on the customer profile."
+        title={t('workspace.extra.fleetPeopleDeep.drivingLicenceSectionTitle')}
+        description={t('workspace.extra.fleetPeopleDeep.drivingLicenceSectionDesc')}
       />
       <CardBody className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Document type" error={errorFor('documentType')}>
+          <Field
+            label={t('workspace.extra.fleetPeopleDeep.docTypeLabel')}
+            error={errorFor('documentType')}
+          >
             <Select
               disabled={disabled}
               value={draft.documentType}
@@ -162,24 +177,34 @@ export function InitialDocumentSection({
               autoComplete="off"
               spellCheck={false}
               className="identifier"
-              placeholder={isLicence ? 'e.g. DL-0420190012345' : 'Document number'}
+              placeholder={
+                isLicence
+                  ? t('workspace.extra.fleetPeopleDeep.docNumberPlaceholderExample')
+                  : t('workspace.extra.fleetPeopleDeep.docNumberLabel')
+              }
               value={draft.documentNumber}
               onChange={(event) => onChange({ ...draft, documentNumber: event.target.value })}
             />
           </Field>
 
-          <Field label="Issuing country" error={errorFor('issuingCountry')}>
+          <Field
+            label={t('workspace.extra.fleetPeopleDeep.issuingCountryLabel')}
+            error={errorFor('issuingCountry')}
+          >
             <Select
               disabled={disabled}
               value={draft.issuingCountry}
-              options={[{ value: '', label: 'Not recorded' }, ...countries]}
+              options={[
+                { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
+                ...countries,
+              ]}
               onChange={(event) => onChange({ ...draft, issuingCountry: event.target.value })}
             />
           </Field>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Issued on" error={errorFor('issuedOn')}>
+          <Field label={t('workspace.extra.fleetPeopleDeep.issuedOn')} error={errorFor('issuedOn')}>
             <Input
               type="date"
               disabled={disabled}
@@ -188,7 +213,10 @@ export function InitialDocumentSection({
             />
           </Field>
 
-          <Field label="Expires on" error={errorFor('expiresOn')}>
+          <Field
+            label={t('workspace.extra.fleetPeopleDeep.expiresOn')}
+            error={errorFor('expiresOn')}
+          >
             <Input
               type="date"
               disabled={disabled}
@@ -199,13 +227,13 @@ export function InitialDocumentSection({
 
           {isLicence ? (
             <Field
-              label="Vehicle classes"
+              label={t('workspace.extra.fleetPeopleDeep.vehicleClassesLabel')}
               error={errorFor('licenseClasses')}
-              hint="Comma separated — e.g. B, C1."
+              hint={t('workspace.extra.fleetPeopleDeep.vehicleClassesShortHint')}
             >
               <Input
                 disabled={disabled}
-                placeholder="B, C1"
+                placeholder={t('workspace.extra.fleetPeopleDeep.vehicleClassesPlaceholder')}
                 value={draft.licenseClasses}
                 onChange={(event) => onChange({ ...draft, licenseClasses: event.target.value })}
               />
@@ -230,6 +258,7 @@ function DocumentFilePicker({
   readonly onPick: (file: File | null) => void
   readonly onClear: () => void
 }) {
+  const { t } = useAppTranslation()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { hasError: _hasError, ...controlProps } = useFieldControlProps()
   void _hasError
@@ -267,25 +296,25 @@ function DocumentFilePicker({
                 disabled={disabled}
                 onClick={() => fileInputRef.current?.click()}
               >
-                Replace
+                {t('workspace.extra.fleetPeopleDeep.replaceBtn')}
               </Button>
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
                 disabled={disabled}
-                aria-label="Remove uploaded document"
+                aria-label={t('workspace.extra.fleetPeopleDeep.removeUploadedDocAria')}
                 onClick={onClear}
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
-                Remove
+                {t('workspace.extra.fleetPeopleDeep.removeBtn')}
               </Button>
             </div>
           </>
         ) : (
           <>
             <span className="text-ink-subtle text-[0.8125rem]">
-              No document attached — optional, or attach a scan now.
+              {t('workspace.extra.fleetPeopleDeep.noDocAttachedOptional')}
             </span>
             <Button
               type="button"
@@ -295,7 +324,7 @@ function DocumentFilePicker({
               leadingIcon={<Upload />}
               onClick={() => fileInputRef.current?.click()}
             >
-              Upload document
+              {t('workspace.extra.fleetPeopleDeep.uploadDocumentBtn')}
             </Button>
           </>
         )}

@@ -5,6 +5,7 @@ import { Alert, Button, Dialog, DialogContent, Field, Input, useToast } from '@/
 import { billableDays } from '@/features/rentals/pricing'
 import { formatDateTime } from '@/lib/datetime/format'
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalScheduleEntry, VehicleFleetEntry } from '@/types/database'
 
@@ -45,6 +46,7 @@ export function RescheduleDialog({
   locale,
   timeZone,
 }: RescheduleDialogProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const reschedule = useRescheduleRental()
 
@@ -77,11 +79,11 @@ export function RescheduleDialog({
 
   const submit = async () => {
     if (!startsAt || !endsAt || !isValid) {
-      setError('The return must be after the collection.')
+      setError(t('workspace.extra.calendarOverview.returnAfterCollectionError'))
       return
     }
     if (rental.has_live_contract && !amendContract) {
-      setError('Confirm that a new contract version may be issued.')
+      setError(t('workspace.extra.calendarOverview.confirmNewVersionError'))
       return
     }
 
@@ -97,10 +99,17 @@ export function RescheduleDialog({
       })
 
       toast.success(
-        'Booking moved',
+        t('workspace.extra.calendarOverview.bookingMovedToast'),
         vehicleChanged
-          ? `${rental.reference} is now on ${targetVehicle.registration_plate}.`
-          : `${rental.reference} now runs ${when(startsAt)} to ${when(endsAt)}.`,
+          ? t('workspace.extra.calendarOverview.movedToVehicleBody', {
+              reference: rental.reference,
+              plate: targetVehicle.registration_plate,
+            })
+          : t('workspace.extra.calendarOverview.movedToWindowBody', {
+              reference: rental.reference,
+              from: when(startsAt),
+              to: when(endsAt),
+            }),
       )
       onOpenChange(false)
     } catch (failure) {
@@ -113,7 +122,7 @@ export function RescheduleDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Move this booking"
+        title={t('workspace.extra.calendarOverview.moveThisBooking')}
         description={`${rental.reference} · ${rental.customer_name}`}
         size="md"
         footer={
@@ -123,7 +132,7 @@ export function RescheduleDialog({
               onClick={() => onOpenChange(false)}
               disabled={reschedule.isPending}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="primary"
@@ -131,7 +140,7 @@ export function RescheduleDialog({
               isLoading={reschedule.isPending}
               disabled={!isValid}
             >
-              Move booking
+              {t('workspace.extra.calendarOverview.moveBookingBtn')}
             </Button>
           </>
         }
@@ -139,13 +148,17 @@ export function RescheduleDialog({
         <div className="space-y-4">
           <dl className="border-line bg-surface-muted space-y-2 rounded-md border p-3">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <dt className="text-ink-subtle w-16 shrink-0 text-[0.75rem]">Now</dt>
+              <dt className="text-ink-subtle w-16 shrink-0 text-[0.75rem]">
+                {t('workspace.extra.calendarOverview.nowLabel')}
+              </dt>
               <dd className="text-ink-muted text-[0.8125rem]">
                 {when(new Date(rental.starts_at))} → {when(new Date(rental.ends_at))}
               </dd>
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <dt className="text-ink-subtle w-16 shrink-0 text-[0.75rem]">After</dt>
+              <dt className="text-ink-subtle w-16 shrink-0 text-[0.75rem]">
+                {t('workspace.extra.calendarOverview.afterLabel')}
+              </dt>
               <dd className="text-ink flex items-center gap-1.5 text-[0.8125rem] font-medium">
                 {startsAt && endsAt ? (
                   <>
@@ -160,7 +173,9 @@ export function RescheduleDialog({
             </div>
             {vehicleChanged ? (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <dt className="text-ink-subtle w-16 shrink-0 text-[0.75rem]">Vehicle</dt>
+                <dt className="text-ink-subtle w-16 shrink-0 text-[0.75rem]">
+                  {t('workspace.extra.calendarOverview.vehicleLabel')}
+                </dt>
                 <dd className="text-ink text-[0.8125rem]">
                   {rental.vehicle_plate} → {targetVehicle.registration_plate} ({targetVehicle.make}{' '}
                   {targetVehicle.model})
@@ -170,7 +185,7 @@ export function RescheduleDialog({
           </dl>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Collection" required>
+            <Field label={t('workspace.extra.calendarOverview.collection')} required>
               <Input
                 type="datetime-local"
                 value={startsAtLocal}
@@ -178,9 +193,11 @@ export function RescheduleDialog({
               />
             </Field>
             <Field
-              label="Return"
+              label={t('workspace.extra.calendarOverview.returnLabel')}
               required
-              {...(isValid ? {} : { error: 'The return must be after the collection.' })}
+              {...(isValid
+                ? {}
+                : { error: t('workspace.extra.calendarOverview.returnAfterCollectionError') })}
             >
               <Input
                 type="datetime-local"
@@ -191,21 +208,28 @@ export function RescheduleDialog({
           </div>
 
           {daysChanged ? (
-            <Alert tone="caution" title="The chargeable days change">
-              This hire goes from {previousDays} to {nextDays} {nextDays === 1 ? 'day' : 'days'}.
-              The day count follows the new period; the charges on the contract do not, so review
-              the pricing afterwards.
+            <Alert
+              tone="caution"
+              title={t('workspace.extra.calendarOverview.chargeableDaysChange')}
+            >
+              {t('workspace.extra.calendarOverview.daysChangeDesc', {
+                prev: previousDays,
+                next: nextDays,
+                dayUnit:
+                  nextDays === 1
+                    ? t('workspace.extra.calendarOverview.daySingle')
+                    : t('workspace.extra.calendarOverview.dayPlural'),
+              })}
             </Alert>
           ) : null}
 
           {rental.has_live_contract ? (
             <div className="border-caution-200 bg-caution-50 space-y-2 rounded-md border p-3">
               <p className="text-caution-700 text-[0.8125rem] font-medium">
-                A contract has already been issued for this booking
+                {t('workspace.extra.calendarOverview.issuedContractNotice')}
               </p>
               <p className="text-caution-700 text-[0.75rem]">
-                Moving it makes the issued document wrong. A new version will be issued and the
-                current one marked superseded — the original is kept exactly as it was.
+                {t('workspace.extra.calendarOverview.issuedContractMoveBody')}
               </p>
               <label className="text-caution-700 flex items-center gap-2 text-[0.8125rem]">
                 <input
@@ -214,19 +238,22 @@ export function RescheduleDialog({
                   onChange={(event) => setAmendContract(event.target.checked)}
                   className="accent-caution-600 size-4 rounded"
                 />
-                Issue a new contract version
+                {t('workspace.extra.calendarOverview.confirmNewVersionCheck')}
               </label>
             </div>
           ) : null}
 
           {error ? (
-            <Alert tone="critical" title="The move was not applied">
+            <Alert
+              tone="critical"
+              title={t('workspace.extra.calendarOverview.moveNotAppliedTitle')}
+            >
               {error}
             </Alert>
           ) : null}
 
           <p className="text-ink-subtle text-[0.75rem]">
-            The database decides. If another booking takes this slot first, nothing here changes.
+            {t('workspace.extra.calendarOverview.databaseDecidesHint')}
           </p>
         </div>
       </DialogContent>

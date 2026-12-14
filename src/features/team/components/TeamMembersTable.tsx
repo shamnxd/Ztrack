@@ -92,6 +92,7 @@ function RowMenu({
   onTransferOwnership: () => void
   onLeave: () => void
 }) {
+  const { t } = useAppTranslation()
   const hasAny =
     actions.canChangeRole || actions.canRemove || actions.canTransfer || actions.canLeave
   if (!hasAny) return null
@@ -102,7 +103,9 @@ function RowMenu({
         <Button
           variant="ghost"
           size="sm"
-          aria-label={`Actions for ${member.display_name}`}
+          aria-label={t('workspace.extra.workspaceOpsDeep.actionsForNamed', {
+            name: member.display_name,
+          })}
           className="size-8 p-0"
         >
           <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -112,7 +115,7 @@ function RowMenu({
         {actions.canChangeRole ? (
           <DropdownMenuItem onSelect={onChangeRole}>
             <UserCog aria-hidden="true" />
-            Change role
+            {t('workspace.extra.workspaceOpsDeep.changeRoleAction')}
           </DropdownMenuItem>
         ) : null}
 
@@ -127,7 +130,7 @@ function RowMenu({
             {actions.canChangeRole ? <DropdownMenuSeparator /> : null}
             <DropdownMenuItem onSelect={onTransferOwnership}>
               <Crown aria-hidden="true" />
-              Transfer ownership…
+              {t('workspace.extra.workspaceOpsDeep.transferOwnershipMenu')}
             </DropdownMenuItem>
           </>
         ) : null}
@@ -137,7 +140,7 @@ function RowMenu({
             <DropdownMenuSeparator />
             <DropdownMenuItem tone="critical" onSelect={onRemove}>
               <UserMinus aria-hidden="true" />
-              Remove from agency
+              {t('workspace.extra.workspaceOpsDeep.removeFromAgencyAction')}
             </DropdownMenuItem>
           </>
         ) : null}
@@ -145,7 +148,7 @@ function RowMenu({
         {actions.canLeave ? (
           <DropdownMenuItem tone="critical" onSelect={onLeave}>
             <UserMinus aria-hidden="true" />
-            Leave this agency
+            {t('workspace.extra.workspaceOpsDeep.leaveThisAgencyAction')}
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>
@@ -179,7 +182,7 @@ export function TeamMembersTable({
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[40rem] text-[0.8125rem]">
           <caption className="sr-only">
-            Members of this agency, their role and when they joined
+            {t('workspace.extra.workspaceOpsDeep.membersTableCaption')}
           </caption>
           <thead>
             <tr className="border-line text-ink-subtle text-2xs border-b tracking-wide uppercase">
@@ -218,7 +221,9 @@ export function TeamMembersTable({
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="truncate font-medium">{member.display_name}</span>
                       {member.is_self ? (
-                        <span className="text-ink-subtle text-[0.75rem]">(you)</span>
+                        <span className="text-ink-subtle text-[0.75rem]">
+                          {t('workspace.extra.workspaceOpsDeep.selfYouTag')}
+                        </span>
                       ) : null}
                     </div>
                     {member.job_title ? (
@@ -237,7 +242,9 @@ export function TeamMembersTable({
                         {ROLE_LABELS[member.role]}
                       </Badge>
                       {Object.keys(member.permission_overrides ?? {}).length > 0 ? (
-                        <Badge tone="brand">Custom RBAC</Badge>
+                        <Badge tone="brand">
+                          {t('workspace.extra.workspaceOpsDeep.customRbacBadge')}
+                        </Badge>
                       ) : null}
                     </div>
                   </td>
@@ -273,18 +280,24 @@ export function TeamMembersTable({
                     {member.display_name}
                   </span>
                   {member.is_self ? (
-                    <span className="text-ink-subtle text-[0.75rem]">(you)</span>
+                    <span className="text-ink-subtle text-[0.75rem]">
+                      {t('workspace.extra.workspaceOpsDeep.selfYouTag')}
+                    </span>
                   ) : null}
                   <Badge tone={ROLE_TONE[member.role]}>{ROLE_LABELS[member.role]}</Badge>
                   {Object.keys(member.permission_overrides ?? {}).length > 0 ? (
-                    <Badge tone="brand">Custom RBAC</Badge>
+                    <Badge tone="brand">
+                      {t('workspace.extra.workspaceOpsDeep.customRbacBadge')}
+                    </Badge>
                   ) : null}
                 </div>
                 <p className="text-ink-muted mt-0.5 truncate text-[0.75rem]">
                   {member.email ?? '—'}
                 </p>
                 <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
-                  Joined {formatDate(new Date(member.joined_at), { locale, timeZone })}
+                  {t('workspace.extra.workspaceOpsDeep.joinedDateText', {
+                    date: formatDate(new Date(member.joined_at), { locale, timeZone }),
+                  })}
                 </p>
               </div>
               <div className={cn('shrink-0')}>

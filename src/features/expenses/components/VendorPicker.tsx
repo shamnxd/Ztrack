@@ -11,6 +11,7 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { ExpenseVendor } from '@/types/database'
 
@@ -41,6 +42,7 @@ export function VendorPicker({
   currentVendor,
   error,
 }: VendorPickerProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const vendorsQuery = useExpenseVendors()
   const createVendor = useCreateVendor()
@@ -52,24 +54,31 @@ export function VendorPicker({
   const vendors = vendorsQuery.data ?? []
   // An archived supplier stays selectable on the cost that already names it.
   const options = [
-    { value: '', label: 'No supplier' },
+    { value: '', label: t('workspace.extra.expensesDeep.noSupplierOption') },
     ...vendors.map((vendor) => ({ value: vendor.id, label: vendor.name })),
     ...(currentVendor && !vendors.some((vendor) => vendor.id === currentVendor.id)
-      ? [{ value: currentVendor.id, label: `${currentVendor.name} (retired)` }]
+      ? [
+          {
+            value: currentVendor.id,
+            label: `${currentVendor.name}${t('workspace.extra.expensesDeep.retiredParenSuffix')}`,
+          },
+        ]
       : []),
   ]
 
   const submit = async () => {
     const parsed = vendorSchema.safeParse(form)
     if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? 'Check the details and try again.')
+      setFormError(
+        parsed.error.issues[0]?.message ?? t('workspace.extra.expensesDeep.checkDetailsTryAgain'),
+      )
       return
     }
 
     try {
       const vendor = await createVendor.mutateAsync(parsed.data)
       onChange(vendor.id)
-      toast.success('Supplier added', vendor.name)
+      toast.success(t('workspace.extra.expensesDeep.supplierAddedToast'), vendor.name)
       setIsCreating(false)
       setForm(emptyVendorForm())
       setFormError(null)
@@ -81,7 +90,11 @@ export function VendorPicker({
   return (
     <>
       <div className="flex items-end gap-2">
-        <Field label="Supplier" className="flex-1" {...(error ? { error } : {})}>
+        <Field
+          label={t('workspace.extra.expensesDeep.supplierLabel')}
+          className="flex-1"
+          {...(error ? { error } : {})}
+        >
           <Select
             value={value}
             onChange={(event) => onChange(event.target.value)}
@@ -94,17 +107,17 @@ export function VendorPicker({
             variant="secondary"
             leadingIcon={<Plus />}
             onClick={() => setIsCreating(true)}
-            aria-label="Add a supplier"
+            aria-label={t('workspace.extra.expensesDeep.addSupplierAria')}
           >
-            New
+            {t('workspace.extra.expensesDeep.newBtn')}
           </Button>
         ) : null}
       </div>
 
       <Dialog open={isCreating} onOpenChange={setIsCreating}>
         <DialogContent
-          title="Add a supplier"
-          description="Enough to answer who you pay the most. Nothing more is required."
+          title={t('workspace.extra.expensesDeep.addSupplierTitle')}
+          description={t('workspace.extra.expensesDeep.addSupplierQuickDesc')}
           size="md"
           footer={
             <>
@@ -113,38 +126,42 @@ export function VendorPicker({
                 onClick={() => setIsCreating(false)}
                 disabled={createVendor.isPending}
               >
-                Cancel
+                {t('workspace.extra.expensesDeep.cancelBtn')}
               </Button>
               <Button
                 variant="primary"
                 onClick={() => void submit()}
                 isLoading={createVendor.isPending}
               >
-                Add supplier
+                {t('workspace.extra.expensesDeep.addSupplierBtn')}
               </Button>
             </>
           }
         >
           <div className="space-y-4">
-            <Field label="Name" required {...(formError ? { error: formError } : {})}>
+            <Field
+              label={t('workspace.extra.expensesDeep.nameLabel')}
+              required
+              {...(formError ? { error: formError } : {})}
+            >
               <Input
                 value={form.name}
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
                 maxLength={120}
-                placeholder="Apex Garage"
+                placeholder={t('workspace.extra.expensesDeep.supplierPlaceholder')}
                 autoFocus
               />
             </Field>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Email">
+              <Field label={t('workspace.extra.expensesDeep.emailLabel')}>
                 <Input
                   type="email"
                   value={form.email ?? ''}
                   onChange={(event) => setForm({ ...form, email: event.target.value })}
                 />
               </Field>
-              <Field label="Phone">
+              <Field label={t('workspace.extra.expensesDeep.phoneLabel')}>
                 <Input
                   value={form.phone ?? ''}
                   onChange={(event) => setForm({ ...form, phone: event.target.value })}
@@ -152,7 +169,7 @@ export function VendorPicker({
               </Field>
             </div>
 
-            <Field label="Tax or business ID">
+            <Field label={t('workspace.extra.expensesDeep.taxBusinessIdLabel')}>
               <Input
                 value={form.taxIdentifier ?? ''}
                 onChange={(event) => setForm({ ...form, taxIdentifier: event.target.value })}
@@ -160,7 +177,7 @@ export function VendorPicker({
               />
             </Field>
 
-            <Field label="Notes">
+            <Field label={t('workspace.extra.expensesDeep.notesLabel')}>
               <Textarea
                 value={form.notes ?? ''}
                 rows={2}

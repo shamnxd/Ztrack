@@ -62,11 +62,11 @@ function NewTicketDialog({
     event.preventDefault()
     setError(null)
     if (subject.trim().length < 3) {
-      setError('Enter a brief subject (at least 3 characters).')
+      setError(t('workspace.extra.workspaceOpsDeep.subjectMinLengthError'))
       return
     }
     if (message.trim().length === 0 && !attachment) {
-      setError('Describe the issue or attach a document.')
+      setError(t('workspace.extra.workspaceOpsDeep.describeOrAttachError'))
       return
     }
     try {
@@ -78,7 +78,10 @@ function NewTicketDialog({
         message: message.trim(),
         attachment,
       })
-      toast.success('Support ticket submitted', 'Admin will respond in this thread.')
+      toast.success(
+        t('workspace.extra.workspaceOpsDeep.ticketSubmittedToast'),
+        t('workspace.extra.workspaceOpsDeep.adminWillRespondDesc'),
+      )
       onCreated(id)
     } catch (cause) {
       setError(toErrorMessage(cause))
@@ -89,7 +92,7 @@ function NewTicketDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         title={t('workspace.extra.peopleAndSettingsUi.newSupportTicket')}
-        description="Describe what you need help with or attach a screenshot/PDF."
+        description={t('workspace.extra.workspaceOpsDeep.newTicketDialogDesc')}
       >
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
           {error ? <Alert tone="critical">{error}</Alert> : null}
@@ -98,7 +101,7 @@ function NewTicketDialog({
             <Input
               autoFocus
               maxLength={160}
-              placeholder="e.g. Need help syncing a Wialon GPS unit"
+              placeholder={t('workspace.extra.workspaceOpsDeep.ticketSubjectPlaceholder')}
               value={subject}
               onChange={(event) => setSubject(event.target.value)}
             />
@@ -112,7 +115,7 @@ function NewTicketDialog({
                 onChange={(event) => setCategory(event.target.value as SupportTicketCategory)}
               />
             </Field>
-            <Field label="Priority">
+            <Field label={t('workspace.extra.workspaceOpsDeep.priorityLabel')}>
               <Select
                 value={priority}
                 options={SUPPORT_PRIORITIES.map((p) => ({ value: p.value, label: p.label }))}
@@ -121,11 +124,11 @@ function NewTicketDialog({
             </Field>
           </div>
 
-          <Field label="Details" required>
+          <Field label={t('workspace.extra.workspaceOpsDeep.detailsLabel')} required>
             <Textarea
               rows={4}
               maxLength={4000}
-              placeholder="Include vehicle plate, contract number, or steps to reproduce…"
+              placeholder={t('workspace.extra.workspaceOpsDeep.ticketDetailsPlaceholder')}
               value={message}
               onChange={(event) => setMessage(event.target.value)}
             />
@@ -148,14 +151,14 @@ function NewTicketDialog({
                 leadingIcon={<Paperclip />}
                 onClick={() => fileInputRef.current?.click()}
               >
-                Attach document
+                {t('workspace.extra.workspaceOpsDeep.attachDocumentBtn')}
               </Button>
               {attachment ? (
                 <span className="border-line bg-surface-muted inline-flex max-w-xs items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.75rem]">
                   <span className="truncate">{attachment.name}</span>
                   <button
                     type="button"
-                    aria-label="Remove attachment"
+                    aria-label={t('workspace.extra.workspaceOpsDeep.removeAttachmentAria')}
                     className="text-ink-subtle hover:text-ink"
                     onClick={() => {
                       setAttachment(null)
@@ -167,7 +170,7 @@ function NewTicketDialog({
                 </span>
               ) : (
                 <span className="text-ink-subtle text-[0.75rem]">
-                  Optional PDF, PNG, JPEG, or WebP (max 10 MB)
+                  {t('workspace.extra.workspaceOpsDeep.ticketAttachmentHint')}
                 </span>
               )}
             </div>
@@ -178,7 +181,7 @@ function NewTicketDialog({
               {t('common.cancel')}
             </Button>
             <Button type="submit" variant="primary" isLoading={createTicket.isPending}>
-              Submit ticket
+              {t('workspace.extra.workspaceOpsDeep.submitTicketBtn')}
             </Button>
           </div>
         </form>
@@ -233,7 +236,7 @@ export function SupportPage() {
         description={t('workspace.pages.supportDesc')}
         actions={
           <Button variant="primary" leadingIcon={<Plus />} onClick={() => setShowNew(true)}>
-            New ticket
+            {t('workspace.extra.workspaceOpsDeep.newTicketBtn')}
           </Button>
         }
       />
@@ -252,12 +255,15 @@ export function SupportPage() {
 
       <div className="sm:w-56">
         <Select
-          aria-label="Filter tickets"
+          aria-label={t('workspace.extra.workspaceOpsDeep.filterTicketsAria')}
           value={filter}
           options={[
-            { value: 'all', label: 'All tickets' },
-            { value: 'active', label: 'Open & active' },
-            { value: 'resolved', label: 'Resolved & closed' },
+            { value: 'all', label: t('workspace.extra.workspaceOpsDeep.allTicketsOption') },
+            { value: 'active', label: t('workspace.extra.workspaceOpsDeep.openActiveOption') },
+            {
+              value: 'resolved',
+              label: t('workspace.extra.workspaceOpsDeep.resolvedClosedOption'),
+            },
           ]}
           onChange={(event) => setFilter(event.target.value as FilterGroup)}
         />
@@ -270,7 +276,7 @@ export function SupportPage() {
           <CardBody>
             <ErrorState
               error={ticketsQuery.error}
-              title="Support tickets could not be loaded"
+              title={t('workspace.extra.workspaceOpsDeep.supportTicketsLoadError')}
               onRetry={() => void ticketsQuery.refetch()}
             />
           </CardBody>
@@ -281,17 +287,19 @@ export function SupportPage() {
             <EmptyState
               icon={LifeBuoy}
               title={
-                tickets.length === 0 ? 'No support tickets yet' : 'No tickets match this filter'
+                tickets.length === 0
+                  ? t('workspace.extra.workspaceOpsDeep.noTicketsYetTitle')
+                  : t('workspace.extra.workspaceOpsDeep.noTicketsMatchTitle')
               }
               description={
                 tickets.length === 0
-                  ? 'Need help with billing, GPS setup, or an issue? Submit a ticket and track replies here.'
-                  : 'Switch the filter above to view your other tickets.'
+                  ? t('workspace.extra.workspaceOpsDeep.noTicketsYetDesc')
+                  : t('workspace.extra.workspaceOpsDeep.noTicketsMatchDesc')
               }
               action={
                 tickets.length === 0 ? (
                   <Button variant="primary" size="sm" onClick={() => setShowNew(true)}>
-                    Submit your first ticket
+                    {t('workspace.extra.workspaceOpsDeep.submitFirstTicketBtn')}
                   </Button>
                 ) : undefined
               }
@@ -306,7 +314,7 @@ export function SupportPage() {
           )}
         >
           <TicketListCard
-            ariaLabel="Support tickets"
+            ariaLabel={t('workspace.extra.workspaceOpsDeep.supportTicketsAria')}
             viewer="agency"
             tickets={filteredTickets}
             selectedId={activeTicket?.id ?? null}
@@ -326,7 +334,7 @@ export function SupportPage() {
               onRetry={() => void commentsQuery.refetch()}
               onReply={async (input) => {
                 await replyMutation.mutateAsync(input)
-                toast.success('Reply sent')
+                toast.success(t('workspace.extra.workspaceOpsDeep.replySentToast'))
               }}
               isReplying={replyMutation.isPending}
               onChangeStatus={async (nextStatus) => {
@@ -337,10 +345,15 @@ export function SupportPage() {
                     status: nextStatus,
                   })
                   toast.success(
-                    nextStatus === 'resolved' ? 'Ticket marked resolved' : 'Ticket reopened',
+                    nextStatus === 'resolved'
+                      ? t('workspace.extra.workspaceOpsDeep.ticketResolvedToast')
+                      : t('workspace.extra.workspaceOpsDeep.ticketReopenedToast'),
                   )
                 } catch (cause) {
-                  toast.error('Could not update ticket', toErrorMessage(cause))
+                  toast.error(
+                    t('workspace.extra.workspaceOpsDeep.couldNotUpdateTicketToast'),
+                    toErrorMessage(cause),
+                  )
                 }
               }}
               isChangingStatus={statusMutation.isPending}

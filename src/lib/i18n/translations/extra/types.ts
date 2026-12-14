@@ -1,3 +1,14 @@
+import type {
+  ExtraCalendarOverviewStrings,
+  ExtraExpensesDeepStrings,
+  ExtraFinancePagesDeepStrings,
+  ExtraFleetPeopleDeepStrings,
+  ExtraOpsFinancingDeepStrings,
+  ExtraRentalOpsStrings,
+  ExtraReportsDeepStrings,
+  ExtraWorkspaceOpsDeepStrings,
+} from './deep/types'
+
 export interface ExtraReceiptsStrings {
   readonly backToRental: string
   readonly backToReceipts: string
@@ -425,4 +436,12 @@ export interface ExtraWorkspaceTranslations {
   readonly rentalsUi: ExtraRentalsUiStrings
   readonly fleetOpsUi: ExtraFleetOpsUiStrings
   readonly peopleAndSettingsUi: ExtraPeopleAndSettingsUiStrings
+  readonly rentalOps: ExtraRentalOpsStrings
+  readonly calendarOverview: ExtraCalendarOverviewStrings
+  readonly fleetPeopleDeep: ExtraFleetPeopleDeepStrings
+  readonly workspaceOpsDeep: ExtraWorkspaceOpsDeepStrings
+  readonly financePagesDeep: ExtraFinancePagesDeepStrings
+  readonly expensesDeep: ExtraExpensesDeepStrings
+  readonly opsFinancingDeep: ExtraOpsFinancingDeepStrings
+  readonly reportsDeep: ExtraReportsDeepStrings
 }

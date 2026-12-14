@@ -132,24 +132,24 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
     const payeeName = form.payeeName.trim()
     const description = form.description.trim()
     if (!payeeName) {
-      setError('Enter the payee or supplier name.')
+      setError(t('workspace.extra.financePagesDeep.enterPayeeNameError'))
       return
     }
     if (!description) {
-      setError('Describe what this payable bill is for.')
+      setError(t('workspace.extra.financePagesDeep.describeBillError'))
       return
     }
     if (!form.issuedOn || !form.dueOn || form.dueOn < form.issuedOn) {
-      setError('Due date must be on or after the bill issue date.')
+      setError(t('workspace.extra.financePagesDeep.billDueAfterIssueError'))
       return
     }
     const totalMinor = parseMoneyToMinor(form.total, currency)
     if (totalMinor === null || totalMinor <= 0) {
-      setError('Enter a bill total greater than zero.')
+      setError(t('workspace.extra.financePagesDeep.billTotalPositiveError'))
       return
     }
     if (existing && totalMinor < existing.amount_paid_minor) {
-      setError('Bill total cannot be lower than payments already recorded.')
+      setError(t('workspace.extra.financePagesDeep.billTotalBelowPaidError'))
       return
     }
 
@@ -171,10 +171,16 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
     try {
       if (existing) {
         await updateBill.mutateAsync({ billId: existing.id, input })
-        toast.success('Bill updated', `${payeeName} bill saved.`)
+        toast.success(
+          t('workspace.extra.financePagesDeep.billUpdatedToast'),
+          t('workspace.extra.financePagesDeep.billSavedDesc', { payee: payeeName }),
+        )
       } else {
         await createBill.mutateAsync(input)
-        toast.success('Payable bill added', `${payeeName} added to Accounts Payable.`)
+        toast.success(
+          t('workspace.extra.financePagesDeep.payableBillAddedToast'),
+          t('workspace.extra.financePagesDeep.billAddedToApDesc', { payee: payeeName }),
+        )
       }
       void navigate(paths.payables, { replace: true })
     } catch (cause) {
@@ -216,7 +222,7 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
               maxLength={500}
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="e.g. Brake replacement & periodic servicing"
+              placeholder={t('workspace.extra.financePagesDeep.billDescPlaceholder')}
             />
           </Field>
         </CardBody>
@@ -251,7 +257,10 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={`Bill total (${currency})`} required>
+            <Field
+              label={t('workspace.extra.financePagesDeep.billTotalLabel', { currency })}
+              required
+            >
               <Input
                 inputMode="decimal"
                 prefix={getCurrencySymbol(currency, locale)}
@@ -260,11 +269,11 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
                 onChange={(e) => setForm((f) => ({ ...f, total: e.target.value }))}
               />
             </Field>
-            <Field label="Category">
+            <Field label={t('workspace.extra.financePagesDeep.categoryLabel')}>
               <Select
                 value={form.categoryId}
                 options={[
-                  { value: '', label: 'Uncategorized' },
+                  { value: '', label: t('workspace.extra.financePagesDeep.uncategorizedOption') },
                   ...categories.map((c) => ({ value: c.id, label: c.name })),
                 ]}
                 onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))}
@@ -276,16 +285,16 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
 
       <Card>
         <CardHeader
-          title="Allocation & notes"
-          description="Optionally link this bill to a vehicle or driver for fleet cost tracking."
+          title={t('workspace.extra.financePagesDeep.allocationAndNotesTitle')}
+          description={t('workspace.extra.financePagesDeep.allocationAndNotesDesc')}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Linked vehicle (optional)">
+            <Field label={t('workspace.extra.financePagesDeep.linkedVehicleOptional')}>
               <Select
                 value={form.vehicleId}
                 options={[
-                  { value: '', label: 'None' },
+                  { value: '', label: t('workspace.extra.financePagesDeep.noneOption') },
                   ...vehicles.map((v) => ({
                     value: v.id,
                     label: `${v.registration_plate} · ${v.make} ${v.model}`,
@@ -294,11 +303,11 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
                 onChange={(e) => setForm((f) => ({ ...f, vehicleId: e.target.value }))}
               />
             </Field>
-            <Field label="Linked driver (optional)">
+            <Field label={t('workspace.extra.financePagesDeep.linkedDriverOptional')}>
               <Select
                 value={form.driverId}
                 options={[
-                  { value: '', label: 'None' },
+                  { value: '', label: t('workspace.extra.financePagesDeep.noneOption') },
                   ...drivers.map((d) => ({ value: d.id, label: d.full_name })),
                 ]}
                 onChange={(e) =>
@@ -315,7 +324,7 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
             </Field>
           </div>
 
-          <Field label="Notes">
+          <Field label={t('workspace.extra.financePagesDeep.notesLabel')}>
             <Textarea
               rows={3}
               maxLength={2000}
@@ -333,10 +342,12 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
           onClick={() => void navigate(paths.payables)}
           disabled={isSaving}
         >
-          Cancel
+          {t('workspace.extra.financePagesDeep.cancelBtn')}
         </Button>
         <Button type="submit" variant="primary" isLoading={isSaving}>
-          {existing ? 'Save bill' : 'Add bill'}
+          {existing
+            ? t('workspace.extra.financePagesDeep.saveBillBtn')
+            : t('workspace.extra.financePagesDeep.addBillBtn')}
         </Button>
       </div>
     </form>
@@ -344,6 +355,7 @@ function PayableFormBody({ existing }: { existing: ApBill | null }) {
 }
 
 export function PayableFormPage() {
+  const { t } = useAppTranslation()
   const { billId } = useParams<{ billId: string }>()
   const navigate = useNavigate()
   const isEdit = Boolean(billId)
@@ -367,18 +379,18 @@ export function PayableFormPage() {
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Accounts payable
+          {t('workspace.extra.financePagesDeep.accountsPayableBack')}
         </Link>
         <Card>
           <CardBody>
             <ErrorState
               error={billQuery.error}
-              title="Payable bill could not be loaded"
+              title={t('workspace.extra.financePagesDeep.payableLoadError')}
               onRetry={() => void billQuery.refetch()}
             />
             <div className="mt-4">
               <Button variant="secondary" onClick={() => void navigate(paths.payables)}>
-                Back to payables
+                {t('workspace.extra.financePagesDeep.backToPayablesBtn')}
               </Button>
             </div>
           </CardBody>
@@ -397,13 +409,17 @@ export function PayableFormPage() {
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Accounts payable
+          {t('workspace.extra.financePagesDeep.accountsPayableBack')}
         </Link>
       </div>
 
       <PageHeader
-        title={existing ? 'Edit payable bill' : 'New payable bill'}
-        description="Track unpaid workshop, supplier, insurance, or chauffeur bills and their due dates."
+        title={
+          existing
+            ? t('workspace.extra.financePagesDeep.editPayableTitle')
+            : t('workspace.extra.financePagesDeep.newPayableTitle')
+        }
+        description={t('workspace.extra.financePagesDeep.payableFormDesc')}
       />
 
       <PayableFormBody key={existing?.id ?? 'new'} existing={existing} />

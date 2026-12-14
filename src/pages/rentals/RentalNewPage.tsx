@@ -50,7 +50,6 @@ import {
   formatTaxRate,
   parseTaxRatePercent,
   quoteFromLines,
-  RENTAL_RATE_PLAN_LABELS,
   RENTAL_RATE_PLAN_OPTIONS,
   resolveMileageDefaults,
   suggestDefaultRatePlan,
@@ -250,6 +249,35 @@ export function RentalNewPage() {
   const days = periodIsValid && startsAt && endsAt ? billableDays(startsAt, endsAt) : 0
   const mileageDefaults = resolveMileageDefaults(settings)
   const ratePlan: RentalRatePlan = ratePlanDraft ?? suggestDefaultRatePlan(days)
+  const ratePlanLabel = (plan: RentalRatePlan) =>
+    plan === 'monthly'
+      ? t('workspace.extra.rentalOps.rateMonthly')
+      : plan === 'weekly'
+        ? t('workspace.extra.rentalOps.rateWeekly')
+        : t('workspace.extra.rentalOps.rateDaily')
+  const ratePlanOptions = RENTAL_RATE_PLAN_OPTIONS.map((option) => ({
+    value: option.value,
+    label: ratePlanLabel(option.value),
+  }))
+  const methodOptions = PAYMENT_METHOD_OPTIONS.map((option) => ({
+    value: option.value,
+    label:
+      option.value === 'cash'
+        ? t('workspace.extra.rentalOps.methodCash')
+        : option.value === 'card'
+          ? t('workspace.extra.rentalOps.methodCard')
+          : option.value === 'bank_transfer'
+            ? t('workspace.extra.rentalOps.methodBankTransfer')
+            : option.value === 'cheque'
+              ? t('workspace.extra.rentalOps.methodCheque')
+              : option.value === 'online'
+                ? t('workspace.extra.rentalOps.methodOnline')
+                : t('workspace.extra.rentalOps.methodOther'),
+  }))
+  const dayUnit = (count: number) =>
+    count === 1
+      ? t('workspace.extra.rentalOps.daySingle')
+      : t('workspace.extra.rentalOps.dayPlural')
   const defaultAllowedKm = days > 0 ? calculateDefaultAllowedKm(ratePlan, days, mileageDefaults) : 0
   const kmsAllowedInput = kmsAllowedDraft ?? (days > 0 ? String(defaultAllowedKm) : '')
   const trimmedKms = kmsAllowedInput.trim()
@@ -257,7 +285,7 @@ export function RentalNewPage() {
   const kmsAllowedError =
     trimmedKms !== '' &&
     (parsedKmsAllowed === null || !Number.isInteger(parsedKmsAllowed) || parsedKmsAllowed < 0)
-      ? 'Enter allowed distance as a whole number (0 or more), or leave blank.'
+      ? t('workspace.extra.rentalOps.kmsAllowedWholeError')
       : null
   const resolvedKmsAllowed = kmsAllowedError === null ? parsedKmsAllowed : null
 
@@ -270,7 +298,7 @@ export function RentalNewPage() {
     trimmedExcessRate === '' ? 0 : parseMoneyToMinor(trimmedExcessRate, currency)
   const excessKmRateError =
     trimmedExcessRate !== '' && (parsedExcessKmRateMinor === null || parsedExcessKmRateMinor < 0)
-      ? 'Enter a valid per-KM rate, or leave blank.'
+      ? t('workspace.extra.rentalOps.excessKmRateValidError')
       : null
   const resolvedExcessKmRateMinor =
     excessKmRateError === null && parsedExcessKmRateMinor !== null ? parsedExcessKmRateMinor : 0
@@ -320,13 +348,13 @@ export function RentalNewPage() {
     trimmedAdvance === ''
       ? null
       : parsedAdvanceMinor === null || parsedAdvanceMinor <= 0
-        ? 'Enter an advance above zero, or clear the field.'
+        ? t('workspace.extra.rentalOps.advanceAboveZeroError')
         : parsedAdvanceMinor > quote.totalMinor
-          ? 'Advance cannot exceed the rental total.'
+          ? t('workspace.extra.rentalOps.advanceExceedsTotalError')
           : null
   const advanceMinor = advanceError === null && parsedAdvanceMinor ? parsedAdvanceMinor : 0
   const advanceMethodLabel =
-    PAYMENT_METHOD_OPTIONS.find((option) => option.value === advanceMethod)?.label ?? advanceMethod
+    methodOptions.find((option) => option.value === advanceMethod)?.label ?? advanceMethod
 
   /**
    * Resolving a vehicle handed over by the Calendar.
@@ -371,13 +399,19 @@ export function RentalNewPage() {
   const vehicleExpiredAlerts = vehicle
     ? [
         vehicle.insurance_expires_on && vehicle.insurance_expires_on < todayIso
-          ? `Insurance expired on ${vehicle.insurance_expires_on}`
+          ? t('workspace.extra.rentalOps.insuranceExpiredOn', {
+              date: vehicle.insurance_expires_on,
+            })
           : null,
         vehicle.inspection_expires_on && vehicle.inspection_expires_on < todayIso
-          ? `Inspection expired on ${vehicle.inspection_expires_on}`
+          ? t('workspace.extra.rentalOps.inspectionExpiredOn', {
+              date: vehicle.inspection_expires_on,
+            })
           : null,
         vehicle.registration_expires_on && vehicle.registration_expires_on < todayIso
-          ? `Registration expired on ${vehicle.registration_expires_on}`
+          ? t('workspace.extra.rentalOps.registrationExpiredOn', {
+              date: vehicle.registration_expires_on,
+            })
           : null,
       ].filter((item): item is string => item !== null)
     : []
@@ -408,10 +442,18 @@ export function RentalNewPage() {
   const assignedDriverAge = driverAge(assignedDriver?.date_of_birth)
   const underageIssues = [
     renterAge !== null && renterAge < minDriverAge
-      ? `${renter?.display_name ?? 'Customer'} is ${renterAge} years old (minimum required age is ${minDriverAge}).`
+      ? t('workspace.extra.rentalOps.personUnderMinAge', {
+          name: renter?.display_name ?? t('workspace.extra.rentalOps.customerFallback'),
+          age: renterAge,
+          min: minDriverAge,
+        })
       : null,
     assignedDriverAge !== null && assignedDriverAge < minDriverAge
-      ? `${assignedDriver?.full_name ?? 'Driver'} is ${assignedDriverAge} years old (minimum required age is ${minDriverAge}).`
+      ? t('workspace.extra.rentalOps.personUnderMinAge', {
+          name: assignedDriver?.full_name ?? t('workspace.extra.rentalOps.driverFallback'),
+          age: assignedDriverAge,
+          min: minDriverAge,
+        })
       : null,
   ].filter((item): item is string => item !== null)
 
@@ -485,7 +527,10 @@ export function RentalNewPage() {
             driverId: commissionDraft.driverId || null,
           })
         } catch (commissionError) {
-          toast.error('Rental created, commission not saved', toErrorMessage(commissionError))
+          toast.error(
+            t('workspace.extra.rentalOps.rentalCreatedCommissionFailedToast'),
+            toErrorMessage(commissionError),
+          )
         }
       }
 
@@ -530,31 +575,48 @@ export function RentalNewPage() {
             method: advanceMethod,
             paidAt: new Date().toISOString(),
             reference: advanceReference.trim() || null,
-            notes: 'Advance payment recorded at booking',
+            notes: t('workspace.extra.rentalOps.advanceBookingNote'),
           })
           await invalidateRentals(queryClient, organization.id)
+          const statusMsg = confirm
+            ? t('workspace.extra.rentalOps.vehicleHeldForCustomer', {
+                plate: vehicle.registration_plate,
+                name: renter.display_name,
+              })
+            : t('workspace.extra.rentalOps.savedAsDraftShort')
           toast.success(
-            confirm ? 'Reservation confirmed' : 'Draft saved',
-            `${confirm ? `${vehicle.registration_plate} is held for ${renter.display_name}.` : 'Saved as draft.'} ${formatMoney(advanceMinor, currency, { locale })} advance recorded.`,
+            confirm
+              ? t('workspace.extra.rentalOps.reservationConfirmedToast')
+              : t('workspace.extra.rentalOps.draftSavedToast'),
+            `${statusMsg} ${t('workspace.extra.rentalOps.advanceRecordedSuffix', {
+              amount: formatMoney(advanceMinor, currency, { locale }),
+            })}`,
           )
         } catch (advanceFailure) {
           toast.error(
-            'Booking saved, advance not recorded',
-            `${toErrorMessage(advanceFailure)} Record it from the Money card on this rental.`,
+            t('workspace.extra.rentalOps.bookingSavedAdvanceFailedToast'),
+            t('workspace.extra.rentalOps.recordFromMoneyCardHint', {
+              message: toErrorMessage(advanceFailure),
+            }),
           )
         }
       } else {
         toast.success(
-          confirm ? 'Reservation confirmed' : 'Draft saved',
           confirm
-            ? `${vehicle.registration_plate} is held for ${renter.display_name}.`
-            : 'The vehicle is not held until you confirm this contract.',
+            ? t('workspace.extra.rentalOps.reservationConfirmedToast')
+            : t('workspace.extra.rentalOps.draftSavedToast'),
+          confirm
+            ? t('workspace.extra.rentalOps.vehicleHeldForCustomer', {
+                plate: vehicle.registration_plate,
+                name: renter.display_name,
+              })
+            : t('workspace.extra.rentalOps.vehicleNotHeldDraftHint'),
         )
       }
 
       void navigate(rentalDetailPath(rental.id))
     } catch (error) {
-      toast.error('Could not book this', toErrorMessage(error))
+      toast.error(t('workspace.extra.rentalOps.couldNotBookToast'), toErrorMessage(error))
     } finally {
       setIsSubmitting(false)
     }
@@ -584,7 +646,10 @@ export function RentalNewPage() {
       </div>
 
       {/* Compact mobile progress header */}
-      <div className="space-y-1.5 sm:hidden" aria-label="Rental steps">
+      <div
+        className="space-y-1.5 sm:hidden"
+        aria-label={t('workspace.extra.rentalOps.rentalStepsLabel')}
+      >
         <div className="flex items-center justify-between text-xs">
           <span className="text-ink font-medium">
             {t('workspace.extra.rentalsUi.stepOf', {
@@ -599,7 +664,7 @@ export function RentalNewPage() {
                       ? t('workspace.extra.rentalsUi.stepPeople')
                       : STEPS[stepIndex]?.key === 'pricing'
                         ? t('workspace.extra.rentalsUi.stepPricing')
-                        : (STEPS[stepIndex]?.label ?? ''),
+                        : t('workspace.extra.rentalOps.stepReviewLabel'),
             })}
           </span>
           {stepIndex > 0 ? (
@@ -629,7 +694,7 @@ export function RentalNewPage() {
                   ? t('workspace.extra.rentalsUi.stepPeople')
                   : entry.key === 'pricing'
                     ? t('workspace.extra.rentalsUi.stepPricing')
-                    : entry.label
+                    : t('workspace.extra.rentalOps.stepReviewLabel')
 
           return (
             <li key={entry.key}>
@@ -706,7 +771,7 @@ export function RentalNewPage() {
                       value={pickupLocation}
                       onChange={(event) => setPickupLocation(event.target.value)}
                       maxLength={160}
-                      placeholder="Airport terminal 1"
+                      placeholder={t('workspace.extra.rentalOps.pickupLocationPlaceholder')}
                     />
                   </Field>
                   <Field label={t('workspace.extra.rentalsUi.returnedTo')}>
@@ -744,9 +809,8 @@ export function RentalNewPage() {
                   </p>
                 ) : null}
                 {prefillVehicleLost ? (
-                  <Alert tone="caution" title="That vehicle is no longer free">
-                    Somebody has booked it for this period since the board was drawn. Choose another
-                    vehicle, or change the dates.
+                  <Alert tone="caution" title={t('workspace.extra.rentalOps.vehicleNoLongerFree')}>
+                    {t('workspace.extra.rentalOps.vehicleNoLongerFreeBody')}
                   </Alert>
                 ) : null}
 
@@ -762,11 +826,15 @@ export function RentalNewPage() {
                 />
 
                 {vehicleExpiredAlerts.length > 0 ? (
-                  <Alert tone="critical" title="Vehicle compliance alert">
+                  <Alert
+                    tone="critical"
+                    title={t('workspace.extra.rentalOps.vehicleComplianceAlert')}
+                  >
                     <div className="space-y-2">
                       <p>
-                        {vehicleExpiredAlerts.join(' · ')}. Renew before dispatch or confirm if you
-                        still want to book this vehicle.
+                        {t('workspace.extra.rentalOps.expiredAlertJoinRenew', {
+                          alerts: vehicleExpiredAlerts.join(' · '),
+                        })}
                       </p>
                       <label className="text-ink flex items-center gap-2 text-[0.8125rem] font-medium">
                         <input
@@ -775,7 +843,7 @@ export function RentalNewPage() {
                           onChange={(event) => setAckExpiredVehicle(event.target.checked)}
                           className="accent-brand-600 size-4 rounded"
                         />
-                        I acknowledge the expired compliance record and want to continue
+                        {t('workspace.extra.rentalOps.ackExpiredVehicle')}
                       </label>
                     </div>
                   </Alert>
@@ -851,13 +919,17 @@ export function RentalNewPage() {
                         onClear={clearAssignedDriver}
                       />
                       {assignedDriverConflict ? (
-                        <Alert tone="critical" title="Driver occupied for these dates">
-                          {assignedDriver.full_name} is already assigned to{' '}
-                          {assignedDriverConflict.reference}
-                          {assignedDriverConflict.vehicle_plate
-                            ? ` (${assignedDriverConflict.vehicle_plate})`
-                            : ''}
-                          . Choose another driver or remove driver assignment.
+                        <Alert
+                          tone="critical"
+                          title={t('workspace.extra.rentalOps.driverOccupied')}
+                        >
+                          {t('workspace.extra.rentalOps.driverAssignedToConflict', {
+                            name: assignedDriver.full_name,
+                            reference: assignedDriverConflict.reference,
+                            plateSuffix: assignedDriverConflict.vehicle_plate
+                              ? ` (${assignedDriverConflict.vehicle_plate})`
+                              : '',
+                          })}
                         </Alert>
                       ) : null}
                     </>
@@ -875,7 +947,7 @@ export function RentalNewPage() {
               </Card>
 
               {underageIssues.length > 0 ? (
-                <Alert tone="critical" title="Minimum age requirement not met">
+                <Alert tone="critical" title={t('workspace.extra.rentalOps.minAgeNotMet')}>
                   <ul className="list-disc ps-4">
                     {underageIssues.map((msg) => (
                       <li key={msg}>{msg}</li>
@@ -889,8 +961,8 @@ export function RentalNewPage() {
           {step === 'pricing' ? (
             <Card>
               <CardHeader
-                title="Pricing"
-                description="Daily rate, driver charge, deposit, tax, and extras."
+                title={t('workspace.extra.rentalsUi.stepPricing')}
+                description={t('workspace.extra.rentalOps.pricingDesc')}
               />
               <CardBody className="space-y-4">
                 <div
@@ -899,7 +971,7 @@ export function RentalNewPage() {
                     assignedDriver ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3',
                   )}
                 >
-                  <Field label="Daily rate" required>
+                  <Field label={t('workspace.extra.rentalOps.dailyRateLabel')} required>
                     <Input
                       value={dailyRate}
                       inputMode="decimal"
@@ -913,11 +985,19 @@ export function RentalNewPage() {
                   </Field>
                   {assignedDriver ? (
                     <Field
-                      label={`Driver charge (${currency}/day)`}
+                      label={t('workspace.extra.rentalOps.driverChargeLabel', { currency })}
                       hint={
                         days > 0 && driverDailyRateMinor > 0
-                          ? `${days} ${days === 1 ? 'day' : 'days'} = ${formatMoney(days * driverDailyRateMinor, currency, { locale })}`
-                          : `For ${assignedDriver.full_name}`
+                          ? t('workspace.extra.rentalOps.daysRateCalculation', {
+                              days,
+                              dayUnit: dayUnit(days),
+                              amount: formatMoney(days * driverDailyRateMinor, currency, {
+                                locale,
+                              }),
+                            })
+                          : t('workspace.extra.rentalOps.forDriver', {
+                              name: assignedDriver.full_name,
+                            })
                       }
                     >
                       <Input
@@ -929,7 +1009,10 @@ export function RentalNewPage() {
                       />
                     </Field>
                   ) : null}
-                  <Field label="Deposit" hint="Held, then returned. Never counted as revenue.">
+                  <Field
+                    label={t('workspace.extra.rentalOps.depositLabel')}
+                    hint={t('workspace.extra.rentalOps.depositHint')}
+                  >
                     <Input
                       value={deposit}
                       inputMode="decimal"
@@ -942,7 +1025,12 @@ export function RentalNewPage() {
                     />
                   </Field>
                   {taxEnabled ? (
-                    <Field label="Tax rate" hint={`Applied as ${formatTaxRate(taxRateBps)}.`}>
+                    <Field
+                      label={t('workspace.extra.rentalOps.taxRateLabel')}
+                      hint={t('workspace.extra.rentalOps.appliedAsHint', {
+                        rate: formatTaxRate(taxRateBps),
+                      })}
+                    >
                       <Input
                         value={taxPercent}
                         inputMode="decimal"
@@ -958,14 +1046,14 @@ export function RentalNewPage() {
 
                 {taxEnabled ? (
                   <Field
-                    label="What the tax is called"
+                    label={t('workspace.extra.rentalOps.whatTaxCalled')}
                     hint={
                       shouldSplitIndiaGst({
                         countryCode: organization.country_code,
                         taxLabel: taxLabel || settings?.tax_label || 'GST',
                       })
-                        ? 'Splits automatically into CGST and SGST on the quote and contract.'
-                        : 'Printed on the contract, e.g. VAT or GST.'
+                        ? t('workspace.extra.rentalOps.taxSplitIndiaHint')
+                        : t('workspace.extra.rentalOps.taxCustomHint')
                     }
                   >
                     <Input
@@ -980,13 +1068,23 @@ export function RentalNewPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-ink text-[0.875rem] font-semibold">
-                        Rental type &amp; allowed distance
+                        {t('workspace.extra.rentalOps.rentalTypeAndDistance')}
                       </p>
                       <p className="text-ink-subtle text-[0.75rem]">
                         {ratePlan === 'monthly'
-                          ? `Monthly default: ${mileageDefaults.monthlyKmLimit.toLocaleString(locale)} KM per ${mileageDefaults.monthlyDays} days (pro-rated for ${days} ${days === 1 ? 'day' : 'days'}).`
-                          : `${RENTAL_RATE_PLAN_LABELS[ratePlan]} default: ${mileageDefaults.dailyKmLimit.toLocaleString(locale)} KM × ${days} ${days === 1 ? 'day' : 'days'}.`}{' '}
-                        Edit Allowed KM anytime to grant a custom or higher limit.
+                          ? t('workspace.extra.rentalOps.monthlyDefaultHint', {
+                              limit: mileageDefaults.monthlyKmLimit.toLocaleString(locale),
+                              baseDays: mileageDefaults.monthlyDays,
+                              days,
+                              dayUnit: dayUnit(days),
+                            })
+                          : t('workspace.extra.rentalOps.planDefaultHint', {
+                              plan: ratePlanLabel(ratePlan),
+                              limit: mileageDefaults.dailyKmLimit.toLocaleString(locale),
+                              days,
+                              dayUnit: dayUnit(days),
+                            })}{' '}
+                        {t('workspace.extra.rentalOps.allowedDistanceTip')}
                       </p>
                     </div>
                     {kmsAllowedDraft !== null ? (
@@ -995,35 +1093,37 @@ export function RentalNewPage() {
                         onClick={() => setKmsAllowedDraft(null)}
                         className="text-brand-700 hover:underline text-[0.75rem] font-medium"
                       >
-                        Reset to default ({defaultAllowedKm.toLocaleString(locale)} KM)
+                        {t('workspace.extra.rentalOps.resetToDefault', {
+                          limit: defaultAllowedKm.toLocaleString(locale),
+                        })}
                       </button>
                     ) : null}
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-3">
-                    <Field label="Rental type">
+                    <Field label={t('workspace.extra.rentalOps.rentalType')}>
                       <Select
                         value={ratePlan}
                         onChange={(event) => {
                           setRatePlanDraft(event.target.value as RentalRatePlan)
                         }}
-                        options={RENTAL_RATE_PLAN_OPTIONS}
+                        options={ratePlanOptions}
                       />
                     </Field>
                     <Field
-                      label="Allowed KM"
+                      label={t('workspace.extra.rentalOps.allowedKm')}
                       {...(kmsAllowedError ? { error: kmsAllowedError } : {})}
                     >
                       <Input
                         type="number"
                         min={0}
                         value={kmsAllowedInput}
-                        placeholder="e.g. 200"
+                        placeholder={t('workspace.extra.rentalOps.allowedKmExample')}
                         onChange={(event) => setKmsAllowedDraft(event.target.value)}
                       />
                     </Field>
                     <Field
-                      label={`Excess KM rate (${currency})`}
+                      label={t('workspace.extra.rentalOps.excessKmRateShort', { currency })}
                       {...(excessKmRateError ? { error: excessKmRateError } : {})}
                     >
                       <Input
@@ -1048,9 +1148,11 @@ export function RentalNewPage() {
                 />
 
                 {quote.totalMinor < 0 ? (
-                  <Alert tone="critical" title="Quote total cannot be negative">
-                    Discounts currently exceed total charges. Remove or reduce the discount to
-                    continue.
+                  <Alert
+                    tone="critical"
+                    title={t('workspace.extra.rentalOps.quoteTotalNegativeTitle')}
+                  >
+                    {t('workspace.extra.rentalOps.quoteTotalNegativeBody')}
                   </Alert>
                 ) : null}
 
@@ -1070,10 +1172,10 @@ export function RentalNewPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-ink text-[0.875rem] font-semibold">
-                          Agreement coverage &amp; handover options
+                          {t('workspace.extra.rentalOps.agreeCoverageOptions')}
                         </p>
                         <p className="text-ink-subtle text-[0.75rem]">
-                          Optional CDW/PAI coverage, deposited documents &amp; handover staff names.
+                          {t('workspace.extra.rentalOps.agreeCoverageOptionsDesc')}
                         </p>
                       </div>
                       <Button
@@ -1082,7 +1184,9 @@ export function RentalNewPage() {
                         size="sm"
                         onClick={() => setShowAgreementMeta((prev) => !prev)}
                       >
-                        {showAgreementMeta ? 'Hide options' : 'Edit options'}
+                        {showAgreementMeta
+                          ? t('workspace.extra.rentalOps.hideOptions')
+                          : t('workspace.extra.rentalOps.editOptions')}
                       </Button>
                     </div>
                     {showAgreementMeta ? (
@@ -1103,13 +1207,13 @@ export function RentalNewPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-ink flex items-center gap-2 text-[0.875rem] font-semibold">
-                          <span>Advance</span>
+                          <span>{t('workspace.extra.rentalOps.advanceTitle')}</span>
                           <span className="border-brand-200 bg-brand-50 text-brand-800 rounded-full border px-2 py-0.5 text-xs font-medium">
-                            Optional
+                            {t('workspace.extra.rentalOps.optionalBadge')}
                           </span>
                         </p>
                         <p className="text-ink-subtle text-[0.75rem]">
-                          Deducted immediately from the balance due. Leave blank if paid later.
+                          {t('workspace.extra.rentalOps.advanceHint')}
                         </p>
                       </div>
                       {quote.totalMinor > 0 ? (
@@ -1121,7 +1225,7 @@ export function RentalNewPage() {
                             }
                             className="border-line bg-surface text-ink hover:border-brand-500 hover:text-brand-700 rounded-full border px-2.5 py-0.5 text-[0.75rem] font-medium transition-colors"
                           >
-                            Pay full total
+                            {t('workspace.extra.rentalOps.payFullTotal')}
                           </button>
                           {advanceAmount ? (
                             <button
@@ -1132,7 +1236,7 @@ export function RentalNewPage() {
                               }}
                               className="text-ink-subtle hover:text-ink px-1.5 py-0.5 text-[0.75rem]"
                             >
-                              Clear
+                              {t('workspace.extra.rentalOps.clearBtn')}
                             </button>
                           ) : null}
                         </div>
@@ -1140,7 +1244,10 @@ export function RentalNewPage() {
                     </div>
 
                     <div className="grid gap-3 sm:grid-cols-3">
-                      <Field label="Advance" {...(advanceError ? { error: advanceError } : {})}>
+                      <Field
+                        label={t('workspace.extra.rentalOps.advanceTitle')}
+                        {...(advanceError ? { error: advanceError } : {})}
+                      >
                         <Input
                           value={advanceAmount}
                           inputMode="decimal"
@@ -1149,20 +1256,20 @@ export function RentalNewPage() {
                           onChange={(event) => setAdvanceAmount(event.target.value)}
                         />
                       </Field>
-                      <Field label="Method">
+                      <Field label={t('workspace.ui.method')}>
                         <Select
                           value={advanceMethod}
                           onChange={(event) =>
                             setAdvanceMethod(event.target.value as PaymentMethod)
                           }
-                          options={PAYMENT_METHOD_OPTIONS}
+                          options={methodOptions}
                         />
                       </Field>
-                      <Field label="Receipt / reference">
+                      <Field label={t('workspace.extra.rentalOps.receiptReference')}>
                         <Input
                           value={advanceReference}
                           maxLength={80}
-                          placeholder="UPI, receipt, UTR…"
+                          placeholder={t('workspace.extra.rentalOps.receiptReferencePlaceholder')}
                           onChange={(event) => setAdvanceReference(event.target.value)}
                         />
                       </Field>
@@ -1170,7 +1277,10 @@ export function RentalNewPage() {
                   </div>
                 ) : null}
 
-                <Field label="Notes" hint="Anything the desk should know. Printed on the contract.">
+                <Field
+                  label={t('workspace.ui.notes')}
+                  hint={t('workspace.extra.rentalOps.notesContractHint')}
+                >
                   <Textarea
                     value={notes}
                     onChange={(event) => setNotes(event.target.value)}
@@ -1184,61 +1294,80 @@ export function RentalNewPage() {
 
           {step === 'review' ? (
             <Card>
-              <CardHeader title="Review" description="Confirm contract details." />
+              <CardHeader
+                title={t('workspace.extra.rentalOps.reviewTitle')}
+                description={t('workspace.extra.rentalOps.reviewDesc')}
+              />
               <CardBody className="space-y-4">
                 <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                  <Detail label="Collection">
+                  <Detail label={t('workspace.extra.rentalsUi.collection')}>
                     {startsAt ? formatDateTime(startsAt, { locale, timeZone: zone }) : '—'}
                   </Detail>
-                  <Detail label="Return">
+                  <Detail label={t('workspace.extra.rentalsUi.returnLabel')}>
                     {endsAt ? formatDateTime(endsAt, { locale, timeZone: zone }) : '—'}
                   </Detail>
-                  <Detail label="Vehicle">
+                  <Detail label={t('workspace.ui.vehicle')}>
                     {vehicle
                       ? `${vehicle.make} ${vehicle.model} · ${vehicle.registration_plate}`
                       : '—'}
                   </Detail>
-                  <Detail label="Days charged">
-                    {days} ({RENTAL_RATE_PLAN_LABELS[ratePlan]})
+                  <Detail label={t('workspace.extra.rentalOps.daysChargedLabel')}>
+                    {days} ({ratePlanLabel(ratePlan)})
                   </Detail>
-                  <Detail label="Allowed KM">
+                  <Detail label={t('workspace.extra.rentalOps.allowedKm')}>
                     {resolvedKmsAllowed !== null
                       ? `${resolvedKmsAllowed.toLocaleString(locale)} KM${
                           resolvedExcessKmRateMinor > 0
-                            ? ` · Excess ${formatMoney(resolvedExcessKmRateMinor, currency, { locale })} / KM`
+                            ? t('workspace.extra.rentalOps.excessRatePerUnit', {
+                                amount: formatMoney(resolvedExcessKmRateMinor, currency, {
+                                  locale,
+                                }),
+                                unit: 'KM',
+                              })
                             : ''
                         }`
-                      : 'Unlimited / not specified'}
+                      : t('workspace.extra.rentalOps.unlimitedNotSet')}
                   </Detail>
-                  <Detail label="Customer">{renter?.display_name ?? '—'}</Detail>
-                  <Detail label="Driver">
+                  <Detail label={t('workspace.ui.customer')}>{renter?.display_name ?? '—'}</Detail>
+                  <Detail label={t('workspace.ui.driver')}>
                     {assignedDriver
-                      ? `${assignedDriver.full_name}${driverDailyRateMinor > 0 ? ` · ${formatMoney(driverDailyRateMinor, currency, { locale })} / day` : ''}`
-                      : 'Self-drive (no agency driver)'}
+                      ? `${assignedDriver.full_name}${driverDailyRateMinor > 0 ? ` · ${formatMoney(driverDailyRateMinor, currency, { locale })} ${t('workspace.extra.rentalOps.perDayUnit')}` : ''}`
+                      : t('workspace.extra.rentalOps.selfDriveLabel')}
                   </Detail>
                   {advanceMinor > 0 ? (
-                    <Detail label="Advance paid now">
-                      {formatMoney(advanceMinor, currency, { locale })} via {advanceMethodLabel}
+                    <Detail label={t('workspace.extra.rentalOps.advancePaidNow')}>
+                      {formatMoney(advanceMinor, currency, { locale })}{' '}
+                      {t('workspace.extra.rentalOps.viaLabel')} {advanceMethodLabel}
                       {advanceReference.trim() ? ` · ${advanceReference.trim()}` : ''}
                     </Detail>
                   ) : null}
                 </dl>
 
                 {conflicts.length > 0 ? (
-                  <Alert tone="critical" title="This vehicle is committed elsewhere">
+                  <Alert
+                    tone="critical"
+                    title={t('workspace.extra.rentalOps.vehicleCommittedElsewhere')}
+                  >
                     {conflicts.map((conflict) => (
                       <p key={conflict.rental_id}>
-                        {conflict.reference} holds it from{' '}
-                        {formatDateTime(new Date(conflict.starts_at), { locale, timeZone: zone })}{' '}
-                        to {formatDateTime(new Date(conflict.ends_at), { locale, timeZone: zone })}.
+                        {t('workspace.extra.rentalOps.conflictHoldsFromTo', {
+                          reference: conflict.reference,
+                          from: formatDateTime(new Date(conflict.starts_at), {
+                            locale,
+                            timeZone: zone,
+                          }),
+                          to: formatDateTime(new Date(conflict.ends_at), {
+                            locale,
+                            timeZone: zone,
+                          }),
+                        })}
                       </p>
                     ))}
                   </Alert>
                 ) : null}
 
-                <Alert tone="info" title="Confirming holds the vehicle">
-                  A draft reserves nothing. The moment you confirm, this vehicle is held for these
-                  dates and cannot be booked by anyone else.
+                <Alert tone="info" title={t('workspace.extra.rentalOps.confirmingHoldsTitle')}>
+                  {t('workspace.extra.rentalOps.confirmingHoldsBody')}
                 </Alert>
               </CardBody>
             </Card>
@@ -1292,7 +1421,7 @@ export function RentalNewPage() {
 
         <aside className="min-w-0 space-y-4">
           <Card>
-            <CardHeader title="Quote" />
+            <CardHeader title={t('workspace.extra.rentalOps.quoteTitle')} />
             <CardBody>
               {days > 0 ? (
                 <QuoteSummary
@@ -1312,7 +1441,7 @@ export function RentalNewPage() {
                 />
               ) : (
                 <p className="text-ink-subtle text-[0.8125rem]">
-                  Set the period and the daily rate to see what this contract comes to.
+                  {t('workspace.extra.rentalOps.setPeriodRateHint')}
                 </p>
               )}
             </CardBody>
@@ -1320,7 +1449,7 @@ export function RentalNewPage() {
 
           {vehicle ? (
             <Card>
-              <CardHeader title="Chosen vehicle" />
+              <CardHeader title={t('workspace.extra.rentalOps.chosenVehicle')} />
               <CardBody className="space-y-1">
                 <p className="text-ink text-[0.875rem] font-medium">
                   {vehicle.make} {vehicle.model}
@@ -1329,8 +1458,9 @@ export function RentalNewPage() {
                   {vehicle.registration_plate}
                 </p>
                 <p className="text-ink-muted text-[0.75rem]">
-                  Listed at {formatMoney(vehicle.daily_rate_minor, vehicle.currency, { locale })} a
-                  day
+                  {t('workspace.extra.rentalOps.listedAtPerDay', {
+                    amount: formatMoney(vehicle.daily_rate_minor, vehicle.currency, { locale }),
+                  })}
                 </p>
               </CardBody>
             </Card>
@@ -1338,7 +1468,7 @@ export function RentalNewPage() {
 
           {assignedDriver ? (
             <Card>
-              <CardHeader title="Assigned driver" />
+              <CardHeader title={t('workspace.extra.rentalOps.assignedDriverCard')} />
               <CardBody className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-ink text-[0.875rem] font-medium">{assignedDriver.full_name}</p>
@@ -1346,16 +1476,17 @@ export function RentalNewPage() {
                 </div>
                 {driverDailyRateMinor > 0 ? (
                   <p className="text-ink-muted text-[0.75rem]">
-                    {formatMoney(driverDailyRateMinor, currency, { locale })} / day
+                    {formatMoney(driverDailyRateMinor, currency, { locale })}{' '}
+                    {t('workspace.extra.rentalOps.perDayUnit')}
                     {days > 0
-                      ? ` · ${formatMoney(days * driverDailyRateMinor, currency, { locale })} total (${days} ${days === 1 ? 'day' : 'days'})`
+                      ? ` · ${formatMoney(days * driverDailyRateMinor, currency, { locale })} ${t('workspace.extra.rentalOps.totalLabel').toLowerCase()} (${days} ${dayUnit(days)})`
                       : ''}
                   </p>
                 ) : null}
                 {driverLicenseBadge(assignedDriver, zone).state === 'expired' ? (
                   <p className="text-critical-700 flex items-start gap-1.5 text-[0.75rem]">
                     <TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
-                    Driver licence has expired — renew before dispatch.
+                    {t('workspace.extra.rentalOps.driverLicenceExpired')}
                   </p>
                 ) : null}
               </CardBody>
@@ -1383,7 +1514,7 @@ export function RentalNewPage() {
           onClick={goBack}
           disabled={stepIndex === 0}
         >
-          Back
+          {t('workspace.extra.rentalOps.backBtn')}
         </Button>
 
         {step === 'review' ? (
@@ -1394,7 +1525,7 @@ export function RentalNewPage() {
               onClick={() => void submit(false)}
               isLoading={isSubmitting || createRental.isPending}
             >
-              Save draft
+              {t('workspace.extra.rentalOps.saveDraftShort')}
             </Button>
             <Button
               variant="primary"
@@ -1402,14 +1533,16 @@ export function RentalNewPage() {
               onClick={() => void submit(true)}
               isLoading={isSubmitting || createRental.isPending}
             >
-              Confirm
+              {t('workspace.extra.rentalOps.confirmShort')}
             </Button>
           </div>
         ) : (
           <div className="flex items-center gap-3">
             {days > 0 ? (
               <div className="text-end">
-                <p className="text-ink-subtle text-xs leading-none">Total</p>
+                <p className="text-ink-subtle text-xs leading-none">
+                  {t('workspace.extra.rentalOps.totalLabel')}
+                </p>
                 <p data-numeric="" className="text-ink mt-0.5 text-sm font-semibold">
                   {formatMoney(quote.totalMinor, currency, { locale })}
                 </p>
@@ -1427,7 +1560,7 @@ export function RentalNewPage() {
                 (step === 'pricing' && !canLeavePricing)
               }
             >
-              Continue
+              {t('workspace.extra.rentalOps.continueBtn')}
             </Button>
           </div>
         )}
@@ -1452,16 +1585,22 @@ function SelectedPerson({
   customer: CustomerDirectoryEntry
   onClear: () => void
 }) {
+  const { t } = useAppTranslation()
   return (
     <div className="border-line flex items-center gap-3 rounded-md border px-3 py-2.5">
       <div className="min-w-0 flex-1">
         <p className="text-ink truncate text-[0.8125rem] font-medium">{customer.display_name}</p>
         <p className="text-ink-subtle truncate text-[0.75rem]">
           {[customer.phone, customer.city, customer.country_code].filter(Boolean).join(' · ') ||
-            'No contact or address on file'}
+            t('workspace.extra.rentalOps.noContactOnFile')}
         </p>
       </div>
-      <Button variant="ghost" size="sm" onClick={onClear} aria-label="Choose someone else">
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={onClear}
+        aria-label={t('workspace.extra.rentalOps.chooseSomeoneElse')}
+      >
         <X className="size-3.5" aria-hidden="true" />
       </Button>
     </div>
@@ -1485,7 +1624,10 @@ function SelectedDriver({
   timeZone: string
   onClear: () => void
 }) {
+  const { t } = useAppTranslation()
   const badge = driverLicenseBadge(driver, timeZone)
+  const dayUnit =
+    days === 1 ? t('workspace.extra.rentalOps.daySingle') : t('workspace.extra.rentalOps.dayPlural')
   return (
     <div className="border-line flex items-center gap-3 rounded-md border px-3 py-2.5">
       <div className="min-w-0 flex-1">
@@ -1496,12 +1638,17 @@ function SelectedDriver({
         </div>
         <p className="text-ink-subtle mt-0.5 truncate text-[0.75rem]">
           {dailyRateMinor > 0
-            ? `${formatMoney(dailyRateMinor, currency, { locale })} / day${days > 0 ? ` · ${formatMoney(days * dailyRateMinor, currency, { locale })} (${days} ${days === 1 ? 'day' : 'days'})` : ''}`
-            : 'No daily driver fee'}
+            ? `${formatMoney(dailyRateMinor, currency, { locale })} ${t('workspace.extra.rentalOps.perDayUnit')}${days > 0 ? ` · ${formatMoney(days * dailyRateMinor, currency, { locale })} (${days} ${dayUnit})` : ''}`
+            : t('workspace.extra.rentalOps.noDailyDriverFee')}
           {driver.phone ? ` · ${driver.phone}` : ''}
         </p>
       </div>
-      <Button variant="ghost" size="sm" onClick={onClear} aria-label="Remove driver">
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={onClear}
+        aria-label={t('workspace.extra.rentalOps.removeDriver')}
+      >
         <X className="size-3.5" aria-hidden="true" />
       </Button>
     </div>

@@ -1,6 +1,7 @@
 import type { DocumentProps } from '@react-pdf/renderer'
 import { createElement, type ReactElement } from 'react'
 
+import { resolveSafeLogoForPdf } from '@/lib/pdf/pdf-assets'
 import type { ContractSnapshot } from '@/types/database'
 
 /**
@@ -33,9 +34,10 @@ export async function renderContractPdf(
   snapshot: ContractSnapshot,
   logoUrl?: string | null,
 ): Promise<Blob> {
+  const safeLogoUrl = await resolveSafeLogoForPdf(logoUrl)
   const [{ pdf }, element] = await Promise.all([
     import('@react-pdf/renderer'),
-    contractElement(snapshot, logoUrl),
+    contractElement(snapshot, safeLogoUrl),
   ])
   return pdf(element).toBlob()
 }

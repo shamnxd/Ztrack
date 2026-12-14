@@ -66,15 +66,14 @@ import type { FinancingProjectedInstallment } from '@/types/database'
 
 type Step = 'vehicle' | 'lender' | 'terms' | 'review'
 
-const STEPS: readonly { key: Step; label: string }[] = [
-  { key: 'vehicle', label: 'Vehicle' },
-  { key: 'lender', label: 'Lender' },
-  { key: 'terms', label: 'What you know' },
-  { key: 'review', label: 'Review' },
-]
-
 export function FinancingNewPage() {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
+  const steps: readonly { key: Step; label: string }[] = [
+    { key: 'vehicle', label: t('workspace.extra.opsFinancingDeep.stepVehicleLabel') },
+    { key: 'lender', label: t('workspace.extra.opsFinancingDeep.stepLenderLabel') },
+    { key: 'terms', label: t('workspace.extra.opsFinancingDeep.stepTermsLabel') },
+    { key: 'review', label: t('workspace.extra.opsFinancingDeep.stepReviewLabel') },
+  ]
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
   const navigate = useNavigate()
@@ -146,7 +145,7 @@ export function FinancingNewPage() {
   const vehicle = vehicles.find((row) => row.id === values.vehicleId)
   const lender = lenders.find((row) => row.id === values.lenderId)
 
-  const stepIndex = STEPS.findIndex((entry) => entry.key === step)
+  const stepIndex = steps.findIndex((entry) => entry.key === step)
 
   const canLeaveVehicle = values.vehicleId !== ''
   const canLeaveLender = values.lenderId !== ''
@@ -175,9 +174,15 @@ export function FinancingNewPage() {
         // Activation writes the schedule and flips the status in one
         // transaction, so an agreement is never live without its obligations.
         await activate.mutateAsync(agreement.id)
-        toast.success('Financing recorded', 'The payment schedule is ready.')
+        toast.success(
+          t('workspace.extra.opsFinancingDeep.financingRecordedToast'),
+          t('workspace.extra.opsFinancingDeep.scheduleReadyDesc'),
+        )
       } else {
-        toast.success('Saved as a draft', 'Terms can still be corrected freely.')
+        toast.success(
+          t('workspace.extra.opsFinancingDeep.savedAsDraftToast'),
+          t('workspace.extra.opsFinancingDeep.termsCorrectFreelyDesc'),
+        )
       }
 
       void navigate(financingDetailPath(agreement.id))
@@ -189,18 +194,18 @@ export function FinancingNewPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Add financing"
-        description="A loan, a lease or an instalment plan against one vehicle."
+        title={t('workspace.extra.opsFinancingDeep.addFinancingBtn')}
+        description={t('workspace.extra.opsFinancingDeep.addFinancingPageDesc')}
         actions={
           <ButtonLink variant="ghost" leadingIcon={<X />} to={paths.financing}>
-            Cancel
+            {t('workspace.extra.opsFinancingDeep.cancelBtn')}
           </ButtonLink>
         }
       />
 
       {/* Progress. Numbered because these steps genuinely are a sequence. */}
       <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {STEPS.map((entry, index) => (
+        {steps.map((entry, index) => (
           <li key={entry.key} className="flex items-center gap-2">
             <button
               type="button"
@@ -230,7 +235,7 @@ export function FinancingNewPage() {
               </span>
               {entry.label}
             </button>
-            {index < STEPS.length - 1 ? (
+            {index < steps.length - 1 ? (
               <span className="text-ink-subtle" aria-hidden="true">
                 ›
               </span>
@@ -244,32 +249,32 @@ export function FinancingNewPage() {
         {step === 'vehicle' ? (
           <Card>
             <CardHeader
-              title="Which vehicle"
-              description="Financing in this product belongs to one car."
+              title={t('workspace.extra.opsFinancingDeep.whichVehicleTitle')}
+              description={t('workspace.extra.opsFinancingDeep.whichVehicleDesc')}
             />
             <CardBody className="space-y-4">
               <Field
-                label="Vehicle"
+                label={t('workspace.extra.opsFinancingDeep.vehicleLabel')}
                 required
                 {...(errors.vehicleId ? { error: errors.vehicleId } : {})}
               >
                 <Select
                   value={values.vehicleId}
-                  placeholder="Choose a vehicle"
+                  placeholder={t('workspace.extra.opsFinancingDeep.chooseVehiclePlaceholder')}
                   onChange={(event) => patch({ vehicleId: event.target.value })}
                   options={vehicles.map((row) => ({
                     value: row.id,
                     label: `${row.make} ${row.model} · ${row.registration_plate}${
-                      row.archived_at ? ' (retired)' : ''
+                      row.archived_at
+                        ? t('workspace.extra.opsFinancingDeep.retiredParenSuffix')
+                        : ''
                     }`,
                   }))}
                 />
               </Field>
 
               <p className="text-ink-subtle text-[0.75rem] leading-5">
-                What the vehicle cost to buy is recorded on the vehicle itself, not here — a car
-                bought outright needs no agreement at all. This is only for money borrowed against
-                it.
+                {t('workspace.extra.opsFinancingDeep.vehicleOutrightNote')}
               </p>
             </CardBody>
           </Card>
@@ -279,12 +284,12 @@ export function FinancingNewPage() {
         {step === 'lender' ? (
           <Card>
             <CardHeader
-              title="Who lent the money"
-              description="And what kind of agreement it is."
+              title={t('workspace.extra.opsFinancingDeep.whoLentMoneyTitle')}
+              description={t('workspace.extra.opsFinancingDeep.whoLentMoneyDesc')}
             />
             <CardBody className="space-y-4">
               <Field
-                label="Lender"
+                label={t('workspace.extra.opsFinancingDeep.lenderLabel')}
                 required
                 {...(errors.lenderId ? { error: errors.lenderId } : {})}
               >
@@ -292,7 +297,7 @@ export function FinancingNewPage() {
                   <div className="min-w-0 flex-1">
                     <Select
                       value={values.lenderId}
-                      placeholder="Choose a lender"
+                      placeholder={t('workspace.extra.opsFinancingDeep.chooseLenderPlaceholder')}
                       onChange={(event) => patch({ lenderId: event.target.value })}
                       options={lenders.map((row) => ({ value: row.id, label: row.name }))}
                     />
@@ -303,14 +308,14 @@ export function FinancingNewPage() {
                       leadingIcon={<Plus />}
                       onClick={() => setShowLenders(true)}
                     >
-                      New
+                      {t('workspace.extra.opsFinancingDeep.newBtn')}
                     </Button>
                   ) : null}
                 </div>
               </Field>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Kind of agreement" required>
+                <Field label={t('workspace.extra.opsFinancingDeep.kindOfAgreementLabel')} required>
                   <Select
                     value={values.agreementType}
                     onChange={(event) =>
@@ -325,7 +330,10 @@ export function FinancingNewPage() {
                   />
                 </Field>
 
-                <Field label="Agreement number" hint="Optional — the lender’s own reference.">
+                <Field
+                  label={t('workspace.extra.opsFinancingDeep.agreementNumberLabel')}
+                  hint={t('workspace.extra.opsFinancingDeep.agreementNumberHint')}
+                >
                   <Input
                     value={values.reference ?? ''}
                     maxLength={96}
@@ -336,9 +344,9 @@ export function FinancingNewPage() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
-                  label="Currency"
+                  label={t('workspace.extra.opsFinancingDeep.currencyLabel')}
                   required
-                  hint="The currency the lender is paid in."
+                  hint={t('workspace.extra.opsFinancingDeep.lenderCurrencyHint')}
                   {...(errors.currency ? { error: errors.currency } : {})}
                 >
                   <Input
@@ -350,7 +358,7 @@ export function FinancingNewPage() {
                 </Field>
 
                 <Field
-                  label="Agreement starts"
+                  label={t('workspace.extra.opsFinancingDeep.agreementStartsLabel')}
                   required
                   {...(errors.startsOn ? { error: errors.startsOn } : {})}
                 >
@@ -370,8 +378,8 @@ export function FinancingNewPage() {
           <>
             <Card>
               <CardHeader
-                title="What do you know about this agreement?"
-                description="Answer honestly — the application works from what you have, and does not invent the rest."
+                title={t('workspace.extra.opsFinancingDeep.whatDoYouKnowTitle')}
+                description={t('workspace.extra.opsFinancingDeep.whatDoYouKnowDesc')}
               />
               <CardBody className="space-y-4">
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -409,9 +417,9 @@ export function FinancingNewPage() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field
-                    label="First payment due"
+                    label={t('workspace.extra.opsFinancingDeep.firstPaymentDueLabel')}
                     required
-                    hint="The day of the month this falls on anchors the whole schedule."
+                    hint={t('workspace.extra.opsFinancingDeep.firstPaymentDueHint')}
                     {...(errors.firstPaymentOn ? { error: errors.firstPaymentOn } : {})}
                   >
                     <Input
@@ -421,7 +429,7 @@ export function FinancingNewPage() {
                     />
                   </Field>
 
-                  <Field label="How often" required>
+                  <Field label={t('workspace.extra.opsFinancingDeep.howOftenLabel')} required>
                     <Select
                       value={values.paymentFrequency}
                       onChange={(event) =>
@@ -441,7 +449,9 @@ export function FinancingNewPage() {
                 {values.mode === 'simple' ? (
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field
-                      label={`Each payment (${currency})`}
+                      label={t('workspace.extra.opsFinancingDeep.eachPaymentCurrencyLabel', {
+                        currency,
+                      })}
                       required
                       {...(errors.installmentAmount ? { error: errors.installmentAmount } : {})}
                     >
@@ -455,7 +465,7 @@ export function FinancingNewPage() {
                     </Field>
 
                     <Field
-                      label="Number of payments"
+                      label={t('workspace.extra.opsFinancingDeep.numberOfPaymentsLabel')}
                       required
                       {...(errors.installmentsCount ? { error: errors.installmentsCount } : {})}
                     >
@@ -470,7 +480,9 @@ export function FinancingNewPage() {
                 ) : (
                   <div className="grid gap-4 sm:grid-cols-3">
                     <Field
-                      label={`Amount financed (${currency})`}
+                      label={t('workspace.extra.opsFinancingDeep.amountFinancedCurrencyLabel', {
+                        currency,
+                      })}
                       required
                       {...(errors.financedAmount ? { error: errors.financedAmount } : {})}
                     >
@@ -484,9 +496,9 @@ export function FinancingNewPage() {
                     </Field>
 
                     <Field
-                      label="Annual rate"
+                      label={t('workspace.extra.opsFinancingDeep.annualRateLabel')}
                       required
-                      hint="As written on the contract."
+                      hint={t('workspace.extra.opsFinancingDeep.annualRateHint')}
                       {...(errors.rateBps ? { error: errors.rateBps } : {})}
                     >
                       <Input
@@ -502,7 +514,7 @@ export function FinancingNewPage() {
                     </Field>
 
                     <Field
-                      label="Number of payments"
+                      label={t('workspace.extra.opsFinancingDeep.numberOfPaymentsLabel')}
                       required
                       {...(errors.installmentsCount ? { error: errors.installmentsCount } : {})}
                     >
@@ -519,8 +531,10 @@ export function FinancingNewPage() {
                 <div className="grid gap-4 sm:grid-cols-3">
                   {values.mode === 'amortizing' ? (
                     <Field
-                      label={`Contract payment (${currency})`}
-                      hint="Optional. If the contract states one, it wins over our arithmetic."
+                      label={t('workspace.extra.opsFinancingDeep.contractPaymentCurrencyLabel', {
+                        currency,
+                      })}
+                      hint={t('workspace.extra.opsFinancingDeep.contractPaymentHint')}
                     >
                       <Input
                         value={values.installmentAmount ?? ''}
@@ -538,8 +552,10 @@ export function FinancingNewPage() {
                     </Field>
                   ) : (
                     <Field
-                      label={`Amount financed (${currency})`}
-                      hint="Optional. Without it there is no principal balance to derive."
+                      label={t('workspace.extra.opsFinancingDeep.amountFinancedCurrencyLabel', {
+                        currency,
+                      })}
+                      hint={t('workspace.extra.opsFinancingDeep.amountFinancedOptionalHint')}
                     >
                       <Input
                         value={values.financedAmount ?? ''}
@@ -551,8 +567,10 @@ export function FinancingNewPage() {
                   )}
 
                   <Field
-                    label={`Down payment (${currency})`}
-                    hint="Optional. Paid to the seller, not to the lender."
+                    label={t('workspace.extra.opsFinancingDeep.downPaymentCurrencyLabel', {
+                      currency,
+                    })}
+                    hint={t('workspace.extra.opsFinancingDeep.downPaymentHint')}
                   >
                     <Input
                       value={values.downPayment ?? ''}
@@ -563,8 +581,10 @@ export function FinancingNewPage() {
                   </Field>
 
                   <Field
-                    label={`Final / balloon payment (${currency})`}
-                    hint="Optional. Shown as its own obligation, never hidden in the last payment."
+                    label={t('workspace.extra.opsFinancingDeep.finalBalloonCurrencyLabel', {
+                      currency,
+                    })}
+                    hint={t('workspace.extra.opsFinancingDeep.finalBalloonHint')}
                     {...(errors.balloon ? { error: errors.balloon } : {})}
                   >
                     <Input
@@ -577,35 +597,40 @@ export function FinancingNewPage() {
                 </div>
 
                 {projection.contractDiffersBy !== null && projection.contractDiffersBy !== 0 ? (
-                  <Alert tone="info" title="The contract’s payment differs from the calculation">
-                    Our arithmetic gives{' '}
-                    {formatMoney(projection.computedPaymentMinor ?? 0, currency, {
-                      locale,
+                  <Alert
+                    tone="info"
+                    title={t('workspace.extra.opsFinancingDeep.paymentDiffersTitle')}
+                  >
+                    {t('workspace.extra.opsFinancingDeep.paymentDiffersDesc', {
+                      computed: formatMoney(projection.computedPaymentMinor ?? 0, currency, {
+                        locale,
+                      }),
+                      stated: formatMoney(toMinor(values.installmentAmount) ?? 0, currency, {
+                        locale,
+                      }),
                     })}
-                    ; the contract says{' '}
-                    {formatMoney(toMinor(values.installmentAmount) ?? 0, currency, {
-                      locale,
-                    })}
-                    . That happens for entirely ordinary reasons — the lender’s rounding, a fee
-                    folded in, an irregular first period. The contract is what you pay, so the
-                    schedule below uses it and the final payment absorbs the difference.
                   </Alert>
                 ) : null}
 
                 {projection.problem === 'payment-below-interest' ? (
-                  <Alert tone="critical" title="These terms do not repay the loan">
-                    A payment of{' '}
-                    {formatMoney(toMinor(values.installmentAmount) ?? 0, currency, {
-                      locale,
-                    })}{' '}
-                    does not cover the interest at this rate, so the balance would never fall. Check
-                    the rate, the term or the payment.
+                  <Alert
+                    tone="critical"
+                    title={t('workspace.extra.opsFinancingDeep.termsNotRepayTitle')}
+                  >
+                    {t('workspace.extra.opsFinancingDeep.termsNotRepayDesc', {
+                      payment: formatMoney(toMinor(values.installmentAmount) ?? 0, currency, {
+                        locale,
+                      }),
+                    })}
                   </Alert>
                 ) : null}
 
                 {projection.problem === 'balloon-too-large' ? (
-                  <Alert tone="critical" title="The final payment is too large">
-                    A balloon cannot be as large as the amount financed.
+                  <Alert
+                    tone="critical"
+                    title={t('workspace.extra.opsFinancingDeep.finalPaymentTooLargeTitle')}
+                  >
+                    {t('workspace.extra.opsFinancingDeep.finalPaymentTooLargeDesc')}
                   </Alert>
                 ) : null}
               </CardBody>
@@ -626,34 +651,41 @@ export function FinancingNewPage() {
         {step === 'review' ? (
           <>
             <Card>
-              <CardHeader title="Check this over" />
+              <CardHeader title={t('workspace.extra.opsFinancingDeep.checkThisOverTitle')} />
               <CardBody>
                 <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                  <Fact label="Vehicle">
+                  <Fact label={t('workspace.extra.opsFinancingDeep.vehicleLabel')}>
                     {vehicle
                       ? `${vehicle.make} ${vehicle.model} · ${vehicle.registration_plate}`
                       : '—'}
                   </Fact>
-                  <Fact label="Lender">{lender?.name ?? '—'}</Fact>
-                  <Fact label="Agreement">
+                  <Fact label={t('workspace.extra.opsFinancingDeep.lenderLabel')}>
+                    {lender?.name ?? '—'}
+                  </Fact>
+                  <Fact label={t('workspace.extra.opsFinancingDeep.agreementFactLabel')}>
                     {AGREEMENT_TYPE_LABELS[values.agreementType]}
                     {values.reference ? ` · ${values.reference}` : ''}
                   </Fact>
-                  <Fact label="Recorded as">{MODE_LABELS[values.mode]}</Fact>
-                  <Fact label="Payments">
+                  <Fact label={t('workspace.extra.opsFinancingDeep.recordedAsFactLabel')}>
+                    {MODE_LABELS[values.mode]}
+                  </Fact>
+                  <Fact label={t('workspace.extra.opsFinancingDeep.paymentsFactLabel')}>
                     {totals.installmentCount} · {FREQUENCY_LABELS[values.paymentFrequency]}
                   </Fact>
-                  <Fact label="Total scheduled">
+                  <Fact label={t('workspace.extra.opsFinancingDeep.totalScheduledFactLabel')}>
                     {formatMoney(totals.totalMinor, currency, { locale })}
                   </Fact>
                   {values.mode === 'amortizing' ? (
                     <>
-                      <Fact label="Amount financed">
+                      <Fact label={t('workspace.extra.opsFinancingDeep.amountFinancedLabel')}>
                         {formatMoney(toMinor(values.financedAmount) ?? 0, currency, {
                           locale,
                         })}
                       </Fact>
-                      <Fact label="Rate">{formatRate(values.rateBps) ?? 'Not recorded'}</Fact>
+                      <Fact label={t('workspace.extra.opsFinancingDeep.rateFactLabel')}>
+                        {formatRate(values.rateBps) ??
+                          t('workspace.extra.opsFinancingDeep.notRecordedOption')}
+                      </Fact>
                     </>
                   ) : null}
                 </dl>
@@ -663,38 +695,37 @@ export function FinancingNewPage() {
             {/* The honesty statement. This is the most important thing on the
                 page: what the product will be able to tell them afterwards. */}
             <Card>
-              <CardHeader title="What this will and will not be able to tell you" />
+              <CardHeader title={t('workspace.extra.opsFinancingDeep.whatWillTellYouTitle')} />
               <CardBody>
                 <ul className="space-y-2.5">
-                  <Knowable known label="What is due, and when">
-                    Every payment above becomes an obligation with a date, so overdue and due-soon
-                    are answerable from the moment you save.
+                  <Knowable known label={t('workspace.extra.opsFinancingDeep.knowableDueLabel')}>
+                    {t('workspace.extra.opsFinancingDeep.knowableDueDesc')}
                   </Knowable>
-                  <Knowable known label="What you have actually paid">
-                    Recorded payment by payment, and reversible by voiding rather than deleting.
+                  <Knowable known label={t('workspace.extra.opsFinancingDeep.knowablePaidLabel')}>
+                    {t('workspace.extra.opsFinancingDeep.knowablePaidDesc')}
                   </Knowable>
                   <Knowable
                     known={values.mode === 'amortizing' || Boolean(values.financedAmount)}
-                    label="Principal still owed"
+                    label={t('workspace.extra.opsFinancingDeep.knowablePrincipalLabel')}
                   >
                     {values.mode === 'amortizing' || values.financedAmount
-                      ? 'The amount financed is known, so the balance falls as principal is repaid.'
-                      : 'The amount financed was not recorded, so there is no balance to derive. Add it above if you know it.'}
+                      ? t('workspace.extra.opsFinancingDeep.knowablePrincipalYesDesc')
+                      : t('workspace.extra.opsFinancingDeep.knowablePrincipalNoDesc')}
                   </Knowable>
                   <Knowable
                     known={values.mode === 'amortizing'}
-                    label="Interest, and what it costs"
+                    label={t('workspace.extra.opsFinancingDeep.knowableInterestLabel')}
                   >
                     {values.mode === 'amortizing'
-                      ? 'The schedule splits every payment, and a recorded split makes the financing cost exact.'
-                      : 'Nothing here says how much of each payment is interest. Payments will be recorded as unallocated until somebody enters the split, and the financing cost will read as not fully known rather than as zero.'}
+                      ? t('workspace.extra.opsFinancingDeep.knowableInterestYesDesc')
+                      : t('workspace.extra.opsFinancingDeep.knowableInterestNoDesc')}
                   </Knowable>
                 </ul>
               </CardBody>
             </Card>
 
             {errors.form ? (
-              <Alert tone="critical" title="This was not saved">
+              <Alert tone="critical" title={t('workspace.extra.opsFinancingDeep.notSavedTitle')}>
                 <span className="flex items-start gap-2">
                   <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                   {errors.form}
@@ -710,9 +741,9 @@ export function FinancingNewPage() {
             variant="ghost"
             leadingIcon={<ArrowLeft />}
             disabled={stepIndex === 0}
-            onClick={() => setStep(STEPS[stepIndex - 1]!.key)}
+            onClick={() => setStep(steps[stepIndex - 1]!.key)}
           >
-            Back
+            {t('workspace.extra.opsFinancingDeep.backBtn')}
           </Button>
 
           {step === 'review' ? (
@@ -722,7 +753,7 @@ export function FinancingNewPage() {
                 onClick={() => void submit(false)}
                 isLoading={create.isPending && !activate.isPending}
               >
-                Save as draft
+                {t('workspace.extra.opsFinancingDeep.saveAsDraftBtn')}
               </Button>
               <Button
                 variant="primary"
@@ -730,7 +761,7 @@ export function FinancingNewPage() {
                 onClick={() => void submit(true)}
                 isLoading={create.isPending || activate.isPending}
               >
-                Save and activate
+                {t('workspace.extra.opsFinancingDeep.saveAndActivateBtn')}
               </Button>
             </div>
           ) : (
@@ -742,14 +773,17 @@ export function FinancingNewPage() {
                 (step === 'lender' && !canLeaveLender) ||
                 (step === 'terms' && !canLeaveTerms)
               }
-              onClick={() => setStep(STEPS[stepIndex + 1]!.key)}
+              onClick={() => setStep(steps[stepIndex + 1]!.key)}
             >
-              Continue
+              {t('workspace.extra.opsFinancingDeep.continueBtn')}
             </Button>
           )}
         </div>
 
-        <Field label="Notes" hint="Anything worth remembering about this agreement.">
+        <Field
+          label={t('workspace.extra.opsFinancingDeep.notesLabel')}
+          hint={t('workspace.extra.opsFinancingDeep.financingNotesHint')}
+        >
           <Textarea
             rows={2}
             maxLength={2000}
@@ -816,6 +850,7 @@ function SchedulePreview({
   locale: string
   totals: ReturnType<typeof scheduleTotals>
 }) {
+  const { t } = useAppTranslation()
   const [showAll, setShowAll] = useState(false)
   const visible = showAll ? rows : rows.slice(0, 6)
   const splitKnown = totals.principalMinor !== null
@@ -823,32 +858,35 @@ function SchedulePreview({
   return (
     <Card className="overflow-hidden">
       <CardHeader
-        title="The payments this creates"
-        description={`${totals.installmentCount} payments · ${formatMoney(totals.totalMinor, currency, { locale })} in total`}
+        title={t('workspace.extra.opsFinancingDeep.schedulePreviewTitle')}
+        description={t('workspace.extra.opsFinancingDeep.schedulePaymentsTotalDesc', {
+          count: totals.installmentCount,
+          total: formatMoney(totals.totalMinor, currency, { locale }),
+        })}
       />
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-[0.8125rem]">
           <thead>
             <tr className="border-line bg-surface-muted border-b">
               <th scope="col" className="eyebrow w-10 px-4 py-2 text-start">
-                #
+                {t('workspace.extra.opsFinancingDeep.colSequenceHash')}
               </th>
               <th scope="col" className="eyebrow px-3 py-2 text-start">
-                Due
+                {t('workspace.extra.opsFinancingDeep.colDue')}
               </th>
               <th scope="col" className="eyebrow px-3 py-2 text-end">
-                Payment
+                {t('workspace.extra.opsFinancingDeep.colPayment')}
               </th>
               {splitKnown ? (
                 <>
                   <th scope="col" className="eyebrow px-3 py-2 text-end">
-                    Principal
+                    {t('workspace.extra.opsFinancingDeep.colPrincipal')}
                   </th>
                   <th scope="col" className="eyebrow px-3 py-2 text-end">
-                    Interest
+                    {t('workspace.extra.opsFinancingDeep.colInterest')}
                   </th>
                   <th scope="col" className="eyebrow px-4 py-2 text-end">
-                    Balance after
+                    {t('workspace.extra.opsFinancingDeep.colBalanceAfter')}
                   </th>
                 </>
               ) : null}
@@ -863,7 +901,9 @@ function SchedulePreview({
                 <td className="px-3 py-1.5 whitespace-nowrap">
                   {formatDate(new Date(`${row.due_on}T00:00:00Z`), { locale, timeZone: 'UTC' })}
                   {row.is_balloon ? (
-                    <span className="text-caution-700 ms-2 text-[0.6875rem]">balloon</span>
+                    <span className="text-caution-700 ms-2 text-[0.6875rem]">
+                      {t('workspace.extra.opsFinancingDeep.balloonTag')}
+                    </span>
                   ) : null}
                 </td>
                 <td data-numeric="" className="text-ink px-3 py-1.5 text-end whitespace-nowrap">
@@ -900,7 +940,7 @@ function SchedulePreview({
       {rows.length > visible.length ? (
         <div className="border-line border-t px-4 py-2 text-center">
           <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>
-            Show all {rows.length} payments
+            {t('workspace.extra.opsFinancingDeep.showAllNPaymentsBtn', { count: rows.length })}
           </Button>
         </div>
       ) : null}
@@ -908,15 +948,12 @@ function SchedulePreview({
       <div className="border-line text-ink-subtle border-t px-4 py-2.5 text-[0.75rem] leading-5">
         {splitKnown ? (
           <>
-            Interest over the whole agreement:{' '}
-            {formatMoney(totals.interestMinor ?? 0, currency, { locale })}. That is the cost of
-            borrowing; the principal is money returned, not money spent.
+            {t('workspace.extra.opsFinancingDeep.totalAgreementInterestNote', {
+              amount: formatMoney(totals.interestMinor ?? 0, currency, { locale }),
+            })}
           </>
         ) : (
-          <>
-            These are cash obligations. How much of each is interest is not recorded, so it is not
-            shown — and not guessed at.
-          </>
+          <>{t('workspace.extra.opsFinancingDeep.scheduleCashObligationsNote')}</>
         )}
       </div>
     </Card>

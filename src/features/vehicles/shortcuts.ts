@@ -1,6 +1,7 @@
 import { issueContract, fetchRentalContracts } from '@/features/rentals/api'
 import { contractFileName, renderContractPdf } from '@/features/rentals/contract-pdf'
 import { createLogoSignedUrl } from '@/features/workspace/api'
+import { downloadPdfBlob } from '@/lib/pdf/pdf-assets'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
 
@@ -81,12 +82,7 @@ export async function openVehicleRentalAgreement(options: {
   }
 
   const blob = await renderContractPdf(latest.snapshot, logoUrl)
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = contractFileName(latest.snapshot)
-  link.click()
-  URL.revokeObjectURL(url)
+  downloadPdfBlob(blob, contractFileName(latest.snapshot))
 
   return { kind: 'downloaded', rentalId: targetRentalId }
 }

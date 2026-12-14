@@ -1,7 +1,8 @@
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { Badge, Button, Input, Select } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import type { ExpenseAllocation, ExpenseCategoryRecord, ExpenseVendor } from '@/types/database'
 
 import { ALLOCATION_LABELS } from '../allocation'
@@ -31,26 +32,6 @@ export interface ExpenseToolbarProps {
   isCurrentMonth: boolean
 }
 
-const ALLOCATION_OPTIONS: { value: ExpenseAllocation | 'any'; label: string }[] = [
-  { value: 'any', label: 'Anything' },
-  { value: 'overhead', label: ALLOCATION_LABELS.overhead },
-  { value: 'vehicle', label: ALLOCATION_LABELS.vehicle },
-  { value: 'rental', label: ALLOCATION_LABELS.rental },
-]
-
-const STATUS_OPTIONS: { value: ExpenseStatusFilter; label: string }[] = [
-  { value: 'recorded', label: 'Recorded' },
-  { value: 'voided', label: 'Voided only' },
-  { value: 'all', label: 'Including voided' },
-]
-
-/**
- * Period, search and filters.
- *
- * The period is the primary control because almost every question about spend
- * begins with "this month". Search is debounced rather than submitted: a manager
- * looking for a receipt is scanning, not querying.
- */
 export function ExpenseToolbar({
   filters,
   onChange,
@@ -63,6 +44,24 @@ export function ExpenseToolbar({
   onThisMonth,
   isCurrentMonth,
 }: ExpenseToolbarProps) {
+  const { t } = useAppTranslation()
+  const allocationOptions = useMemo<{ value: ExpenseAllocation | 'any'; label: string }[]>(
+    () => [
+      { value: 'any', label: t('workspace.extra.expensesDeep.anythingAllocationOption') },
+      { value: 'overhead', label: ALLOCATION_LABELS.overhead },
+      { value: 'vehicle', label: ALLOCATION_LABELS.vehicle },
+      { value: 'rental', label: ALLOCATION_LABELS.rental },
+    ],
+    [t],
+  )
+  const statusOptions = useMemo<{ value: ExpenseStatusFilter; label: string }[]>(
+    () => [
+      { value: 'recorded', label: t('workspace.extra.expensesDeep.statusRecordedOption') },
+      { value: 'voided', label: t('workspace.extra.expensesDeep.statusVoidedOnlyOption') },
+      { value: 'all', label: t('workspace.extra.expensesDeep.statusIncludingVoidedOption') },
+    ],
+    [t],
+  )
   const [draft, setDraft] = useState(filters.search)
   const [lastApplied, setLastApplied] = useState(filters.search)
   const [showFilters, setShowFilters] = useState(false)
@@ -95,7 +94,7 @@ export function ExpenseToolbar({
           <Button
             variant="ghost"
             size="sm"
-            aria-label="Previous month"
+            aria-label={t('workspace.extra.expensesDeep.previousMonthAria')}
             className="rounded-e-none"
             onClick={() => onStepPeriod(-1)}
           >
@@ -108,12 +107,12 @@ export function ExpenseToolbar({
             onClick={onThisMonth}
             disabled={isCurrentMonth}
           >
-            This month
+            {t('workspace.extra.expensesDeep.thisMonthBtn')}
           </Button>
           <Button
             variant="ghost"
             size="sm"
-            aria-label="Next month"
+            aria-label={t('workspace.extra.expensesDeep.nextMonthAria')}
             className="rounded-s-none"
             onClick={() => onStepPeriod(1)}
           >
@@ -133,8 +132,8 @@ export function ExpenseToolbar({
               type="search"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              placeholder="Search expenses"
-              aria-label="Search costs"
+              placeholder={t('workspace.extra.expensesDeep.searchExpensesPlaceholder')}
+              aria-label={t('workspace.extra.expensesDeep.searchCostsAria')}
               className="ps-9"
             />
           </div>
@@ -146,7 +145,7 @@ export function ExpenseToolbar({
             aria-expanded={showFilters}
             aria-controls="expense-filters"
           >
-            Filters
+            {t('workspace.extra.expensesDeep.filtersBtn')}
             {activeFilterCount > 0 ? (
               <Badge tone="brand" className="ms-1">
                 {activeFilterCount}
@@ -156,7 +155,7 @@ export function ExpenseToolbar({
 
           <div className="w-full sm:w-52">
             <Select
-              aria-label="Sort costs"
+              aria-label={t('workspace.extra.expensesDeep.sortCostsAria')}
               value={filters.sort}
               onChange={(event) => onChange({ sort: event.target.value as ExpenseSort })}
               options={Object.entries(EXPENSE_SORTS).map(([value, config]) => ({
@@ -174,70 +173,80 @@ export function ExpenseToolbar({
           className="border-line bg-surface grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-5"
         >
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Category</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.expensesDeep.categoryLabel')}
+            </span>
             <Select
-              aria-label="Filter by category"
+              aria-label={t('workspace.extra.expensesDeep.filterByCategoryAria')}
               value={filters.categoryId}
               onChange={(event) => onChange({ categoryId: event.target.value })}
               options={[
-                { value: '', label: 'Every category' },
+                { value: '', label: t('workspace.extra.expensesDeep.everyCategoryOption') },
                 ...categories.map((category) => ({ value: category.id, label: category.name })),
               ]}
             />
           </label>
 
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Belongs to</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.expensesDeep.belongsToLabel')}
+            </span>
             <Select
-              aria-label="Filter by allocation"
+              aria-label={t('workspace.extra.expensesDeep.filterByAllocationAria')}
               value={filters.allocation}
               onChange={(event) =>
                 onChange({ allocation: event.target.value as ExpenseAllocation | 'any' })
               }
-              options={ALLOCATION_OPTIONS}
+              options={allocationOptions}
             />
           </label>
 
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Supplier</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.expensesDeep.supplierLabel')}
+            </span>
             <Select
-              aria-label="Filter by supplier"
+              aria-label={t('workspace.extra.expensesDeep.filterBySupplierAria')}
               value={filters.vendorId}
               onChange={(event) => onChange({ vendorId: event.target.value })}
               options={[
-                { value: '', label: 'Every supplier' },
+                { value: '', label: t('workspace.extra.expensesDeep.everySupplierOption') },
                 ...vendors.map((vendor) => ({ value: vendor.id, label: vendor.name })),
               ]}
             />
           </label>
 
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Currency</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.expensesDeep.currencyLabel')}
+            </span>
             <Select
-              aria-label="Filter by currency"
+              aria-label={t('workspace.extra.expensesDeep.filterByCurrencyAria')}
               value={filters.currency}
               onChange={(event) => onChange({ currency: event.target.value })}
               options={[
-                { value: '', label: 'Every currency' },
+                { value: '', label: t('workspace.extra.expensesDeep.everyCurrencyOption') },
                 ...currencies.map((currency) => ({ value: currency, label: currency })),
               ]}
             />
           </label>
 
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Status</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.expensesDeep.statusLabel')}
+            </span>
             <Select
-              aria-label="Filter by status"
+              aria-label={t('workspace.extra.expensesDeep.filterByStatusAria')}
               value={filters.status}
               onChange={(event) => onChange({ status: event.target.value as ExpenseStatusFilter })}
-              options={STATUS_OPTIONS}
+              options={statusOptions}
             />
           </label>
 
           {activeFilterCount > 0 ? (
             <div className="flex justify-end sm:col-span-2 lg:col-span-5">
               <Button variant="ghost" size="sm" leadingIcon={<X />} onClick={onClearAll}>
-                Clear all filters
+                {t('workspace.extra.expensesDeep.clearAllFiltersBtn')}
               </Button>
             </div>
           ) : null}

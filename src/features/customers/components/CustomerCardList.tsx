@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { paths } from '@/app/routes/paths'
 import { Badge, Skeleton } from '@/components/ui'
 import type { ComplianceOptions } from '@/lib/compliance/expiry'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type { CustomerDirectoryEntry } from '@/types/database'
@@ -41,6 +42,7 @@ export function CustomerCardList({
   defaultCurrency,
   isLoading,
 }: CustomerCardListProps) {
+  const { t } = useAppTranslation()
   if (isLoading) {
     return (
       <ul className="divide-line divide-y lg:hidden">
@@ -102,14 +104,16 @@ export function CustomerCardList({
                 </div>
 
                 <p className="text-ink-muted mt-0.5 truncate text-xs">
-                  {customer.phone ?? customer.email ?? 'No contact details'}
+                  {customer.phone ??
+                    customer.email ??
+                    t('workspace.extra.fleetPeopleDeep.noContactDetails')}
                 </p>
 
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <DriverLicenceBadge customer={customer} compliance={compliance} />
                   {customer.active_rental_id ? (
                     <Badge tone="info" withDot>
-                      Renting now
+                      {t('workspace.extra.fleetPeopleDeep.rentingNowLabel')}
                     </Badge>
                   ) : null}
                   {customer.archived_at ? <ArchivedBadge /> : null}
@@ -124,7 +128,7 @@ export function CustomerCardList({
                   className="border-line bg-surface text-ink hover:bg-surface-muted inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
                 >
                   <Phone className="size-3.5" aria-hidden="true" />
-                  Call
+                  {t('workspace.extra.fleetPeopleDeep.callBtn')}
                 </a>
                 {waNumber ? (
                   <a
@@ -134,7 +138,7 @@ export function CustomerCardList({
                     className="border-line bg-surface text-ink hover:bg-surface-muted inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
                   >
                     <MessageCircle className="size-3.5" aria-hidden="true" />
-                    WhatsApp
+                    {t('workspace.extra.fleetPeopleDeep.whatsAppBtn')}
                   </a>
                 ) : null}
               </div>

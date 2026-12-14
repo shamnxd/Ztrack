@@ -55,6 +55,7 @@ function RenewVehicleDocumentDialog({
   item: ComplianceItem | null
   onClose: () => void
 }) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const renewDoc = useRenewVehicleDocument()
   const doc = item?.rawVehicleDocument
@@ -69,7 +70,7 @@ function RenewVehicleDocumentDialog({
     if (!doc) return
     setError(null)
     if (!expiresOn) {
-      setError('Enter the renewed expiry date.')
+      setError(t('workspace.extra.fleetPeopleDeep.renewDocExpiryError'))
       return
     }
     try {
@@ -80,8 +81,11 @@ function RenewVehicleDocumentDialog({
         issuer: issuer.trim() || null,
       })
       toast.success(
-        'Document renewed',
-        `${item.documentLabel} updated for ${item.subLabel ?? item.entityLabel}.`,
+        t('workspace.extra.fleetPeopleDeep.docRenewedToast'),
+        t('workspace.extra.fleetPeopleDeep.docRenewedDesc', {
+          doc: item.documentLabel,
+          target: item.subLabel ?? item.entityLabel,
+        }),
       )
       onClose()
     } catch (cause) {
@@ -92,7 +96,11 @@ function RenewVehicleDocumentDialog({
   return (
     <Dialog open={item !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        title={item ? `Renew ${item.documentLabel}` : 'Renew document'}
+        title={
+          item
+            ? t('workspace.extra.fleetPeopleDeep.renewDocNamed', { doc: item.documentLabel })
+            : t('workspace.extra.fleetPeopleDeep.renewDocTitle')
+        }
         description={
           item ? `${item.entityLabel}${item.subLabel ? ` (${item.subLabel})` : ''}` : undefined
         }
@@ -100,7 +108,7 @@ function RenewVehicleDocumentDialog({
         footer={
           <>
             <Button variant="ghost" onClick={onClose} disabled={renewDoc.isPending}>
-              Cancel
+              {t('workspace.extra.fleetPeopleDeep.cancelBtn')}
             </Button>
             <Button
               type="submit"
@@ -108,31 +116,31 @@ function RenewVehicleDocumentDialog({
               variant="primary"
               isLoading={renewDoc.isPending}
             >
-              Save renewal
+              {t('workspace.extra.fleetPeopleDeep.saveRenewalBtn')}
             </Button>
           </>
         }
       >
         <form id="renew-doc-form" onSubmit={(e) => void submit(e)} className="space-y-4">
           {error ? <Alert tone="critical">{error}</Alert> : null}
-          <Field label="New expiry date" required>
+          <Field label={t('workspace.extra.fleetPeopleDeep.newExpiryDateLabel')} required>
             <Input type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Policy / document #">
+            <Field label={t('workspace.extra.fleetPeopleDeep.policyDocNumberLabel')}>
               <Input
                 maxLength={100}
                 value={documentNumber}
                 onChange={(e) => setDocumentNumber(e.target.value)}
-                placeholder="Updated reference number"
+                placeholder={t('workspace.extra.fleetPeopleDeep.updatedRefPlaceholder')}
               />
             </Field>
-            <Field label="Issuer / insurer">
+            <Field label={t('workspace.extra.fleetPeopleDeep.issuerInsurerLabel')}>
               <Input
                 maxLength={120}
                 value={issuer}
                 onChange={(e) => setIssuer(e.target.value)}
-                placeholder="Insurer or transport authority"
+                placeholder={t('workspace.extra.fleetPeopleDeep.issuerInsurerPlaceholder')}
               />
             </Field>
           </div>
@@ -231,24 +239,26 @@ export function CompliancePage() {
         isLoading={isLoading}
         items={[
           {
-            label: 'Expired',
+            label: t('workspace.extra.fleetPeopleDeep.expiredBadge'),
             value: String(kpis.expired),
             icon: ShieldAlert,
             tone: kpis.expired > 0 ? 'critical' : 'default',
           },
           {
-            label: `Due within ${DEFAULT_COMPLIANCE_LEAD_DAYS}d`,
+            label: t('workspace.extra.fleetPeopleDeep.dueWithinDaysKpi', {
+              days: DEFAULT_COMPLIANCE_LEAD_DAYS,
+            }),
             value: String(kpis.dueSoon),
             icon: Clock,
             tone: kpis.dueSoon > 0 ? 'caution' : 'default',
           },
           {
-            label: 'Missing expiry',
+            label: t('workspace.extra.fleetPeopleDeep.missingExpiryLabel'),
             value: String(kpis.unrecorded),
             icon: AlertTriangle,
           },
           {
-            label: 'Valid',
+            label: t('workspace.extra.fleetPeopleDeep.validBadge'),
             value: String(kpis.valid),
             icon: CheckCircle2,
             tone: 'positive',
@@ -262,20 +272,20 @@ export function CompliancePage() {
           setSearch(value)
           if (requestedPage !== 1) setPage(1)
         }}
-        searchPlaceholder="Search compliance"
-        searchAriaLabel="Search compliance records"
+        searchPlaceholder={t('workspace.extra.fleetPeopleDeep.searchCompliancePlaceholder')}
+        searchAriaLabel={t('workspace.extra.fleetPeopleDeep.searchComplianceAria')}
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}
         filterGridClassName="lg:grid-cols-2"
       >
-        <Field label="Scope">
+        <Field label={t('workspace.extra.fleetPeopleDeep.scopeLabel')}>
           <Select
-            aria-label="Filter by compliance scope"
+            aria-label={t('workspace.extra.fleetPeopleDeep.filterScopeAria')}
             value={scopeFilter}
             options={[
-              { value: 'all', label: 'All scopes' },
-              { value: 'vehicle', label: 'Vehicles only' },
-              { value: 'driver', label: 'Drivers only' },
+              { value: 'all', label: t('workspace.extra.fleetPeopleDeep.allScopes') },
+              { value: 'vehicle', label: t('workspace.extra.fleetPeopleDeep.vehiclesOnly') },
+              { value: 'driver', label: t('workspace.extra.fleetPeopleDeep.driversOnly') },
             ]}
             onChange={(e) => {
               setScopeFilter(e.target.value as 'all' | 'vehicle' | 'driver')
@@ -283,16 +293,19 @@ export function CompliancePage() {
             }}
           />
         </Field>
-        <Field label="Status">
+        <Field label={t('workspace.extra.fleetPeopleDeep.statusLabel')}>
           <Select
-            aria-label="Filter by compliance status"
+            aria-label={t('workspace.extra.fleetPeopleDeep.filterStatusAria')}
             value={stateFilter}
             options={[
-              { value: 'all', label: 'All statuses' },
-              { value: 'expired', label: 'Expired' },
-              { value: 'due-soon', label: 'Due soon' },
-              { value: 'unrecorded', label: 'Missing expiry' },
-              { value: 'valid', label: 'Valid' },
+              { value: 'all', label: t('workspace.extra.fleetPeopleDeep.allStatuses') },
+              { value: 'expired', label: t('workspace.extra.fleetPeopleDeep.expiredBadge') },
+              { value: 'due-soon', label: t('workspace.extra.fleetPeopleDeep.dueSoonBadge') },
+              {
+                value: 'unrecorded',
+                label: t('workspace.extra.fleetPeopleDeep.missingExpiryLabel'),
+              },
+              { value: 'valid', label: t('workspace.extra.fleetPeopleDeep.validBadge') },
             ]}
             onChange={(e) => {
               setStateFilter(e.target.value as 'all' | ComplianceState)
@@ -309,7 +322,7 @@ export function CompliancePage() {
           <CardBody>
             <ErrorState
               error={loadError}
-              title="Compliance records could not be loaded"
+              title={t('workspace.extra.fleetPeopleDeep.complianceLoadError')}
               onRetry={() => {
                 void docsQuery.refetch()
                 void vehiclesQuery.refetch()
@@ -325,13 +338,13 @@ export function CompliancePage() {
               icon={FileWarning}
               title={
                 items.length === 0
-                  ? 'No compliance documents recorded yet'
-                  : 'No documents match this filter'
+                  ? t('workspace.extra.fleetPeopleDeep.noComplianceRecorded')
+                  : t('workspace.extra.fleetPeopleDeep.noComplianceMatch')
               }
               description={
                 items.length === 0
-                  ? 'Add vehicle documents on any vehicle detail page or driver licences in Drivers.'
-                  : 'Adjust the scope or status filter to inspect other records.'
+                  ? t('workspace.extra.fleetPeopleDeep.addCompliancePrompt')
+                  : t('workspace.extra.fleetPeopleDeep.adjustComplianceFilters')
               }
             />
           </CardBody>
@@ -349,19 +362,21 @@ export function CompliancePage() {
                     #
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Vehicle or driver
+                    {t('workspace.extra.fleetPeopleDeep.vehicleOrDriverCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Document / licence
+                    {t('workspace.extra.fleetPeopleDeep.documentLicenceCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Expiry date
+                    {t('workspace.extra.fleetPeopleDeep.expiryDateCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Status
+                    {t('workspace.extra.fleetPeopleDeep.statusLabel')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">
+                      {t('workspace.extra.fleetPeopleDeep.actionsCol')}
+                    </span>
                   </th>
                 </tr>
               </thead>
@@ -384,7 +399,9 @@ export function CompliancePage() {
                             {item.subLabel ?? item.entityLabel}
                           </Link>
                           <p className="text-ink-subtle truncate text-xs">
-                            Vehicle · {item.entityLabel}
+                            {t('workspace.extra.fleetPeopleDeep.vehiclePrefix', {
+                              label: item.entityLabel,
+                            })}
                           </p>
                         </>
                       ) : (
@@ -396,7 +413,8 @@ export function CompliancePage() {
                             {item.entityLabel}
                           </Link>
                           <p className="text-ink-subtle truncate text-xs">
-                            Driver{item.subLabel ? ` · ${item.subLabel}` : ''}
+                            {t('workspace.extra.fleetPeopleDeep.driverLabel')}
+                            {item.subLabel ? ` · ${item.subLabel}` : ''}
                           </p>
                         </>
                       )}
@@ -404,7 +422,9 @@ export function CompliancePage() {
                     <td className="max-w-[14rem] px-3 py-2.5">
                       <p className="text-ink truncate font-medium">{item.documentLabel}</p>
                       <p className="text-ink-subtle truncate text-xs">
-                        {item.documentNumber ? `#${item.documentNumber}` : 'No number'}
+                        {item.documentNumber
+                          ? `#${item.documentNumber}`
+                          : t('workspace.extra.fleetPeopleDeep.noNumberLabel')}
                         {item.issuer ? ` · ${item.issuer}` : ''}
                       </p>
                     </td>
@@ -421,7 +441,9 @@ export function CompliancePage() {
                           )}
                         </span>
                       ) : (
-                        <span className="text-ink-subtle">Not set</span>
+                        <span className="text-ink-subtle">
+                          {t('workspace.extra.fleetPeopleDeep.notSetLabel')}
+                        </span>
                       )}
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
@@ -437,7 +459,7 @@ export function CompliancePage() {
                           onClick={() => setRenewTarget(item)}
                         >
                           <RefreshCw className="size-3.5" aria-hidden="true" />
-                          Renew
+                          {t('workspace.extra.fleetPeopleDeep.renewBtn')}
                         </Button>
                       ) : (
                         <ButtonLink
@@ -449,7 +471,7 @@ export function CompliancePage() {
                               : paths.drivers
                           }
                         >
-                          Update
+                          {t('workspace.extra.fleetPeopleDeep.updateBtn')}
                         </ButtonLink>
                       )}
                     </td>
@@ -480,7 +502,11 @@ export function CompliancePage() {
                         {item.documentLabel}
                       </p>
                       <p className="text-ink-subtle truncate text-xs">
-                        {item.scope === 'vehicle' ? `Vehicle · ${item.entityLabel}` : 'Driver'}
+                        {item.scope === 'vehicle'
+                          ? t('workspace.extra.fleetPeopleDeep.vehiclePrefix', {
+                              label: item.entityLabel,
+                            })
+                          : t('workspace.extra.fleetPeopleDeep.driverLabel')}
                         {item.documentNumber ? ` · #${item.documentNumber}` : ''}
                       </p>
                     </div>
@@ -492,12 +518,14 @@ export function CompliancePage() {
                   <div className="flex items-center justify-between gap-2 pt-0.5 text-xs">
                     <span className="text-ink-subtle">
                       {item.expiresOn
-                        ? `Expires ${formatDate(
-                            parseIsoDate(item.expiresOn, organization.time_zone) ??
-                              new Date(item.expiresOn),
-                            { locale, timeZone: organization.time_zone },
-                          )}`
-                        : 'Expiry not set'}
+                        ? t('workspace.extra.fleetPeopleDeep.expiresPrefix', {
+                            date: formatDate(
+                              parseIsoDate(item.expiresOn, organization.time_zone) ??
+                                new Date(item.expiresOn),
+                              { locale, timeZone: organization.time_zone },
+                            ),
+                          })
+                        : t('workspace.extra.fleetPeopleDeep.expiryNotSet')}
                     </span>
                     {item.scope === 'vehicle' && item.rawVehicleDocument && canUpdateVehicleDocs ? (
                       <Button
@@ -506,11 +534,11 @@ export function CompliancePage() {
                         onClick={() => setRenewTarget(item)}
                       >
                         <RefreshCw className="size-3.5" aria-hidden="true" />
-                        Renew
+                        {t('workspace.extra.fleetPeopleDeep.renewBtn')}
                       </Button>
                     ) : (
                       <ButtonLink size="sm" variant="secondary" to={titleHref}>
-                        Update
+                        {t('workspace.extra.fleetPeopleDeep.updateBtn')}
                       </ButtonLink>
                     )}
                   </div>

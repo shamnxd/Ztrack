@@ -322,8 +322,11 @@ export function PaymentsPanel({
                           {payment.receipt_number} ·
                         </span>
                       ) : null}
-                      {METHOD_LABELS[payment.method]} ·{' '}
-                      {formatDateTime(new Date(payment.paid_at), { locale, timeZone })}
+                      {t(
+                        `workspace.extra.rentalOps.${payment.method === 'cash' ? 'methodCash' : payment.method === 'card' ? 'methodCard' : payment.method === 'bank_transfer' ? 'methodBankTransfer' : payment.method === 'cheque' ? 'methodCheque' : payment.method === 'online' ? 'methodOnline' : 'methodOther'}`,
+                        { defaultValue: METHOD_LABELS[payment.method] },
+                      )}{' '}
+                      · {formatDateTime(new Date(payment.paid_at), { locale, timeZone })}
                       {payment.reference ? ` · ${payment.reference}` : ''}
                     </p>
                     {isVoided && payment.void_reason ? (
@@ -337,10 +340,10 @@ export function PaymentsPanel({
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label="Download receipt PDF"
+                      aria-label={t('workspace.extra.receipts.downloadPdf')}
                       isLoading={downloadingId === payment.id}
                       onClick={() => void handleDownloadReceipt(payment)}
-                      title="Download receipt PDF"
+                      title={t('workspace.extra.receipts.downloadPdf')}
                     >
                       <Download className="size-3.5" aria-hidden="true" />
                     </Button>
@@ -353,7 +356,7 @@ export function PaymentsPanel({
                           variant="ghost"
                           size="sm"
                           className="size-11 px-0 sm:size-8"
-                          aria-label={`More actions for payment of ${formatMoney(payment.amount_minor, payment.currency, { locale })}`}
+                          aria-label={t('common.moreActions')}
                         >
                           <MoreHorizontal className="size-4" aria-hidden="true" />
                         </Button>

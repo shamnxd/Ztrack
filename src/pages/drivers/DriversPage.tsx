@@ -211,14 +211,17 @@ export function DriversPage() {
             }}
           />
         </Field>
-        <Field label="Status">
+        <Field label={t('workspace.extra.fleetPeopleDeep.statusLabel')}>
           <Select
-            aria-label="Filter by status"
+            aria-label={t('workspace.extra.fleetPeopleDeep.filterStatusAria')}
             value={statusFilter}
             options={[
-              { value: '', label: 'All statuses' },
+              { value: '', label: t('workspace.extra.fleetPeopleDeep.allStatuses') },
               ...DRIVER_STATUS_OPTIONS,
-              { value: 'expiring', label: 'Expiring / expired licence' },
+              {
+                value: 'expiring',
+                label: t('workspace.extra.fleetPeopleDeep.expiringExpiredFilter'),
+              },
             ]}
             onChange={(e) => {
               setStatusFilter(e.target.value as '' | DriverStatus | 'expiring')
@@ -226,13 +229,13 @@ export function DriversPage() {
             }}
           />
         </Field>
-        <Field label="Visibility">
+        <Field label={t('workspace.extra.fleetPeopleDeep.visibilityLabel')}>
           <Select
-            aria-label="Archived drivers"
+            aria-label={t('workspace.extra.fleetPeopleDeep.archivedDriversAria')}
             value={includeArchived ? 'all' : 'active'}
             options={[
-              { value: 'active', label: 'Active drivers only' },
-              { value: 'all', label: 'Include archived' },
+              { value: 'active', label: t('workspace.extra.fleetPeopleDeep.activeDriversOnly') },
+              { value: 'all', label: t('workspace.extra.fleetPeopleDeep.includeArchivedOption') },
             ]}
             onChange={(e) => {
               setIncludeArchived(e.target.value === 'all')
@@ -249,7 +252,7 @@ export function DriversPage() {
           <CardBody>
             <ErrorState
               error={pagedQuery.error}
-              title="Drivers could not be loaded"
+              title={t('workspace.extra.fleetPeopleDeep.driversLoadError')}
               onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
@@ -261,18 +264,18 @@ export function DriversPage() {
               icon={UserCheck}
               title={
                 allActiveDrivers.length === 0 && !includeArchived
-                  ? 'No drivers added yet'
-                  : 'No drivers match this filter'
+                  ? t('workspace.extra.fleetPeopleDeep.noDriversAddedTitle')
+                  : t('workspace.extra.fleetPeopleDeep.noDriversMatchTitle')
               }
               description={
                 allActiveDrivers.length === 0 && !includeArchived
-                  ? 'Add company chauffeurs or verified drivers to track licences, expiries, and trip allowances.'
-                  : 'Clear the search or status filters to see more drivers.'
+                  ? t('workspace.extra.fleetPeopleDeep.noDriversAddedDesc')
+                  : t('workspace.extra.fleetPeopleDeep.noDriversMatchDesc')
               }
               action={
                 allActiveDrivers.length === 0 && !includeArchived && canCreate ? (
                   <ButtonLink variant="primary" size="sm" to={paths.driverNew}>
-                    Add your first driver
+                    {t('workspace.extra.fleetPeopleDeep.addFirstDriverBtn')}
                   </ButtonLink>
                 ) : undefined
               }
@@ -298,16 +301,16 @@ export function DriversPage() {
                     scope="col"
                     className="hidden px-3 py-2.5 text-start font-medium whitespace-nowrap lg:table-cell"
                   >
-                    Type &amp; vehicle
+                    {t('workspace.extra.fleetPeopleDeep.typeAndVehicleCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Licence &amp; expiry
+                    {t('workspace.extra.fleetPeopleDeep.licenceAndExpiryCol')}
                   </th>
                   <th
                     scope="col"
                     className="hidden px-3 py-2.5 text-end font-medium whitespace-nowrap xl:table-cell"
                   >
-                    Daily allowance
+                    {t('workspace.extra.fleetPeopleDeep.dailyAllowanceCol')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
                     {t('common.status')}
@@ -336,11 +339,14 @@ export function DriversPage() {
                         <p className="text-ink truncate font-medium">
                           {driver.full_name}
                           {driver.archived_at ? (
-                            <span className="text-ink-subtle ms-1.5 text-xs">(archived)</span>
+                            <span className="text-ink-subtle ms-1.5 text-xs">
+                              {t('workspace.extra.fleetPeopleDeep.archivedTag')}
+                            </span>
                           ) : null}
                         </p>
                         <p className="text-ink-subtle truncate text-xs">
-                          {[driver.phone, driver.email].filter(Boolean).join(' · ') || 'No contact'}
+                          {[driver.phone, driver.email].filter(Boolean).join(' · ') ||
+                            t('workspace.extra.fleetPeopleDeep.noContactLabel')}
                         </p>
                       </td>
                       <td className="hidden px-3 py-2.5 lg:table-cell">
@@ -355,16 +361,18 @@ export function DriversPage() {
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="identifier text-ink">
-                            {driver.license_number ?? 'No licence #'}
+                            {driver.license_number ??
+                              t('workspace.extra.fleetPeopleDeep.noLicenceNumber')}
                           </span>
                           <Badge tone={licence.tone}>{licence.label}</Badge>
                         </div>
                         {driver.license_expires_on ? (
                           <p className="text-ink-subtle mt-0.5 text-xs">
-                            Expires{' '}
-                            {formatDate(new Date(`${driver.license_expires_on}T00:00:00Z`), {
-                              locale: activeLocale,
-                              timeZone: 'UTC',
+                            {t('workspace.extra.fleetPeopleDeep.expiresPrefix', {
+                              date: formatDate(new Date(`${driver.license_expires_on}T00:00:00Z`), {
+                                locale: activeLocale,
+                                timeZone: 'UTC',
+                              }),
                             })}
                           </p>
                         ) : null}
@@ -379,7 +387,7 @@ export function DriversPage() {
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         {driver.status === 'active' && licence.state === 'expired' ? (
                           <Badge tone="critical" withDot>
-                            Licence expired
+                            {t('workspace.extra.fleetPeopleDeep.licenceExpired')}
                           </Badge>
                         ) : (
                           <Badge tone={DRIVER_STATUS_TONES[driver.status]} withDot>
@@ -394,7 +402,9 @@ export function DriversPage() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                aria-label={`Actions for ${driver.full_name}`}
+                                aria-label={t('workspace.extra.fleetPeopleDeep.actionsForNamed', {
+                                  name: driver.full_name,
+                                })}
                                 className="size-8 p-0"
                               >
                                 <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -406,7 +416,7 @@ export function DriversPage() {
                                   onSelect={() => void navigate(driverEditPath(driver.id))}
                                 >
                                   <Pencil aria-hidden="true" />
-                                  Edit
+                                  {t('workspace.extra.fleetPeopleDeep.editBtn')}
                                 </DropdownMenuItem>
                               ) : null}
                               {canUpdate ? (
@@ -420,8 +430,12 @@ export function DriversPage() {
                                       .then(() =>
                                         toast.success(
                                           driver.archived_at
-                                            ? 'Driver restored'
-                                            : 'Driver archived',
+                                            ? t(
+                                                'workspace.extra.fleetPeopleDeep.driverRestoredToast',
+                                              )
+                                            : t(
+                                                'workspace.extra.fleetPeopleDeep.driverArchivedToast',
+                                              ),
                                         ),
                                       )
                                   }
@@ -431,7 +445,9 @@ export function DriversPage() {
                                   ) : (
                                     <Archive aria-hidden="true" />
                                   )}
-                                  {driver.archived_at ? 'Restore' : 'Archive'}
+                                  {driver.archived_at
+                                    ? t('workspace.extra.fleetPeopleDeep.restoreBtn')
+                                    : t('workspace.extra.fleetPeopleDeep.archiveBtn')}
                                 </DropdownMenuItem>
                               ) : null}
                               {canDelete ? (
@@ -442,7 +458,7 @@ export function DriversPage() {
                                     onSelect={() => setDeleteTarget(driver)}
                                   >
                                     <Trash2 aria-hidden="true" />
-                                    Delete
+                                    {t('workspace.extra.fleetPeopleDeep.deleteBtn')}
                                   </DropdownMenuItem>
                                 </>
                               ) : null}
@@ -472,18 +488,19 @@ export function DriversPage() {
                         {driver.full_name}
                         {driver.archived_at ? (
                           <span className="text-ink-subtle ms-1.5 text-xs font-normal">
-                            (archived)
+                            {t('workspace.extra.fleetPeopleDeep.archivedTag')}
                           </span>
                         ) : null}
                       </p>
                       <p className="text-ink-subtle truncate text-xs">
-                        {[driver.phone, driver.email].filter(Boolean).join(' · ') || 'No contact'}
+                        {[driver.phone, driver.email].filter(Boolean).join(' · ') ||
+                          t('workspace.extra.fleetPeopleDeep.noContactLabel')}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {driver.status === 'active' && licence.state === 'expired' ? (
                         <Badge tone="critical" withDot>
-                          Licence expired
+                          {t('workspace.extra.fleetPeopleDeep.licenceExpired')}
                         </Badge>
                       ) : (
                         <Badge tone={DRIVER_STATUS_TONES[driver.status]} withDot>
@@ -496,7 +513,9 @@ export function DriversPage() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              aria-label={`Actions for ${driver.full_name}`}
+                              aria-label={t('workspace.extra.fleetPeopleDeep.actionsForNamed', {
+                                name: driver.full_name,
+                              })}
                               className="size-8 p-0"
                             >
                               <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -508,7 +527,7 @@ export function DriversPage() {
                                 onSelect={() => void navigate(driverEditPath(driver.id))}
                               >
                                 <Pencil aria-hidden="true" />
-                                Edit
+                                {t('workspace.extra.fleetPeopleDeep.editBtn')}
                               </DropdownMenuItem>
                             ) : null}
                             {canUpdate ? (
@@ -521,7 +540,11 @@ export function DriversPage() {
                                     })
                                     .then(() =>
                                       toast.success(
-                                        driver.archived_at ? 'Driver restored' : 'Driver archived',
+                                        driver.archived_at
+                                          ? t('workspace.extra.fleetPeopleDeep.driverRestoredToast')
+                                          : t(
+                                              'workspace.extra.fleetPeopleDeep.driverArchivedToast',
+                                            ),
                                       ),
                                     )
                                 }
@@ -531,7 +554,9 @@ export function DriversPage() {
                                 ) : (
                                   <Archive aria-hidden="true" />
                                 )}
-                                {driver.archived_at ? 'Restore' : 'Archive'}
+                                {driver.archived_at
+                                  ? t('workspace.extra.fleetPeopleDeep.restoreBtn')
+                                  : t('workspace.extra.fleetPeopleDeep.archiveBtn')}
                               </DropdownMenuItem>
                             ) : null}
                             {canDelete ? (
@@ -542,7 +567,7 @@ export function DriversPage() {
                                   onSelect={() => setDeleteTarget(driver)}
                                 >
                                   <Trash2 aria-hidden="true" />
-                                  Delete
+                                  {t('workspace.extra.fleetPeopleDeep.deleteBtn')}
                                 </DropdownMenuItem>
                               </>
                             ) : null}
@@ -561,17 +586,23 @@ export function DriversPage() {
                         {formatMoney(driver.daily_allowance_minor, driver.currency, {
                           locale: activeLocale,
                         })}
-                        /day
+                        {t('workspace.extra.fleetPeopleDeep.perDayUnit')}
                       </span>
                     ) : null}
                   </div>
 
                   <p className="text-ink-subtle text-xs">
                     <span className="identifier text-ink">
-                      {driver.license_number ?? 'No licence #'}
+                      {driver.license_number ??
+                        t('workspace.extra.fleetPeopleDeep.noLicenceNumber')}
                     </span>
                     {driver.license_expires_on
-                      ? ` · Expires ${formatDate(new Date(`${driver.license_expires_on}T00:00:00Z`), { locale: activeLocale, timeZone: 'UTC' })}`
+                      ? ` · ${t('workspace.extra.fleetPeopleDeep.expiresPrefix', {
+                          date: formatDate(new Date(`${driver.license_expires_on}T00:00:00Z`), {
+                            locale: activeLocale,
+                            timeZone: 'UTC',
+                          }),
+                        })}`
                       : ''}
                     {vehicle ? ` · ${vehicle.registration_plate}` : ''}
                   </p>
@@ -592,9 +623,15 @@ export function DriversPage() {
       <ConfirmDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title={deleteTarget ? `Delete ${deleteTarget.full_name}?` : 'Delete driver'}
-        description="Removes this driver record permanently. Any payable bills linked to them remain intact."
-        confirmLabel="Delete driver"
+        title={
+          deleteTarget
+            ? t('workspace.extra.fleetPeopleDeep.deleteDriverConfirmTitle', {
+                name: deleteTarget.full_name,
+              })
+            : t('workspace.extra.fleetPeopleDeep.deleteDriverBtn')
+        }
+        description={t('workspace.extra.fleetPeopleDeep.deleteDriverConfirmDesc')}
+        confirmLabel={t('workspace.extra.fleetPeopleDeep.deleteDriverBtn')}
         tone="danger"
         isPending={deleteDriver.isPending}
         onConfirm={() => {
@@ -602,10 +639,15 @@ export function DriversPage() {
           void deleteDriver
             .mutateAsync(deleteTarget.id)
             .then(() => {
-              toast.success('Driver deleted')
+              toast.success(t('workspace.extra.fleetPeopleDeep.driverDeletedToast'))
               setDeleteTarget(null)
             })
-            .catch((cause) => toast.error('Could not delete driver', toErrorMessage(cause)))
+            .catch((cause) =>
+              toast.error(
+                t('workspace.extra.fleetPeopleDeep.couldNotDeleteDriver'),
+                toErrorMessage(cause),
+              ),
+            )
         }}
       />
     </div>

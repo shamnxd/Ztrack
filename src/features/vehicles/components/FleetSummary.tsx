@@ -2,6 +2,7 @@ import { Ban, CarFront, CheckCircle2, Clock, Navigation, Wrench } from 'lucide-r
 import type { LucideIcon } from 'lucide-react'
 
 import { type KpiTone, SegmentedKpiStrip } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import type { FleetStatusCountsRow, VehicleStatus } from '@/types/database'
 
 interface SummaryEntry {
@@ -33,33 +34,46 @@ export function FleetSummary({
   onToggleStatus,
   onClear,
 }: FleetSummaryProps) {
+  const { t } = useAppTranslation()
   const entries: SummaryEntry[] = [
-    { key: 'total', label: 'Vehicles', value: counts?.total ?? 0, icon: CarFront, tone: 'brand' },
+    {
+      key: 'total',
+      label: t('workspace.extra.fleetPeopleDeep.fleetKpiVehicles'),
+      value: counts?.total ?? 0,
+      icon: CarFront,
+      tone: 'brand',
+    },
     {
       key: 'available',
-      label: 'Available',
+      label: t('workspace.extra.fleetPeopleDeep.fleetKpiAvailable'),
       value: counts?.available ?? 0,
       icon: CheckCircle2,
       tone: 'positive',
     },
-    { key: 'rented', label: 'Rented', value: counts?.rented ?? 0, icon: Navigation, tone: 'info' },
+    {
+      key: 'rented',
+      label: t('workspace.extra.fleetPeopleDeep.fleetKpiRented'),
+      value: counts?.rented ?? 0,
+      icon: Navigation,
+      tone: 'info',
+    },
     {
       key: 'reserved',
-      label: 'Reserved',
+      label: t('workspace.extra.fleetPeopleDeep.fleetKpiReserved'),
       value: counts?.reserved ?? 0,
       icon: Clock,
       tone: 'caution',
     },
     {
       key: 'maintenance',
-      label: 'Maintenance',
+      label: t('workspace.extra.fleetPeopleDeep.fleetKpiMaintenance'),
       value: counts?.maintenance ?? 0,
       icon: Wrench,
       tone: (counts?.maintenance ?? 0) > 0 ? 'critical' : 'default',
     },
     {
       key: 'unavailable',
-      label: 'Off the road',
+      label: t('workspace.extra.fleetPeopleDeep.fleetKpiOffRoad'),
       value: counts?.unavailable ?? 0,
       icon: Ban,
       tone: 'default',

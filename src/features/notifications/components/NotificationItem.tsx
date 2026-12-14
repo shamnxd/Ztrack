@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui'
 import { formatDate, formatDateTime, parseIsoDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type { NotificationRow, NotificationSeverity } from '@/types/database'
@@ -58,6 +59,7 @@ export function NotificationItem({
   onSnooze,
   isBusy = false,
 }: NotificationItemProps) {
+  const { t } = useAppTranslation()
   const copy = describe(notification)
   const isUnread = notification.read_at === null
 
@@ -121,7 +123,9 @@ export function NotificationItem({
           {/* The word, not only the colour. */}
           {notification.severity !== 'info' ? (
             <Badge tone={SEVERITY_TONE[notification.severity]}>
-              {notification.severity === 'urgent' ? 'Urgent' : 'Needs attention'}
+              {notification.severity === 'urgent'
+                ? t('workspace.extra.calendarOverview.notifUrgent')
+                : t('workspace.extra.calendarOverview.notifNeedsAttention')}
             </Badge>
           ) : null}
           {when ? <span className="text-ink-subtle text-[0.75rem]">{when}</span> : null}
@@ -134,7 +138,9 @@ export function NotificationItem({
             </span>
           ) : null}
           {isUnread ? (
-            <span className="text-brand-700 text-[0.75rem] font-medium">Unread</span>
+            <span className="text-brand-700 text-[0.75rem] font-medium">
+              {t('workspace.extra.calendarOverview.notifUnread')}
+            </span>
           ) : null}
         </div>
       </div>
@@ -145,7 +151,9 @@ export function NotificationItem({
             variant="ghost"
             size="sm"
             className="size-8 p-0"
-            aria-label={`Mark "${copy.title}" as read`}
+            aria-label={t('workspace.extra.calendarOverview.notifMarkAsReadAria', {
+              title: copy.title,
+            })}
             disabled={isBusy}
             onClick={() => onMarkRead(notification.fingerprint)}
           >
@@ -160,7 +168,9 @@ export function NotificationItem({
                 variant="ghost"
                 size="sm"
                 className="size-8 p-0"
-                aria-label={`Options for "${copy.title}"`}
+                aria-label={t('workspace.extra.calendarOverview.notifOptionsAria', {
+                  title: copy.title,
+                })}
                 disabled={isBusy}
               >
                 <X className="size-4" aria-hidden="true" />
@@ -183,7 +193,7 @@ export function NotificationItem({
               ))}
               <DropdownMenuItem onSelect={() => onDismiss(notification.fingerprint)}>
                 <X aria-hidden="true" />
-                Dismiss
+                {t('workspace.extra.calendarOverview.notifDismiss')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

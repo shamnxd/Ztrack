@@ -2,6 +2,7 @@ import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Wallet } from 'lucide-react
 import type { LucideIcon } from 'lucide-react'
 
 import { type KpiTone, SegmentedKpiStrip } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 
 import type { RentalSummary as RentalSummaryData } from '../api'
 
@@ -41,6 +42,13 @@ export function RentalSummary({
   onSelect,
   onClear,
 }: RentalSummaryProps) {
+  const { t } = useAppTranslation()
+  const labelForKey: Record<Tile['key'], string> = {
+    collecting: t('workspace.extra.rentalOps.collectingToday'),
+    returning: t('workspace.extra.rentalOps.dueBackToday'),
+    overdue: t('workspace.extra.rentalOps.pastReturnTimeLabel'),
+    outstanding: t('workspace.extra.rentalOps.moneyOwedLabel'),
+  }
   return (
     <SegmentedKpiStrip
       isLoading={isLoading}
@@ -63,7 +71,7 @@ export function RentalSummary({
 
         return {
           key: tile.key,
-          label: tile.label,
+          label: labelForKey[tile.key],
           value,
           icon: tile.icon,
           tone,

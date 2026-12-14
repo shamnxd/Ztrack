@@ -85,7 +85,7 @@ export function TicketThread({
   onClose,
   timeZone = 'UTC',
 }: TicketThreadProps) {
-  const { locale: ticketLocale } = useAppTranslation()
+  const { t, locale: ticketLocale } = useAppTranslation()
   const [replyBody, setReplyBody] = useState('')
   const [attachment, setAttachment] = useState<File | null>(null)
   const [replyError, setReplyError] = useState<string | null>(null)
@@ -96,7 +96,7 @@ export function TicketThread({
     event.preventDefault()
     const trimmed = replyBody.trim()
     if (!trimmed && !attachment) {
-      setReplyError('Write a reply or attach a document before sending.')
+      setReplyError(t('workspace.extra.workspaceOpsDeep.writeReplyOrAttachError'))
       return
     }
     setReplyError(null)
@@ -146,7 +146,9 @@ export function TicketThread({
               </>
             ) : null}
             <span>
-              Opened by {ticket.creator_name}
+              {t('workspace.extra.workspaceOpsDeep.openedByCreator', {
+                name: ticket.creator_name,
+              })}
               {ticket.creator_email ? ` (${ticket.creator_email})` : ''}
             </span>
             <span>·</span>
@@ -163,7 +165,7 @@ export function TicketThread({
             {viewer === 'admin' ? (
               <div className="w-44">
                 <Select
-                  aria-label="Ticket status"
+                  aria-label={t('workspace.extra.workspaceOpsDeep.ticketStatusAria')}
                   disabled={isChangingStatus}
                   value={ticket.status}
                   options={SUPPORT_STATUSES.map((option) => ({
@@ -182,11 +184,18 @@ export function TicketThread({
                 isLoading={isChangingStatus}
                 onClick={() => void onChangeStatus(canAgencyResolve ? 'resolved' : 'open')}
               >
-                {canAgencyResolve ? 'Mark resolved' : 'Reopen ticket'}
+                {canAgencyResolve
+                  ? t('workspace.extra.workspaceOpsDeep.markResolvedBtn')
+                  : t('workspace.extra.workspaceOpsDeep.reopenTicketBtn')}
               </Button>
             )}
             {onClose ? (
-              <Button size="sm" variant="ghost" aria-label="Close ticket details" onClick={onClose}>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={t('workspace.extra.workspaceOpsDeep.closeTicketDetailsAria')}
+                onClick={onClose}
+              >
                 <X className="size-4" aria-hidden="true" />
               </Button>
             ) : null}
@@ -197,7 +206,9 @@ export function TicketThread({
       <CardBody className="border-line flex flex-wrap items-center gap-2 border-b py-3">
         <Badge tone={STATUS_TONE[ticket.status]}>{statusLabel(ticket.status, viewer)}</Badge>
         <Badge tone={PRIORITY_TONE[ticket.priority]}>
-          {PRIORITY_LABEL[ticket.priority]} priority
+          {t('workspace.extra.workspaceOpsDeep.priorityBadge', {
+            priority: PRIORITY_LABEL[ticket.priority],
+          })}
         </Badge>
         <Badge tone="neutral">{CATEGORY_LABEL[ticket.category]}</Badge>
       </CardBody>
@@ -209,14 +220,21 @@ export function TicketThread({
             <Skeleton className="h-20 rounded-lg" />
           </div>
         ) : isError ? (
-          <ErrorState error={error} title="Conversation could not be loaded" onRetry={onRetry} />
+          <ErrorState
+            error={error}
+            title={t('workspace.extra.workspaceOpsDeep.conversationLoadError')}
+            onRetry={onRetry}
+          />
         ) : comments.length === 0 ? (
           <p className="text-ink-subtle flex items-center gap-2 text-[0.8125rem]">
             <MessageSquare className="size-4" aria-hidden="true" />
-            No comments yet.
+            {t('workspace.extra.workspaceOpsDeep.noCommentsYet')}
           </p>
         ) : (
-          <ol className="space-y-3" aria-label="Ticket comments">
+          <ol
+            className="space-y-3"
+            aria-label={t('workspace.extra.workspaceOpsDeep.ticketCommentsAria')}
+          >
             {comments.map((comment) => {
               const isAdmin = comment.author_role === 'admin'
               return (
@@ -246,7 +264,9 @@ export function TicketThread({
                         {comment.author_name}
                       </span>
                       <Badge tone={isAdmin ? 'brand' : 'neutral'}>
-                        {isAdmin ? 'Admin' : 'Agency'}
+                        {isAdmin
+                          ? t('workspace.extra.workspaceOpsDeep.adminRoleBadge')
+                          : t('workspace.extra.workspaceOpsDeep.agencyRoleBadge')}
                       </Badge>
                     </div>
                     <time className="text-ink-subtle text-[0.75rem]">
@@ -284,7 +304,7 @@ export function TicketThread({
                         trailingIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
                         onClick={() => void handleOpenAttachment(comment)}
                       >
-                        Open
+                        {t('workspace.extra.workspaceOpsDeep.openAttachmentBtn')}
                       </Button>
                     </div>
                   ) : null}
@@ -301,7 +321,9 @@ export function TicketThread({
             htmlFor={`reply-${ticket.id}`}
             className="text-ink block text-[0.8125rem] font-medium"
           >
-            {viewer === 'admin' ? 'Comment / reply to agency' : 'Reply to support'}
+            {viewer === 'admin'
+              ? t('workspace.extra.workspaceOpsDeep.commentReplyToAgencyLabel')
+              : t('workspace.extra.workspaceOpsDeep.replyToSupportLabel')}
           </label>
           <Textarea
             id={`reply-${ticket.id}`}
@@ -309,8 +331,8 @@ export function TicketThread({
             maxLength={4000}
             placeholder={
               viewer === 'admin'
-                ? 'Write an update, ask a follow-up question, or share a resolution…'
-                : 'Add details or reply…'
+                ? t('workspace.extra.workspaceOpsDeep.adminReplyPlaceholder')
+                : t('workspace.extra.workspaceOpsDeep.agencyReplyPlaceholder')
             }
             value={replyBody}
             onChange={(event) => {
@@ -340,14 +362,14 @@ export function TicketThread({
                 leadingIcon={<Paperclip />}
                 onClick={() => fileInputRef.current?.click()}
               >
-                Attach document
+                {t('workspace.extra.workspaceOpsDeep.attachDocumentBtn')}
               </Button>
               {attachment ? (
                 <span className="border-line bg-surface-muted inline-flex max-w-xs items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.75rem]">
                   <span className="truncate">{attachment.name}</span>
                   <button
                     type="button"
-                    aria-label="Remove attachment"
+                    aria-label={t('workspace.extra.workspaceOpsDeep.removeAttachmentAria')}
                     className="text-ink-subtle hover:text-ink"
                     onClick={() => {
                       setAttachment(null)
@@ -358,7 +380,9 @@ export function TicketThread({
                   </button>
                 </span>
               ) : (
-                <span className="text-ink-subtle text-[0.75rem]">PDF or image up to 10 MB</span>
+                <span className="text-ink-subtle text-[0.75rem]">
+                  {t('workspace.extra.workspaceOpsDeep.pdfOrImage10MbHint')}
+                </span>
               )}
             </div>
 
@@ -369,7 +393,7 @@ export function TicketThread({
               leadingIcon={<Send />}
               isLoading={isReplying}
             >
-              Send reply
+              {t('workspace.extra.workspaceOpsDeep.sendReplyBtn')}
             </Button>
           </div>
 
@@ -377,10 +401,10 @@ export function TicketThread({
 
           <p className="text-ink-subtle text-[0.75rem]">
             {viewer === 'agency' && (ticket.status === 'resolved' || ticket.status === 'closed')
-              ? 'Replying will automatically reopen this ticket.'
+              ? t('workspace.extra.workspaceOpsDeep.replyReopensTicketHint')
               : viewer === 'admin' && ticket.status === 'open'
-                ? 'Replying moves the ticket to Waiting on agency.'
-                : 'All comments and documents stay attached to this ticket thread.'}
+                ? t('workspace.extra.workspaceOpsDeep.replyWaitingOnAgencyHint')
+                : t('workspace.extra.workspaceOpsDeep.replyHistoryHint')}
           </p>
         </form>
       </CardBody>

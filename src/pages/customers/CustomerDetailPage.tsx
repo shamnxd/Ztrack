@@ -124,12 +124,14 @@ export function CustomerDetailPage() {
         <BackLink />
         <Card className="mx-auto max-w-lg">
           <ErrorState
-            title="This customer could not be found"
-            error={customerQuery.error ?? new Error('Not found')}
+            title={t('workspace.extra.fleetPeopleDeep.customerNotFoundTitle')}
+            error={
+              customerQuery.error ?? new Error(t('workspace.extra.fleetPeopleDeep.notFoundLabel'))
+            }
           />
           <div className="flex justify-center pb-6">
             <Button variant="secondary" onClick={() => void navigate(paths.customers)}>
-              Back to customers
+              {t('workspace.extra.fleetPeopleDeep.backToCustomers')}
             </Button>
           </div>
         </Card>
@@ -152,7 +154,7 @@ export function CustomerDetailPage() {
       {isArchived ? (
         <Alert
           tone="info"
-          title="This customer is archived"
+          title={t('workspace.extra.fleetPeopleDeep.customerArchivedTitle')}
           actions={
             canEdit ? (
               <Button
@@ -162,23 +164,23 @@ export function CustomerDetailPage() {
                 isLoading={restore.isPending}
                 onClick={() =>
                   restore.mutate(undefined, {
-                    onSuccess: () => toast.success('Customer restored'),
+                    onSuccess: () =>
+                      toast.success(t('workspace.extra.fleetPeopleDeep.customerRestoredToast')),
                     onError: (cause) => setError(toErrorMessage(cause)),
                   })
                 }
               >
-                Restore
+                {t('workspace.extra.fleetPeopleDeep.restoreBtn')}
               </Button>
             ) : null
           }
         >
-          They stay on every contract they appear on, and remain findable when you include archived
-          customers in the list. Archived{' '}
-          {formatDate(new Date(customer.archived_at!), {
-            locale,
-            timeZone: compliance.timeZone,
+          {t('workspace.extra.fleetPeopleDeep.customerArchivedDesc', {
+            when: formatDate(new Date(customer.archived_at!), {
+              locale,
+              timeZone: compliance.timeZone,
+            }),
           })}
-          .
         </Alert>
       ) : null}
 
@@ -202,7 +204,7 @@ export function CustomerDetailPage() {
               <DropdownMenu>
                 <DropdownMenuTrigger
                   className="border-line-strong bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink flex size-9 items-center justify-center rounded-md border shadow-raised transition-colors"
-                  aria-label="More actions"
+                  aria-label={t('workspace.extra.rentalsUi.moreActions')}
                 >
                   <MoreHorizontal className="size-4" aria-hidden="true" />
                 </DropdownMenuTrigger>
@@ -211,7 +213,7 @@ export function CustomerDetailPage() {
                   {!isArchived ? (
                     <DropdownMenuItem onSelect={() => setIsArchiving(true)}>
                       <ArchiveIcon aria-hidden="true" />
-                      Archive customer
+                      {t('workspace.extra.fleetPeopleDeep.archiveCustomerBtn')}
                     </DropdownMenuItem>
                   ) : null}
                   {canDelete && usage?.can_delete ? (
@@ -219,7 +221,7 @@ export function CustomerDetailPage() {
                       <DropdownMenuSeparator />
                       <DropdownMenuItem tone="critical" onSelect={() => setIsDeleting(true)}>
                         <Trash2 aria-hidden="true" />
-                        Delete permanently
+                        {t('workspace.extra.fleetPeopleDeep.deletePermanentlyBtn')}
                       </DropdownMenuItem>
                     </>
                   ) : null}
@@ -233,22 +235,24 @@ export function CustomerDetailPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
           <Card>
-            <CardHeader title="Details" />
+            <CardHeader title={t('workspace.extra.fleetPeopleDeep.detailsTitle')} />
             <CardBody className="p-0">
               <dl className="divide-line grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-x">
                 {customer.name_ar ? (
-                  <DetailRow label="Name in Arabic">
+                  <DetailRow label={t('workspace.extra.fleetPeopleDeep.nameInArabicLabel')}>
                     <span dir="rtl">{customer.name_ar}</span>
                   </DetailRow>
                 ) : null}
                 <DetailRow label={t('workspace.settingsGeneral.phone')}>
                   {customer.phone ?? '—'}
                 </DetailRow>
-                <DetailRow label="Second phone">{customer.secondary_phone ?? '—'}</DetailRow>
+                <DetailRow label={t('workspace.extra.fleetPeopleDeep.secondPhoneLabel')}>
+                  {customer.secondary_phone ?? '—'}
+                </DetailRow>
                 <DetailRow label={t('workspace.settingsGeneral.email')}>
                   {customer.email ?? '—'}
                 </DetailRow>
-                <DetailRow label="Date of birth">
+                <DetailRow label={t('workspace.extra.fleetPeopleDeep.dateOfBirthLabel')}>
                   {customer.date_of_birth
                     ? formatDate(new Date(`${customer.date_of_birth}T00:00:00Z`), {
                         locale,
@@ -267,7 +271,7 @@ export function CustomerDetailPage() {
                 <DetailRow label={t('workspace.settingsGeneral.city')}>
                   {customer.city ?? '—'}
                 </DetailRow>
-                <DetailRow label="Customer since">
+                <DetailRow label={t('workspace.extra.fleetPeopleDeep.customerSinceLabel')}>
                   {formatDate(new Date(customer.created_at), {
                     locale,
                     timeZone: compliance.timeZone,
@@ -297,8 +301,8 @@ export function CustomerDetailPage() {
           {hasInvoices && canViewInvoices ? (
             <Card>
               <CardHeader
-                title="Invoices & billing"
-                description="Tax invoices and credit notes issued to this customer."
+                title={t('workspace.extra.fleetPeopleDeep.invoicesBillingTitle')}
+                description={t('workspace.extra.fleetPeopleDeep.invoicesBillingDesc')}
                 actions={
                   <div className="flex flex-wrap items-center gap-2">
                     {hasAr && canViewPayments ? (
@@ -306,7 +310,7 @@ export function CustomerDetailPage() {
                         to={paths.receivables}
                         className="text-brand-700 text-xs font-medium hover:underline"
                       >
-                        AR ledger
+                        {t('workspace.extra.fleetPeopleDeep.arLedgerBtn')}
                       </Link>
                     ) : null}
                     {canCreateInvoices ? (
@@ -314,7 +318,7 @@ export function CustomerDetailPage() {
                         to={`${paths.invoiceNew}?customerId=${customer.customer_id}`}
                         className="text-brand-700 text-xs font-medium hover:underline"
                       >
-                        New invoice
+                        {t('workspace.extra.fleetPeopleDeep.newInvoiceBtn')}
                       </Link>
                     ) : null}
                   </div>
@@ -326,7 +330,11 @@ export function CustomerDetailPage() {
                     (i) => i.customer_id === customer.customer_id,
                   )
                   if (list.length === 0) {
-                    return <p className="text-ink-subtle text-xs">No invoices issued yet.</p>
+                    return (
+                      <p className="text-ink-subtle text-xs">
+                        {t('workspace.extra.fleetPeopleDeep.noInvoicesIssuedYet')}
+                      </p>
+                    )
                   }
                   return (
                     <ul className="divide-line divide-y">
@@ -362,8 +370,8 @@ export function CustomerDetailPage() {
 
           <Card>
             <CardHeader
-              title="Internal notes"
-              description="Your team only. Never shown to the customer."
+              title={t('workspace.extra.fleetPeopleDeep.internalNotesTitle')}
+              description={t('workspace.extra.fleetPeopleDeep.internalNotesShortDesc')}
               actions={
                 canEdit && !isEditingNotes ? (
                   <Button
@@ -374,7 +382,7 @@ export function CustomerDetailPage() {
                       setIsEditingNotes(true)
                     }}
                   >
-                    Edit
+                    {t('workspace.extra.fleetPeopleDeep.editBtn')}
                   </Button>
                 ) : null
               }
@@ -382,7 +390,7 @@ export function CustomerDetailPage() {
             <CardBody>
               {isEditingNotes ? (
                 <div className="space-y-3">
-                  <Field label="Notes" hideLabel>
+                  <Field label={t('workspace.extra.fleetPeopleDeep.notesLabel')} hideLabel>
                     <Textarea
                       rows={4}
                       autoFocus
@@ -397,7 +405,7 @@ export function CustomerDetailPage() {
                       onClick={() => setIsEditingNotes(false)}
                       disabled={updateNotes.isPending}
                     >
-                      Cancel
+                      {t('workspace.extra.fleetPeopleDeep.cancelBtn')}
                     </Button>
                     <Button
                       size="sm"
@@ -407,13 +415,13 @@ export function CustomerDetailPage() {
                         updateNotes.mutate(notesDraft.trim() || null, {
                           onSuccess: () => {
                             setIsEditingNotes(false)
-                            toast.success('Notes saved')
+                            toast.success(t('workspace.extra.fleetPeopleDeep.notesSavedToast'))
                           },
                           onError: (cause) => setError(toErrorMessage(cause)),
                         })
                       }
                     >
-                      Save notes
+                      {t('workspace.extra.fleetPeopleDeep.saveNotesBtn')}
                     </Button>
                   </div>
                 </div>
@@ -422,20 +430,37 @@ export function CustomerDetailPage() {
                   {customerNotes(customer)}
                 </p>
               ) : (
-                <p className="text-ink-subtle text-[0.8125rem]">No notes recorded.</p>
+                <p className="text-ink-subtle text-[0.8125rem]">
+                  {t('workspace.extra.fleetPeopleDeep.noNotesRecorded')}
+                </p>
               )}
             </CardBody>
           </Card>
 
           {usage ? (
             <Card>
-              <CardHeader title="References" description="What this customer is attached to." />
+              <CardHeader
+                title={t('workspace.extra.fleetPeopleDeep.referencesTitle')}
+                description={t('workspace.extra.fleetPeopleDeep.referencesDesc')}
+              />
               <CardBody className="p-0">
                 <dl className="divide-line divide-y">
-                  <UsageRow label="Contracts" value={usage.rentals_count} />
-                  <UsageRow label="Named as a driver" value={usage.driver_on_count} />
-                  <UsageRow label="Payments" value={usage.payments_count} />
-                  <UsageRow label="Documents" value={usage.documents_count} />
+                  <UsageRow
+                    label={t('workspace.extra.fleetPeopleDeep.contractsLabel')}
+                    value={usage.rentals_count}
+                  />
+                  <UsageRow
+                    label={t('workspace.extra.fleetPeopleDeep.namedAsDriverLabel')}
+                    value={usage.driver_on_count}
+                  />
+                  <UsageRow
+                    label={t('workspace.extra.fleetPeopleDeep.paymentsLabel')}
+                    value={usage.payments_count}
+                  />
+                  <UsageRow
+                    label={t('workspace.extra.fleetPeopleDeep.documentsTitle')}
+                    value={usage.documents_count}
+                  />
                 </dl>
               </CardBody>
             </Card>
@@ -446,14 +471,14 @@ export function CustomerDetailPage() {
       <ConfirmDialog
         open={isArchiving}
         onOpenChange={setIsArchiving}
-        title="Archive this customer?"
-        confirmLabel="Archive customer"
+        title={t('workspace.extra.fleetPeopleDeep.archiveCustomerTitle')}
+        confirmLabel={t('workspace.extra.fleetPeopleDeep.archiveCustomerBtn')}
         isPending={archive.isPending}
         onConfirm={() =>
           archive.mutate(undefined, {
             onSuccess: () => {
               setIsArchiving(false)
-              toast.success('Customer archived')
+              toast.success(t('workspace.extra.fleetPeopleDeep.customerArchivedToast'))
             },
             onError: (cause) => {
               setIsArchiving(false)
@@ -463,22 +488,20 @@ export function CustomerDetailPage() {
         }
       >
         <p className="text-ink-muted text-[0.8125rem] leading-6">
-          They stop appearing in the customer list and cannot be put on a new contract, but every
-          contract, payment and document already attached to them stays exactly as it is. You can
-          restore them at any time.
+          {t('workspace.extra.fleetPeopleDeep.archiveCustomerDesc')}
         </p>
       </ConfirmDialog>
 
       <ConfirmDialog
         open={isDeleting}
         onOpenChange={setIsDeleting}
-        title="Delete this customer permanently?"
-        confirmLabel="Delete permanently"
+        title={t('workspace.extra.fleetPeopleDeep.deleteCustomerTitle')}
+        confirmLabel={t('workspace.extra.fleetPeopleDeep.deletePermanentlyBtn')}
         isPending={remove.isPending}
         onConfirm={() =>
           remove.mutate(undefined, {
             onSuccess: () => {
-              toast.success('Customer deleted')
+              toast.success(t('workspace.extra.fleetPeopleDeep.customerDeletedToast'))
               void navigate(paths.customers, { replace: true })
             },
             onError: (cause) => {
@@ -489,9 +512,7 @@ export function CustomerDetailPage() {
         }
       >
         <p className="text-ink-muted text-[0.8125rem] leading-6">
-          This customer has no contracts, payments or driver records against them, so no financial
-          history is lost. Their identification records and any scans are deleted with them. This
-          cannot be undone — archive them instead if you might need the record later.
+          {t('workspace.extra.fleetPeopleDeep.deleteCustomerDesc')}
         </p>
       </ConfirmDialog>
     </div>

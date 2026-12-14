@@ -1,5 +1,5 @@
 import { Ban, Download, Plus, Printer, Receipt } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { customerDetailPath, paths, rentalDetailPath } from '@/app/routes/paths'
@@ -40,21 +40,24 @@ import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
 import type { PaymentMethod, PaymentPurpose, RentalStatus } from '@/types/database'
 
-const METHOD_LABEL: Record<PaymentMethod, string> = {
-  cash: 'Cash',
-  card: 'Card',
-  bank_transfer: 'Bank transfer',
-  cheque: 'Cheque',
-  online: 'Online / UPI',
-  other: 'Other',
-}
-
 export function ReceiptsPage() {
   const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
   const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
   const toast = useToast()
+
+  const methodLabels = useMemo<Record<PaymentMethod, string>>(
+    () => ({
+      cash: t('workspace.extra.financePagesDeep.methodCash'),
+      card: t('workspace.extra.financePagesDeep.methodCard'),
+      bank_transfer: t('workspace.extra.financePagesDeep.methodBankTransfer'),
+      cheque: t('workspace.extra.financePagesDeep.methodCheque'),
+      online: t('workspace.extra.financePagesDeep.methodOnlineUpi'),
+      other: t('workspace.extra.financePagesDeep.methodOther'),
+    }),
+    [t],
+  )
 
   const canCreate = usePermission('payments.create')
   const canVoid = usePermission('payments.delete')
@@ -331,7 +334,7 @@ export function ReceiptsPage() {
                           locale,
                           timeZone: organization.time_zone,
                         })}{' '}
-                        · {METHOD_LABEL[row.method]}
+                        · {methodLabels[row.method]}
                       </p>
                     </div>
                     <span
@@ -380,7 +383,7 @@ export function ReceiptsPage() {
                       onClick={() => void handlePdf(row, 'download')}
                     >
                       <Download className="size-3.5" aria-hidden="true" />
-                      PDF
+                      {t('workspace.extra.financePagesDeep.pdfBtnLabel')}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => void handlePdf(row, 'print')}>
                       <Printer className="size-3.5" aria-hidden="true" />
@@ -484,7 +487,7 @@ export function ReceiptsPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span>{METHOD_LABEL[row.method]}</span>
+                          <span>{methodLabels[row.method]}</span>
                           <Badge tone={row.purpose === 'deposit' ? 'info' : 'neutral'}>
                             {row.purpose === 'deposit'
                               ? t('workspace.extra.receipts.depositBadge')
@@ -511,7 +514,7 @@ export function ReceiptsPage() {
                             title={t('common.downloadPdf')}
                           >
                             <Download className="size-3.5" aria-hidden="true" />
-                            PDF
+                            {t('workspace.extra.financePagesDeep.pdfBtnLabel')}
                           </Button>
                           <Button
                             size="sm"

@@ -64,20 +64,7 @@ type TabKey = 'map' | 'devices' | 'connection'
 type FreshnessFilter = 'any' | 'live' | 'delayed' | 'none'
 type HireFilter = 'any' | 'on_hire' | 'off_hire'
 
-const FRESHNESS_OPTIONS = [
-  { value: 'any', label: 'Any position age' },
-  { value: 'live', label: 'Live only' },
-  { value: 'delayed', label: 'Delayed or older' },
-  { value: 'none', label: 'No position' },
-] as const
-
-const HIRE_OPTIONS = [
-  { value: 'any', label: 'On hire or not' },
-  { value: 'on_hire', label: 'On hire now' },
-  { value: 'off_hire', label: 'Not on hire' },
-] as const
-
-function isTab(value: string | null): value is TabKey {
+const isTab = (value: string | null): value is TabKey => {
   return value === 'map' || value === 'devices' || value === 'connection'
 }
 
@@ -97,6 +84,24 @@ export function GpsTrackingPage() {
   }>({ open: false, connection: null })
   const [historyFor, setHistoryFor] = useState<GpsFleetRow | null>(null)
   const [mobileView, setMobileView] = useState<'map' | 'list'>('list')
+
+  const freshnessOptions = useMemo(
+    () => [
+      { value: 'any', label: t('workspace.extra.workspaceOpsDeep.freshnessAny') },
+      { value: 'live', label: t('workspace.extra.workspaceOpsDeep.freshnessLive') },
+      { value: 'delayed', label: t('workspace.extra.workspaceOpsDeep.freshnessDelayed') },
+      { value: 'none', label: t('workspace.extra.workspaceOpsDeep.freshnessNone') },
+    ],
+    [t],
+  )
+  const hireOptions = useMemo(
+    () => [
+      { value: 'any', label: t('workspace.extra.workspaceOpsDeep.hireAny') },
+      { value: 'on_hire', label: t('workspace.extra.workspaceOpsDeep.hireOnHire') },
+      { value: 'off_hire', label: t('workspace.extra.workspaceOpsDeep.hireOffHire') },
+    ],
+    [t],
+  )
 
   const tabParam = searchParams.get('tab')
   const tab: TabKey = isTab(tabParam) ? tabParam : 'map'
@@ -164,13 +169,15 @@ export function GpsTrackingPage() {
       if (result.coalesced) {
         toast.toast({
           tone: 'info',
-          title: 'Already up to date',
-          description:
-            'Another open tab in your agency refreshed moments ago, so that answer was reused rather than asking the provider again.',
+          title: t('workspace.extra.workspaceOpsDeep.gpsAlreadyUpToDateTitle'),
+          description: t('workspace.extra.workspaceOpsDeep.gpsAlreadyUpToDateDesc'),
         })
       }
     } catch (error) {
-      toast.error('Could not refresh positions', toErrorMessage(error))
+      toast.error(
+        t('workspace.extra.workspaceOpsDeep.gpsCouldNotRefreshToast'),
+        toErrorMessage(error),
+      )
     }
   }
 
@@ -207,11 +214,13 @@ export function GpsTrackingPage() {
         <Card>
           <EmptyState
             icon={MapPinned}
-            title="No tracking provider connected"
+            title={t('workspace.extra.workspaceOpsDeep.noTrackingProviderTitle')}
             description={
               canAdminister
-                ? `Connect the Wialon account your trackers already report to. ${getAppName()} reads positions and history from it — nothing is sent to your vehicles.`
-                : 'Nobody has connected a tracking provider for this agency yet. An administrator can set it up from this screen.'
+                ? t('workspace.extra.workspaceOpsDeep.connectWialonAdminDesc', {
+                    appName: getAppName(),
+                  })
+                : t('workspace.extra.workspaceOpsDeep.connectWialonMemberDesc')
             }
             action={
               canAdminister ? (
@@ -220,40 +229,31 @@ export function GpsTrackingPage() {
                   leadingIcon={<Plug />}
                   onClick={() => setConnectionDialog({ open: true, connection: null })}
                 >
-                  Connect a provider
+                  {t('workspace.extra.workspaceOpsDeep.connectProviderBtn')}
                 </Button>
               ) : undefined
             }
             footer={
               <>
                 <p className="text-ink mb-2 font-medium">
-                  What this integration does, and does not do
+                  {t('workspace.extra.workspaceOpsDeep.gpsIntegrationScopeHeading')}
                 </p>
                 <ul className="space-y-1.5">
                   <li className="flex gap-2">
                     <span aria-hidden="true">·</span>
-                    <span>Reads unit lists, current positions and bounded history.</span>
+                    <span>{t('workspace.extra.workspaceOpsDeep.gpsIntegrationBullet1')}</span>
                   </li>
                   <li className="flex gap-2">
                     <span aria-hidden="true">·</span>
-                    <span>
-                      Sends no commands to any tracker: no immobilisation, no door control, no
-                      configuration, no alarm reset.
-                    </span>
+                    <span>{t('workspace.extra.workspaceOpsDeep.gpsIntegrationBullet2')}</span>
                   </li>
                   <li className="flex gap-2">
                     <span aria-hidden="true">·</span>
-                    <span>
-                      Never overwrites a vehicle&rsquo;s recorded mileage and never creates an
-                      expense from telemetry.
-                    </span>
+                    <span>{t('workspace.extra.workspaceOpsDeep.gpsIntegrationBullet3')}</span>
                   </li>
                   <li className="flex gap-2">
                     <span aria-hidden="true">·</span>
-                    <span>
-                      Refreshes while somebody has this screen open. There is no background job on
-                      this deployment, so nothing is fetched overnight.
-                    </span>
+                    <span>{t('workspace.extra.workspaceOpsDeep.gpsIntegrationBullet4')}</span>
                   </li>
                 </ul>
               </>
@@ -285,7 +285,13 @@ export function GpsTrackingPage() {
         description={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>
-              {total} tracked {total === 1 ? 'vehicle' : 'vehicles'}
+              {t('workspace.extra.workspaceOpsDeep.trackedVehiclesCount', {
+                count: total,
+                unit:
+                  total === 1
+                    ? t('workspace.extra.workspaceOpsDeep.trackedVehicleSingle')
+                    : t('workspace.extra.workspaceOpsDeep.trackedVehiclePlural'),
+              })}
             </span>
             {connection ? (
               <>
@@ -314,14 +320,14 @@ export function GpsTrackingPage() {
               isLoading={refresh.isPending}
               disabled={disabled}
             >
-              Refresh
+              {t('workspace.extra.workspaceOpsDeep.refreshBtn')}
             </Button>
             {canAdminister && !connection ? (
               <Button
                 leadingIcon={<Plug />}
                 onClick={() => setConnectionDialog({ open: true, connection: null })}
               >
-                Connect a provider
+                {t('workspace.extra.workspaceOpsDeep.connectProviderBtn')}
               </Button>
             ) : null}
           </>
@@ -329,24 +335,36 @@ export function GpsTrackingPage() {
       />
 
       {disabled ? (
-        <Alert tone="caution" title="This provider connection is switched off">
-          Positions below are the last ones recorded before it was switched off. Nothing is being
-          synchronised.
+        <Alert
+          tone="caution"
+          title={t('workspace.extra.workspaceOpsDeep.providerSwitchedOffTitle')}
+        >
+          {t('workspace.extra.workspaceOpsDeep.providerSwitchedOffDesc')}
         </Alert>
       ) : null}
 
       {total >= 1000 ? (
-        <Alert tone="caution" title="Showing the first 1,000 tracked vehicles">
-          Narrow the search to locate a specific vehicle.
+        <Alert tone="caution" title={t('workspace.extra.workspaceOpsDeep.showingFirst1000Title')}>
+          {t('workspace.extra.workspaceOpsDeep.narrowSearchHint')}
         </Alert>
       ) : null}
 
-      <nav className="border-line flex gap-1 border-b" aria-label="Tracking sections">
+      <nav
+        className="border-line flex gap-1 border-b"
+        aria-label={t('workspace.extra.workspaceOpsDeep.trackingSectionsAria')}
+      >
         {(
           [
-            { key: 'map', label: 'Live map' },
-            { key: 'devices', label: 'Devices' },
-            ...(canAdminister ? [{ key: 'connection' as const, label: 'Connection' }] : []),
+            { key: 'map', label: t('workspace.extra.workspaceOpsDeep.liveMapTab') },
+            { key: 'devices', label: t('workspace.extra.workspaceOpsDeep.devicesTab') },
+            ...(canAdminister
+              ? [
+                  {
+                    key: 'connection' as const,
+                    label: t('workspace.extra.workspaceOpsDeep.connectionTab'),
+                  },
+                ]
+              : []),
           ] as ReadonlyArray<{ key: TabKey; label: string }>
         ).map((entry) => (
           <button
@@ -371,8 +389,8 @@ export function GpsTrackingPage() {
           <ListToolbar
             search={search}
             onSearchChange={(value) => patchParams({ q: value })}
-            searchPlaceholder="Plate, make, model or device"
-            searchAriaLabel="Search tracked vehicles"
+            searchPlaceholder={t('workspace.extra.workspaceOpsDeep.gpsSearchPlaceholder')}
+            searchAriaLabel={t('workspace.extra.workspaceOpsDeep.gpsSearchAria')}
             activeFilterCount={activeMapFilterCount}
             onClearAll={() => patchParams({ state: null, hire: null })}
             filterGridClassName="lg:grid-cols-2"
@@ -388,7 +406,7 @@ export function GpsTrackingPage() {
                   )}
                 >
                   <List className="size-3.5" aria-hidden="true" />
-                  List
+                  {t('workspace.extra.workspaceOpsDeep.listViewBtn')}
                 </button>
                 <button
                   type="button"
@@ -400,25 +418,25 @@ export function GpsTrackingPage() {
                   )}
                 >
                   <MapIcon className="size-3.5" aria-hidden="true" />
-                  Map
+                  {t('workspace.extra.workspaceOpsDeep.mapViewBtn')}
                 </button>
               </div>
             }
           >
-            <Field label="Position age">
+            <Field label={t('workspace.extra.workspaceOpsDeep.positionAgeLabel')}>
               <Select
-                aria-label="Position age"
+                aria-label={t('workspace.extra.workspaceOpsDeep.positionAgeLabel')}
                 value={freshness}
                 onChange={(event) => patchParams({ state: event.target.value })}
-                options={FRESHNESS_OPTIONS.map((option) => ({ ...option }))}
+                options={freshnessOptions}
               />
             </Field>
-            <Field label="Hire status">
+            <Field label={t('workspace.extra.workspaceOpsDeep.hireStatusLabel')}>
               <Select
-                aria-label="Hire status"
+                aria-label={t('workspace.extra.workspaceOpsDeep.hireStatusLabel')}
                 value={hire}
                 onChange={(event) => patchParams({ hire: event.target.value })}
-                options={HIRE_OPTIONS.map((option) => ({ ...option }))}
+                options={hireOptions}
               />
             </Field>
           </ListToolbar>
@@ -430,16 +448,16 @@ export function GpsTrackingPage() {
               <CardBody>
                 <EmptyState
                   icon={MapPinned}
-                  title="No device is assigned to a vehicle yet"
+                  title={t('workspace.extra.workspaceOpsDeep.noDeviceAssignedTitle')}
                   description={
                     canAssign
-                      ? 'Synchronise the connection to bring in your trackers, then assign each one to the vehicle it is fitted to.'
-                      : 'An administrator needs to assign your trackers to vehicles before positions appear here.'
+                      ? t('workspace.extra.workspaceOpsDeep.noDeviceAdminDesc')
+                      : t('workspace.extra.workspaceOpsDeep.noDeviceMemberDesc')
                   }
                   action={
                     canSync ? (
                       <Button variant="secondary" onClick={() => patchParams({ tab: 'devices' })}>
-                        Open devices
+                        {t('workspace.extra.workspaceOpsDeep.openDevicesBtn')}
                       </Button>
                     ) : undefined
                   }
@@ -524,7 +542,7 @@ export function GpsTrackingPage() {
                 <EmptyState
                   icon={SearchX}
                   size="sm"
-                  title="No tracked vehicle matches these filters"
+                  title={t('workspace.extra.workspaceOpsDeep.noTrackedVehicleMatchesTitle')}
                   action={
                     <Button
                       variant="secondary"
@@ -578,8 +596,12 @@ export function GpsTrackingPage() {
       >
         {historyFor ? (
           <DialogContent
-            title={`History — ${historyFor.vehicle_plate}`}
-            description={`Fetched from your tracking provider when you ask for it. ${getAppName()} keeps only the current position.`}
+            title={t('workspace.extra.workspaceOpsDeep.gpsHistoryTitle', {
+              plate: historyFor.vehicle_plate,
+            })}
+            description={t('workspace.extra.workspaceOpsDeep.gpsHistoryDesc', {
+              appName: getAppName(),
+            })}
             size="xl"
           >
             <HistoryPanel

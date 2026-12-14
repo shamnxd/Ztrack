@@ -249,11 +249,11 @@ export function FinancingPage() {
               action={
                 canCreate ? (
                   <ButtonLink variant="primary" to={paths.financingNew}>
-                    Add financing
+                    {t('workspace.extra.opsFinancingDeep.addFinancingBtn')}
                   </ButtonLink>
                 ) : (
                   <p className="text-ink-subtle text-[0.8125rem]">
-                    Ask an administrator to record financing.
+                    {t('workspace.extra.opsFinancingDeep.askAdminRecordFinancing')}
                   </p>
                 )
               }
@@ -284,7 +284,7 @@ export function FinancingPage() {
 
       {hasAgreements ? (
         <p className="text-ink-subtle text-xs leading-4">
-          Principal repayments settle debt; only interest and fees count as financing cost.
+          {t('workspace.extra.opsFinancingDeep.financingRepaymentNote')}
         </p>
       ) : null}
 

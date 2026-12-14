@@ -1,0 +1,94 @@
+/**
+ * Converts a remote or signed agency logo URL into a PNG/JPEG data URL safe for
+ * `@react-pdf/renderer`'s `<Image>` element (which does not support WebP and
+ * fails cleanly if skipped when unreachable or CORS-blocked).
+ */
+export async function resolveSafeLogoForPdf(
+  logoUrl: string | null | undefined,
+): Promise<string | null> {
+  if (!logoUrl) return null
+  if (logoUrl.startsWith('data:image/png') || logoUrl.startsWith('data:image/jpeg')) {
+    return logoUrl
+  }
+  if (typeof fetch !== 'function' || typeof FileReader === 'undefined') {
+    return null
+  }
+
+  try {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+    const timer = controller ? setTimeout(() => controller.abort(), 4000) : null
+    let response: Response
+    try {
+      response = await fetch(logoUrl, controller ? { signal: controller.signal } : undefined)
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
+    if (!response.ok) return null
+
+    const blob = await response.blob()
+    if (blob.type === 'image/png' || blob.type === 'image/jpeg') {
+      return await new Promise<string | null>((resolve) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null)
+        reader.onerror = () => resolve(null)
+        reader.readAsDataURL(blob)
+      })
+    }
+
+    // Transcode WebP or other raster image formats to PNG via canvas if available.
+    if (typeof document !== 'undefined' && typeof createImageBitmap === 'function') {
+      const bitmap = await createImageBitmap(blob)
+      try {
+        const canvas = document.createElement('canvas')
+        canvas.width = bitmap.width
+        canvas.height = bitmap.height
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return null
+        ctx.drawImage(bitmap, 0, 0)
+        return canvas.toDataURL('image/png')
+      } finally {
+        bitmap.close()
+      }
+    }
+
+    return null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Triggers a reliable browser download from a generated PDF Blob while deferring
+ * object URL revocation so iOS/mobile browsers complete the file hand-off.
+ */
+export function downloadPdfBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob)
+  try {
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = fileName
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  }
+}
+
+/**
+ * Opens a PDF Blob in a new browser tab for printing, falling back to a direct
+ * download when pop-ups are blocked.
+ */
+export function openPdfBlobForPrint(blob: Blob, fallbackFileName: string): void {
+  const url = URL.createObjectURL(blob)
+  const win = window.open(url, '_blank', 'noopener,noreferrer')
+  if (!win) {
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = fallbackFileName
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+  }
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}

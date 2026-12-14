@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { EmptyState, Skeleton } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import type { NotificationRow } from '@/types/database'
 
 import { NotificationItem } from './NotificationItem'
@@ -49,9 +50,16 @@ export function NotificationList({
   onSnooze,
   leadingNotice,
 }: NotificationListProps) {
+  const { t } = useAppTranslation()
   if (error && !leadingNotice) {
     // Said plainly, with a way to try again. Never "you're all caught up".
-    return <ErrorState error={error} title="Notifications could not be loaded" onRetry={onRetry} />
+    return (
+      <ErrorState
+        error={error}
+        title={t('workspace.extra.calendarOverview.notifLoadError')}
+        onRetry={onRetry}
+      />
+    )
   }
 
   if (isLoading && !leadingNotice) {
@@ -73,7 +81,11 @@ export function NotificationList({
       {leadingNotice}
       {error ? (
         <li>
-          <ErrorState error={error} title="Notifications could not be loaded" onRetry={onRetry} />
+          <ErrorState
+            error={error}
+            title={t('workspace.extra.calendarOverview.notifLoadError')}
+            onRetry={onRetry}
+          />
         </li>
       ) : null}
       {notifications.map((notification) => (

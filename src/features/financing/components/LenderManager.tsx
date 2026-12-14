@@ -12,6 +12,7 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
 import type { Lender } from '@/types/database'
@@ -50,6 +51,7 @@ export function LenderManager({ open, onOpenChange, canManage }: LenderManagerPr
 }
 
 function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const lendersQuery = useLenders({ includeArchived: true })
   const create = useCreateLender()
@@ -109,10 +111,10 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
     try {
       if (editing) {
         await update.mutateAsync({ id: editing.id, values: parsed.data })
-        toast.success('Lender updated')
+        toast.success(t('workspace.extra.opsFinancingDeep.lenderUpdatedToast'))
       } else {
         await create.mutateAsync(parsed.data)
-        toast.success('Lender added')
+        toast.success(t('workspace.extra.opsFinancingDeep.lenderAddedToast'))
       }
       setValues(null)
       setEditing(null)
@@ -124,12 +126,12 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Lenders"
-        description="Banks, leasing companies and anyone else the agency borrows from."
+        title={t('workspace.extra.opsFinancingDeep.lendersTitle')}
+        description={t('workspace.extra.opsFinancingDeep.lendersDesc')}
         size="lg"
         footer={
           <Button variant="primary" onClick={() => onOpenChange(false)}>
-            Done
+            {t('workspace.extra.opsFinancingDeep.doneBtn')}
           </Button>
         }
       >
@@ -137,7 +139,9 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <p className="text-ink text-[0.875rem] font-medium">
-                {editing ? `Edit ${editing.name}` : 'Add a lender'}
+                {editing
+                  ? t('workspace.extra.opsFinancingDeep.editNamedTitle', { name: editing.name })
+                  : t('workspace.extra.opsFinancingDeep.addLenderTitle')}
               </p>
               <Button
                 variant="ghost"
@@ -148,12 +152,16 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
                   setEditing(null)
                 }}
               >
-                Cancel
+                {t('workspace.extra.opsFinancingDeep.cancelBtn')}
               </Button>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Name" required {...(errors.name ? { error: errors.name } : {})}>
+              <Field
+                label={t('workspace.extra.opsFinancingDeep.nameLabel')}
+                required
+                {...(errors.name ? { error: errors.name } : {})}
+              >
                 <Input
                   value={values.name}
                   maxLength={160}
@@ -162,7 +170,7 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
                 />
               </Field>
 
-              <Field label="Kind">
+              <Field label={t('workspace.extra.opsFinancingDeep.kindLabel')}>
                 <Select
                   value={values.kind}
                   onChange={(event) =>
@@ -175,14 +183,20 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
                 />
               </Field>
 
-              <Field label="Email" {...(errors.email ? { error: errors.email } : {})}>
+              <Field
+                label={t('workspace.extra.opsFinancingDeep.emailLabel')}
+                {...(errors.email ? { error: errors.email } : {})}
+              >
                 <Input
                   value={values.email ?? ''}
                   onChange={(event) => setValues({ ...values, email: event.target.value })}
                 />
               </Field>
 
-              <Field label="Phone" {...(errors.phone ? { error: errors.phone } : {})}>
+              <Field
+                label={t('workspace.extra.opsFinancingDeep.phoneLabel')}
+                {...(errors.phone ? { error: errors.phone } : {})}
+              >
                 <Input
                   value={values.phone ?? ''}
                   onChange={(event) => setValues({ ...values, phone: event.target.value })}
@@ -190,8 +204,8 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
               </Field>
 
               <Field
-                label="Business or tax identifier"
-                hint="Identifies the company. Two lenders cannot share one."
+                label={t('workspace.extra.opsFinancingDeep.businessTaxIdLabel')}
+                hint={t('workspace.extra.opsFinancingDeep.businessTaxIdHint')}
                 {...(errors.taxIdentifier ? { error: errors.taxIdentifier } : {})}
               >
                 <Input
@@ -202,8 +216,8 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
               </Field>
 
               <Field
-                label="Account or agreement number"
-                hint="What you quote when you call them. Never a password or a card number."
+                label={t('workspace.extra.opsFinancingDeep.accountAgreementNumberLabel')}
+                hint={t('workspace.extra.opsFinancingDeep.accountAgreementNumberHint')}
                 {...(errors.accountReference ? { error: errors.accountReference } : {})}
               >
                 <Input
@@ -216,7 +230,10 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
               </Field>
             </div>
 
-            <Field label="Address" {...(errors.address ? { error: errors.address } : {})}>
+            <Field
+              label={t('workspace.extra.opsFinancingDeep.addressLabel')}
+              {...(errors.address ? { error: errors.address } : {})}
+            >
               <Textarea
                 rows={2}
                 maxLength={300}
@@ -230,8 +247,8 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
                 tone={warnings[0]?.match_strength === 'strong' ? 'caution' : 'info'}
                 title={
                   warnings[0]?.match_strength === 'strong'
-                    ? 'A lender with this identifier already exists'
-                    : 'A lender with this name already exists'
+                    ? t('workspace.extra.opsFinancingDeep.lenderIdExistsTitle')
+                    : t('workspace.extra.opsFinancingDeep.lenderNameExistsTitle')
                 }
               >
                 <ul className="mt-1 space-y-1">
@@ -247,26 +264,31 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
                             void setArchived
                               .mutateAsync({ id: warning.lender_id, archived: false })
                               .then(() => {
-                                toast.success('Lender restored', warning.name)
+                                toast.success(
+                                  t('workspace.extra.opsFinancingDeep.lenderRestoredToast'),
+                                  warning.name,
+                                )
                                 setValues(null)
                               })
                           }
                         >
-                          Restore instead
+                          {t('workspace.extra.opsFinancingDeep.restoreInsteadBtn')}
                         </Button>
                       ) : null}
                     </li>
                   ))}
                 </ul>
                 <p className="mt-2 text-[0.75rem] opacity-90">
-                  Two companies can share a trading name. Nothing is blocked and nothing is merged —
-                  check, then carry on if this really is a different lender.
+                  {t('workspace.extra.opsFinancingDeep.duplicateLendersNote')}
                 </p>
               </Alert>
             ) : null}
 
             {errors.form ? (
-              <Alert tone="critical" title="The lender was not saved">
+              <Alert
+                tone="critical"
+                title={t('workspace.extra.opsFinancingDeep.lenderNotSavedTitle')}
+              >
                 <span className="flex items-start gap-2">
                   <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                   {errors.form}
@@ -280,7 +302,9 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
                 onClick={() => void save()}
                 isLoading={create.isPending || update.isPending}
               >
-                {editing ? 'Save changes' : 'Add lender'}
+                {editing
+                  ? t('workspace.extra.opsFinancingDeep.saveChangesBtn')
+                  : t('workspace.extra.opsFinancingDeep.addLenderBtn')}
               </Button>
             </div>
           </div>
@@ -289,14 +313,14 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
             {canManage ? (
               <div className="flex justify-end">
                 <Button variant="secondary" size="sm" leadingIcon={<Plus />} onClick={startNew}>
-                  Add a lender
+                  {t('workspace.extra.opsFinancingDeep.addLenderTitle')}
                 </Button>
               </div>
             ) : null}
 
             {lenders.length === 0 ? (
               <p className="text-ink-subtle py-6 text-center text-[0.8125rem]">
-                No lenders yet. Add the bank or leasing company before recording an agreement.
+                {t('workspace.extra.opsFinancingDeep.noLendersYetNote')}
               </p>
             ) : (
               <ul className="divide-line divide-y">
@@ -311,7 +335,9 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
                     <span className="min-w-0 flex-1">
                       <span className="text-ink block truncate text-[0.8125rem] font-medium">
                         {lender.name}
-                        {lender.archived_at ? ' · retired' : ''}
+                        {lender.archived_at
+                          ? t('workspace.extra.opsFinancingDeep.retiredDotSuffix')
+                          : ''}
                       </span>
                       <span className="text-ink-subtle block truncate text-[0.6875rem]">
                         {LENDER_KIND_LABELS[lender.kind]}
@@ -324,7 +350,9 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
                         <Button
                           variant="ghost"
                           size="sm"
-                          aria-label={`Edit ${lender.name}`}
+                          aria-label={t('workspace.extra.opsFinancingDeep.editNamedAria', {
+                            name: lender.name,
+                          })}
                           onClick={() => startEdit(lender)}
                         >
                           <Pencil className="size-3.5" aria-hidden="true" />
@@ -333,7 +361,13 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
                           variant="ghost"
                           size="sm"
                           aria-label={
-                            lender.archived_at ? `Restore ${lender.name}` : `Retire ${lender.name}`
+                            lender.archived_at
+                              ? t('workspace.extra.opsFinancingDeep.restoreNamedAria', {
+                                  name: lender.name,
+                                })
+                              : t('workspace.extra.opsFinancingDeep.retireNamedAria', {
+                                  name: lender.name,
+                                })
                           }
                           onClick={() =>
                             void setArchived.mutateAsync({
@@ -356,8 +390,7 @@ function LenderManagerContent({ open, onOpenChange, canManage }: LenderManagerPr
             )}
 
             <p className="text-ink-subtle text-[0.75rem]">
-              Retiring a lender stops it being offered for new agreements. Every agreement already
-              with it keeps the relationship.
+              {t('workspace.extra.opsFinancingDeep.retireLenderFooterNote')}
             </p>
           </div>
         )}

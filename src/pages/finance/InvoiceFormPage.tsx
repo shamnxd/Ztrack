@@ -102,13 +102,6 @@ interface InvoiceFormValues {
   notes: string
 }
 
-const GST_MODE_OPTIONS: ReadonlyArray<{ value: InvoiceGstMode; label: string }> = [
-  { value: 'auto', label: 'Auto (CGST+SGST in India)' },
-  { value: 'cgst_sgst', label: 'Intra-state (CGST + SGST)' },
-  { value: 'igst', label: 'Inter-state (IGST)' },
-  { value: 'none', label: 'No tax / Exempt' },
-]
-
 function rentalLinesToFormLines(
   lines: readonly RentalLineItem[],
   currency: string,
@@ -161,6 +154,7 @@ function emptyInvoiceForm(
 function invoiceToForm(
   record: InvoiceRecord,
   sellerGstinFallback: string | null,
+  defaultTaxLabelFallback: string,
 ): InvoiceFormValues {
   return {
     documentType: record.document_type,
@@ -172,7 +166,7 @@ function invoiceToForm(
     dueOn: record.due_on ?? '',
     subtotal: minorToDecimalString(record.subtotal_minor, record.currency),
     taxRatePercent: String(record.tax_rate_bps / 100),
-    taxLabel: record.tax_label ?? 'Tax / VAT',
+    taxLabel: record.tax_label ?? defaultTaxLabelFallback,
     sacCode: record.sac_code ?? '',
     placeOfSupply: record.place_of_supply ?? '',
     gstMode: record.gst_mode ?? 'auto',
@@ -245,7 +239,13 @@ function InvoiceFormBody({
   const defaultSacCode = organization.country_code?.trim().toUpperCase() === 'IN' ? '996601' : ''
 
   const [form, setForm] = useState<InvoiceFormValues>(() => {
-    if (existing) return invoiceToForm(existing, organization.tax_identifier)
+    if (existing) {
+      return invoiceToForm(
+        existing,
+        organization.tax_identifier,
+        t('workspace.extra.financePagesDeep.defaultTaxVatLabel'),
+      )
+    }
     const now = new Date()
     const today = toIsoDateInTimeZone(now, organization.time_zone)
     const defaultDue = toIsoDateInTimeZone(
@@ -284,7 +284,11 @@ function InvoiceFormBody({
                 )
               : base.taxLabel,
           subtotal: netMinor > 0 ? minorToDecimalString(netMinor, matched.currency) : '',
-          lineSummary: `Rental ${matched.reference} (${matched.vehicle_plate}) — ${matched.customer_name}`,
+          lineSummary: t('workspace.extra.financePagesDeep.prefilledRentalSummary', {
+            reference: matched.reference,
+            plate: matched.vehicle_plate,
+            customer: matched.customer_name,
+          }),
         }
       }
     }
@@ -387,17 +391,27 @@ function InvoiceFormBody({
 
   const statusOptions: ReadonlyArray<{ value: InvoiceStatus; label: string }> = useMemo(() => {
     const opts: Array<{ value: InvoiceStatus; label: string }> = [
-      { value: 'draft', label: 'Draft' },
-      { value: 'issued', label: 'Issued' },
+      { value: 'draft', label: t('workspace.extra.financePagesDeep.statusDraft') },
+      { value: 'issued', label: t('workspace.extra.financePagesDeep.statusIssued') },
     ]
     if (allowPaidStatus) {
-      opts.push({ value: 'paid', label: 'Paid' })
+      opts.push({ value: 'paid', label: t('workspace.extra.financePagesDeep.statusPaid') })
     }
     if (existing) {
-      opts.push({ value: 'voided', label: 'Voided' })
+      opts.push({ value: 'voided', label: t('workspace.extra.financePagesDeep.statusVoided') })
     }
     return opts
-  }, [allowPaidStatus, existing])
+  }, [allowPaidStatus, existing, t])
+
+  const gstModeOptions = useMemo<ReadonlyArray<{ value: InvoiceGstMode; label: string }>>(
+    () => [
+      { value: 'auto', label: t('workspace.extra.financePagesDeep.gstAutoIndia') },
+      { value: 'cgst_sgst', label: t('workspace.extra.financePagesDeep.gstIntraState') },
+      { value: 'igst', label: t('workspace.extra.financePagesDeep.gstInterState') },
+      { value: 'none', label: t('workspace.extra.financePagesDeep.gstExempt') },
+    ],
+    [t],
+  )
 
   const onTypeChange = (documentType: InvoiceDocumentType) => {
     setError(null)
@@ -439,7 +453,11 @@ function InvoiceFormBody({
         prev.documentType === 'tax_invoice' && rental.total_minor > 0
           ? minorToDecimalString(rental.total_minor, rental.currency)
           : '',
-      lineSummary: `Rental ${rental.reference} (${rental.vehicle_plate}) — ${rental.customer_name}`,
+      lineSummary: t('workspace.extra.financePagesDeep.prefilledRentalSummary', {
+        reference: rental.reference,
+        plate: rental.vehicle_plate,
+        customer: rental.customer_name,
+      }),
       taxLabel: defaultLabel,
       status: prev.status === 'paid' && rental.balance_due_minor > 0 ? 'issued' : prev.status,
     }))
@@ -495,38 +513,38 @@ function InvoiceFormBody({
 
     const invoiceNumber = form.invoiceNumber.trim()
     if (!invoiceNumber) {
-      setError('Enter an invoice or credit note number.')
+      setError(t('workspace.extra.financePagesDeep.invoiceNumberRequiredError'))
       return
     }
     if (!form.customerId) {
-      setError('Select a customer.')
+      setError(t('workspace.extra.financePagesDeep.selectCustomerError'))
       return
     }
     const lineSummary = form.lineSummary.trim()
     if (!lineSummary) {
-      setError('Enter the line-item summary shown on the document.')
+      setError(t('workspace.extra.financePagesDeep.lineSummaryRequiredError'))
       return
     }
 
     if (hasStructuredLines) {
       const invalidLine = parsedStructuredLines.find((l) => !l.description || l.amountMinor === 0)
       if (invalidLine) {
-        setError('Each itemized line needs a description and a non-zero amount.')
+        setError(t('workspace.extra.financePagesDeep.lineItemInvalidError'))
         return
       }
     }
 
     const subtotalMinor = parsedSubtotalMinor
     if (subtotalMinor <= 0) {
-      setError('Enter a subtotal greater than zero.')
+      setError(t('workspace.extra.financePagesDeep.subtotalPositiveError'))
       return
     }
     if (!form.issuedOn) {
-      setError('Select an issue date.')
+      setError(t('workspace.extra.financePagesDeep.issueDateRequiredError'))
       return
     }
     if (form.dueOn && form.dueOn < form.issuedOn) {
-      setError('Due date must be on or after the issue date.')
+      setError(t('workspace.extra.financePagesDeep.dueAfterIssueError'))
       return
     }
 
@@ -554,11 +572,10 @@ function InvoiceFormBody({
       if (capMinor > 0 && otherCreditsMinor + totalMinor > capMinor) {
         const remainingMinor = Math.max(capMinor - otherCreditsMinor, 0)
         setError(
-          `Credit notes for this contract cannot exceed ${formatMoney(capMinor, currency, {
-            locale,
-          })}. Remaining allowable credit: ${formatMoney(remainingMinor, currency, {
-            locale,
-          })}.`,
+          t('workspace.extra.financePagesDeep.creditExceedsCapError', {
+            cap: formatMoney(capMinor, currency, { locale }),
+            remaining: formatMoney(remainingMinor, currency, { locale }),
+          }),
         )
         return
       }
@@ -631,13 +648,15 @@ function InvoiceFormBody({
         } else {
           await updateInvoice.mutateAsync({ invoiceId: existing.id, input })
         }
-        toast.success('Document updated', invoiceNumber)
+        toast.success(t('workspace.extra.financePagesDeep.docUpdatedToast'), invoiceNumber)
       } else {
         await createInvoice.mutateAsync(input)
         toast.success(
-          'Document created',
+          t('workspace.extra.financePagesDeep.docCreatedToast'),
           createdLineItemId
-            ? `${invoiceNumber} created and applied as contract discount.`
+            ? t('workspace.extra.financePagesDeep.docCreatedDiscountDesc', {
+                number: invoiceNumber,
+              })
             : invoiceNumber,
         )
       }
@@ -813,7 +832,7 @@ function InvoiceFormBody({
                 <Field label={t('workspace.extra.financeUi.gstTaxMode')}>
                   <Select
                     value={form.gstMode}
-                    options={GST_MODE_OPTIONS}
+                    options={gstModeOptions}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, gstMode: e.target.value as InvoiceGstMode }))
                     }
@@ -848,9 +867,9 @@ function InvoiceFormBody({
                           countryCode: organization.country_code,
                           taxLabel: form.taxLabel,
                         }))
-                        ? 'Splits into CGST + SGST.'
+                        ? t('workspace.extra.financePagesDeep.splitsIntoCgstSgstHint')
                         : form.gstMode === 'igst'
-                          ? 'Billed as single IGST.'
+                          ? t('workspace.extra.financePagesDeep.billedAsSingleIgstHint')
                           : undefined
                     }
                   >
@@ -859,7 +878,9 @@ function InvoiceFormBody({
                       value={form.taxLabel}
                       onChange={(e) => setForm((f) => ({ ...f, taxLabel: e.target.value }))}
                       placeholder={
-                        organization.country_code === 'IN' ? 'GST' : 'GST / VAT / Sales Tax'
+                        organization.country_code === 'IN'
+                          ? t('workspace.extra.financePagesDeep.gstPlaceholder')
+                          : t('workspace.extra.financePagesDeep.gstVatSalesTaxPlaceholder')
                       }
                     />
                   </Field>
@@ -928,10 +949,15 @@ function InvoiceFormBody({
                           key={line.id}
                           className="border-line bg-surface grid gap-2 rounded-md border p-2.5 sm:grid-cols-[minmax(0,2fr)_6rem_4.5rem_7rem_auto_auto] sm:items-end"
                         >
-                          <Field label="Description" hideLabel={index > 0}>
+                          <Field
+                            label={t('workspace.extra.financePagesDeep.lineDescriptionLabel')}
+                            hideLabel={index > 0}
+                          >
                             <Input
                               value={line.description}
-                              placeholder="Charge description"
+                              placeholder={t(
+                                'workspace.extra.financePagesDeep.chargeDescriptionPlaceholder',
+                              )}
                               onChange={(e) =>
                                 setFormLines((prev) =>
                                   prev.map((item) =>
@@ -943,10 +969,13 @@ function InvoiceFormBody({
                               }
                             />
                           </Field>
-                          <Field label="SAC" hideLabel={index > 0}>
+                          <Field
+                            label={t('workspace.extra.financePagesDeep.sacLabel')}
+                            hideLabel={index > 0}
+                          >
                             <Input
                               value={line.sacCode}
-                              placeholder="SAC"
+                              placeholder={t('workspace.extra.financePagesDeep.sacLabel')}
                               maxLength={12}
                               onChange={(e) =>
                                 setFormLines((prev) =>
@@ -959,7 +988,10 @@ function InvoiceFormBody({
                               }
                             />
                           </Field>
-                          <Field label="Qty" hideLabel={index > 0}>
+                          <Field
+                            label={t('workspace.extra.financePagesDeep.qtyLabel')}
+                            hideLabel={index > 0}
+                          >
                             <Input
                               inputMode="decimal"
                               value={line.quantity}
@@ -974,7 +1006,10 @@ function InvoiceFormBody({
                               }
                             />
                           </Field>
-                          <Field label="Rate" hideLabel={index > 0}>
+                          <Field
+                            label={t('workspace.extra.financePagesDeep.rateLabel')}
+                            hideLabel={index > 0}
+                          >
                             <Input
                               inputMode="decimal"
                               prefix={getCurrencySymbol(currency, locale)}
@@ -1006,13 +1041,13 @@ function InvoiceFormBody({
                               }
                               className="accent-brand-600 size-3.5 rounded"
                             />
-                            Taxable
+                            {t('workspace.extra.financePagesDeep.taxableLabel')}
                           </label>
                           <Button
                             type="button"
                             size="sm"
                             variant="ghost"
-                            aria-label="Remove line item"
+                            aria-label={t('workspace.extra.financePagesDeep.removeLineItemAria')}
                             onClick={() =>
                               setFormLines((prev) => prev.filter((item) => item.id !== line.id))
                             }
@@ -1026,7 +1061,7 @@ function InvoiceFormBody({
                 </div>
               ) : null}
 
-              <Field label="Line summary" required>
+              <Field label={t('workspace.extra.financePagesDeep.lineSummaryLabel')} required>
                 <Input
                   maxLength={500}
                   value={form.lineSummary}
@@ -1034,17 +1069,17 @@ function InvoiceFormBody({
                     setError(null)
                     setForm((f) => ({ ...f, lineSummary: e.target.value }))
                   }}
-                  placeholder="Vehicle hire charges & ancillary items"
+                  placeholder={t('workspace.extra.financePagesDeep.lineSummaryPlaceholder')}
                 />
               </Field>
 
-              <Field label="Payment & tax notes">
+              <Field label={t('workspace.extra.financePagesDeep.paymentTaxNotesLabel')}>
                 <Textarea
                   rows={3}
                   maxLength={1000}
                   value={form.notes}
                   onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                  placeholder="Bank transfer instructions, tax IDs, or credit reason"
+                  placeholder={t('workspace.extra.financePagesDeep.paymentTaxNotesPlaceholder')}
                 />
               </Field>
 
@@ -1063,11 +1098,10 @@ function InvoiceFormBody({
                   />
                   <span>
                     <span className="text-ink block font-medium">
-                      Apply credit as a discount on this rental contract
+                      {t('workspace.extra.financePagesDeep.applyCreditAsDiscountLabel')}
                     </span>
                     <span className="text-ink-subtle text-xs">
-                      Reduces contract charges and receivables automatically without creating a fake
-                      cash payment. Any overpayment left over will appear in Receivables for refund.
+                      {t('workspace.extra.financePagesDeep.applyCreditAsDiscountDesc')}
                     </span>
                   </span>
                 </label>
@@ -1078,16 +1112,20 @@ function InvoiceFormBody({
 
         <div className="space-y-6">
           <Card className="lg:sticky lg:top-6">
-            <CardHeader title="Document summary" />
+            <CardHeader title={t('workspace.extra.financePagesDeep.docSummaryTitle')} />
             <CardBody className="space-y-3 text-[0.8125rem]">
               <div className="flex items-center justify-between">
-                <span className="text-ink-muted">Type</span>
+                <span className="text-ink-muted">
+                  {t('workspace.extra.financePagesDeep.typeLabel')}
+                </span>
                 <span className="text-ink font-medium">
                   {INVOICE_TYPE_LABELS[form.documentType]}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-ink-muted">Subtotal</span>
+                <span className="text-ink-muted">
+                  {t('workspace.extra.financePagesDeep.subtotalWord')}
+                </span>
                 <span className="numeric text-ink font-medium">
                   {formatMoney(parsedSubtotalMinor, currency, { locale })}
                 </span>
@@ -1103,20 +1141,26 @@ function InvoiceFormBody({
                 </div>
               ))}
               <div className="border-line flex items-center justify-between border-t pt-3">
-                <span className="text-ink font-semibold">Document total</span>
+                <span className="text-ink font-semibold">
+                  {t('workspace.extra.financePagesDeep.docTotalLabel')}
+                </span>
                 <span className="numeric text-ink text-base font-semibold">
                   {formatMoney(totals.totalMinor, currency, { locale })}
                 </span>
               </div>
               {matchedRental ? (
                 <div className="border-line bg-surface-muted/50 space-y-1 rounded-md border p-3 text-xs">
-                  <p className="text-ink font-medium">Contract {matchedRental.reference}</p>
+                  <p className="text-ink font-medium">
+                    {t('workspace.extra.financePagesDeep.contractRefHeading', {
+                      reference: matchedRental.reference,
+                    })}
+                  </p>
                   <p className="text-ink-subtle">
-                    Total:{' '}
+                    {t('workspace.extra.financePagesDeep.totalColonPrefix')}{' '}
                     {formatMoney(matchedRental.total_minor, matchedRental.currency, {
                       locale,
                     })}{' '}
-                    · Paid:{' '}
+                    {t('workspace.extra.financePagesDeep.paidColonInfix')}{' '}
                     {formatMoney(matchedRental.amount_paid_minor, matchedRental.currency, {
                       locale,
                     })}
@@ -1135,10 +1179,12 @@ function InvoiceFormBody({
           onClick={() => void navigate(paths.invoices)}
           disabled={isSaving}
         >
-          Cancel
+          {t('workspace.extra.financePagesDeep.cancelBtn')}
         </Button>
         <Button type="submit" variant="primary" isLoading={isSaving}>
-          {existing ? 'Save document' : 'Create document'}
+          {existing
+            ? t('workspace.extra.financePagesDeep.saveDocBtn')
+            : t('workspace.extra.financePagesDeep.createDocBtn')}
         </Button>
       </div>
     </form>
@@ -1146,6 +1192,7 @@ function InvoiceFormBody({
 }
 
 export function InvoiceFormPage() {
+  const { t } = useAppTranslation()
   const { invoiceId } = useParams<{ invoiceId: string }>()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -1189,18 +1236,18 @@ export function InvoiceFormPage() {
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Invoices &amp; credit notes
+          {t('workspace.extra.financePagesDeep.invoicesCreditNotesBack')}
         </Link>
         <Card>
           <CardBody>
             <ErrorState
               error={invoiceQuery.error}
-              title="Invoice or credit note could not be loaded"
+              title={t('workspace.extra.financePagesDeep.invoiceLoadError')}
               onRetry={() => void invoiceQuery.refetch()}
             />
             <div className="mt-4">
               <Button variant="secondary" onClick={() => void navigate(paths.invoices)}>
-                Back to invoices
+                {t('workspace.extra.financePagesDeep.backToInvoicesBtn')}
               </Button>
             </div>
           </CardBody>
@@ -1228,13 +1275,19 @@ export function InvoiceFormPage() {
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Invoices &amp; credit notes
+          {t('workspace.extra.financePagesDeep.invoicesCreditNotesBack')}
         </Link>
       </div>
 
       <PageHeader
-        title={existing ? `Edit ${existing.invoice_number}` : 'New invoice or credit note'}
-        description="Issue a formal tax invoice or credit note, optionally prefilled from a rental contract."
+        title={
+          existing
+            ? t('workspace.extra.financePagesDeep.editInvoiceTitle', {
+                number: existing.invoice_number,
+              })
+            : t('workspace.extra.financePagesDeep.newInvoiceTitle')
+        }
+        description={t('workspace.extra.financePagesDeep.invoiceFormDesc')}
       />
 
       <InvoiceFormBody

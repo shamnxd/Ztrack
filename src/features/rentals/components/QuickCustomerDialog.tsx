@@ -26,6 +26,7 @@ import {
   parseInitialCustomerDocument,
 } from '@/features/customers/schemas'
 import { toErrorMessage } from '@/lib/supabase/errors'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import type { Customer, CustomerDirectoryEntry, CustomerDocument } from '@/types/database'
 
 function customerToDirectoryEntry(
@@ -92,6 +93,7 @@ export interface QuickCustomerDialogProps {
  * Lets desk staff create a customer without abandoning the Create Rental flow.
  */
 export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCustomerDialogProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const createCustomer = useCreateCustomer()
   const attachDocument = useAttachInitialCustomerDocument()
@@ -165,28 +167,35 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
           createdDocument = result.document
           if (result.uploadError) {
             toast.error(
-              'Customer saved, but scan upload failed',
-              `${toErrorMessage(result.uploadError)} You can attach the scan from their profile.`,
+              t('workspace.extra.rentalOps.customerSavedScanFailed'),
+              t('workspace.extra.rentalOps.attachScanLater', {
+                message: toErrorMessage(result.uploadError),
+              }),
             )
           }
         }
 
         const entry = customerToDirectoryEntry(created, createdDocument)
-        toast.success('Customer added', `${created.display_name} selected for this contract.`)
+        toast.success(
+          t('workspace.extra.rentalOps.customerAddedToast'),
+          t('workspace.extra.rentalOps.selectedForContractBody', {
+            name: created.display_name,
+          }),
+        )
         onCreated(entry)
         handleOpenChange(false)
       } catch (cause) {
         setFormError(toErrorMessage(cause))
       }
     },
-    () => setFormError('Check the highlighted fields below.'),
+    () => setFormError(t('workspace.extra.rentalOps.checkHighlightedFields')),
   )
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        title="Add new customer"
-        description="Save customer details and immediately assign them to this rental contract."
+        title={t('workspace.extra.rentalOps.addNewCustomerTitle')}
+        description={t('workspace.extra.rentalOps.addNewCustomerDesc')}
         size="md"
         footer={
           <>
@@ -196,10 +205,10 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
               disabled={isBusy}
               onClick={() => onOpenChange(false)}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" form="quick-customer-form" variant="primary" isLoading={isBusy}>
-              Save &amp; select customer
+              {t('workspace.extra.rentalOps.saveAndSelectCustomer')}
             </Button>
           </>
         }
@@ -230,31 +239,45 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
           />
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Customer type" required>
+            <Field label={t('workspace.extra.rentalOps.customerType')} required>
               <Select options={CUSTOMER_TYPE_OPTIONS} {...register('customerType')} />
             </Field>
-            <Field label="Date of birth" error={errors.dateOfBirth?.message}>
+            <Field
+              label={t('workspace.extra.rentalOps.dateOfBirth')}
+              error={errors.dateOfBirth?.message}
+            >
               <Input type="date" {...register('dateOfBirth')} />
             </Field>
           </div>
 
           {isCompany ? (
-            <Field label="Company name" error={errors.companyName?.message} required>
+            <Field
+              label={t('workspace.extra.rentalOps.companyName')}
+              error={errors.companyName?.message}
+              required
+            >
               <Input autoFocus autoComplete="organization" {...register('companyName')} />
             </Field>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="First name" error={errors.firstName?.message} required>
+              <Field
+                label={t('workspace.extra.rentalOps.firstName')}
+                error={errors.firstName?.message}
+                required
+              >
                 <Input autoFocus autoComplete="given-name" {...register('firstName')} />
               </Field>
-              <Field label="Last name" error={errors.lastName?.message}>
+              <Field
+                label={t('workspace.extra.rentalOps.lastName')}
+                error={errors.lastName?.message}
+              >
                 <Input autoComplete="family-name" {...register('lastName')} />
               </Field>
             </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Phone" error={errors.phone?.message}>
+            <Field label={t('workspace.extra.rentalOps.phoneLabel')} error={errors.phone?.message}>
               <Input
                 type="tel"
                 autoComplete="tel"
@@ -262,7 +285,7 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
                 {...register('phone')}
               />
             </Field>
-            <Field label="Email" error={errors.email?.message}>
+            <Field label={t('workspace.extra.rentalOps.emailLabel')} error={errors.email?.message}>
               <Input
                 type="email"
                 autoComplete="email"
@@ -273,10 +296,13 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="City" error={errors.city?.message}>
+            <Field label={t('workspace.extra.rentalOps.cityLabel')} error={errors.city?.message}>
               <Input autoComplete="address-level2" {...register('city')} />
             </Field>
-            <Field label="Address" error={errors.addressLine1?.message}>
+            <Field
+              label={t('workspace.extra.rentalOps.addressLabel')}
+              error={errors.addressLine1?.message}
+            >
               <Input autoComplete="address-line1" {...register('addressLine1')} />
             </Field>
           </div>

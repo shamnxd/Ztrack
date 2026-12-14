@@ -7,8 +7,14 @@ import {
   PaymentStatusBadge,
   RentalStatusBadge,
 } from '@/features/rentals/components/RentalBadges'
-import { ACTION_LABELS, actionState, primaryAction } from '@/features/rentals/lifecycle'
+import {
+  ACTION_LABELS,
+  actionState,
+  primaryAction,
+  type RentalAction,
+} from '@/features/rentals/lifecycle'
 import { formatDateTime } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import type { RentalScheduleEntry } from '@/types/database'
 
@@ -44,7 +50,18 @@ export function RentalQuickView({
   canReschedule,
   onReschedule,
 }: RentalQuickViewProps) {
+  const { t } = useAppTranslation()
   const when = (iso: string) => formatDateTime(new Date(iso), { locale, timeZone })
+  const actionLabel = (action: RentalAction) =>
+    action === 'confirm'
+      ? t('workspace.extra.rentalsUi.confirmReservation')
+      : action === 'check-out'
+        ? t('workspace.extra.rentalsUi.checkOut')
+        : action === 'check-in'
+          ? t('workspace.extra.rentalsUi.recordReturn')
+          : action === 'complete'
+            ? t('workspace.extra.rentalsUi.completeRental')
+            : ACTION_LABELS[action]
 
   // The lifecycle module decides what is possible; the Calendar only names it.
   // Anything it cannot safely start here is stated as the next step and left to
@@ -81,7 +98,7 @@ export function RentalQuickView({
                   onReschedule(rental)
                 }}
               >
-                Move
+                {t('workspace.extra.calendarOverview.moveBtn')}
               </Button>
             ) : null}
             <ButtonLink
@@ -89,7 +106,7 @@ export function RentalQuickView({
               trailingIcon={<ExternalLink />}
               to={rentalDetailPath(rental.id)}
             >
-              {next ? ACTION_LABELS[next] : 'Open rental'}
+              {next ? actionLabel(next) : t('workspace.extra.calendarOverview.openRentalBtn')}
             </ButtonLink>
           </>
         }
@@ -100,54 +117,78 @@ export function RentalQuickView({
             <OverdueBadge isOverdue={rental.is_overdue} />
             <PaymentStatusBadge status={rental.payment_status} />
             {rental.has_live_contract ? (
-              <Badge tone="neutral">Contract v{rental.contract_version}</Badge>
+              <Badge tone="neutral">
+                {t('workspace.extra.calendarOverview.contractVersionBadge', {
+                  version: rental.contract_version,
+                })}
+              </Badge>
             ) : null}
             {rental.extension_count > 0 ? (
-              <Badge tone="neutral">Extended {rental.extension_count}×</Badge>
+              <Badge tone="neutral">
+                {t('workspace.extra.calendarOverview.extendedBadge', {
+                  count: rental.extension_count,
+                })}
+              </Badge>
             ) : null}
           </div>
 
           {rental.is_overdue ? (
-            <Alert tone="critical" title="Past its return time">
-              Due back {when(rental.ends_at)} and not yet returned.
+            <Alert tone="critical" title={t('workspace.extra.calendarOverview.pastReturnTime')}>
+              {t('workspace.extra.calendarOverview.dueBackNotReturned', {
+                when: when(rental.ends_at),
+              })}
             </Alert>
           ) : null}
 
           <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-            <Detail label="Renter">{rental.customer_name}</Detail>
-            <Detail label="Primary driver">
-              {rental.primary_driver_name ?? 'Not named'}
-              {rental.renter_is_not_driver ? (
-                <span className="text-ink-subtle"> · not the renter</span>
-              ) : null}
+            <Detail label={t('workspace.extra.calendarOverview.renter')}>
+              {rental.customer_name}
             </Detail>
-            <Detail label="Collection">
-              {when(rental.starts_at)}
-              {rental.picked_up_at ? (
-                <span className="text-ink-subtle block text-[0.75rem]">
-                  Handed over {when(rental.picked_up_at)}
+            <Detail label={t('workspace.extra.calendarOverview.primaryDriver')}>
+              {rental.primary_driver_name ?? t('workspace.extra.calendarOverview.notNamed')}
+              {rental.renter_is_not_driver ? (
+                <span className="text-ink-subtle">
+                  {t('workspace.extra.calendarOverview.notTheRenter')}
                 </span>
               ) : null}
             </Detail>
-            <Detail label="Return">
+            <Detail label={t('workspace.extra.calendarOverview.collection')}>
+              {when(rental.starts_at)}
+              {rental.picked_up_at ? (
+                <span className="text-ink-subtle block text-[0.75rem]">
+                  {t('workspace.extra.calendarOverview.handedOver', {
+                    when: when(rental.picked_up_at),
+                  })}
+                </span>
+              ) : null}
+            </Detail>
+            <Detail label={t('workspace.extra.calendarOverview.returnLabel')}>
               {when(rental.ends_at)}
               {rental.returned_at ? (
                 <span className="text-ink-subtle block text-[0.75rem]">
-                  Returned {when(rental.returned_at)}
+                  {t('workspace.extra.calendarOverview.returned', {
+                    when: when(rental.returned_at),
+                  })}
                 </span>
               ) : null}
               {rental.original_ends_at && rental.original_ends_at !== rental.ends_at ? (
                 <span className="text-ink-subtle block text-[0.75rem]">
-                  Originally {when(rental.original_ends_at)}
+                  {t('workspace.extra.calendarOverview.originally', {
+                    when: when(rental.original_ends_at),
+                  })}
                 </span>
               ) : null}
             </Detail>
-            <Detail label="From">{rental.pickup_location ?? '—'}</Detail>
-            <Detail label="To">{rental.return_location ?? rental.pickup_location ?? '—'}</Detail>
-            <Detail label="Still owed">
+            <Detail label={t('workspace.extra.calendarOverview.fromLabel')}>
+              {rental.pickup_location ?? '—'}
+            </Detail>
+            <Detail label={t('workspace.extra.calendarOverview.toLabel')}>
+              {rental.return_location ?? rental.pickup_location ?? '—'}
+            </Detail>
+            <Detail label={t('workspace.extra.calendarOverview.stillOwed')}>
               {formatMoney(Math.max(rental.balance_due_minor, 0), rental.currency, { locale })}
             </Detail>
-            <Detail label="Deposit held">
+            <Detail label={t('workspace.extra.calendarOverview.depositHeld')}>
               {formatMoney(rental.deposit_held_minor, rental.currency, { locale })}
             </Detail>
           </dl>
@@ -174,18 +215,24 @@ export function RentalQuickView({
                 />
               )}
               <p className="text-[0.75rem] leading-5">
-                <span className="text-ink font-medium">Next on this vehicle</span>
+                <span className="text-ink font-medium">
+                  {t('workspace.extra.calendarOverview.nextOnVehicle')}
+                </span>
                 <span className="text-ink-muted">
-                  {' '}
-                  · {rental.next_rental_reference} from {when(rental.next_rental_starts_at)}
+                  {t('workspace.extra.calendarOverview.nextReferenceFrom', {
+                    reference: rental.next_rental_reference,
+                    when: when(rental.next_rental_starts_at),
+                  })}
                 </span>
                 {rental.turnaround_minutes !== null ? (
                   <span className="text-ink-muted">
                     {' '}
                     <ArrowRight className="inline size-3 align-[-1px]" aria-hidden="true" />{' '}
                     {pressure === 'collision'
-                      ? 'the next hire has already started'
-                      : `${formatGap(rental.turnaround_minutes)} to turn it around`}
+                      ? t('workspace.extra.calendarOverview.nextHireStarted')
+                      : t('workspace.extra.calendarOverview.turnaroundGap', {
+                          gap: formatGap(rental.turnaround_minutes),
+                        })}
                   </span>
                 ) : null}
               </p>

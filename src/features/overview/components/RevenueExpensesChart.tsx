@@ -3,6 +3,7 @@ import { type ReactNode, useMemo, useState } from 'react'
 
 import { EmptyState, Skeleton } from '@/components/ui'
 import { formatDate, formatMonth, parseIsoDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { useElementWidth } from '@/lib/utils/useElementWidth'
 import type { FinancialSeriesRow } from '@/types/database'
@@ -69,6 +70,7 @@ export function RevenueExpensesChart({
   isLoading = false,
   emptyAction,
 }: RevenueExpensesChartProps) {
+  const { t } = useAppTranslation()
   const { ref: containerRef, width } = useElementWidth()
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
@@ -111,8 +113,8 @@ export function RevenueExpensesChart({
     return (
       <EmptyState
         icon={LineChart}
-        title="No income or spending recorded yet"
-        description="Once contracts are paid and costs are logged, this chart compares what the fleet earns against what it costs to run, period by period."
+        title={t('workspace.extra.calendarOverview.chartNoDataTitle')}
+        description={t('workspace.extra.calendarOverview.chartNoDataDesc')}
         action={emptyAction}
       />
     )
@@ -140,8 +142,14 @@ export function RevenueExpensesChart({
   return (
     <div className="p-3.5 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center gap-4 sm:mb-4">
-        <LegendSwatch color="var(--color-chart-revenue)" label="Revenue" />
-        <LegendSwatch color="var(--color-chart-expenses)" label="Expenses" />
+        <LegendSwatch
+          color="var(--color-chart-revenue)"
+          label={t('workspace.extra.calendarOverview.chartRevenue')}
+        />
+        <LegendSwatch
+          color="var(--color-chart-expenses)"
+          label={t('workspace.extra.calendarOverview.chartExpenses')}
+        />
       </div>
 
       <div ref={containerRef} className="relative">
@@ -151,7 +159,10 @@ export function RevenueExpensesChart({
             height={HEIGHT}
             className="block max-w-full"
             role="img"
-            aria-label={`Revenue and expenses per ${granularity}, in ${currency}`}
+            aria-label={t('workspace.extra.calendarOverview.chartAriaPerGranularity', {
+              granularity,
+              currency,
+            })}
             onMouseLeave={() => setHoveredIndex(null)}
           >
             {/* Recessive grid */}
@@ -265,12 +276,12 @@ export function RevenueExpensesChart({
             <dl className="mt-1.5 space-y-1">
               <TooltipRow
                 color="var(--color-chart-revenue)"
-                label="Revenue"
+                label={t('workspace.extra.calendarOverview.chartRevenue')}
                 value={formatMoney(hovered.revenue, currency, { locale })}
               />
               <TooltipRow
                 color="var(--color-chart-expenses)"
-                label="Expenses"
+                label={t('workspace.extra.calendarOverview.chartExpenses')}
                 value={formatMoney(hovered.expenses, currency, { locale })}
               />
             </dl>
@@ -289,12 +300,14 @@ export function RevenueExpensesChart({
       */}
       <div className="sr-only">
         <table>
-          <caption>Revenue and expenses per period, in {currency}</caption>
+          <caption>
+            {t('workspace.extra.calendarOverview.chartAriaPerPeriod', { currency })}
+          </caption>
           <thead>
             <tr>
-              <th scope="col">Period</th>
-              <th scope="col">Revenue</th>
-              <th scope="col">Expenses</th>
+              <th scope="col">{t('workspace.extra.calendarOverview.chartPeriod')}</th>
+              <th scope="col">{t('workspace.extra.calendarOverview.chartRevenue')}</th>
+              <th scope="col">{t('workspace.extra.calendarOverview.chartExpenses')}</th>
             </tr>
           </thead>
           <tbody>

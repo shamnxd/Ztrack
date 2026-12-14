@@ -30,6 +30,7 @@ import { useOrganization } from '@/features/workspace/workspace-context'
 import { formatDate, formatDateTime } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
+import { downloadPdfBlob } from '@/lib/pdf/pdf-assets'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { ContractStatus, RentalContract } from '@/types/database'
 
@@ -139,14 +140,7 @@ export function AgreementsPage() {
         }
       }
       const blob = await renderContractPdf(contract.snapshot, logoUrl)
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = contractFileName(contract.snapshot)
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      downloadPdfBlob(blob, contractFileName(contract.snapshot))
     } catch (error) {
       toast.error('Could not generate agreement PDF', toErrorMessage(error))
     } finally {
@@ -171,7 +165,11 @@ export function AgreementsPage() {
         }
         description={
           selectedVehicle
-            ? `Showing agreements for ${selectedVehicle.make} ${selectedVehicle.model} (${selectedVehicle.registration_plate}).`
+            ? t('workspace.extra.rentalOps.forVehicleDesc', {
+                make: selectedVehicle.make,
+                model: selectedVehicle.model,
+                plate: selectedVehicle.registration_plate,
+              })
             : t('workspace.pages.agreementsDesc')
         }
         actions={

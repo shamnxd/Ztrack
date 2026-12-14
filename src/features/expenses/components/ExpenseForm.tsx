@@ -15,6 +15,7 @@ import {
   Textarea,
 } from '@/components/ui'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   formatCurrencyZeroPlaceholder,
   formatMoney,
@@ -92,6 +93,7 @@ export function ExpenseForm({
   editingExpenseId,
   lockedRelation,
 }: ExpenseFormProps) {
+  const { t } = useAppTranslation()
   const [showTax, setShowTax] = useState(() => values.taxAmount !== '' && values.taxAmount !== '0')
   const isUnpaid = payable?.status === 'unpaid'
 
@@ -185,15 +187,15 @@ export function ExpenseForm({
       {/* ------------------------------------------------------------- cost */}
       <Card>
         <CardHeader
-          title="The cost"
-          description="What was spent, and when it was actually incurred."
+          title={t('workspace.extra.expensesDeep.theCostTitle')}
+          description={t('workspace.extra.expensesDeep.theCostDesc')}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
             <Field
-              label="Date incurred"
+              label={t('workspace.extra.expensesDeep.dateIncurredLabel')}
               required
-              hint="Not the day you are typing it in."
+              hint={t('workspace.extra.expensesDeep.dateIncurredHint')}
               {...(errors.incurredOn ? { error: errors.incurredOn } : {})}
             >
               <Input
@@ -204,7 +206,7 @@ export function ExpenseForm({
             </Field>
 
             <Field
-              label="What was it for"
+              label={t('workspace.extra.expensesDeep.whatWasItForLabel')}
               required
               {...(errors.description ? { error: errors.description } : {})}
             >
@@ -212,19 +214,23 @@ export function ExpenseForm({
                 value={values.description}
                 onChange={(event) => onChange({ description: event.target.value })}
                 maxLength={500}
-                placeholder="Front brake pads and labour"
+                placeholder={t('workspace.extra.expensesDeep.frontBrakePadsPlaceholder')}
               />
             </Field>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
             <Field
-              label={isUnpaid ? 'Amount due (billed)' : 'Amount paid'}
+              label={
+                isUnpaid
+                  ? t('workspace.extra.expensesDeep.amountDueBilledLabel')
+                  : t('workspace.extra.expensesDeep.amountPaidLabel')
+              }
               required
               hint={
                 isUnpaid
-                  ? 'Total payable to the supplier, including any tax.'
-                  : 'The total that left the agency, tax included.'
+                  ? t('workspace.extra.expensesDeep.amountDueHint')
+                  : t('workspace.extra.expensesDeep.amountPaidHint')
               }
               {...(errors.amount ? { error: errors.amount } : {})}
             >
@@ -239,11 +245,13 @@ export function ExpenseForm({
             </Field>
 
             <Field
-              label="Currency"
+              label={t('workspace.extra.expensesDeep.currencyLabel')}
               required
               hint={
                 agencyCurrency && values.currency && values.currency !== agencyCurrency
-                  ? `Excluded from ${agencyCurrency} P&L totals on Dashboard.`
+                  ? t('workspace.extra.expensesDeep.excludedFromPnlHint', {
+                      currency: agencyCurrency,
+                    })
                   : undefined
               }
               {...(errors.currency ? { error: errors.currency } : {})}
@@ -258,7 +266,9 @@ export function ExpenseForm({
 
           {taxEnabled ? (
             <label className="border-line bg-surface-muted/40 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md border px-3 py-2">
-              <span className="text-ink text-[0.8125rem] font-medium">Record the tax on this</span>
+              <span className="text-ink text-[0.8125rem] font-medium">
+                {t('workspace.extra.expensesDeep.recordTaxOnThisLabel')}
+              </span>
               <Switch
                 checked={showTax}
                 onChange={(event) => {
@@ -275,7 +285,10 @@ export function ExpenseForm({
           {showTax ? (
             <div className="border-line bg-surface-muted space-y-3 rounded-md border p-3">
               <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="Rate" hint="Optional — fills the amount below.">
+                <Field
+                  label={t('workspace.extra.expensesDeep.rateLabel')}
+                  hint={t('workspace.extra.expensesDeep.rateOptionalHint')}
+                >
                   <Input
                     value={values.taxRateBps === null ? '' : String(values.taxRateBps / 100)}
                     inputMode="decimal"
@@ -285,7 +298,7 @@ export function ExpenseForm({
                 </Field>
 
                 <Field
-                  label="Tax included"
+                  label={t('workspace.extra.expensesDeep.taxIncludedLabel')}
                   {...(errors.taxAmount ? { error: errors.taxAmount } : {})}
                 >
                   <Input
@@ -299,14 +312,14 @@ export function ExpenseForm({
                 </Field>
 
                 <Field
-                  label="Called"
+                  label={t('workspace.extra.expensesDeep.taxCalledLabel')}
                   hint={
                     shouldSplitIndiaGst({
                       countryCode,
                       taxLabel: values.taxLabel || defaultTaxLabel,
                     })
-                      ? 'GST splits into CGST + SGST.'
-                      : 'VAT, GST, TVA…'
+                      ? t('workspace.extra.expensesDeep.gstSplitsCgstSgstHint')
+                      : t('workspace.extra.expensesDeep.vatGstTvaPlaceholder')
                   }
                 >
                   <Input
@@ -319,8 +332,13 @@ export function ExpenseForm({
               </div>
 
               <p className="text-ink-muted text-[0.75rem]">
-                {formatMoney(amountMinor, currency, { locale })} total ·{' '}
-                {formatMoney(netMinor, currency, { locale })} before {resolvedTaxLabel}
+                {t('workspace.extra.expensesDeep.taxSummaryPrefix', {
+                  amount: formatMoney(amountMinor, currency, { locale }),
+                })}
+                {t('workspace.extra.expensesDeep.taxSummaryBeforeTax', {
+                  amount: formatMoney(netMinor, currency, { locale }),
+                  label: resolvedTaxLabel,
+                })}
                 {taxBreakdown.length > 0
                   ? ` · ${taxBreakdown
                       .map(
@@ -328,8 +346,15 @@ export function ExpenseForm({
                           `${formatMoney(line.amountMinor, currency, { locale })} ${line.label}${line.rateBps > 0 ? ` (${line.rateText})` : ''}`,
                       )
                       .join(' + ')}`
-                  : ` · ${formatMoney(taxMinor, currency, { locale })} tax${values.taxRateBps ? ` at ${formatTaxRate(values.taxRateBps)}` : ''}`}
-                . Totals everywhere use the gross amount.
+                  : t('workspace.extra.expensesDeep.taxSummaryFlatTax', {
+                      amount: formatMoney(taxMinor, currency, { locale }),
+                      rateSuffix: values.taxRateBps
+                        ? t('workspace.extra.expensesDeep.taxSummaryAtRate', {
+                            rate: formatTaxRate(values.taxRateBps),
+                          })
+                        : '',
+                    })}
+                {t('workspace.extra.expensesDeep.taxSummaryGrossFooter')}
               </p>
             </div>
           ) : null}
@@ -339,18 +364,18 @@ export function ExpenseForm({
       {/* --------------------------------------------------- classification */}
       <Card>
         <CardHeader
-          title="What it belongs to"
-          description="This is what makes a vehicle's costs mean something."
+          title={t('workspace.extra.expensesDeep.whatItBelongsToTitle')}
+          description={t('workspace.extra.expensesDeep.whatItBelongsToDesc')}
         />
         <CardBody className="space-y-4">
           <Field
-            label="Category"
+            label={t('workspace.extra.expensesDeep.categoryLabel')}
             required
             {...(errors.categoryId ? { error: errors.categoryId } : {})}
           >
             <Select
               value={values.categoryId}
-              placeholder="Choose a category"
+              placeholder={t('workspace.extra.expensesDeep.chooseCategoryPlaceholder')}
               onChange={(event) => {
                 const next = categories.find((category) => category.id === event.target.value)
                 onChange({
@@ -371,7 +396,7 @@ export function ExpenseForm({
 
           <fieldset disabled={Boolean(lockedRelation)}>
             <legend className="text-ink mb-1.5 block text-[0.8125rem] leading-5 font-medium">
-              Belongs to
+              {t('workspace.extra.expensesDeep.belongsToLabel')}
               <span className="text-critical-600 ms-0.5" aria-hidden="true">
                 *
               </span>
@@ -415,27 +440,31 @@ export function ExpenseForm({
 
           {lockedRelation ? (
             <p className="text-ink-subtle text-[0.75rem]">
-              Opened from {lockedRelation === 'vehicle' ? 'a vehicle' : 'a rental'}, so this cost is
-              attached to it.
+              {t('workspace.extra.expensesDeep.lockedRelationHint', {
+                source:
+                  lockedRelation === 'vehicle'
+                    ? t('workspace.extra.expensesDeep.openedFromVehicle')
+                    : t('workspace.extra.expensesDeep.openedFromRental'),
+              })}
             </p>
           ) : null}
 
           {/* Only the selector the allocation actually needs. */}
           {values.allocation === 'vehicle' ? (
             <Field
-              label="Vehicle"
+              label={t('workspace.extra.expensesDeep.vehicleLabel')}
               required
               {...(errors.vehicleId ? { error: errors.vehicleId } : {})}
             >
               <Select
                 value={values.vehicleId ?? ''}
-                placeholder="Choose a vehicle"
+                placeholder={t('workspace.extra.expensesDeep.chooseVehiclePlaceholder')}
                 disabled={lockedRelation === 'vehicle'}
                 onChange={(event) => onChange({ vehicleId: event.target.value })}
                 options={(vehiclesQuery.data ?? []).map((vehicle) => ({
                   value: vehicle.id,
                   label: `${vehicle.make} ${vehicle.model} · ${vehicle.registration_plate}${
-                    vehicle.archived_at ? ' (retired)' : ''
+                    vehicle.archived_at ? t('workspace.extra.expensesDeep.retiredParenSuffix') : ''
                   }`,
                 }))}
               />
@@ -444,14 +473,14 @@ export function ExpenseForm({
 
           {values.allocation === 'rental' ? (
             <Field
-              label="Rental"
+              label={t('workspace.extra.expensesDeep.rentalLabel')}
               required
-              hint="The vehicle follows from the contract."
+              hint={t('workspace.extra.expensesDeep.rentalVehicleFollowsHint')}
               {...(errors.rentalId ? { error: errors.rentalId } : {})}
             >
               <Select
                 value={values.rentalId ?? ''}
-                placeholder="Choose a rental"
+                placeholder={t('workspace.extra.expensesDeep.chooseRentalPlaceholder')}
                 disabled={lockedRelation === 'rental'}
                 onChange={(event) => onChange({ rentalId: event.target.value })}
                 options={(rentalsQuery.data ?? []).map((rental) => ({
@@ -468,9 +497,12 @@ export function ExpenseForm({
           {selectedCategory?.default_allocation &&
           selectedCategory.default_allocation !== values.allocation ? (
             <p className="text-ink-subtle text-[0.75rem]">
-              {selectedCategory.name} usually belongs to{' '}
-              {ALLOCATION_LABELS[selectedCategory.default_allocation].toLowerCase()} — this one is
-              recorded as {ALLOCATION_LABELS[values.allocation].toLowerCase()}.
+              {t('workspace.extra.expensesDeep.categoryUsuallyBelongsHint', {
+                category: selectedCategory.name,
+                defaultAllocation:
+                  ALLOCATION_LABELS[selectedCategory.default_allocation].toLowerCase(),
+                chosenAllocation: ALLOCATION_LABELS[values.allocation].toLowerCase(),
+              })}
             </p>
           ) : null}
         </CardBody>
@@ -479,29 +511,35 @@ export function ExpenseForm({
       {/* ------------------------------------------------- vendor / payment */}
       <Card>
         <CardHeader
-          title={isUnpaid ? 'Payable & supplier' : 'Who was paid'}
+          title={
+            isUnpaid
+              ? t('workspace.extra.expensesDeep.payableAndSupplierTitle')
+              : t('workspace.extra.expensesDeep.whoWasPaidTitle')
+          }
           description={
-            isUnpaid ? 'Recorded in Accounts Payable until payment is settled.' : 'All optional.'
+            isUnpaid
+              ? t('workspace.extra.expensesDeep.payableInApDesc')
+              : t('workspace.extra.expensesDeep.allOptionalDesc')
           }
         />
         <CardBody className="space-y-4">
           {payable ? (
             <fieldset>
               <legend className="text-ink mb-1.5 block text-[0.8125rem] leading-5 font-medium">
-                Payment status
+                {t('workspace.extra.expensesDeep.paymentStatusLegend')}
               </legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {(
                   [
                     {
                       value: 'paid' as const,
-                      label: 'Paid',
-                      hint: 'Already settled — records directly in Expenses.',
+                      label: t('workspace.extra.expensesDeep.paidOptionLabel'),
+                      hint: t('workspace.extra.expensesDeep.paidOptionHint'),
                     },
                     {
                       value: 'unpaid' as const,
-                      label: 'Not paid (Payable)',
-                      hint: 'Due later — creates an unpaid bill in Accounts Payable.',
+                      label: t('workspace.extra.expensesDeep.unpaidPayableLabel'),
+                      hint: t('workspace.extra.expensesDeep.unpaidPayableHint'),
                     },
                   ] as const
                 ).map((option) => {
@@ -545,7 +583,11 @@ export function ExpenseForm({
 
           <div className="grid gap-4 sm:grid-cols-2">
             {isUnpaid && payable ? (
-              <Field label="Due date" required {...(errors.dueOn ? { error: errors.dueOn } : {})}>
+              <Field
+                label={t('workspace.extra.expensesDeep.dueDateLabel')}
+                required
+                {...(errors.dueOn ? { error: errors.dueOn } : {})}
+              >
                 <Input
                   type="date"
                   value={payable.dueOn}
@@ -553,12 +595,12 @@ export function ExpenseForm({
                 />
               </Field>
             ) : (
-              <Field label="Paid by">
+              <Field label={t('workspace.extra.expensesDeep.paidByLabel')}>
                 <Select
                   value={values.paymentMethod ?? ''}
                   onChange={(event) => onChange({ paymentMethod: event.target.value })}
                   options={[
-                    { value: '', label: 'Not recorded' },
+                    { value: '', label: t('workspace.extra.expensesDeep.notRecordedOption') },
                     ...PAYMENT_METHOD_VALUES.map((method) => ({
                       value: method,
                       label: PAYMENT_METHOD_LABELS[method],
@@ -568,7 +610,7 @@ export function ExpenseForm({
               </Field>
             )}
 
-            <Field label="Invoice or receipt number">
+            <Field label={t('workspace.extra.expensesDeep.invoiceReceiptNumberLabel')}>
               <Input
                 value={values.reference ?? ''}
                 onChange={(event) => onChange({ reference: event.target.value })}
@@ -580,15 +622,15 @@ export function ExpenseForm({
 
           {isUnpaid && payable ? (
             <Field
-              label="Payee name (if no supplier picked above)"
-              hint="Shown on Accounts Payable if no supplier is selected."
+              label={t('workspace.extra.expensesDeep.payeeNameNoSupplierLabel')}
+              hint={t('workspace.extra.expensesDeep.payeeNameNoSupplierHint')}
               {...(errors.payeeName ? { error: errors.payeeName } : {})}
             >
               <Input
                 value={payable.payeeName}
                 onChange={(event) => payable.onChange({ payeeName: event.target.value })}
                 maxLength={160}
-                placeholder="e.g. City Auto Parts, Shell Station"
+                placeholder={t('workspace.extra.expensesDeep.payeeExamplesPlaceholder')}
               />
             </Field>
           ) : null}
@@ -598,8 +640,8 @@ export function ExpenseForm({
               tone={duplicates[0]?.match_strength === 'strong' ? 'caution' : 'info'}
               title={
                 duplicates[0]?.match_strength === 'strong'
-                  ? 'This may already have been recorded'
-                  : 'Something similar is already on file'
+                  ? t('workspace.extra.expensesDeep.mayAlreadyBeRecordedTitle')
+                  : t('workspace.extra.expensesDeep.somethingSimilarOnFileTitle')
               }
             >
               <ul className="mt-1 space-y-1">
@@ -609,7 +651,7 @@ export function ExpenseForm({
                       to={expenseDetailPath(duplicate.expense_id)}
                       className="underline underline-offset-2"
                     >
-                      {duplicate.description ?? 'Untitled cost'}
+                      {duplicate.description ?? t('workspace.extra.expensesDeep.untitledCost')}
                     </Link>{' '}
                     · {formatMoney(duplicate.amount_minor, duplicate.currency, { locale })} ·{' '}
                     {formatDate(new Date(`${duplicate.incurred_on}T00:00:00Z`), {
@@ -621,8 +663,7 @@ export function ExpenseForm({
                 ))}
               </ul>
               <p className="mt-2 text-[0.75rem] opacity-90">
-                Agencies do buy the same thing twice. Nothing is blocked — check, then carry on if
-                it is genuinely a second cost.
+                {t('workspace.extra.expensesDeep.secondCostNotBlockedNote')}
               </p>
             </Alert>
           ) : null}
@@ -632,11 +673,11 @@ export function ExpenseForm({
       {/* ------------------------------------------------------ paperwork */}
       <Card>
         <CardHeader
-          title="Notes"
-          description="Receipts are attached once the cost has been saved."
+          title={t('workspace.extra.expensesDeep.notesLabel')}
+          description={t('workspace.extra.expensesDeep.receiptsAttachedAfterSaveDesc')}
         />
         <CardBody className="space-y-4">
-          <Field label="Notes">
+          <Field label={t('workspace.extra.expensesDeep.notesLabel')}>
             <Textarea
               value={values.notes ?? ''}
               rows={3}
@@ -647,8 +688,8 @@ export function ExpenseForm({
 
           {values.allocation === 'vehicle' ? (
             <Field
-              label="Odometer at the time"
-              hint="Useful on fuel and servicing. Optional."
+              label={t('workspace.extra.expensesDeep.odometerAtTimeLabel')}
+              hint={t('workspace.extra.expensesDeep.odometerAtTimeHint')}
               {...(errors.odometer ? { error: errors.odometer } : {})}
             >
               <Input
@@ -662,7 +703,7 @@ export function ExpenseForm({
       </Card>
 
       {errors.form ? (
-        <Alert tone="critical" title="The cost was not saved">
+        <Alert tone="critical" title={t('workspace.extra.expensesDeep.costNotSavedTitle')}>
           <span className="flex items-start gap-2">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             {errors.form}

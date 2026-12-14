@@ -147,7 +147,7 @@ function TollFineFormBody({
   initialVehicleId?: string
   initialRentalId?: string
 }) {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
   const navigate = useNavigate()
@@ -310,7 +310,7 @@ function TollFineFormBody({
 
   const handleMatchClick = async () => {
     if (!form.vehicleId || !occurredInstant || !occurredIso) {
-      setMatchPromptHint('Select a vehicle and valid date and time first.')
+      setMatchPromptHint(t('workspace.extra.opsFinancingDeep.selectVehicleAndTimeHint'))
       setMatchChecked(false)
       return
     }
@@ -398,30 +398,30 @@ function TollFineFormBody({
     setError(null)
 
     if (!form.vehicleId) {
-      setError('Select the vehicle.')
+      setError(t('workspace.extra.opsFinancingDeep.selectVehicleError'))
       return
     }
     const instant = fromDateTimeLocalValue(form.occurredAtLocal, organization.time_zone)
     if (!instant) {
-      setError('Enter a valid date and time for when the toll or fine occurred.')
+      setError(t('workspace.extra.opsFinancingDeep.validOccurredAtError'))
       return
     }
     if (instant.getTime() > Date.now() + 5 * 60_000) {
-      setError('Toll or fine date and time cannot be in the future.')
+      setError(t('workspace.extra.opsFinancingDeep.futureOccurredAtError'))
       return
     }
     if (form.status === 'billed_to_rental' && !form.rentalId) {
-      setError('Select a linked rental contract before marking this as billed to rental.')
+      setError(t('workspace.extra.opsFinancingDeep.selectRentalBeforeBilledError'))
       return
     }
     const description = form.description.trim()
     if (!description) {
-      setError('Enter a short description (e.g. "Airport expressway toll" or "Speeding notice").')
+      setError(t('workspace.extra.opsFinancingDeep.enterShortDescError'))
       return
     }
     const amountMinor = parseMoneyToMinor(form.amount, currency)
     if (amountMinor === null || amountMinor <= 0) {
-      setError('Enter an amount greater than zero.')
+      setError(t('workspace.extra.opsFinancingDeep.enterAmountPositiveError'))
       return
     }
 
@@ -446,7 +446,7 @@ function TollFineFormBody({
       canCreatePayable && isAgencyUnpaid && !existingPayable && recordAsPayable
     const issuedOn = toIsoDateInTimeZone(instant, organization.time_zone)
     if (shouldQueuePayable && form.dueOn && form.dueOn < issuedOn) {
-      setError('Due date must be on or after the incident date.')
+      setError(t('workspace.extra.opsFinancingDeep.dueAfterIncidentError'))
       return
     }
 
@@ -473,7 +473,9 @@ function TollFineFormBody({
           vehicleId: form.vehicleId,
           categoryId,
           tollFineId: saved.id,
-          payeeName: form.authorityOrPlaza.trim() || 'Traffic / Toll Authority',
+          payeeName:
+            form.authorityOrPlaza.trim() ||
+            t('workspace.extra.opsFinancingDeep.defaultTollAuthorityPayee'),
           billNumber: form.referenceNumber.trim() || null,
           description,
           currency,
@@ -483,11 +485,18 @@ function TollFineFormBody({
           notes: form.notes.trim() || null,
         })
         toast.success(
-          existing ? 'Updated & added to Payables' : 'Logged & added to Accounts Payable',
-          `${description} is queued in Accounts Payable as unpaid.`,
+          existing
+            ? t('workspace.extra.opsFinancingDeep.updatedAddedPayablesToast')
+            : t('workspace.extra.opsFinancingDeep.loggedAddedPayablesToast'),
+          t('workspace.extra.opsFinancingDeep.queuedInApUnpaidDesc', { description }),
         )
       } else {
-        toast.success(existing ? 'Entry updated' : 'Toll / fine logged', description)
+        toast.success(
+          existing
+            ? t('workspace.extra.opsFinancingDeep.entryUpdatedToast')
+            : t('workspace.extra.opsFinancingDeep.tollFineLoggedToast'),
+          description,
+        )
       }
       void navigate(paths.tollsFines, { replace: true })
     } catch (cause) {
@@ -501,16 +510,20 @@ function TollFineFormBody({
 
       <Card>
         <CardHeader
-          title="Incident & contract match"
-          description="Pick the vehicle and timestamp so we can match the active renter automatically."
+          title={t('workspace.extra.opsFinancingDeep.incidentContractMatchTitle')}
+          description={t('workspace.extra.opsFinancingDeep.incidentContractMatchDesc')}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Vehicle" required className="sm:col-span-2">
+            <Field
+              label={t('workspace.extra.opsFinancingDeep.vehicleLabel')}
+              required
+              className="sm:col-span-2"
+            >
               <Select
                 value={form.vehicleId}
                 options={[
-                  { value: '', label: 'Select vehicle' },
+                  { value: '', label: t('workspace.extra.opsFinancingDeep.selectVehicleOption') },
                   ...vehicles
                     .filter((v) => !v.archived_at || v.id === existing?.vehicle_id)
                     .map((v) => ({
@@ -525,7 +538,7 @@ function TollFineFormBody({
                 }}
               />
             </Field>
-            <Field label="Type" required>
+            <Field label={t('workspace.extra.opsFinancingDeep.typeLabel')} required>
               <Select
                 value={form.kind}
                 options={TOLL_KIND_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
@@ -535,7 +548,7 @@ function TollFineFormBody({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Occurred at" required>
+            <Field label={t('workspace.extra.opsFinancingDeep.occurredAtLabel')} required>
               <Input
                 type="datetime-local"
                 value={form.occurredAtLocal}
@@ -546,13 +559,13 @@ function TollFineFormBody({
                 }}
               />
             </Field>
-            <Field label="Rental contract">
+            <Field label={t('workspace.extra.opsFinancingDeep.rentalContractLabel')}>
               <div className="flex items-center gap-2">
                 <Select
                   containerClassName="min-w-0 flex-1"
                   value={form.rentalId}
                   options={[
-                    { value: '', label: 'Unassigned' },
+                    { value: '', label: t('workspace.extra.opsFinancingDeep.unassignedOption') },
                     ...contractOptions.map((r) => ({
                       value: r.id,
                       label: `${r.reference} — ${r.customer_name}`,
@@ -571,7 +584,7 @@ function TollFineFormBody({
                   onClick={() => void handleMatchClick()}
                 >
                   <Sparkles className="size-3.5" aria-hidden="true" />
-                  Match
+                  {t('workspace.extra.opsFinancingDeep.matchBtn')}
                 </Button>
               </div>
               {matchPromptHint ? (
@@ -597,11 +610,11 @@ function TollFineFormBody({
           ) : null}
 
           <div className="sm:max-w-sm">
-            <Field label="Driver (if assigned)">
+            <Field label={t('workspace.extra.opsFinancingDeep.driverIfAssignedLabel')}>
               <Select
                 value={form.driverId}
                 options={[
-                  { value: '', label: 'None' },
+                  { value: '', label: t('workspace.extra.opsFinancingDeep.noneOption') },
                   ...drivers.map((d) => ({ value: d.id, label: d.full_name })),
                 ]}
                 onChange={(e) => setForm((f) => ({ ...f, driverId: e.target.value }))}
@@ -613,12 +626,15 @@ function TollFineFormBody({
 
       <Card>
         <CardHeader
-          title="Authority & amount"
-          description="Record the fine or toll fee, due date, and official notice reference."
+          title={t('workspace.extra.opsFinancingDeep.authorityAndAmountTitle')}
+          description={t('workspace.extra.opsFinancingDeep.authorityAndAmountDesc')}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label={`Amount (${currency})`} required>
+            <Field
+              label={t('workspace.extra.opsFinancingDeep.amountCurrencyLabel', { currency })}
+              required
+            >
               <Input
                 inputMode="decimal"
                 prefix={getCurrencySymbol(currency, locale)}
@@ -627,7 +643,7 @@ function TollFineFormBody({
                 placeholder={formatCurrencyZeroPlaceholder(currency)}
               />
             </Field>
-            <Field label="Status" required>
+            <Field label={t('workspace.extra.opsFinancingDeep.statusLabel')} required>
               <Select
                 value={form.status}
                 options={TOLL_STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
@@ -636,7 +652,7 @@ function TollFineFormBody({
                 }
               />
             </Field>
-            <Field label="Due date (if fine)">
+            <Field label={t('workspace.extra.opsFinancingDeep.dueDateIfFineLabel')}>
               <Input
                 type="date"
                 value={form.dueOn}
@@ -646,15 +662,15 @@ function TollFineFormBody({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Authority / toll plaza">
+            <Field label={t('workspace.extra.opsFinancingDeep.authorityTollPlazaLabel')}>
               <Input
                 maxLength={160}
                 value={form.authorityOrPlaza}
                 onChange={(e) => setForm((f) => ({ ...f, authorityOrPlaza: e.target.value }))}
-                placeholder="City Traffic Dept / NHAI Plaza"
+                placeholder={t('workspace.extra.opsFinancingDeep.authorityPlaceholder')}
               />
             </Field>
-            <Field label="Citation / FASTag txn #">
+            <Field label={t('workspace.extra.opsFinancingDeep.citationFastagLabel')}>
               <Input
                 maxLength={80}
                 value={form.referenceNumber}
@@ -667,9 +683,9 @@ function TollFineFormBody({
           {canCreatePayable && form.status !== 'paid_by_agency' && form.status !== 'waived' ? (
             existingPayable ? (
               <p className="bg-surface-muted border-line text-ink-muted rounded-md border px-3 py-2 text-xs">
-                Already tracked as an unpaid bill in{' '}
+                {t('workspace.extra.opsFinancingDeep.alreadyTrackedApPrefix')}
                 <Link to={paths.payables} className="text-brand-700 font-medium hover:underline">
-                  Accounts Payable
+                  {t('workspace.extra.opsFinancingDeep.accountsPayableLink')}
                 </Link>
                 .
               </p>
@@ -683,11 +699,10 @@ function TollFineFormBody({
                 />
                 <span>
                   <span className="text-ink block font-medium">
-                    Unpaid — show in Accounts Payable
+                    {t('workspace.extra.opsFinancingDeep.unpaidShowInApLabel')}
                   </span>
                   <span className="text-ink-subtle text-xs">
-                    Creates an open payable bill for the authority so unpaid fines and tolls remain
-                    visible until paid.
+                    {t('workspace.extra.opsFinancingDeep.unpaidShowInApHint')}
                   </span>
                 </span>
               </label>
@@ -697,24 +712,24 @@ function TollFineFormBody({
       </Card>
 
       <Card>
-        <CardHeader title="Description & notes" />
+        <CardHeader title={t('workspace.extra.opsFinancingDeep.descriptionNotesTitle')} />
         <CardBody className="space-y-4">
-          <Field label="Description" required>
+          <Field label={t('workspace.extra.opsFinancingDeep.descriptionLabel')} required>
             <Input
               maxLength={400}
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="e.g. Ring Road toll crossing or red light violation"
+              placeholder={t('workspace.extra.opsFinancingDeep.tollDescriptionPlaceholder')}
             />
           </Field>
 
-          <Field label="Notes">
+          <Field label={t('workspace.extra.opsFinancingDeep.notesLabel')}>
             <Textarea
               rows={2}
               maxLength={1000}
               value={form.notes}
               onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-              placeholder="Evidence link, dispute reason, or customer notice date"
+              placeholder={t('workspace.extra.opsFinancingDeep.tollNotesPlaceholder')}
             />
           </Field>
         </CardBody>
@@ -727,10 +742,12 @@ function TollFineFormBody({
           onClick={() => void navigate(paths.tollsFines)}
           disabled={isSaving}
         >
-          Cancel
+          {t('workspace.extra.opsFinancingDeep.cancelBtn')}
         </Button>
         <Button type="submit" variant="primary" isLoading={isSaving}>
-          {existing ? 'Save entry' : 'Save toll / fine'}
+          {existing
+            ? t('workspace.extra.opsFinancingDeep.saveEntryBtn')
+            : t('workspace.extra.opsFinancingDeep.saveTollFineBtn')}
         </Button>
       </div>
     </form>
@@ -738,6 +755,7 @@ function TollFineFormBody({
 }
 
 export function TollFineFormPage() {
+  const { t } = useAppTranslation()
   const { recordId } = useParams<{ recordId: string }>()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -764,18 +782,18 @@ export function TollFineFormPage() {
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Tolls &amp; traffic fines
+          {t('workspace.extra.opsFinancingDeep.tollsBackLink')}
         </Link>
         <Card>
           <CardBody>
             <ErrorState
               error={recordQuery.error}
-              title="Toll or fine entry could not be loaded"
+              title={t('workspace.extra.opsFinancingDeep.tollLoadError')}
               onRetry={() => void recordQuery.refetch()}
             />
             <div className="mt-4">
               <Button variant="secondary" onClick={() => void navigate(paths.tollsFines)}>
-                Back to tolls &amp; fines
+                {t('workspace.extra.opsFinancingDeep.backToTollsBtn')}
               </Button>
             </div>
           </CardBody>
@@ -794,13 +812,17 @@ export function TollFineFormPage() {
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Tolls &amp; traffic fines
+          {t('workspace.extra.opsFinancingDeep.tollsBackLink')}
         </Link>
       </div>
 
       <PageHeader
-        title={existing ? 'Edit toll or fine' : 'Log toll or traffic fine'}
-        description="Match the date and time to a rental contract so the charge can be passed through cleanly."
+        title={
+          existing
+            ? t('workspace.extra.opsFinancingDeep.editTollTitle')
+            : t('workspace.extra.opsFinancingDeep.logTollTitle')
+        }
+        description={t('workspace.extra.opsFinancingDeep.tollFormDesc')}
       />
 
       <TollFineFormBody

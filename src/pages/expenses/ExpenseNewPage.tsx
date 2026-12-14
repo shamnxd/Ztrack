@@ -37,7 +37,7 @@ import type { ExpenseAllocation } from '@/types/database'
  * and the same constraints as one created from scratch.
  */
 export function ExpenseNewPage() {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
   const navigate = useNavigate()
@@ -105,13 +105,16 @@ export function ExpenseNewPage() {
     if (paymentStatus === 'unpaid' && canCreatePayable) {
       const dueOn = payableDueOn.trim() || parsed.data.incurredOn
       if (dueOn < parsed.data.incurredOn) {
-        setErrors({ dueOn: 'Due date must be on or after the date incurred.' })
+        setErrors({ dueOn: t('workspace.extra.expensesDeep.dueAfterIncurredError') })
         return
       }
       const matchedVendor = parsed.data.vendorId
         ? vendors.find((v) => v.id === parsed.data.vendorId)
         : undefined
-      const payeeName = payablePayeeName.trim() || matchedVendor?.name || 'Supplier'
+      const payeeName =
+        payablePayeeName.trim() ||
+        matchedVendor?.name ||
+        t('workspace.extra.expensesDeep.defaultSupplierPayee')
 
       setErrors({})
       try {
@@ -129,7 +132,12 @@ export function ExpenseNewPage() {
           totalMinor: parsed.data.amount,
           notes: parsed.data.notes,
         })
-        toast.success('Added to Accounts Payable', `${parsed.data.description} queued as unpaid.`)
+        toast.success(
+          t('workspace.extra.expensesDeep.addedToApToast'),
+          t('workspace.extra.expensesDeep.queuedAsUnpaidDesc', {
+            description: parsed.data.description,
+          }),
+        )
         void navigate(paths.payables)
       } catch (failure) {
         setErrors({ form: toErrorMessage(failure) })
@@ -141,7 +149,7 @@ export function ExpenseNewPage() {
 
     try {
       const expense = await createExpense.mutateAsync(parsed.data)
-      toast.success('Cost recorded', parsed.data.description)
+      toast.success(t('workspace.extra.expensesDeep.costRecordedToast'), parsed.data.description)
       void navigate(expenseDetailPath(expense.id))
     } catch (failure) {
       setErrors({ form: toErrorMessage(failure) })
@@ -156,13 +164,13 @@ export function ExpenseNewPage() {
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Expenses
+          {t('workspace.extra.expensesDeep.expensesBackLink')}
         </Link>
       </div>
 
       <PageHeader
-        title="Record a cost"
-        description="What the agency spent, and what it belongs to."
+        title={t('workspace.extra.expensesDeep.recordCostBtn')}
+        description={t('workspace.extra.expensesDeep.recordCostPageDesc')}
       />
 
       <div className="space-y-4">
@@ -196,7 +204,7 @@ export function ExpenseNewPage() {
 
         <div className="border-line flex flex-wrap items-center justify-end gap-2 border-t pt-4">
           <ButtonLink variant="ghost" to={paths.expenses}>
-            Cancel
+            {t('workspace.extra.expensesDeep.cancelBtn')}
           </ButtonLink>
           <Button
             variant="primary"
@@ -204,14 +212,16 @@ export function ExpenseNewPage() {
             onClick={() => void submit()}
             isLoading={createExpense.isPending || createApBill.isPending}
           >
-            {paymentStatus === 'unpaid' && canCreatePayable ? 'Add to Payables' : 'Record cost'}
+            {paymentStatus === 'unpaid' && canCreatePayable
+              ? t('workspace.extra.expensesDeep.addToPayablesBtn')
+              : t('workspace.extra.expensesDeep.recordCostBtn')}
           </Button>
         </div>
 
         <p className="text-ink-subtle text-[0.75rem]">
           {paymentStatus === 'unpaid' && canCreatePayable
-            ? 'Unpaid bills appear under Finance → Payables until a payment is recorded.'
-            : 'Receipts are attached on the next screen, once the cost exists to attach them to.'}
+            ? t('workspace.extra.expensesDeep.unpaidApHint')
+            : t('workspace.extra.expensesDeep.attachReceiptsNextHint')}
         </p>
       </div>
     </div>

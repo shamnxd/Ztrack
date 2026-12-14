@@ -59,7 +59,7 @@ export function AcquisitionDialog({
   defaultCurrency,
   current,
 }: AcquisitionDialogProps) {
-  const { locale } = useAppTranslation()
+  const { t, locale } = useAppTranslation()
   const toast = useToast()
   const update = useUpdateAcquisition(vehicleId)
 
@@ -94,7 +94,7 @@ export function AcquisitionDialog({
 
     try {
       await update.mutateAsync(parsed.data)
-      toast.success('Acquisition updated')
+      toast.success(t('workspace.extra.opsFinancingDeep.acquisitionUpdatedToast'))
       onOpenChange(false)
     } catch (failure) {
       setErrors({ form: toErrorMessage(failure) })
@@ -104,27 +104,27 @@ export function AcquisitionDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="How this vehicle was acquired"
-        description="What it cost to buy, and how it was paid for."
+        title={t('workspace.extra.opsFinancingDeep.acquisitionDialogTitle')}
+        description={t('workspace.extra.opsFinancingDeep.acquisitionDialogDesc')}
         size="md"
         footer={
           <>
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('workspace.extra.opsFinancingDeep.cancelBtn')}
             </Button>
             <Button variant="primary" onClick={() => void save()} isLoading={update.isPending}>
-              Save
+              {t('workspace.extra.opsFinancingDeep.saveBtn')}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
           <Field
-            label="Acquired by"
+            label={t('workspace.extra.opsFinancingDeep.acquiredByLabel')}
             hint={
               values.acquisitionMethod
                 ? ACQUISITION_METHOD_HINTS[values.acquisitionMethod as VehicleAcquisitionMethod]
-                : 'Leave blank if nobody has recorded it. Blank is not the same as a cash purchase.'
+                : t('workspace.extra.opsFinancingDeep.acquiredByBlankHint')
             }
             {...(errors.acquisitionMethod ? { error: errors.acquisitionMethod } : {})}
           >
@@ -132,7 +132,7 @@ export function AcquisitionDialog({
               value={values.acquisitionMethod ?? ''}
               onChange={(event) => setValues({ ...values, acquisitionMethod: event.target.value })}
               options={[
-                { value: '', label: 'Not recorded' },
+                { value: '', label: t('workspace.extra.opsFinancingDeep.notRecordedOption') },
                 ...METHODS.map((method) => ({
                   value: method,
                   label: ACQUISITION_METHOD_LABELS[method],
@@ -143,7 +143,7 @@ export function AcquisitionDialog({
 
           <div className="grid gap-3 sm:grid-cols-3">
             <Field
-              label="Date acquired"
+              label={t('workspace.extra.opsFinancingDeep.dateAcquiredLabel')}
               {...(errors.acquiredOn ? { error: errors.acquiredOn } : {})}
             >
               <Input
@@ -154,7 +154,7 @@ export function AcquisitionDialog({
             </Field>
 
             <Field
-              label="Price"
+              label={t('workspace.extra.opsFinancingDeep.priceLabel')}
               {...(errors.acquisitionPrice ? { error: errors.acquisitionPrice } : {})}
             >
               <Input
@@ -169,7 +169,7 @@ export function AcquisitionDialog({
             </Field>
 
             <Field
-              label="Currency"
+              label={t('workspace.extra.opsFinancingDeep.currencyLabel')}
               {...(errors.acquisitionCurrency ? { error: errors.acquisitionCurrency } : {})}
             >
               <Input
@@ -184,7 +184,7 @@ export function AcquisitionDialog({
           </div>
 
           <Field
-            label="Seller or dealer"
+            label={t('workspace.extra.opsFinancingDeep.sellerDealerLabel')}
             {...(errors.acquisitionSupplier ? { error: errors.acquisitionSupplier } : {})}
           >
             <Input
@@ -196,7 +196,7 @@ export function AcquisitionDialog({
             />
           </Field>
 
-          <Field label="Notes">
+          <Field label={t('workspace.extra.opsFinancingDeep.notesLabel')}>
             <Textarea
               rows={2}
               maxLength={2000}
@@ -206,13 +206,11 @@ export function AcquisitionDialog({
           </Field>
 
           <p className="text-ink-subtle text-[0.75rem] leading-5">
-            What a vehicle cost to buy is not an operating expense and never reaches the running
-            costs or the operating result. It is kept here so a later report can use it — this
-            product does not calculate depreciation, and does not pretend to.
+            {t('workspace.extra.opsFinancingDeep.acquisitionNotExpenseNote')}
           </p>
 
           {errors.form ? (
-            <Alert tone="critical" title="This was not saved">
+            <Alert tone="critical" title={t('workspace.extra.opsFinancingDeep.notSavedTitle')}>
               <span className="flex items-start gap-2">
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 {errors.form}

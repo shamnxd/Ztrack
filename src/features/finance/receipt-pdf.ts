@@ -1,7 +1,21 @@
 import type { DocumentProps } from '@react-pdf/renderer'
 import { createElement, type ReactElement } from 'react'
 
+import { downloadPdfBlob, openPdfBlobForPrint, resolveSafeLogoForPdf } from '@/lib/pdf/pdf-assets'
+
 import type { PaymentReceiptPdfData } from './receipt-document'
+
+async function prepareReceiptPdfData(data: PaymentReceiptPdfData): Promise<PaymentReceiptPdfData> {
+  const safeLogoUrl = await resolveSafeLogoForPdf(data.agency.logoUrl)
+  if (safeLogoUrl === data.agency.logoUrl) return data
+  return {
+    ...data,
+    agency: {
+      ...data.agency,
+      logoUrl: safeLogoUrl,
+    },
+  }
+}
 
 export async function paymentReceiptElement(
   data: PaymentReceiptPdfData,
@@ -11,9 +25,10 @@ export async function paymentReceiptElement(
 }
 
 export async function renderPaymentReceiptPdf(data: PaymentReceiptPdfData): Promise<Blob> {
+  const prepared = await prepareReceiptPdfData(data)
   const [{ pdf }, element] = await Promise.all([
     import('@react-pdf/renderer'),
-    paymentReceiptElement(data),
+    paymentReceiptElement(prepared),
   ])
   return pdf(element).toBlob()
 }
@@ -25,16 +40,10 @@ export function receiptFileName(receiptNumber: string): string {
 
 export async function downloadPaymentReceiptPdf(data: PaymentReceiptPdfData): Promise<void> {
   const blob = await renderPaymentReceiptPdf(data)
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = receiptFileName(data.receiptNumber)
-  link.click()
-  URL.revokeObjectURL(url)
+  downloadPdfBlob(blob, receiptFileName(data.receiptNumber))
 }
 
 export async function openPaymentReceiptPdfForPrint(data: PaymentReceiptPdfData): Promise<void> {
   const blob = await renderPaymentReceiptPdf(data)
-  const url = URL.createObjectURL(blob)
-  window.open(url, '_blank', 'noopener,noreferrer')
+  openPdfBlobForPrint(blob, receiptFileName(data.receiptNumber))
 }

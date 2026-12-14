@@ -144,14 +144,14 @@ function ApBillPaymentsDialog({
 
     const minor = parseMoneyToMinor(amount, bill.currency)
     if (minor === null || minor <= 0) {
-      setError('Enter a payment amount above zero.')
+      setError(t('workspace.extra.financePagesDeep.payoutAboveZeroError'))
       return
     }
     if (minor > bill.balance_due_minor) {
       setError(
-        `Amount exceeds remaining balance (${formatMoney(bill.balance_due_minor, bill.currency, {
-          locale,
-        })}).`,
+        t('workspace.extra.financePagesDeep.payoutExceedsBalanceError', {
+          balance: formatMoney(bill.balance_due_minor, bill.currency, { locale }),
+        }),
       )
       return
     }
@@ -193,15 +193,18 @@ function ApBillPaymentsDialog({
           })
           loggedExpense = true
         } catch (expenseCause) {
-          toast.error('Payout saved, expense not logged', toErrorMessage(expenseCause))
+          toast.error(
+            t('workspace.extra.financePagesDeep.payoutSavedExpenseFailedToast'),
+            toErrorMessage(expenseCause),
+          )
         }
       }
 
       toast.success(
-        'Payment recorded',
+        t('workspace.extra.financePagesDeep.paymentRecordedToast'),
         loggedExpense
-          ? `Paid ${bill.payee_name} and logged to Fleet Expenses.`
-          : `Paid ${bill.payee_name}.`,
+          ? t('workspace.extra.financePagesDeep.paidAndLoggedDesc', { payee: bill.payee_name })
+          : t('workspace.extra.financePagesDeep.paidPayeeDesc', { payee: bill.payee_name }),
       )
       onClose()
     } catch (cause) {
@@ -212,7 +215,9 @@ function ApBillPaymentsDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        title={`Payable · ${bill.payee_name}`}
+        title={t('workspace.extra.financePagesDeep.payableDialogTitle', {
+          payee: bill.payee_name,
+        })}
         description={`${bill.bill_number ? `${bill.bill_number} · ` : ''}${bill.description}`}
         size="lg"
         footer={
@@ -309,8 +314,7 @@ function ApBillPaymentsDialog({
               </div>
               {maintenanceAlreadyExpensed ? (
                 <Alert tone="info">
-                  The linked maintenance job was already logged directly in Expenses — auto-logging
-                  is turned off to avoid double-counting.
+                  {t('workspace.extra.financePagesDeep.maintenanceAlreadyExpensedNote')}
                 </Alert>
               ) : canCreateExpense ? (
                 <div className="bg-surface-muted border-line space-y-2 rounded-md border p-3">
@@ -323,15 +327,15 @@ function ApBillPaymentsDialog({
                     />
                     <span>
                       <span className="text-ink block font-medium">
-                        Also record payout in Fleet Expenses
+                        {t('workspace.extra.financePagesDeep.alsoLogPayoutExpenseLabel')}
                       </span>
                       <span className="text-ink-subtle text-xs">
-                        Recognizes this settled cash payout in Expenses, Overview, and Reports.
+                        {t('workspace.extra.financePagesDeep.alsoLogPayoutExpenseDesc')}
                       </span>
                     </span>
                   </label>
                   {alsoLogExpense && !bill.category_id && categories.length > 0 ? (
-                    <Field label="Expense category">
+                    <Field label={t('workspace.extra.financePagesDeep.expenseCategoryLabel')}>
                       <Select
                         value={resolvedCategoryId}
                         options={categories.map((c) => ({ value: c.id, label: c.name }))}
@@ -345,12 +349,14 @@ function ApBillPaymentsDialog({
           ) : null}
 
           <div className="space-y-2">
-            <p className="text-ink text-[0.75rem] font-semibold">Payment history</p>
+            <p className="text-ink text-[0.75rem] font-semibold">
+              {t('workspace.extra.peopleAndSettingsUi.paymentHistory')}
+            </p>
             {paymentsQuery.isLoading ? (
               <SkeletonTable rows={2} columns={4} />
             ) : payments.length === 0 ? (
               <p className="text-ink-subtle text-[0.75rem]">
-                No payouts recorded on this bill yet.
+                {t('workspace.extra.financePagesDeep.noPayoutsRecordedYet')}
               </p>
             ) : (
               <ul className="divide-line border-line divide-y rounded-md border">
@@ -375,7 +381,9 @@ function ApBillPaymentsDialog({
                       </p>
                       {expenseLinks?.apBillPaymentIds.has(payment.id) && !payment.voided_at ? (
                         <div className="mt-1">
-                          <Badge tone="info">In Expenses</Badge>
+                          <Badge tone="info">
+                            {t('workspace.extra.financePagesDeep.inExpensesBadge')}
+                          </Badge>
                         </div>
                       ) : null}
                       {payment.voided_at && payment.void_reason ? (
@@ -383,7 +391,9 @@ function ApBillPaymentsDialog({
                       ) : null}
                     </div>
                     {payment.voided_at ? (
-                      <Badge tone="neutral">Voided</Badge>
+                      <Badge tone="neutral">
+                        {t('workspace.extra.financePagesDeep.voidedBadge')}
+                      </Badge>
                     ) : canUpdate ? (
                       <Button
                         size="sm"
@@ -394,7 +404,7 @@ function ApBillPaymentsDialog({
                           setVoidError(null)
                         }}
                       >
-                        Void
+                        {t('workspace.extra.financePagesDeep.voidBtn')}
                       </Button>
                     ) : null}
                   </li>
@@ -413,34 +423,38 @@ function ApBillPaymentsDialog({
               setVoidError(null)
             }
           }}
-          title="Void this payout?"
+          title={t('workspace.extra.financePagesDeep.voidPayoutTitle')}
           description={
             voidingPayment && expenseLinks?.apBillPaymentIds.has(voidingPayment.id)
-              ? 'Reverses the bill payment and automatically voids the linked Fleet Expense entry.'
-              : 'Reverses this payout and restores the remaining balance on the bill.'
+              ? t('workspace.extra.financePagesDeep.voidPayoutReversesExpenseDesc')
+              : t('workspace.extra.financePagesDeep.voidPayoutRestoresBalanceDesc')
           }
-          confirmLabel="Void payout"
+          confirmLabel={t('workspace.extra.financePagesDeep.voidPayoutBtn')}
           tone="danger"
           isPending={voidPayment.isPending}
           onConfirm={() => {
             if (!voidingPayment) return
             const reason = voidReason.trim()
             if (!reason) {
-              setVoidError('Enter a reason before voiding this payout.')
+              setVoidError(t('workspace.extra.financePagesDeep.payoutVoidReasonRequiredError'))
               return
             }
             setVoidError(null)
             void voidPayment
               .mutateAsync({ paymentId: voidingPayment.id, reason })
               .then(() => {
-                toast.success('Payment voided')
+                toast.success(t('workspace.extra.financePagesDeep.paymentVoidedToast'))
                 setVoidingPayment(null)
                 setVoidReason('')
               })
               .catch((cause) => setVoidError(toErrorMessage(cause)))
           }}
         >
-          <Field label="Reason" required {...(voidError ? { error: voidError } : {})}>
+          <Field
+            label={t('workspace.extra.financePagesDeep.reasonLabel')}
+            required
+            {...(voidError ? { error: voidError } : {})}
+          >
             <Input
               id="ap-payment-void-reason"
               value={voidReason}
@@ -448,7 +462,7 @@ function ApBillPaymentsDialog({
                 setVoidReason(e.target.value)
                 if (voidError) setVoidError(null)
               }}
-              placeholder="e.g. Duplicate entry or bounced transfer"
+              placeholder={t('workspace.extra.financePagesDeep.payoutVoidPlaceholder')}
             />
           </Field>
         </ConfirmDialog>
@@ -552,7 +566,7 @@ export function PayablesPage() {
               to={paths.financing}
               className="border-line bg-surface hover:bg-surface-muted inline-flex items-center rounded-md border px-3 py-1.5 text-[0.8125rem] font-medium transition-colors"
             >
-              Lender installments
+              {t('workspace.extra.financePagesDeep.lenderInstallmentsLink')}
             </Link>
             {canCreate ? (
               <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.payableNew}>
@@ -568,28 +582,42 @@ export function PayablesPage() {
           isLoading={billsQuery.isLoading}
           items={[
             {
-              label: 'Open payables',
+              label: t('workspace.extra.financePagesDeep.openPayablesLabel'),
               value: formatMultiCurrency(kpis.openTotal),
-              hint: `${kpis.openCount} unpaid or partial ${kpis.openCount === 1 ? 'bill' : 'bills'}`,
+              hint: t('workspace.extra.financePagesDeep.unpaidOrPartialHint', {
+                count: kpis.openCount,
+                unit:
+                  kpis.openCount === 1
+                    ? t('workspace.extra.financePagesDeep.billSingle')
+                    : t('workspace.extra.financePagesDeep.billPlural'),
+              }),
               icon: ArrowUpRight,
             },
             {
-              label: 'Overdue bills',
+              label: t('workspace.extra.financePagesDeep.overdueBillsLabel'),
               value: formatMultiCurrency(kpis.overdueTotal),
-              hint: `${kpis.overdueCount} past due date`,
+              hint: t('workspace.extra.financePagesDeep.pastDueDateHint', {
+                count: kpis.overdueCount,
+              }),
               tone: kpis.overdueCount > 0 ? 'critical' : 'default',
               icon: AlertTriangle,
             },
             {
-              label: 'Due within 7 days',
+              label: t('workspace.extra.financePagesDeep.dueWithin7DaysLabel'),
               value: formatMultiCurrency(kpis.dueSoonTotal),
               tone: kpis.dueSoonTotal.size > 0 ? 'caution' : 'default',
               icon: CalendarClock,
             },
             {
-              label: 'Total paid to date',
+              label: t('workspace.extra.financePagesDeep.totalPaidToDateLabel'),
               value: formatMultiCurrency(kpis.paidTotal),
-              hint: `${kpis.settledCount} ${kpis.settledCount === 1 ? 'bill' : 'bills'} settled in full`,
+              hint: t('workspace.extra.financePagesDeep.billsSettledHint', {
+                count: kpis.settledCount,
+                unit:
+                  kpis.settledCount === 1
+                    ? t('workspace.extra.financePagesDeep.billSingle')
+                    : t('workspace.extra.financePagesDeep.billPlural'),
+              }),
               tone: 'positive',
               icon: CheckCircle2,
             },
@@ -603,22 +631,28 @@ export function PayablesPage() {
           setSearch(value)
           if (page !== 1) setPage(1)
         }}
-        searchPlaceholder="Search payables"
-        searchAriaLabel="Search payables"
+        searchPlaceholder={t('workspace.extra.financePagesDeep.searchPayablesPlaceholder')}
+        searchAriaLabel={t('workspace.extra.financePagesDeep.searchPayablesPlaceholder')}
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}
         filterGridClassName="sm:grid-cols-1 lg:grid-cols-1"
       >
-        <Field label="Bill status">
+        <Field label={t('workspace.extra.financePagesDeep.billStatusFilterLabel')}>
           <Select
-            aria-label="Filter payable bills"
+            aria-label={t('workspace.extra.financePagesDeep.filterPayablesAria')}
             value={statusFilter}
             options={[
-              { value: 'open', label: 'Open (Unpaid & partial)' },
-              { value: 'overdue', label: 'Overdue only' },
-              { value: 'paid', label: 'Paid' },
-              { value: 'voided', label: 'Voided' },
-              { value: 'all', label: 'All bills' },
+              {
+                value: 'open',
+                label: t('workspace.extra.financePagesDeep.statusOpenUnpaidPartial'),
+              },
+              {
+                value: 'overdue',
+                label: t('workspace.extra.financePagesDeep.statusOverdueOnly'),
+              },
+              { value: 'paid', label: t('workspace.extra.financePagesDeep.statusPaid') },
+              { value: 'voided', label: t('workspace.extra.financePagesDeep.statusVoided') },
+              { value: 'all', label: t('workspace.extra.financePagesDeep.allBillsOption') },
             ]}
             onChange={(e) => {
               setStatusFilter(e.target.value as 'open' | 'overdue' | 'all' | ApBillStatus)
@@ -635,7 +669,7 @@ export function PayablesPage() {
           <CardBody>
             <ErrorState
               error={pagedQuery.error}
-              title="Accounts payable could not be loaded"
+              title={t('workspace.extra.financePagesDeep.payablesLoadError')}
               onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
@@ -646,17 +680,19 @@ export function PayablesPage() {
             <EmptyState
               icon={Wallet}
               title={
-                bills.length === 0 ? 'No payable bills recorded' : 'No bills match this filter'
+                bills.length === 0
+                  ? t('workspace.extra.financePagesDeep.noPayablesRecordedTitle')
+                  : t('workspace.extra.financePagesDeep.noMatchingBillsTitle')
               }
               description={
                 bills.length === 0
-                  ? 'Add workshop, parts, insurance, or driver payout bills to track due dates and partial payments.'
-                  : 'Switch the filter above to see paid or other bills.'
+                  ? t('workspace.extra.financePagesDeep.noPayablesDesc')
+                  : t('workspace.extra.financePagesDeep.switchBillsFilterDesc')
               }
               action={
                 bills.length === 0 && canCreate ? (
                   <ButtonLink variant="primary" size="sm" to={paths.payableNew}>
-                    Add first payable bill
+                    {t('workspace.extra.financePagesDeep.addFirstPayableBtn')}
                   </ButtonLink>
                 ) : undefined
               }
@@ -722,15 +758,21 @@ export function PayablesPage() {
                           <p className="text-ink truncate font-medium">{bill.payee_name}</p>
                           {bill.toll_fine_id ? (
                             <Link to={paths.tollsFines}>
-                              <Badge tone="neutral">Toll / fine</Badge>
+                              <Badge tone="neutral">
+                                {t('workspace.extra.financePagesDeep.tollFineBadge')}
+                              </Badge>
                             </Link>
                           ) : bill.maintenance_record_id ? (
                             <Link to={paths.maintenance}>
-                              <Badge tone="neutral">Maintenance</Badge>
+                              <Badge tone="neutral">
+                                {t('workspace.extra.financePagesDeep.maintenanceBadge')}
+                              </Badge>
                             </Link>
                           ) : bill.rental_id ? (
                             <Link to={rentalDetailPath(bill.rental_id)}>
-                              <Badge tone="brand">Commission</Badge>
+                              <Badge tone="brand">
+                                {t('workspace.extra.financePagesDeep.commissionBadge')}
+                              </Badge>
                             </Link>
                           ) : null}
                         </div>
@@ -738,7 +780,7 @@ export function PayablesPage() {
                           {bill.bill_number ? (
                             <span className="identifier">{bill.bill_number} · </span>
                           ) : null}
-                          Issued{' '}
+                          {t('workspace.extra.financePagesDeep.issuedPrefix')}{' '}
                           {formatDate(new Date(`${bill.issued_on}T00:00:00Z`), {
                             locale,
                             timeZone: 'UTC',
@@ -767,7 +809,7 @@ export function PayablesPage() {
                           })}
                         </p>
                         <p className="text-ink-subtle text-xs">
-                          Paid{' '}
+                          {t('workspace.extra.financeUi.paidPrefix')}{' '}
                           {formatMoney(bill.amount_paid_minor, bill.currency, {
                             locale,
                           })}
@@ -805,8 +847,8 @@ export function PayablesPage() {
                             onClick={() => setPayingBill(bill)}
                           >
                             {bill.status !== 'paid' && bill.status !== 'voided' && canUpdate
-                              ? 'Pay'
-                              : 'History'}
+                              ? t('workspace.extra.financePagesDeep.payBtn')
+                              : t('workspace.extra.financePagesDeep.historyBtn')}
                           </Button>
                           {hasMenu ? (
                             <DropdownMenu>
@@ -814,7 +856,10 @@ export function PayablesPage() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  aria-label={`More actions for ${bill.payee_name} bill`}
+                                  aria-label={t(
+                                    'workspace.extra.financePagesDeep.moreActionsBillAria',
+                                    { payee: bill.payee_name },
+                                  )}
                                   className="size-8 p-0"
                                 >
                                   <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -826,13 +871,13 @@ export function PayablesPage() {
                                     onSelect={() => void navigate(payableEditPath(bill.id))}
                                   >
                                     <Pencil aria-hidden="true" />
-                                    Edit
+                                    {t('workspace.extra.financePagesDeep.editBtn')}
                                   </DropdownMenuItem>
                                 ) : null}
                                 {canVoid ? (
                                   <DropdownMenuItem onSelect={() => setVoidTarget(bill)}>
                                     <Ban aria-hidden="true" />
-                                    Void bill
+                                    {t('workspace.extra.financePagesDeep.voidBillAction')}
                                   </DropdownMenuItem>
                                 ) : null}
                                 {canDelete ? (
@@ -843,7 +888,7 @@ export function PayablesPage() {
                                       onSelect={() => setDeleteTarget(bill)}
                                     >
                                       <Trash2 aria-hidden="true" />
-                                      Delete
+                                      {t('workspace.extra.financePagesDeep.deleteBtn')}
                                     </DropdownMenuItem>
                                   </>
                                 ) : null}
@@ -876,11 +921,15 @@ export function PayablesPage() {
                         </p>
                         {bill.toll_fine_id ? (
                           <Link to={paths.tollsFines}>
-                            <Badge tone="neutral">Toll / fine</Badge>
+                            <Badge tone="neutral">
+                              {t('workspace.extra.financePagesDeep.tollFineBadge')}
+                            </Badge>
                           </Link>
                         ) : bill.maintenance_record_id ? (
                           <Link to={paths.maintenance}>
-                            <Badge tone="neutral">Maintenance</Badge>
+                            <Badge tone="neutral">
+                              {t('workspace.extra.financePagesDeep.maintenanceBadge')}
+                            </Badge>
                           </Link>
                         ) : null}
                       </div>
@@ -888,7 +937,7 @@ export function PayablesPage() {
                         {bill.bill_number ? (
                           <span className="identifier">{bill.bill_number} · </span>
                         ) : null}
-                        Due{' '}
+                        {t('workspace.extra.financePagesDeep.dueShortPrefix')}{' '}
                         {formatDate(new Date(`${bill.due_on}T00:00:00Z`), {
                           locale,
                           timeZone: 'UTC',
@@ -923,11 +972,11 @@ export function PayablesPage() {
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <Badge tone={timing.tone}>{timing.label}</Badge>
                     <span className="text-ink-subtle">
-                      Total{' '}
+                      {t('workspace.extra.financePagesDeep.totalWord')}{' '}
                       {formatMoney(bill.total_minor, bill.currency, {
                         locale,
                       })}{' '}
-                      · Paid{' '}
+                      · {t('workspace.extra.financeUi.paidPrefix')}{' '}
                       {formatMoney(bill.amount_paid_minor, bill.currency, {
                         locale,
                       })}
@@ -945,8 +994,8 @@ export function PayablesPage() {
                       onClick={() => setPayingBill(bill)}
                     >
                       {bill.status !== 'paid' && bill.status !== 'voided' && canUpdate
-                        ? 'Pay'
-                        : 'History'}
+                        ? t('workspace.extra.financePagesDeep.payBtn')
+                        : t('workspace.extra.financePagesDeep.historyBtn')}
                     </Button>
 
                     {hasMenu ? (
@@ -955,7 +1004,9 @@ export function PayablesPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            aria-label={`More actions for ${bill.payee_name} bill`}
+                            aria-label={t('workspace.extra.financePagesDeep.moreActionsBillAria', {
+                              payee: bill.payee_name,
+                            })}
                             className="size-8 p-0"
                           >
                             <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -967,13 +1018,13 @@ export function PayablesPage() {
                               onSelect={() => void navigate(payableEditPath(bill.id))}
                             >
                               <Pencil aria-hidden="true" />
-                              Edit
+                              {t('workspace.extra.financePagesDeep.editBtn')}
                             </DropdownMenuItem>
                           ) : null}
                           {canVoid ? (
                             <DropdownMenuItem onSelect={() => setVoidTarget(bill)}>
                               <Ban aria-hidden="true" />
-                              Void bill
+                              {t('workspace.extra.financePagesDeep.voidBillAction')}
                             </DropdownMenuItem>
                           ) : null}
                           {canDelete ? (
@@ -984,7 +1035,7 @@ export function PayablesPage() {
                                 onSelect={() => setDeleteTarget(bill)}
                               >
                                 <Trash2 aria-hidden="true" />
-                                Delete
+                                {t('workspace.extra.financePagesDeep.deleteBtn')}
                               </DropdownMenuItem>
                             </>
                           ) : null}
@@ -1019,29 +1070,37 @@ export function PayablesPage() {
       <ConfirmDialog
         open={voidTarget !== null}
         onOpenChange={(open) => !open && setVoidTarget(null)}
-        title="Void this payable bill?"
-        description="Voided bills stop counting toward Accounts Payable totals while staying in history."
-        confirmLabel="Void bill"
+        title={t('workspace.extra.financePagesDeep.voidBillConfirmTitle')}
+        description={t('workspace.extra.financePagesDeep.voidBillConfirmDesc')}
+        confirmLabel={t('workspace.extra.financePagesDeep.voidBillAction')}
         tone="danger"
         isPending={voidBill.isPending}
         onConfirm={() => {
           if (!voidTarget) return
           void voidBill
-            .mutateAsync({ billId: voidTarget.id, reason: 'Voided from Accounts Payable.' })
+            .mutateAsync({
+              billId: voidTarget.id,
+              reason: t('workspace.extra.financePagesDeep.voidedFromApReason'),
+            })
             .then(() => {
-              toast.success('Bill voided')
+              toast.success(t('workspace.extra.financePagesDeep.billVoidedToast'))
               setVoidTarget(null)
             })
-            .catch((cause) => toast.error('Could not void bill', toErrorMessage(cause)))
+            .catch((cause) =>
+              toast.error(
+                t('workspace.extra.financePagesDeep.couldNotVoidBillToast'),
+                toErrorMessage(cause),
+              ),
+            )
         }}
       />
 
       <ConfirmDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title="Delete this payable bill?"
-        description="Permanently deletes this bill and any payment records on it."
-        confirmLabel="Delete bill"
+        title={t('workspace.extra.financePagesDeep.deleteBillConfirmTitle')}
+        description={t('workspace.extra.financePagesDeep.deleteBillConfirmDesc')}
+        confirmLabel={t('workspace.extra.financePagesDeep.deleteBillConfirmBtn')}
         tone="danger"
         isPending={deleteBill.isPending}
         onConfirm={() => {
@@ -1049,10 +1108,15 @@ export function PayablesPage() {
           void deleteBill
             .mutateAsync(deleteTarget.id)
             .then(() => {
-              toast.success('Bill deleted')
+              toast.success(t('workspace.extra.financePagesDeep.billDeletedToast'))
               setDeleteTarget(null)
             })
-            .catch((cause) => toast.error('Could not delete bill', toErrorMessage(cause)))
+            .catch((cause) =>
+              toast.error(
+                t('workspace.extra.financePagesDeep.couldNotDeleteBillToast'),
+                toErrorMessage(cause),
+              ),
+            )
         }}
       />
     </div>

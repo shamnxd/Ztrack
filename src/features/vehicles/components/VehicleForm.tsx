@@ -76,7 +76,7 @@ export function VehicleForm({
     },
     () => {
       setShowMore(true)
-      setFormError('Some fields need attention. Check the highlighted entries below.')
+      setFormError(t('workspace.extra.fleetPeopleDeep.someFieldsNeedAttention'))
     },
   )
 
@@ -86,23 +86,34 @@ export function VehicleForm({
 
       <Card>
         <CardHeader
-          title="Identity"
-          description="How this vehicle is identified on contracts and at the counter."
+          title={t('workspace.extra.fleetPeopleDeep.vehicleIdentityTitle')}
+          description={t('workspace.extra.fleetPeopleDeep.vehicleIdentityDesc')}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Make" error={errors.make?.message} required>
-              <Input autoFocus placeholder="Renault" {...register('make')} />
+            <Field
+              label={t('workspace.extra.fleetPeopleDeep.makeLabel')}
+              error={errors.make?.message}
+              required
+            >
+              <Input
+                autoFocus
+                placeholder={t('workspace.extra.fleetPeopleDeep.makePlaceholder')}
+                {...register('make')}
+              />
             </Field>
 
-            <Field label="Model" error={errors.model?.message} required>
-              <Input placeholder="Clio" {...register('model')} />
+            <Field label={t('workspace.ui.model')} error={errors.model?.message} required>
+              <Input
+                placeholder={t('workspace.extra.fleetPeopleDeep.modelPlaceholder')}
+                {...register('model')}
+              />
             </Field>
 
             <Field
-              label="Registration plate"
+              label={t('workspace.extra.fleetPeopleDeep.plateLabel')}
               error={errors.registrationPlate?.message}
-              hint="Stored as typed, matched without spacing or case."
+              hint={t('workspace.extra.fleetPeopleDeep.plateHint')}
               required
             >
               <Input
@@ -118,13 +129,16 @@ export function VehicleForm({
       </Card>
 
       <Card>
-        <CardHeader title="Hire and condition" description="What it costs and where it stands." />
+        <CardHeader
+          title={t('workspace.extra.fleetPeopleDeep.hireConditionTitle')}
+          description={t('workspace.extra.fleetPeopleDeep.hireConditionDesc')}
+        />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
             <Field
-              label="Daily rate"
+              label={t('workspace.extra.fleetPeopleDeep.dailyRateLabel')}
               error={errors.dailyRate?.message}
-              hint={`In ${currency}.`}
+              hint={t('workspace.extra.fleetPeopleDeep.dailyRateCurrencyHint', { currency })}
               required
             >
               <Input
@@ -136,14 +150,18 @@ export function VehicleForm({
               />
             </Field>
 
-            <Field label="Odometer" error={errors.odometer?.message} required>
+            <Field
+              label={t('workspace.extra.fleetPeopleDeep.odometerLabel')}
+              error={errors.odometer?.message}
+              required
+            >
               <Input inputMode="numeric" suffix={distanceUnit} {...register('odometer')} />
             </Field>
 
             <Field
-              label="Status"
+              label={t('workspace.extra.fleetPeopleDeep.statusLabel')}
               error={errors.status?.message}
-              hint="Rented and reserved are set by contracts."
+              hint={t('workspace.extra.fleetOpsUi.statusHintRentedReserved')}
               required
             >
               <Select options={VEHICLE_STATUS_OPTIONS} {...register('status')} />
@@ -208,7 +226,10 @@ export function VehicleForm({
                 </Field>
 
                 <Field label={t('workspace.extra.fleetOpsUi.colour')} error={errors.color?.message}>
-                  <Input placeholder="White" {...register('color')} />
+                  <Input
+                    placeholder={t('workspace.extra.fleetPeopleDeep.colourPlaceholder')}
+                    {...register('color')}
+                  />
                 </Field>
               </div>
 
@@ -216,7 +237,7 @@ export function VehicleForm({
                 <Field
                   label={t('workspace.extra.fleetOpsUi.category')}
                   error={errors.category?.message}
-                  hint="Economy, SUV, Van…"
+                  hint={t('workspace.extra.fleetPeopleDeep.categoryHint')}
                 >
                   <Input {...register('category')} />
                 </Field>
@@ -247,7 +268,10 @@ export function VehicleForm({
                   />
                 </Field>
 
-                <Field label="Seats" error={errors.seats?.message}>
+                <Field
+                  label={t('workspace.extra.fleetPeopleDeep.seatsLabel')}
+                  error={errors.seats?.message}
+                >
                   <Input inputMode="numeric" className="tabular-nums" {...register('seats')} />
                 </Field>
               </div>
@@ -256,24 +280,36 @@ export function VehicleForm({
 
           <Card>
             <CardHeader
-              title="Compliance"
-              description="Renewal dates. Leave anything you do not track blank — you will be warned as each one approaches."
+              title={t('workspace.extra.fleetPeopleDeep.complianceSectionTitle')}
+              description={t('workspace.extra.fleetPeopleDeep.complianceSectionDesc')}
             />
             <CardBody>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="Insurance expires" error={errors.insuranceExpiresOn?.message}>
+                <Field
+                  label={t('workspace.extra.fleetPeopleDeep.insuranceExpires')}
+                  error={errors.insuranceExpiresOn?.message}
+                >
                   <Input type="date" {...register('insuranceExpiresOn')} />
                 </Field>
 
-                <Field label="Inspection expires" error={errors.inspectionExpiresOn?.message}>
+                <Field
+                  label={t('workspace.extra.fleetPeopleDeep.inspectionExpires')}
+                  error={errors.inspectionExpiresOn?.message}
+                >
                   <Input type="date" {...register('inspectionExpiresOn')} />
                 </Field>
 
-                <Field label="Registration expires" error={errors.registrationExpiresOn?.message}>
+                <Field
+                  label={t('workspace.extra.fleetPeopleDeep.registrationExpires')}
+                  error={errors.registrationExpiresOn?.message}
+                >
                   <Input type="date" {...register('registrationExpiresOn')} />
                 </Field>
 
-                <Field label="Next service due" error={errors.nextServiceOn?.message}>
+                <Field
+                  label={t('workspace.extra.fleetPeopleDeep.nextServiceDue')}
+                  error={errors.nextServiceOn?.message}
+                >
                   <Input type="date" {...register('nextServiceOn')} />
                 </Field>
               </div>
@@ -281,12 +317,19 @@ export function VehicleForm({
           </Card>
 
           <Card>
-            <CardHeader title="Notes" description="Internal only. Never shown to customers." />
+            <CardHeader
+              title={t('workspace.extra.fleetPeopleDeep.notesLabel')}
+              description={t('workspace.extra.fleetPeopleDeep.vehicleNotesDesc')}
+            />
             <CardBody>
-              <Field label="Notes" hideLabel error={errors.notes?.message}>
+              <Field
+                label={t('workspace.extra.fleetPeopleDeep.notesLabel')}
+                hideLabel
+                error={errors.notes?.message}
+              >
                 <Textarea
                   rows={3}
-                  placeholder="Winter tyres fitted, small dent on the rear bumper…"
+                  placeholder={t('workspace.extra.fleetPeopleDeep.vehicleNotesPlaceholder')}
                   {...register('notes')}
                 />
               </Field>

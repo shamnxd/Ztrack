@@ -86,7 +86,7 @@ export function AvailabilitySearch({
         <Field
           label={t('workspace.extra.fleetOpsUi.untilLabel')}
           required
-          {...(isValid ? {} : { error: 'The end must be after the start.' })}
+          {...(isValid ? {} : { error: t('workspace.extra.calendarOverview.endAfterStartError') })}
         >
           <Input
             type="datetime-local"
@@ -98,9 +98,15 @@ export function AvailabilitySearch({
 
       {isValid && startsAt && endsAt ? (
         <p className="text-ink-muted text-[0.75rem]">
-          {formatDateTime(startsAt, { locale, timeZone })} to{' '}
-          {formatDateTime(endsAt, { locale, timeZone })} · {days} chargeable{' '}
-          {days === 1 ? 'day' : 'days'}
+          {t('workspace.extra.calendarOverview.chargeableDaysSummary', {
+            from: formatDateTime(startsAt, { locale, timeZone }),
+            to: formatDateTime(endsAt, { locale, timeZone }),
+            days,
+            dayUnit:
+              days === 1
+                ? t('workspace.extra.calendarOverview.daySingle')
+                : t('workspace.extra.calendarOverview.dayPlural'),
+          })}
         </p>
       ) : null}
 
@@ -113,14 +119,19 @@ export function AvailabilitySearch({
           ))}
         </ul>
       ) : !isValid ? null : matches.length === 0 ? (
-        <Alert tone="caution" title="Nothing is free for that period">
-          Every vehicle in service is committed over these dates or off the road. Try a different
-          period, or free a vehicle up first.
+        <Alert tone="caution" title={t('workspace.extra.calendarOverview.nothingFreePeriodTitle')}>
+          {t('workspace.extra.calendarOverview.nothingFreePeriodDesc')}
         </Alert>
       ) : (
         <>
           <p className="text-ink-subtle text-[0.75rem]">
-            {matches.length} {matches.length === 1 ? 'vehicle' : 'vehicles'} free
+            {t('workspace.extra.calendarOverview.vehiclesFreeCount', {
+              count: matches.length,
+              unit:
+                matches.length === 1
+                  ? t('workspace.extra.calendarOverview.vehicleSingle')
+                  : t('workspace.extra.calendarOverview.vehiclePlural'),
+            })}
           </p>
           <ul className="max-h-72 space-y-2 overflow-y-auto pe-1">
             {matches.map((vehicle) => {
@@ -147,13 +158,17 @@ export function AvailabilitySearch({
                       className="gap-1"
                     >
                       <TriangleAlert className="size-3" aria-hidden="true" />
-                      {state.overall === 'expired' ? 'Expired' : 'Due soon'}
+                      {state.overall === 'expired'
+                        ? t('workspace.extra.calendarOverview.expiredBadge')
+                        : t('workspace.extra.calendarOverview.dueSoonBadge')}
                     </Badge>
                   ) : null}
 
                   <span data-numeric="" className="text-ink shrink-0 text-[0.8125rem]">
                     {formatMoney(vehicle.daily_rate_minor, vehicle.currency, { locale })}
-                    <span className="text-ink-subtle text-[0.625rem]">/day</span>
+                    <span className="text-ink-subtle text-[0.625rem]">
+                      {t('workspace.extra.calendarOverview.perDayShort')}
+                    </span>
                   </span>
 
                   {canCreate && startsAt && endsAt ? (
@@ -163,7 +178,7 @@ export function AvailabilitySearch({
                       leadingIcon={<Plus />}
                       onClick={() => onStartRental(vehicle.vehicle_id, startsAt, endsAt)}
                     >
-                      Book
+                      {t('workspace.extra.calendarOverview.bookBtn')}
                     </Button>
                   ) : null}
                 </li>
@@ -176,7 +191,7 @@ export function AvailabilitySearch({
       {!isValid ? (
         <p className="text-ink-subtle flex items-center gap-2 text-[0.8125rem]">
           <CalendarSearch className="size-4 shrink-0" aria-hidden="true" />
-          Choose a period to see what is free.
+          {t('workspace.extra.calendarOverview.choosePeriodHint')}
         </p>
       ) : null}
     </div>

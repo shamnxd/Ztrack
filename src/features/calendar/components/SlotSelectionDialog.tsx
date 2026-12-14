@@ -5,6 +5,7 @@ import { Alert, Button, Dialog, DialogContent, Field, Input } from '@/components
 import { describeDayRounding } from '@/features/rentals/pricing'
 import { formatDateTime } from '@/lib/datetime/format'
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import type { RentalScheduleEntry, VehicleFleetEntry } from '@/types/database'
 
 import { findOverlappingRentals } from '../schedule'
@@ -40,6 +41,7 @@ export function SlotSelectionDialog({
   timeZone,
   onConfirm,
 }: SlotSelectionDialogProps) {
+  const { t } = useAppTranslation()
   const [startsAtLocal, setStartsAtLocal] = useState(() =>
     toDateTimeLocalValue(initialStartsAt, timeZone),
   )
@@ -76,13 +78,13 @@ export function SlotSelectionDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Book selected slot"
+        title={t('workspace.extra.calendarOverview.bookSelectedSlot')}
         description={`${vehicle.make} ${vehicle.model} · ${vehicle.registration_plate}`}
         size="md"
         footer={
           <>
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="primary"
@@ -90,14 +92,14 @@ export function SlotSelectionDialog({
               disabled={!isValid}
               onClick={submit}
             >
-              Continue to booking
+              {t('workspace.extra.calendarOverview.continueToBooking')}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Collection" required>
+            <Field label={t('workspace.extra.calendarOverview.collection')} required>
               <Input
                 type="datetime-local"
                 value={startsAtLocal}
@@ -105,9 +107,11 @@ export function SlotSelectionDialog({
               />
             </Field>
             <Field
-              label="Return"
+              label={t('workspace.extra.calendarOverview.returnLabel')}
               required
-              {...(isValid ? {} : { error: 'The return must be after the collection.' })}
+              {...(isValid
+                ? {}
+                : { error: t('workspace.extra.calendarOverview.returnAfterCollectionError') })}
             >
               <Input
                 type="datetime-local"
@@ -129,7 +133,10 @@ export function SlotSelectionDialog({
           ) : null}
 
           {conflicts.length > 0 ? (
-            <Alert tone="caution" title="Overlaps existing booking">
+            <Alert
+              tone="caution"
+              title={t('workspace.extra.calendarOverview.overlapsExistingBooking')}
+            >
               {conflicts.map((entry) => (
                 <p key={entry.id}>
                   {entry.reference} ({when(new Date(entry.starts_at))} →{' '}

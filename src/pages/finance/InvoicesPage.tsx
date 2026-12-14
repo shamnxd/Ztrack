@@ -240,11 +240,17 @@ export function InvoicesPage() {
         },
       })
       toast.success(
-        'Document updated',
-        `${inv.invoice_number} marked ${INVOICE_STATUS_LABELS[status].toLowerCase()}.`,
+        t('workspace.extra.financePagesDeep.docUpdatedToast'),
+        t('workspace.extra.financePagesDeep.docMarkedStatusDesc', {
+          number: inv.invoice_number,
+          status: INVOICE_STATUS_LABELS[status].toLowerCase(),
+        }),
       )
     } catch (cause) {
-      toast.error('Could not update status', toErrorMessage(cause))
+      toast.error(
+        t('workspace.extra.financePagesDeep.couldNotUpdateStatusToast'),
+        toErrorMessage(cause),
+      )
     }
   }
 
@@ -258,10 +264,13 @@ export function InvoicesPage() {
       if (deleting.rental_line_item_id) {
         await invalidateRentals(queryClient, organization.id)
       }
-      toast.success('Document deleted', deleting.invoice_number)
+      toast.success(t('workspace.extra.financePagesDeep.docDeletedToast'), deleting.invoice_number)
       setDeleting(null)
     } catch (cause) {
-      toast.error('Could not delete document', toErrorMessage(cause))
+      toast.error(
+        t('workspace.extra.financePagesDeep.couldNotDeleteDocToast'),
+        toErrorMessage(cause),
+      )
     }
   }
 
@@ -302,11 +311,17 @@ export function InvoicesPage() {
         },
       })
       toast.success(
-        'Synced with contract',
-        `${inv.invoice_number} updated to ${formatMoney(fullRental.total_minor, fullRental.currency, { locale })}.`,
+        t('workspace.extra.financePagesDeep.syncedWithContractToast'),
+        t('workspace.extra.financePagesDeep.invoiceUpdatedToDesc', {
+          number: inv.invoice_number,
+          amount: formatMoney(fullRental.total_minor, fullRental.currency, { locale }),
+        }),
       )
     } catch (cause) {
-      toast.error('Could not sync invoice', toErrorMessage(cause))
+      toast.error(
+        t('workspace.extra.financePagesDeep.couldNotSyncInvoiceToast'),
+        toErrorMessage(cause),
+      )
     } finally {
       setSyncingId(null)
     }
@@ -330,7 +345,8 @@ export function InvoicesPage() {
         invoice: inv,
         organization,
         customer,
-        customerNameFallback: customer?.display_name ?? 'Customer',
+        customerNameFallback:
+          customer?.display_name ?? t('workspace.extra.financePagesDeep.customerFallbackName'),
         rental,
         rentalLineItems,
         livePaidMinor:
@@ -346,7 +362,10 @@ export function InvoicesPage() {
       })
       await downloadInvoicePdf(data)
     } catch (cause) {
-      toast.error('Could not download invoice PDF', toErrorMessage(cause))
+      toast.error(
+        t('workspace.extra.financePagesDeep.couldNotDownloadPdfToast'),
+        toErrorMessage(cause),
+      )
     } finally {
       setDownloadingId(null)
     }
@@ -384,30 +403,30 @@ export function InvoicesPage() {
           isLoading={invoicesQuery.isLoading}
           items={[
             {
-              label: 'Total invoiced',
+              label: t('workspace.extra.financePagesDeep.totalInvoicedLabel'),
               value: formatMultiCurrency(kpis.totalBilled),
-              hint: 'Active tax invoices',
+              hint: t('workspace.extra.financePagesDeep.activeTaxInvoicesHint'),
               icon: FileText,
               tone: 'brand',
             },
             {
-              label: 'Awaiting payment',
+              label: t('workspace.extra.financePagesDeep.awaitingPaymentLabel'),
               value: formatMultiCurrency(kpis.openReceivable),
-              hint: `${kpis.openCount} open`,
+              hint: t('workspace.extra.financePagesDeep.openCountHint', { count: kpis.openCount }),
               icon: Send,
               tone: kpis.openCount > 0 ? 'caution' : 'default',
             },
             {
-              label: 'Paid invoices',
+              label: t('workspace.extra.financePagesDeep.paidInvoicesLabel'),
               value: formatMultiCurrency(kpis.paidTotal),
-              hint: 'Settled volume',
+              hint: t('workspace.extra.financePagesDeep.settledVolumeHint'),
               icon: CheckCircle2,
               tone: 'positive',
             },
             {
-              label: 'Credit notes',
+              label: t('workspace.extra.financePagesDeep.creditNotesLabel'),
               value: formatMultiCurrency(kpis.creditTotal),
-              hint: 'Refunds & adjustments',
+              hint: t('workspace.extra.financePagesDeep.refundsAdjustmentsHint'),
               icon: FileText,
             },
           ]}
@@ -420,8 +439,8 @@ export function InvoicesPage() {
           setSearch(value)
           if (page !== 1) setPage(1)
         }}
-        searchPlaceholder="Search invoices"
-        searchAriaLabel="Search invoices and credit notes"
+        searchPlaceholder={t('workspace.extra.financePagesDeep.searchInvoicesPlaceholder')}
+        searchAriaLabel={t('workspace.extra.financePagesDeep.searchInvoicesAria')}
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}
         filterGridClassName="lg:grid-cols-2"
@@ -576,7 +595,8 @@ export function InvoicesPage() {
                           to={customerDetailPath(inv.customer_id)}
                           className="text-ink hover:text-brand-700 block truncate font-medium underline-offset-2 hover:underline"
                         >
-                          {customer?.display_name ?? 'Customer'}
+                          {customer?.display_name ??
+                            t('workspace.extra.financePagesDeep.customerFallbackName')}
                         </Link>
                         {rental ? (
                           <p className="text-xs whitespace-nowrap">
@@ -597,9 +617,11 @@ export function InvoicesPage() {
                         <div className="mt-1 flex flex-wrap items-center gap-1">
                           {rec.hasContractDrift ? (
                             <Badge tone="caution">
-                              Contract {rec.contractDriftMinor > 0 ? '+' : ''}
-                              {formatMoney(rec.contractDriftMinor, inv.currency, {
-                                locale,
+                              {t('workspace.extra.financePagesDeep.contractDriftDelta', {
+                                sign: rec.contractDriftMinor > 0 ? '+' : '',
+                                amount: formatMoney(rec.contractDriftMinor, inv.currency, {
+                                  locale,
+                                }),
                               })}
                             </Badge>
                           ) : null}
@@ -667,7 +689,7 @@ export function InvoicesPage() {
                           </Badge>
                           {rec.hasContractDrift ? (
                             <Badge tone="caution" className="2xl:hidden">
-                              Drift
+                              {t('workspace.extra.financeUi.driftBadge')}
                             </Badge>
                           ) : null}
                         </div>
@@ -716,7 +738,9 @@ export function InvoicesPage() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              aria-label={`Preview ${inv.invoice_number}`}
+                              aria-label={t('workspace.extra.financePagesDeep.previewNamedAria', {
+                                number: inv.invoice_number,
+                              })}
                               onClick={() => setPreviewing(inv)}
                             >
                               <Eye className="size-3.5" aria-hidden="true" />
@@ -728,7 +752,10 @@ export function InvoicesPage() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                aria-label={`More actions for ${inv.invoice_number}`}
+                                aria-label={t(
+                                  'workspace.extra.financePagesDeep.moreActionsNamedAria',
+                                  { number: inv.invoice_number },
+                                )}
                                 className="size-8 p-0"
                               >
                                 <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -737,25 +764,25 @@ export function InvoicesPage() {
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem onSelect={() => setPreviewing(inv)}>
                                 <Eye aria-hidden="true" />
-                                Preview
+                                {t('workspace.extra.financeUi.preview')}
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 disabled={downloadingId === inv.id}
                                 onSelect={() => void handleDownloadPdf(inv)}
                               >
                                 <Download aria-hidden="true" />
-                                Download PDF
+                                {t('workspace.extra.financePagesDeep.downloadPdfBtn')}
                               </DropdownMenuItem>
                               {canSync && canCollect ? (
                                 <DropdownMenuItem onSelect={() => void syncFromContract(inv)}>
                                   <RefreshCw aria-hidden="true" />
-                                  Sync with contract
+                                  {t('workspace.extra.financeUi.syncWithContract')}
                                 </DropdownMenuItem>
                               ) : null}
                               {canUpdate && inv.status === 'draft' && (canCollect || canSync) ? (
                                 <DropdownMenuItem onSelect={() => void quickStatus(inv, 'issued')}>
                                   <Send aria-hidden="true" />
-                                  Issue document
+                                  {t('workspace.extra.financeUi.issueDocument')}
                                 </DropdownMenuItem>
                               ) : null}
                               {canUpdate &&
@@ -765,7 +792,7 @@ export function InvoicesPage() {
                               (canCollect || canSync) ? (
                                 <DropdownMenuItem onSelect={() => void quickStatus(inv, 'paid')}>
                                   <CheckCircle2 aria-hidden="true" />
-                                  Mark paid
+                                  {t('workspace.extra.financeUi.markPaid')}
                                 </DropdownMenuItem>
                               ) : null}
                               {canUpdate ? (
@@ -773,7 +800,7 @@ export function InvoicesPage() {
                                   onSelect={() => void navigate(invoiceEditPath(inv.id))}
                                 >
                                   <Pencil aria-hidden="true" />
-                                  Edit
+                                  {t('workspace.extra.financePagesDeep.editBtn')}
                                 </DropdownMenuItem>
                               ) : null}
                               {canDelete ? (
@@ -784,7 +811,7 @@ export function InvoicesPage() {
                                     onSelect={() => setDeleting(inv)}
                                   >
                                     <Trash2 aria-hidden="true" />
-                                    Delete
+                                    {t('workspace.extra.financePagesDeep.deleteBtn')}
                                   </DropdownMenuItem>
                                 </>
                               ) : null}
@@ -827,7 +854,8 @@ export function InvoicesPage() {
                         to={customerDetailPath(inv.customer_id)}
                         className="text-ink mt-0.5 block truncate text-[0.875rem] font-medium hover:underline"
                       >
-                        {customer?.display_name ?? 'Customer'}
+                        {customer?.display_name ??
+                          t('workspace.extra.financePagesDeep.customerFallbackName')}
                       </Link>
                       {rental ? (
                         <Link
@@ -868,13 +896,15 @@ export function InvoicesPage() {
                   inv.status !== 'voided' &&
                   rental ? (
                     <p className="text-ink-muted text-xs">
-                      Paid{' '}
+                      {t('workspace.extra.financeUi.paidPrefix')}{' '}
                       {formatMoney(rec.livePaidMinor, inv.currency, {
                         locale,
                       })}
                       {rec.liveDueMinor > 0
-                        ? ` · Due ${formatMoney(rec.liveDueMinor, inv.currency, { locale })}`
-                        : ' · Settled'}
+                        ? ` · ${t('workspace.extra.receipts.dueSuffix', {
+                            amount: formatMoney(rec.liveDueMinor, inv.currency, { locale }),
+                          })}`
+                        : t('workspace.extra.financeUi.settledSuffix')}
                     </p>
                   ) : null}
 
@@ -887,7 +917,7 @@ export function InvoicesPage() {
                           onClick={() => setCollectRental(rental)}
                         >
                           <Wallet className="size-3.5" aria-hidden="true" />
-                          Collect
+                          {t('workspace.extra.financeUi.collect')}
                         </Button>
                       ) : canSync ? (
                         <Button
@@ -897,7 +927,7 @@ export function InvoicesPage() {
                           onClick={() => void syncFromContract(inv)}
                         >
                           <RefreshCw className="size-3.5" aria-hidden="true" />
-                          Sync
+                          {t('workspace.extra.financeUi.sync')}
                         </Button>
                       ) : canUpdate && inv.status === 'draft' ? (
                         <Button
@@ -905,7 +935,7 @@ export function InvoicesPage() {
                           variant="secondary"
                           onClick={() => void quickStatus(inv, 'issued')}
                         >
-                          Issue
+                          {t('workspace.extra.financeUi.issue')}
                         </Button>
                       ) : canUpdate &&
                         inv.status === 'issued' &&
@@ -916,12 +946,12 @@ export function InvoicesPage() {
                           variant="secondary"
                           onClick={() => void quickStatus(inv, 'paid')}
                         >
-                          Mark paid
+                          {t('workspace.extra.financeUi.markPaid')}
                         </Button>
                       ) : (
                         <Button size="sm" variant="secondary" onClick={() => setPreviewing(inv)}>
                           <Eye className="size-3.5" aria-hidden="true" />
-                          Preview
+                          {t('workspace.extra.financeUi.preview')}
                         </Button>
                       )}
                     </div>
@@ -931,7 +961,9 @@ export function InvoicesPage() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          aria-label={`More actions for ${inv.invoice_number}`}
+                          aria-label={t('workspace.extra.financePagesDeep.moreActionsNamedAria', {
+                            number: inv.invoice_number,
+                          })}
                           className="size-8 p-0"
                         >
                           <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -940,19 +972,19 @@ export function InvoicesPage() {
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => setPreviewing(inv)}>
                           <Eye aria-hidden="true" />
-                          Preview
+                          {t('workspace.extra.financeUi.preview')}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           disabled={downloadingId === inv.id}
                           onSelect={() => void handleDownloadPdf(inv)}
                         >
                           <Download aria-hidden="true" />
-                          Download PDF
+                          {t('workspace.extra.financePagesDeep.downloadPdfBtn')}
                         </DropdownMenuItem>
                         {canSync && canCollect ? (
                           <DropdownMenuItem onSelect={() => void syncFromContract(inv)}>
                             <RefreshCw aria-hidden="true" />
-                            Sync with contract
+                            {t('workspace.extra.financeUi.syncWithContract')}
                           </DropdownMenuItem>
                         ) : null}
                         {canUpdate &&
@@ -962,13 +994,13 @@ export function InvoicesPage() {
                         (canCollect || canSync) ? (
                           <DropdownMenuItem onSelect={() => void quickStatus(inv, 'paid')}>
                             <CheckCircle2 aria-hidden="true" />
-                            Mark paid
+                            {t('workspace.extra.financeUi.markPaid')}
                           </DropdownMenuItem>
                         ) : null}
                         {canUpdate ? (
                           <DropdownMenuItem onSelect={() => void navigate(invoiceEditPath(inv.id))}>
                             <Pencil aria-hidden="true" />
-                            Edit
+                            {t('workspace.extra.financePagesDeep.editBtn')}
                           </DropdownMenuItem>
                         ) : null}
                         {canDelete ? (
@@ -976,7 +1008,7 @@ export function InvoicesPage() {
                             <DropdownMenuSeparator />
                             <DropdownMenuItem tone="critical" onSelect={() => setDeleting(inv)}>
                               <Trash2 aria-hidden="true" />
-                              Delete
+                              {t('workspace.extra.financePagesDeep.deleteBtn')}
                             </DropdownMenuItem>
                           </>
                         ) : null}
@@ -1025,13 +1057,15 @@ export function InvoicesPage() {
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title="Delete invoice or credit note"
+        title={t('workspace.extra.financePagesDeep.deleteDocTitle')}
         description={
           deleting
-            ? `Permanently delete ${deleting.invoice_number}? Consider marking it Voided instead if it was already sent to a customer.`
+            ? t('workspace.extra.financePagesDeep.deleteDocDesc', {
+                number: deleting.invoice_number,
+              })
             : ''
         }
-        confirmLabel="Delete document"
+        confirmLabel={t('workspace.extra.financePagesDeep.deleteDocConfirmBtn')}
         tone="danger"
         isPending={deleteInvoice.isPending}
         onConfirm={() => void handleDelete()}

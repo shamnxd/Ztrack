@@ -33,6 +33,14 @@ describe('workspace extra translations across all 7 languages', () => {
       'rentalsUi',
       'fleetOpsUi',
       'peopleAndSettingsUi',
+      'rentalOps',
+      'calendarOverview',
+      'fleetPeopleDeep',
+      'workspaceOpsDeep',
+      'financePagesDeep',
+      'expensesDeep',
+      'opsFinancingDeep',
+      'reportsDeep',
     ] as const
 
     for (const [locale, bundle] of NON_EN_BUNDLES) {

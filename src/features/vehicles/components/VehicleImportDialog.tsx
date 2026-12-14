@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 
 import { Alert, Badge, Button, Dialog, DialogContent, Select, useToast } from '@/components/ui'
 import { useOrganization } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
 
@@ -57,7 +58,16 @@ export function VehicleImportDialog(props: VehicleImportDialogProps) {
 }
 
 function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
+  const vehicleUnit = (count: number) =>
+    count === 1
+      ? t('workspace.extra.fleetPeopleDeep.vehicleSingle')
+      : t('workspace.extra.fleetPeopleDeep.vehiclePlural')
+  const rowUnit = (count: number) =>
+    count === 1
+      ? t('workspace.extra.fleetPeopleDeep.rowSingle')
+      : t('workspace.extra.fleetPeopleDeep.rowPlural')
   const client = useQueryClient()
   const toast = useToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -105,9 +115,7 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
     setError(null)
 
     if (file.size > 5 * 1024 * 1024) {
-      setError(
-        'That file is larger than 5 MB. Split it into smaller files and import each in turn.',
-      )
+      setError(t('workspace.extra.fleetPeopleDeep.fileTooLarge5Mb'))
       return
     }
 
@@ -115,12 +123,15 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
     const result = parseCsv(text)
 
     if (result.headers.length === 0 || result.rows.length === 0) {
-      setError('That file has no data rows. Check it was exported as CSV.')
+      setError(t('workspace.extra.fleetPeopleDeep.csvNoDataRows'))
       return
     }
     if (result.rows.length > MAX_ROWS) {
       setError(
-        `That file has ${result.rows.length} rows. Import up to ${MAX_ROWS} at a time so a failure part-way through stays easy to unpick.`,
+        t('workspace.extra.fleetPeopleDeep.csvTooManyRows', {
+          count: result.rows.length,
+          max: MAX_ROWS,
+        }),
       )
       return
     }
@@ -160,8 +171,13 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
       await client.invalidateQueries({ queryKey: vehicleKeys.all(organization.id) })
       if (result.imported > 0) {
         toast.success(
-          `${result.imported} ${result.imported === 1 ? 'vehicle' : 'vehicles'} imported`,
-          result.failed.length > 0 ? `${result.failed.length} could not be imported.` : undefined,
+          t('workspace.extra.fleetPeopleDeep.importedVehiclesCount', {
+            count: result.imported,
+            unit: vehicleUnit(result.imported),
+          }),
+          result.failed.length > 0
+            ? `${result.failed.length} ${t('workspace.extra.fleetPeopleDeep.notImportedLabel').toLowerCase()}.`
+            : undefined,
         )
       }
     },
@@ -183,18 +199,21 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent
-        title="Import vehicles"
-        description="Bring an existing fleet in from a spreadsheet."
+        title={t('workspace.extra.fleetPeopleDeep.importVehiclesTitle')}
+        description={t('workspace.extra.fleetPeopleDeep.importVehiclesDesc')}
         size={step === 'map' ? 'xl' : 'lg'}
         footer={
           step === 'map' ? (
             <>
               <p className="text-ink-subtle me-auto text-[0.75rem]">
-                {validation?.validCount ?? 0} ready · {validation?.errorCount ?? 0} with errors ·{' '}
-                {validation?.duplicateCount ?? 0} duplicates
+                {t('workspace.extra.fleetPeopleDeep.importSummaryCounts', {
+                  valid: validation?.validCount ?? 0,
+                  errors: validation?.errorCount ?? 0,
+                  duplicates: validation?.duplicateCount ?? 0,
+                })}
               </p>
               <Button variant="ghost" onClick={() => setStep('choose')}>
-                Choose another file
+                {t('workspace.extra.fleetPeopleDeep.chooseAnotherFile')}
               </Button>
               <Button
                 variant="primary"
@@ -202,16 +221,19 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
                 disabled={importable.length === 0}
                 onClick={() => runImport.mutate(importable)}
               >
-                Import {importable.length} {importable.length === 1 ? 'vehicle' : 'vehicles'}
+                {t('workspace.extra.fleetPeopleDeep.importNVehicles', {
+                  count: importable.length,
+                  unit: vehicleUnit(importable.length),
+                })}
               </Button>
             </>
           ) : step === 'result' ? (
             <Button variant="primary" onClick={() => handleClose(false)}>
-              Done
+              {t('workspace.extra.fleetPeopleDeep.doneBtn')}
             </Button>
           ) : (
             <Button variant="ghost" onClick={() => handleClose(false)}>
-              Cancel
+              {t('workspace.extra.fleetPeopleDeep.cancelBtn')}
             </Button>
           )
         }
@@ -226,10 +248,11 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
           <div className="space-y-4">
             <div className="border-line-strong rounded-lg border border-dashed p-8 text-center">
               <FileSpreadsheet className="text-ink-subtle mx-auto size-8" aria-hidden="true" />
-              <p className="text-ink mt-3 text-[0.875rem] font-medium">Choose a CSV file</p>
+              <p className="text-ink mt-3 text-[0.875rem] font-medium">
+                {t('workspace.extra.fleetPeopleDeep.chooseCsvFile')}
+              </p>
               <p className="text-ink-muted mx-auto mt-1 max-w-sm text-[0.8125rem] leading-5">
-                Column names do not have to match ours — you will be able to line them up in the
-                next step.
+                {t('workspace.extra.fleetPeopleDeep.columnNamesHint')}
               </p>
 
               <input
@@ -250,17 +273,16 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
                   leadingIcon={<Upload />}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  Select file
+                  {t('workspace.extra.fleetPeopleDeep.selectFileBtn')}
                 </Button>
                 <Button variant="secondary" leadingIcon={<Download />} onClick={downloadTemplate}>
-                  Download template
+                  {t('workspace.extra.fleetPeopleDeep.downloadTemplateBtn')}
                 </Button>
               </div>
             </div>
 
             <p className="text-ink-subtle text-[0.75rem] leading-5">
-              Make, model and registration plate are required. Everything else is optional. Rented
-              and reserved cannot be imported — a vehicle's occupancy comes from its contracts.
+              {t('workspace.extra.fleetPeopleDeep.vehicleCsvRulesHint')}
             </p>
           </div>
         ) : null}
@@ -270,12 +292,17 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="neutral">{fileName}</Badge>
               <span className="text-ink-subtle text-[0.75rem]">
-                {parsed.rows.length} {parsed.rows.length === 1 ? 'row' : 'rows'}
+                {t('workspace.extra.fleetPeopleDeep.rowsCount', {
+                  count: parsed.rows.length,
+                  unit: rowUnit(parsed.rows.length),
+                })}
               </span>
             </div>
 
             <section>
-              <p className="eyebrow mb-2">Match your columns</p>
+              <p className="eyebrow mb-2">
+                {t('workspace.extra.fleetPeopleDeep.matchYourColumns')}
+              </p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {IMPORT_FIELDS.map((field) => (
                   <label key={field.key} className="space-y-1.5">
@@ -297,10 +324,12 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
                         }))
                       }
                       options={[
-                        { value: '', label: 'Not imported' },
+                        { value: '', label: t('workspace.extra.fleetPeopleDeep.notImportedLabel') },
                         ...parsed.headers.map((header, index) => ({
                           value: String(index),
-                          label: header || `Column ${index + 1}`,
+                          label:
+                            header ||
+                            t('workspace.extra.fleetPeopleDeep.columnN', { n: index + 1 }),
                         })),
                       ]}
                     />
@@ -310,22 +339,22 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
             </section>
 
             <section>
-              <p className="eyebrow mb-2">Preview</p>
+              <p className="eyebrow mb-2">{t('workspace.extra.fleetPeopleDeep.previewLabel')}</p>
               <div className="border-line max-h-72 overflow-auto rounded-lg border">
                 <table className="w-full border-collapse text-[0.75rem]">
                   <thead className="bg-surface-muted sticky top-0">
                     <tr className="border-line border-b">
                       <th scope="col" className="eyebrow w-12 px-3 py-2 text-start">
-                        Row
+                        {t('workspace.extra.fleetPeopleDeep.rowCol')}
                       </th>
                       <th scope="col" className="eyebrow px-3 py-2 text-start">
-                        Vehicle
+                        {t('workspace.extra.fleetPeopleDeep.vehicleColLabel')}
                       </th>
                       <th scope="col" className="eyebrow px-3 py-2 text-start">
-                        Plate
+                        {t('workspace.extra.fleetPeopleDeep.plateColLabel')}
                       </th>
                       <th scope="col" className="eyebrow px-3 py-2 text-start">
-                        Result
+                        {t('workspace.extra.fleetPeopleDeep.resultCol')}
                       </th>
                     </tr>
                   </thead>
@@ -335,9 +364,11 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
                       const reason =
                         row.issues[0]?.message ??
                         (row.duplicateOfLine !== null
-                          ? `Same plate as row ${row.duplicateOfLine}`
+                          ? t('workspace.extra.fleetPeopleDeep.samePlateAsRow', {
+                              line: row.duplicateOfLine,
+                            })
                           : row.conflictsWithExisting
-                            ? 'A vehicle with this plate is already in the fleet'
+                            ? t('workspace.extra.fleetPeopleDeep.plateAlreadyInFleet')
                             : null)
 
                       return (
@@ -353,7 +384,7 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
                             {ok ? (
                               <span className="text-positive-700 inline-flex items-center gap-1">
                                 <CheckCircle2 className="size-3" aria-hidden="true" />
-                                Ready
+                                {t('workspace.extra.fleetPeopleDeep.readyLabel')}
                               </span>
                             ) : (
                               <span className="text-critical-700 inline-flex items-center gap-1">
@@ -378,20 +409,28 @@ function ImportDialogContent({ open, onOpenChange }: VehicleImportDialogProps) {
               tone={outcome.failed.length === 0 ? 'positive' : 'caution'}
               title={
                 outcome.failed.length === 0
-                  ? `${outcome.imported} ${outcome.imported === 1 ? 'vehicle' : 'vehicles'} imported`
-                  : `${outcome.imported} imported, ${outcome.failed.length} could not be`
+                  ? t('workspace.extra.fleetPeopleDeep.importedVehiclesCount', {
+                      count: outcome.imported,
+                      unit: vehicleUnit(outcome.imported),
+                    })
+                  : t('workspace.extra.fleetPeopleDeep.importedPartialDesc', {
+                      imported: outcome.imported,
+                      failed: outcome.failed.length,
+                    })
               }
             >
               {outcome.failed.length === 0
-                ? 'They are in your fleet now and ready to put on contracts.'
-                : 'Everything that could be imported has been. Fix the rows below in your file and import them again.'}
+                ? t('workspace.extra.fleetPeopleDeep.importedVehiclesReadyDesc')
+                : t('workspace.extra.fleetPeopleDeep.fixRowsPrompt')}
             </Alert>
 
             {outcome.failed.length > 0 ? (
               <ul className="divide-line border-line divide-y rounded-lg border">
                 {outcome.failed.map((failure) => (
                   <li key={failure.line} className="px-4 py-2.5 text-[0.8125rem]">
-                    <span className="text-ink-subtle">Row {failure.line}</span>{' '}
+                    <span className="text-ink-subtle">
+                      {t('workspace.extra.fleetPeopleDeep.rowLineN', { line: failure.line })}
+                    </span>{' '}
                     <span className="identifier">{failure.plate}</span>
                     <p className="text-critical-700 mt-0.5 text-[0.75rem]">{failure.message}</p>
                   </li>

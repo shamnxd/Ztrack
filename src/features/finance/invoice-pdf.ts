@@ -1,60 +1,9 @@
 import type { DocumentProps } from '@react-pdf/renderer'
 import { createElement, type ReactElement } from 'react'
 
+import { downloadPdfBlob, openPdfBlobForPrint, resolveSafeLogoForPdf } from '@/lib/pdf/pdf-assets'
+
 import { invoiceFileName, type InvoicePdfData } from './invoice-data'
-
-/**
- * Converts a remote or signed agency logo URL into a PNG/JPEG data URL safe for
- * `@react-pdf/renderer`'s `<Image>` element (which does not support WebP and
- * fails cleanly if skipped when unreachable or CORS-blocked).
- */
-async function resolveSafeLogoForPdf(logoUrl: string | null): Promise<string | null> {
-  if (!logoUrl) return null
-  if (logoUrl.startsWith('data:image/png') || logoUrl.startsWith('data:image/jpeg')) {
-    return logoUrl
-  }
-  if (typeof fetch !== 'function' || typeof FileReader === 'undefined') {
-    return null
-  }
-
-  try {
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
-    const timer = controller ? setTimeout(() => controller.abort(), 4000) : null
-    const response = await fetch(logoUrl, controller ? { signal: controller.signal } : undefined)
-    if (timer) clearTimeout(timer)
-    if (!response.ok) return null
-
-    const blob = await response.blob()
-    if (blob.type === 'image/png' || blob.type === 'image/jpeg') {
-      return await new Promise<string | null>((resolve) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null)
-        reader.onerror = () => resolve(null)
-        reader.readAsDataURL(blob)
-      })
-    }
-
-    // Transcode WebP or other raster image formats to PNG via canvas if available.
-    if (typeof document !== 'undefined' && typeof createImageBitmap === 'function') {
-      const bitmap = await createImageBitmap(blob)
-      try {
-        const canvas = document.createElement('canvas')
-        canvas.width = bitmap.width
-        canvas.height = bitmap.height
-        const ctx = canvas.getContext('2d')
-        if (!ctx) return null
-        ctx.drawImage(bitmap, 0, 0)
-        return canvas.toDataURL('image/png')
-      } finally {
-        bitmap.close()
-      }
-    }
-
-    return null
-  } catch {
-    return null
-  }
-}
 
 async function preparePdfData(data: InvoicePdfData): Promise<InvoicePdfData> {
   const safeLogoUrl = await resolveSafeLogoForPdf(data.agency.logoUrl)
@@ -94,17 +43,7 @@ export async function renderInvoicePdf(data: InvoicePdfData): Promise<Blob> {
  */
 export async function downloadInvoicePdf(data: InvoicePdfData): Promise<void> {
   const blob = await renderInvoicePdf(data)
-  const url = URL.createObjectURL(blob)
-  try {
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = invoiceFileName(data)
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
-  }
+  downloadPdfBlob(blob, invoiceFileName(data))
 }
 
 /**
@@ -113,17 +52,7 @@ export async function downloadInvoicePdf(data: InvoicePdfData): Promise<void> {
  */
 export async function openInvoicePdfForPrint(data: InvoicePdfData): Promise<void> {
   const blob = await renderInvoicePdf(data)
-  const url = URL.createObjectURL(blob)
-  const win = window.open(url, '_blank', 'noopener,noreferrer')
-  if (!win) {
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = invoiceFileName(data)
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-  }
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  openPdfBlobForPrint(blob, invoiceFileName(data))
 }
 
 export { invoiceFileName }

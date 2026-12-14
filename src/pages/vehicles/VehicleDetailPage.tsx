@@ -154,12 +154,14 @@ export function VehicleDetailPage() {
         <BackLink />
         <Card className="mx-auto max-w-lg">
           <ErrorState
-            title="This vehicle could not be found"
-            error={vehicleQuery.error ?? new Error('Not found')}
+            title={t('workspace.extra.fleetPeopleDeep.vehicleNotFoundTitle')}
+            error={
+              vehicleQuery.error ?? new Error(t('workspace.extra.fleetPeopleDeep.notFoundLabel'))
+            }
           />
           <div className="flex justify-center pb-6">
             <Button variant="secondary" onClick={() => void navigate(paths.vehicles)}>
-              Back to the fleet
+              {t('workspace.extra.fleetPeopleDeep.backToFleet')}
             </Button>
           </div>
         </Card>
@@ -182,7 +184,7 @@ export function VehicleDetailPage() {
       {isArchived ? (
         <Alert
           tone="info"
-          title="This vehicle is retired"
+          title={t('workspace.extra.fleetPeopleDeep.vehicleRetiredTitle')}
           actions={
             canEdit ? (
               <Button
@@ -192,22 +194,23 @@ export function VehicleDetailPage() {
                 isLoading={restore.isPending}
                 onClick={() =>
                   restore.mutate(undefined, {
-                    onSuccess: () => toast.success('Vehicle returned to the fleet'),
+                    onSuccess: () =>
+                      toast.success(t('workspace.extra.fleetPeopleDeep.vehicleReturnedFleetToast')),
                     onError: (cause) => setError(toErrorMessage(cause)),
                   })
                 }
               >
-                Return to fleet
+                {t('workspace.extra.fleetPeopleDeep.returnToFleetBtn')}
               </Button>
             ) : null
           }
         >
-          It is kept for its contract and expense history but cannot be booked. Retired{' '}
-          {formatDate(new Date(vehicle.archived_at!), {
-            locale,
-            timeZone: compliance.timeZone,
+          {t('workspace.extra.fleetPeopleDeep.vehicleRetiredDesc', {
+            when: formatDate(new Date(vehicle.archived_at!), {
+              locale,
+              timeZone: compliance.timeZone,
+            }),
           })}
-          .
         </Alert>
       ) : null}
 
@@ -228,7 +231,7 @@ export function VehicleDetailPage() {
                 leadingIcon={<Pencil />}
                 to={vehicleEditPath(vehicle.vehicle_id)}
               >
-                Edit
+                {t('workspace.extra.fleetPeopleDeep.editBtn')}
               </ButtonLink>
             ) : null}
 
@@ -236,7 +239,7 @@ export function VehicleDetailPage() {
               <DropdownMenu>
                 <DropdownMenuTrigger
                   className="border-line-strong bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink flex size-9 items-center justify-center rounded-md border shadow-raised transition-colors"
-                  aria-label="More actions"
+                  aria-label={t('workspace.extra.rentalsUi.moreActions')}
                 >
                   <MoreHorizontal className="size-4" aria-hidden="true" />
                 </DropdownMenuTrigger>
@@ -263,7 +266,7 @@ export function VehicleDetailPage() {
                       }
                     >
                       <Route aria-hidden="true" />
-                      Non-revenue movements
+                      {t('workspace.extra.fleetPeopleDeep.nonRevenueMovementsLink')}
                     </DropdownMenuItem>
                   ) : null}
                   {(canViewRentals || (hasMovements && canViewMovements)) && canEdit ? (
@@ -273,19 +276,19 @@ export function VehicleDetailPage() {
                     <>
                       <DropdownMenuItem onSelect={() => setIsOdometerOpen(true)}>
                         <Gauge aria-hidden="true" />
-                        Record odometer
+                        {t('workspace.extra.fleetPeopleDeep.recordOdometerBtn')}
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       {!isArchived ? (
                         <DropdownMenuItem onSelect={() => setIsArchiving(true)}>
                           <ArchiveIcon aria-hidden="true" />
-                          Retire from fleet
+                          {t('workspace.extra.fleetPeopleDeep.retireFromFleetBtn')}
                         </DropdownMenuItem>
                       ) : null}
                       {canDelete && usage?.can_delete ? (
                         <DropdownMenuItem tone="critical" onSelect={() => setIsDeleting(true)}>
                           <Trash2 aria-hidden="true" />
-                          Delete permanently
+                          {t('workspace.extra.fleetPeopleDeep.deletePermanentlyBtn')}
                         </DropdownMenuItem>
                       ) : null}
                     </>
@@ -318,7 +321,11 @@ export function VehicleDetailPage() {
               <div className="min-w-0 flex-1 space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <VehicleStatusBadge status={vehicle.effective_status} />
-                  {vehicle.is_available_now ? <Badge tone="neutral">Bookable now</Badge> : null}
+                  {vehicle.is_available_now ? (
+                    <Badge tone="neutral">
+                      {t('workspace.extra.fleetPeopleDeep.bookableNowTitle')}
+                    </Badge>
+                  ) : null}
                 </div>
 
                 <p className="text-ink-muted text-[0.8125rem] leading-5">
@@ -330,8 +337,8 @@ export function VehicleDetailPage() {
                 {canEdit && !isArchived ? (
                   <div className="border-line max-w-xs border-t pt-4">
                     <Field
-                      label="Operational status"
-                      hint="Rented and reserved come from contracts and cannot be set here."
+                      label={t('workspace.extra.fleetPeopleDeep.operationalStatusTitle')}
+                      hint={t('workspace.extra.fleetPeopleDeep.operationalStatusDesc')}
                     >
                       <Select
                         options={VEHICLE_STATUS_OPTIONS}
@@ -339,7 +346,10 @@ export function VehicleDetailPage() {
                         disabled={setStatus.isPending}
                         onChange={(event) =>
                           setStatus.mutate(event.target.value as VehicleOperationalStatus, {
-                            onSuccess: () => toast.success('Status updated'),
+                            onSuccess: () =>
+                              toast.success(
+                                t('workspace.extra.fleetPeopleDeep.statusUpdatedToast'),
+                              ),
                             onError: (cause) => setError(toErrorMessage(cause)),
                           })
                         }
@@ -352,25 +362,33 @@ export function VehicleDetailPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Details" />
+            <CardHeader title={t('workspace.extra.fleetPeopleDeep.detailsTitle')} />
             <CardBody className="p-0">
               <dl className="divide-line grid grid-cols-1 divide-y sm:grid-cols-2 sm:divide-x">
-                <DetailRow label="Odometer">
+                <DetailRow label={t('workspace.extra.fleetPeopleDeep.odometerLabel')}>
                   {new Intl.NumberFormat(locale).format(vehicle.odometer)} {distanceUnit}
                 </DetailRow>
-                <DetailRow label="Daily rate">
+                <DetailRow label={t('workspace.extra.fleetPeopleDeep.dailyRateLabel')}>
                   {formatMoney(vehicle.daily_rate_minor, vehicle.currency, {
                     locale,
                   })}
                 </DetailRow>
-                <DetailRow label="VIN / chassis">
+                <DetailRow label={t('workspace.extra.fleetPeopleDeep.vinChassisShort')}>
                   {vehicle.vin ? <span className="identifier">{vehicle.vin}</span> : '—'}
                 </DetailRow>
-                <DetailRow label="Category">{vehicle.category ?? '—'}</DetailRow>
-                <DetailRow label="Fuel">{formatEnum(vehicle.fuel_type)}</DetailRow>
-                <DetailRow label="Transmission">{formatEnum(vehicle.transmission)}</DetailRow>
-                <DetailRow label="Seats">{vehicle.seats ?? '—'}</DetailRow>
-                <DetailRow label="Added">
+                <DetailRow label={t('workspace.extra.fleetOpsUi.category')}>
+                  {vehicle.category ?? '—'}
+                </DetailRow>
+                <DetailRow label={t('workspace.extra.fleetOpsUi.fuel')}>
+                  {formatEnum(vehicle.fuel_type)}
+                </DetailRow>
+                <DetailRow label={t('workspace.extra.fleetOpsUi.transmission')}>
+                  {formatEnum(vehicle.transmission)}
+                </DetailRow>
+                <DetailRow label={t('workspace.extra.fleetPeopleDeep.seatsLabel')}>
+                  {vehicle.seats ?? '—'}
+                </DetailRow>
+                <DetailRow label={t('workspace.extra.fleetPeopleDeep.addedLabel')}>
                   {formatDate(new Date(vehicle.created_at), {
                     locale,
                     timeZone: compliance.timeZone,
@@ -380,7 +398,9 @@ export function VehicleDetailPage() {
 
               {vehicle.notes ? (
                 <div className="border-line border-t px-5 py-4">
-                  <p className="eyebrow mb-1.5">Notes</p>
+                  <p className="eyebrow mb-1.5">
+                    {t('workspace.extra.fleetPeopleDeep.notesLabel')}
+                  </p>
                   <p className="text-ink-muted text-[0.8125rem] leading-6 whitespace-pre-line">
                     {vehicle.notes}
                   </p>
@@ -437,8 +457,8 @@ export function VehicleDetailPage() {
           {(hasMaintenance && canViewMaintenance) || (hasTolls && canViewTolls) ? (
             <Card>
               <CardHeader
-                title="Service & road recovery"
-                description="Maintenance jobs and tolls/fines recorded against this vehicle."
+                title={t('workspace.extra.fleetPeopleDeep.serviceRoadRecoveryTitle')}
+                description={t('workspace.extra.fleetPeopleDeep.serviceRoadRecoveryDesc')}
                 actions={
                   <div className="flex flex-wrap items-center gap-2">
                     {hasCompliance ? (
@@ -446,7 +466,7 @@ export function VehicleDetailPage() {
                         to={paths.compliance}
                         className="text-brand-700 text-xs font-medium hover:underline"
                       >
-                        Compliance
+                        {t('workspace.extra.fleetPeopleDeep.complianceLabel')}
                       </Link>
                     ) : null}
                     {hasMaintenance && canCreateMaintenance && !isArchived ? (
@@ -454,7 +474,7 @@ export function VehicleDetailPage() {
                         to={`${paths.maintenanceNew}?vehicleId=${vehicle.vehicle_id}`}
                         className="text-brand-700 text-xs font-medium hover:underline"
                       >
-                        Log service
+                        {t('workspace.extra.fleetPeopleDeep.logServiceBtn')}
                       </Link>
                     ) : null}
                     {hasTolls && canCreateTolls && !isArchived ? (
@@ -462,7 +482,7 @@ export function VehicleDetailPage() {
                         to={`${paths.tollsFinesNew}?vehicleId=${vehicle.vehicle_id}`}
                         className="text-brand-700 text-xs font-medium hover:underline"
                       >
-                        Log toll / fine
+                        {t('workspace.extra.fleetPeopleDeep.logTollFineBtn')}
                       </Link>
                     ) : null}
                   </div>
@@ -472,12 +492,14 @@ export function VehicleDetailPage() {
                 {hasMaintenance && canViewMaintenance ? (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-ink-subtle font-medium uppercase">Maintenance</span>
+                      <span className="text-ink-subtle font-medium uppercase">
+                        {t('workspace.extra.fleetPeopleDeep.maintenanceHeading')}
+                      </span>
                       <Link
                         to={`${paths.maintenance}?vehicleId=${vehicle.vehicle_id}`}
                         className="text-brand-700 hover:underline"
                       >
-                        View all
+                        {t('workspace.extra.fleetPeopleDeep.viewAllLink')}
                       </Link>
                     </div>
                     {(() => {
@@ -485,7 +507,11 @@ export function VehicleDetailPage() {
                         (r) => r.vehicle_id === vehicle.vehicle_id,
                       )
                       if (jobs.length === 0) {
-                        return <p className="text-ink-subtle text-xs">No maintenance logged yet.</p>
+                        return (
+                          <p className="text-ink-subtle text-xs">
+                            {t('workspace.extra.fleetPeopleDeep.noMaintenanceYet')}
+                          </p>
+                        )
                       }
                       return (
                         <ul className="divide-line divide-y rounded-md border">
@@ -521,10 +547,10 @@ export function VehicleDetailPage() {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-ink-subtle font-medium uppercase">
-                        Tolls &amp; fines
+                        {t('workspace.extra.fleetPeopleDeep.tollsFinesHeading')}
                       </span>
                       <Link to={paths.tollsFines} className="text-brand-700 hover:underline">
-                        Open ledger
+                        {t('workspace.extra.fleetPeopleDeep.openLedgerLink')}
                       </Link>
                     </div>
                     {(() => {
@@ -534,7 +560,7 @@ export function VehicleDetailPage() {
                       if (vehicleTolls.length === 0) {
                         return (
                           <p className="text-ink-subtle text-xs">
-                            No tolls or traffic fines logged for this vehicle.
+                            {t('workspace.extra.fleetPeopleDeep.noVehicleTollsYet')}
                           </p>
                         )
                       }
@@ -591,12 +617,24 @@ export function VehicleDetailPage() {
 
           {usage ? (
             <Card>
-              <CardHeader title="History" description="What this vehicle is referenced by." />
+              <CardHeader
+                title={t('workspace.extra.fleetPeopleDeep.historyTitle')}
+                description={t('workspace.extra.fleetPeopleDeep.historyVehicleDesc')}
+              />
               <CardBody className="p-0">
                 <dl className="divide-line divide-y">
-                  <UsageRow label="Contracts" value={usage.rentals_count} />
-                  <UsageRow label="Expenses" value={usage.expenses_count} />
-                  <UsageRow label="Financing plans" value={usage.financing_count} />
+                  <UsageRow
+                    label={t('workspace.extra.fleetPeopleDeep.contractsLabel')}
+                    value={usage.rentals_count}
+                  />
+                  <UsageRow
+                    label={t('workspace.extra.fleetPeopleDeep.expensesLabel')}
+                    value={usage.expenses_count}
+                  />
+                  <UsageRow
+                    label={t('workspace.extra.fleetPeopleDeep.financingPlansLabel')}
+                    value={usage.financing_count}
+                  />
                 </dl>
               </CardBody>
             </Card>
@@ -615,7 +653,7 @@ export function VehicleDetailPage() {
           setOdometer.mutate(value, {
             onSuccess: () => {
               setIsOdometerOpen(false)
-              toast.success('Odometer updated')
+              toast.success(t('workspace.extra.fleetPeopleDeep.odometerUpdatedToast'))
             },
             onError: (cause) => setError(toErrorMessage(cause)),
           })
@@ -626,14 +664,14 @@ export function VehicleDetailPage() {
       <ConfirmDialog
         open={isArchiving}
         onOpenChange={setIsArchiving}
-        title="Retire this vehicle from the fleet?"
-        confirmLabel="Retire vehicle"
+        title={t('workspace.extra.fleetPeopleDeep.retireVehicleTitle')}
+        confirmLabel={t('workspace.extra.fleetPeopleDeep.retireVehicleBtn')}
         isPending={archive.isPending}
         onConfirm={() =>
           archive.mutate(undefined, {
             onSuccess: () => {
               setIsArchiving(false)
-              toast.success('Vehicle retired')
+              toast.success(t('workspace.extra.fleetPeopleDeep.vehicleRetiredToast'))
             },
             onError: (cause) => {
               setIsArchiving(false)
@@ -643,8 +681,7 @@ export function VehicleDetailPage() {
         }
       >
         <p className="text-ink-muted text-[0.8125rem] leading-6">
-          It stops appearing in the fleet and cannot be booked, but every contract, payment and
-          expense that references it stays exactly as it is. You can bring it back at any time.
+          {t('workspace.extra.fleetPeopleDeep.retireVehicleDesc')}
         </p>
       </ConfirmDialog>
 
@@ -652,13 +689,13 @@ export function VehicleDetailPage() {
       <ConfirmDialog
         open={isDeleting}
         onOpenChange={setIsDeleting}
-        title="Delete this vehicle permanently?"
-        confirmLabel="Delete permanently"
+        title={t('workspace.extra.fleetPeopleDeep.deleteVehicleTitle')}
+        confirmLabel={t('workspace.extra.fleetPeopleDeep.deletePermanentlyBtn')}
         isPending={remove.isPending}
         onConfirm={() =>
           remove.mutate(undefined, {
             onSuccess: () => {
-              toast.success('Vehicle deleted')
+              toast.success(t('workspace.extra.fleetPeopleDeep.vehicleDeletedToast'))
               void navigate(paths.vehicles, { replace: true })
             },
             onError: (cause) => {
@@ -669,9 +706,7 @@ export function VehicleDetailPage() {
         }
       >
         <p className="text-ink-muted text-[0.8125rem] leading-6">
-          This vehicle has no contracts, expenses or financing against it, so nothing financial is
-          lost. Its photos and documents are deleted with it. This cannot be undone — retire it
-          instead if you might want the record later.
+          {t('workspace.extra.fleetPeopleDeep.deleteVehicleDesc')}
         </p>
       </ConfirmDialog>
     </div>
@@ -735,9 +770,12 @@ function RentalContext({
   locale: string
   timeZone: string
 }) {
+  const { t } = useAppTranslation()
   if (!vehicle.current_rental_reference && !vehicle.next_rental_reference) {
     return (
-      <p className="text-ink-subtle text-[0.8125rem]">No contracts booked against this vehicle.</p>
+      <p className="text-ink-subtle text-[0.8125rem]">
+        {t('workspace.extra.fleetPeopleDeep.noVehicleContracts')}
+      </p>
     )
   }
 
@@ -745,7 +783,9 @@ function RentalContext({
     <dl className="border-line space-y-2 rounded-md border p-3">
       {vehicle.current_rental_reference && vehicle.current_rental_ends_at ? (
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <dt className="text-ink-subtle text-[0.75rem]">Out on</dt>
+          <dt className="text-ink-subtle text-[0.75rem]">
+            {t('workspace.extra.fleetPeopleDeep.outOnLabel')}
+          </dt>
           <dd className="text-[0.75rem]">
             {vehicle.current_rental_id ? (
               <Link
@@ -759,7 +799,7 @@ function RentalContext({
             )}
           </dd>
           <dd className="text-ink-muted text-[0.75rem]">
-            due back{' '}
+            {t('workspace.extra.fleetPeopleDeep.dueBackPrefix')}
             {formatDateTime(new Date(vehicle.current_rental_ends_at), { locale, timeZone })}
           </dd>
         </div>
@@ -767,7 +807,9 @@ function RentalContext({
 
       {vehicle.next_rental_reference && vehicle.next_rental_starts_at ? (
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <dt className="text-ink-subtle text-[0.75rem]">Next booking</dt>
+          <dt className="text-ink-subtle text-[0.75rem]">
+            {t('workspace.extra.fleetPeopleDeep.nextBookingLabel')}
+          </dt>
           <dd className="text-[0.75rem]">
             {vehicle.next_rental_id ? (
               <Link
@@ -781,7 +823,8 @@ function RentalContext({
             )}
           </dd>
           <dd className="text-ink-muted text-[0.75rem]">
-            from {formatDateTime(new Date(vehicle.next_rental_starts_at), { locale, timeZone })}
+            {t('workspace.extra.fleetPeopleDeep.fromPrefix')}
+            {formatDateTime(new Date(vehicle.next_rental_starts_at), { locale, timeZone })}
           </dd>
         </div>
       ) : null}
@@ -806,17 +849,23 @@ function OdometerDialog({
   isPending,
   onSubmit,
 }: OdometerDialogProps) {
+  const { t } = useAppTranslation()
   const [value, setValue] = useState(String(current))
   const [error, setError] = useState<string | undefined>(undefined)
 
   const submit = () => {
     if (!/^\d+$/.test(value.trim())) {
-      setError('Enter the reading as a whole number.')
+      setError(t('workspace.extra.fleetPeopleDeep.wholeNumberError'))
       return
     }
     const next = Number(value)
     if (next < current) {
-      setError(`An odometer does not go backwards. The last reading was ${current} ${unit}.`)
+      setError(
+        t('workspace.extra.fleetPeopleDeep.odometerBackwardsError', {
+          current,
+          unit,
+        }),
+      )
       return
     }
     setError(undefined)
@@ -826,21 +875,21 @@ function OdometerDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Record odometer reading"
-        description="Taken at handover or return, whichever is most recent."
+        title={t('workspace.extra.fleetPeopleDeep.recordOdometerTitle')}
+        description={t('workspace.extra.fleetPeopleDeep.recordOdometerDesc')}
         size="sm"
         footer={
           <>
             <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isPending}>
-              Cancel
+              {t('workspace.extra.fleetPeopleDeep.cancelBtn')}
             </Button>
             <Button variant="primary" onClick={submit} isLoading={isPending}>
-              Save reading
+              {t('workspace.extra.fleetPeopleDeep.saveReadingBtn')}
             </Button>
           </>
         }
       >
-        <Field label="Odometer" error={error} required>
+        <Field label={t('workspace.extra.fleetPeopleDeep.odometerLabel')} error={error} required>
           <Input
             inputMode="numeric"
             numeric

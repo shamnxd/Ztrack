@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 
 import { Badge, type KpiTone, SegmentedKpiStrip } from '@/components/ui'
 import { formatTime } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 import type { RentalScheduleEntry } from '@/types/database'
 
@@ -49,6 +50,14 @@ export function DayOperationsStrip({
   onClear,
   isLoading,
 }: DayOperationsStripProps) {
+  const { t } = useAppTranslation()
+  const groupLabels: Record<DayGroup, string> = {
+    pickups: t('workspace.extra.calendarOverview.groupGoingOut'),
+    returns: t('workspace.extra.calendarOverview.groupDueBack'),
+    out: t('workspace.extra.calendarOverview.groupOutNow'),
+    overdue: t('workspace.extra.calendarOverview.groupOverdue'),
+    free: t('workspace.extra.calendarOverview.groupFree'),
+  }
   const counts: Record<DayGroup, number | null> = {
     pickups: operations.pickups.length,
     returns: operations.returns.length,
@@ -67,7 +76,7 @@ export function DayOperationsStrip({
 
         return {
           key: group.key,
-          label: group.label,
+          label: groupLabels[group.key],
           value,
           icon: group.icon,
           tone,
@@ -99,16 +108,37 @@ export function DayOperationsList({
   timeZone,
   onOpen,
 }: DayOperationsListProps) {
+  const { t } = useAppTranslation()
   const sections: ReadonlyArray<{
     key: DayGroup
     title: string
     rentals: readonly RentalScheduleEntry[]
     timeKey: 'starts_at' | 'ends_at'
   }> = [
-    { key: 'overdue', title: 'Overdue', rentals: operations.overdue, timeKey: 'ends_at' },
-    { key: 'pickups', title: 'Going out', rentals: operations.pickups, timeKey: 'starts_at' },
-    { key: 'returns', title: 'Due back', rentals: operations.returns, timeKey: 'ends_at' },
-    { key: 'out', title: 'Out now', rentals: operations.out, timeKey: 'ends_at' },
+    {
+      key: 'overdue',
+      title: t('workspace.extra.calendarOverview.groupOverdue'),
+      rentals: operations.overdue,
+      timeKey: 'ends_at',
+    },
+    {
+      key: 'pickups',
+      title: t('workspace.extra.calendarOverview.groupGoingOut'),
+      rentals: operations.pickups,
+      timeKey: 'starts_at',
+    },
+    {
+      key: 'returns',
+      title: t('workspace.extra.calendarOverview.groupDueBack'),
+      rentals: operations.returns,
+      timeKey: 'ends_at',
+    },
+    {
+      key: 'out',
+      title: t('workspace.extra.calendarOverview.groupOutNow'),
+      rentals: operations.out,
+      timeKey: 'ends_at',
+    },
   ]
 
   const nonEmpty = sections.filter((section) => section.rentals.length > 0)
@@ -116,7 +146,7 @@ export function DayOperationsList({
   if (nonEmpty.length === 0) {
     return (
       <p className="text-ink-subtle px-4 py-8 text-center text-[0.8125rem]">
-        Nothing scheduled for this day.
+        {t('workspace.extra.calendarOverview.nothingScheduledForDay')}
       </p>
     )
   }
@@ -194,6 +224,7 @@ export function RangeAgendaList({
   now,
   onOpen,
 }: RangeAgendaListProps) {
+  const { t } = useAppTranslation()
   const isMonthScale = days.length > 14
 
   const daySections = days.map((day) => {
@@ -216,17 +247,17 @@ export function RangeAgendaList({
           tone,
           timeLabel: timeKey
             ? formatTime(new Date(rental[timeKey]), { locale, timeZone })
-            : 'All day',
+            : t('workspace.extra.calendarOverview.allDayLabel'),
         })
       }
     }
 
     if (day.isToday) {
-      push(ops.overdue, 'Overdue', 'critical', 'ends_at')
+      push(ops.overdue, t('workspace.extra.calendarOverview.groupOverdue'), 'critical', 'ends_at')
     }
-    push(ops.pickups, 'Going out', 'info', 'starts_at')
-    push(ops.returns, 'Due back', 'brand', 'ends_at')
-    push(ops.out, 'Out', 'neutral', null)
+    push(ops.pickups, t('workspace.extra.calendarOverview.groupGoingOut'), 'info', 'starts_at')
+    push(ops.returns, t('workspace.extra.calendarOverview.groupDueBack'), 'brand', 'ends_at')
+    push(ops.out, t('workspace.ui.statusOut'), 'neutral', null)
 
     // In multi-day ranges also surface reserved/draft/completed bookings active during this day.
     const fromMs = day.start.getTime()
@@ -241,17 +272,17 @@ export function RangeAgendaList({
           rental,
           badge:
             rental.status === 'reserved'
-              ? 'Reserved'
+              ? t('workspace.ui.statusReserved')
               : rental.status === 'draft'
-                ? 'Draft'
+                ? t('workspace.ui.statusDraft')
                 : rental.status === 'completed'
-                  ? 'Completed'
-                  : 'Cancelled',
+                  ? t('workspace.ui.statusCompleted')
+                  : t('workspace.ui.statusCancelled'),
           tone: 'neutral',
           timeLabel:
             rStart >= fromMs
               ? formatTime(new Date(rental.starts_at), { locale, timeZone })
-              : 'Ongoing',
+              : t('workspace.extra.calendarOverview.ongoingLabel'),
         })
       }
     }
@@ -266,7 +297,7 @@ export function RangeAgendaList({
   if (visibleSections.every((section) => section.entries.length === 0)) {
     return (
       <p className="text-ink-subtle px-4 py-8 text-center text-[0.8125rem]">
-        Nothing scheduled in this range.
+        {t('workspace.extra.calendarOverview.nothingScheduledInRange')}
       </p>
     )
   }
@@ -297,11 +328,15 @@ export function RangeAgendaList({
               >
                 {dayLabel}
               </h3>
-              {day.isToday ? <Badge tone="brand">Today</Badge> : null}
+              {day.isToday ? (
+                <Badge tone="brand">{t('workspace.extra.calendarOverview.today')}</Badge>
+              ) : null}
             </div>
 
             {entries.length === 0 ? (
-              <p className="text-ink-subtle px-4 py-2.5 text-xs">No bookings</p>
+              <p className="text-ink-subtle px-4 py-2.5 text-xs">
+                {t('workspace.extra.calendarOverview.noBookingsDay')}
+              </p>
             ) : (
               <ul className="divide-line divide-y">
                 {entries.map((entry) => (

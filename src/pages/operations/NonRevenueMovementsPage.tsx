@@ -163,16 +163,13 @@ export function NonRevenueMovementsPage() {
               leadingIcon={<Plus />}
               onClick={() => setEditing({ mode: 'create' })}
             >
-              Log movement
+              {t('workspace.extra.opsFinancingDeep.logMovementBtn')}
             </Button>
           ) : undefined
         }
       />
 
-      <Alert tone="info">
-        Usage history only — non-revenue movements do not block customer bookings on the calendar,
-        and they appear automatically when matching outside-rental tolls or traffic fines.
-      </Alert>
+      <Alert tone="info">{t('workspace.extra.opsFinancingDeep.movementsUsageAlert')}</Alert>
 
       {filteredVehicle ? (
         <div className="border-line bg-surface-muted flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-sm">
@@ -278,14 +275,30 @@ export function NonRevenueMovementsPage() {
             <table className="w-full min-w-[48rem] text-start text-[0.8125rem]">
               <thead className="bg-surface-inset text-ink-subtle border-line border-b text-[0.75rem]">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Vehicle</th>
-                  <th className="px-4 py-2.5 font-medium">Operator / User</th>
-                  <th className="px-4 py-2.5 font-medium">Type</th>
-                  <th className="px-4 py-2.5 font-medium">Out</th>
-                  <th className="px-4 py-2.5 font-medium">Returned</th>
-                  <th className="px-4 py-2.5 font-medium">Odometer</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
-                  <th className="px-4 py-2.5 text-end font-medium">Actions</th>
+                  <th className="px-4 py-2.5 font-medium">
+                    {t('workspace.extra.opsFinancingDeep.vehicleLabel')}
+                  </th>
+                  <th className="px-4 py-2.5 font-medium">
+                    {t('workspace.extra.opsFinancingDeep.colOperatorUser')}
+                  </th>
+                  <th className="px-4 py-2.5 font-medium">
+                    {t('workspace.extra.opsFinancingDeep.colType')}
+                  </th>
+                  <th className="px-4 py-2.5 font-medium">
+                    {t('workspace.extra.opsFinancingDeep.colOut')}
+                  </th>
+                  <th className="px-4 py-2.5 font-medium">
+                    {t('workspace.extra.opsFinancingDeep.colReturned')}
+                  </th>
+                  <th className="px-4 py-2.5 font-medium">
+                    {t('workspace.extra.opsFinancingDeep.colOdometer')}
+                  </th>
+                  <th className="px-4 py-2.5 font-medium">
+                    {t('workspace.extra.opsFinancingDeep.statusLabel')}
+                  </th>
+                  <th className="px-4 py-2.5 text-end font-medium">
+                    {t('workspace.extra.opsFinancingDeep.actionsSrOnly')}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
@@ -356,7 +369,7 @@ export function NonRevenueMovementsPage() {
                               leadingIcon={<CheckCircle2 />}
                               onClick={() => setReturningRow(row)}
                             >
-                              Return
+                              {t('workspace.extra.opsFinancingDeep.returnBtn')}
                             </Button>
                           ) : null}
                           {canUpdate || canDelete ? (
@@ -365,7 +378,10 @@ export function NonRevenueMovementsPage() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  aria-label={`Actions for movement by ${row.operator_name}`}
+                                  aria-label={t(
+                                    'workspace.extra.opsFinancingDeep.actionsForMovementAria',
+                                    { name: row.operator_name },
+                                  )}
                                   className="size-8 p-0"
                                 >
                                   <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -377,7 +393,7 @@ export function NonRevenueMovementsPage() {
                                     onSelect={() => setEditing({ mode: 'edit', row })}
                                   >
                                     <Pencil aria-hidden="true" />
-                                    Edit
+                                    {t('workspace.extra.opsFinancingDeep.editBtn')}
                                   </DropdownMenuItem>
                                 ) : null}
                                 {canDelete ? (
@@ -388,7 +404,7 @@ export function NonRevenueMovementsPage() {
                                       onSelect={() => setDeleteTarget(row)}
                                     >
                                       <Trash2 aria-hidden="true" />
-                                      Delete
+                                      {t('workspace.extra.opsFinancingDeep.deleteBtn')}
                                     </DropdownMenuItem>
                                   </>
                                 ) : null}
@@ -429,7 +445,9 @@ export function NonRevenueMovementsPage() {
           onClose={() => setEditing(null)}
           onSubmit={async (form) => {
             const startedAt = fromDateTimeLocalValue(form.startedAtLocal, organization.time_zone)
-            if (!startedAt) throw new Error('Enter a valid start date and time.')
+            if (!startedAt) {
+              throw new Error(t('workspace.extra.opsFinancingDeep.enterValidStartError'))
+            }
             const endedAt = form.endedAtLocal
               ? fromDateTimeLocalValue(form.endedAtLocal, organization.time_zone)
               : null
@@ -460,7 +478,7 @@ export function NonRevenueMovementsPage() {
                 purpose: form.purpose.trim() || null,
                 notes: form.notes.trim() || null,
               })
-              toast.success('Movement logged')
+              toast.success(t('workspace.extra.opsFinancingDeep.movementLoggedToast'))
             } else {
               await updateMovement.mutateAsync({
                 movementId: editing.row.id,
@@ -479,7 +497,7 @@ export function NonRevenueMovementsPage() {
                 purpose: form.purpose.trim() || null,
                 notes: form.notes.trim() || null,
               })
-              toast.success('Movement updated')
+              toast.success(t('workspace.extra.opsFinancingDeep.movementUpdatedToast'))
             }
             setEditing(null)
           }}
@@ -501,7 +519,7 @@ export function NonRevenueMovementsPage() {
               fuelIn: payload.fuelIn,
               notes: payload.notes,
             })
-            toast.success('Movement marked as returned')
+            toast.success(t('workspace.extra.opsFinancingDeep.movementReturnedToast'))
             setReturningRow(null)
           }}
         />
@@ -510,19 +528,22 @@ export function NonRevenueMovementsPage() {
       <ConfirmDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title="Delete movement record?"
-        description="This removes the non-revenue trip log permanently."
-        confirmLabel="Delete"
+        title={t('workspace.extra.opsFinancingDeep.deleteMovementTitle')}
+        description={t('workspace.extra.opsFinancingDeep.deleteMovementDesc')}
+        confirmLabel={t('workspace.extra.opsFinancingDeep.deleteBtn')}
         tone="danger"
         isPending={deleteMovement.isPending}
         onConfirm={async () => {
           if (!deleteTarget) return
           try {
             await deleteMovement.mutateAsync(deleteTarget.id)
-            toast.success('Movement deleted')
+            toast.success(t('workspace.extra.opsFinancingDeep.movementDeletedToast'))
             setDeleteTarget(null)
           } catch (error) {
-            toast.error('Could not delete movement', toErrorMessage(error))
+            toast.error(
+              t('workspace.extra.opsFinancingDeep.couldNotDeleteMovementToast'),
+              toErrorMessage(error),
+            )
           }
         }}
       />
@@ -557,6 +578,7 @@ function MovementFormDialog({
   onClose: () => void
   onSubmit: (form: MovementFormState) => Promise<void>
 }) {
+  const { t } = useAppTranslation()
   const [form, setForm] = useState<MovementFormState>(() =>
     initial
       ? movementToForm(initial, timeZone)
@@ -568,11 +590,11 @@ function MovementFormDialog({
     e.preventDefault()
     setError(null)
     if (!form.vehicleId) {
-      setError('Select a vehicle.')
+      setError(t('workspace.extra.opsFinancingDeep.selectVehicleErrorShort'))
       return
     }
     if (!form.operatorName.trim()) {
-      setError('Enter the operator or driver name.')
+      setError(t('workspace.extra.opsFinancingDeep.enterOperatorNameError'))
       return
     }
     try {
@@ -586,15 +608,21 @@ function MovementFormDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         size="lg"
-        title={mode === 'create' ? 'Log non-revenue movement' : 'Edit non-revenue movement'}
-        description="Record internal, staff, owner, or workshop usage for history and traffic fine tracking."
+        title={
+          mode === 'create'
+            ? t('workspace.extra.opsFinancingDeep.logMovementTitle')
+            : t('workspace.extra.opsFinancingDeep.editMovementTitle')
+        }
+        description={t('workspace.extra.opsFinancingDeep.movementDialogDesc')}
         footer={
           <>
             <Button variant="ghost" onClick={onClose} disabled={isPending}>
-              Cancel
+              {t('workspace.extra.opsFinancingDeep.cancelBtn')}
             </Button>
             <Button type="submit" form="movement-form" variant="primary" isLoading={isPending}>
-              {mode === 'create' ? 'Save movement' : 'Update movement'}
+              {mode === 'create'
+                ? t('workspace.extra.opsFinancingDeep.saveMovementBtn')
+                : t('workspace.extra.opsFinancingDeep.updateMovementBtn')}
             </Button>
           </>
         }
@@ -603,7 +631,7 @@ function MovementFormDialog({
           {error ? <Alert tone="critical">{error}</Alert> : null}
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Vehicle" required>
+            <Field label={t('workspace.extra.opsFinancingDeep.vehicleLabel')} required>
               <Select
                 value={form.vehicleId}
                 onChange={(e) => {
@@ -620,7 +648,7 @@ function MovementFormDialog({
                   }))
                 }}
                 options={[
-                  { value: '', label: 'Select vehicle' },
+                  { value: '', label: t('workspace.extra.opsFinancingDeep.selectVehicleOption') },
                   ...vehicles.map((v) => ({
                     value: v.id,
                     label: `${v.registration_plate} · ${v.make} ${v.model}`,
@@ -628,7 +656,7 @@ function MovementFormDialog({
                 ]}
               />
             </Field>
-            <Field label="Movement type" required>
+            <Field label={t('workspace.extra.opsFinancingDeep.movementTypeLabel')} required>
               <Select
                 value={form.movementType}
                 onChange={(e) =>
@@ -646,7 +674,7 @@ function MovementFormDialog({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Staff / Driver (optional)">
+            <Field label={t('workspace.extra.opsFinancingDeep.staffDriverOptionalLabel')}>
               <Select
                 value={form.driverId}
                 onChange={(e) => {
@@ -659,20 +687,23 @@ function MovementFormDialog({
                   }))
                 }}
                 options={[
-                  { value: '', label: 'Custom / Other person' },
+                  {
+                    value: '',
+                    label: t('workspace.extra.opsFinancingDeep.customOtherPersonOption'),
+                  },
                   ...drivers.map((d) => ({ value: d.id, label: d.full_name })),
                 ]}
               />
             </Field>
-            <Field label="Operator / person name" required>
+            <Field label={t('workspace.extra.opsFinancingDeep.operatorNameLabel')} required>
               <Input
                 maxLength={160}
                 value={form.operatorName}
-                placeholder="e.g. Salim Al-Balushi / Owner"
+                placeholder={t('workspace.extra.opsFinancingDeep.operatorNamePlaceholder')}
                 onChange={(e) => setForm((prev) => ({ ...prev, operatorName: e.target.value }))}
               />
             </Field>
-            <Field label="Phone">
+            <Field label={t('workspace.extra.opsFinancingDeep.phoneLabel')}>
               <Input
                 maxLength={40}
                 value={form.operatorPhone}
@@ -683,14 +714,17 @@ function MovementFormDialog({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Out date & time" required>
+            <Field label={t('workspace.extra.opsFinancingDeep.outDateTimeLabel')} required>
               <Input
                 type="datetime-local"
                 value={form.startedAtLocal}
                 onChange={(e) => setForm((prev) => ({ ...prev, startedAtLocal: e.target.value }))}
               />
             </Field>
-            <Field label="Returned date & time" hint="Leave empty if still out.">
+            <Field
+              label={t('workspace.extra.opsFinancingDeep.returnedDateTimeLabel')}
+              hint={t('workspace.extra.opsFinancingDeep.leaveEmptyIfOutHint')}
+            >
               <Input
                 type="datetime-local"
                 value={form.endedAtLocal}
@@ -700,7 +734,7 @@ function MovementFormDialog({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-4">
-            <Field label="Odometer out">
+            <Field label={t('workspace.extra.opsFinancingDeep.odometerOutLabel')}>
               <Input
                 type="number"
                 min={0}
@@ -708,7 +742,7 @@ function MovementFormDialog({
                 onChange={(e) => setForm((prev) => ({ ...prev, odometerOut: e.target.value }))}
               />
             </Field>
-            <Field label="Fuel out (%)">
+            <Field label={t('workspace.extra.opsFinancingDeep.fuelOutPercentLabel')}>
               <Input
                 type="number"
                 min={0}
@@ -717,7 +751,7 @@ function MovementFormDialog({
                 onChange={(e) => setForm((prev) => ({ ...prev, fuelOut: e.target.value }))}
               />
             </Field>
-            <Field label="Odometer in">
+            <Field label={t('workspace.extra.opsFinancingDeep.odometerInLabel')}>
               <Input
                 type="number"
                 min={0}
@@ -725,7 +759,7 @@ function MovementFormDialog({
                 onChange={(e) => setForm((prev) => ({ ...prev, odometerIn: e.target.value }))}
               />
             </Field>
-            <Field label="Fuel in (%)">
+            <Field label={t('workspace.extra.opsFinancingDeep.fuelInPercentLabel')}>
               <Input
                 type="number"
                 min={0}
@@ -736,16 +770,16 @@ function MovementFormDialog({
             </Field>
           </div>
 
-          <Field label="Purpose">
+          <Field label={t('workspace.extra.opsFinancingDeep.purposeLabel')}>
             <Input
               maxLength={300}
               value={form.purpose}
-              placeholder="e.g. Service drop-off, owner personal use, branch transfer"
+              placeholder={t('workspace.extra.opsFinancingDeep.purposePlaceholder')}
               onChange={(e) => setForm((prev) => ({ ...prev, purpose: e.target.value }))}
             />
           </Field>
 
-          <Field label="Notes">
+          <Field label={t('workspace.extra.opsFinancingDeep.notesLabel')}>
             <Textarea
               rows={2}
               maxLength={2000}
@@ -777,6 +811,7 @@ function ReturnMovementDialog({
     notes: string | null
   }) => Promise<void>
 }) {
+  const { t } = useAppTranslation()
   const [endedAtLocal, setEndedAtLocal] = useState(() => toDateTimeLocalValue(new Date(), timeZone))
   const [odometerIn, setOdometerIn] = useState(
     movement.odometer_out !== null ? String(movement.odometer_out) : '',
@@ -790,7 +825,7 @@ function ReturnMovementDialog({
     setError(null)
     const parsed = fromDateTimeLocalValue(endedAtLocal, timeZone)
     if (!parsed) {
-      setError('Enter a valid return date and time.')
+      setError(t('workspace.extra.opsFinancingDeep.enterValidReturnError'))
       return
     }
     const odoVal = odometerIn.trim() ? Number.parseInt(odometerIn.trim(), 10) : null
@@ -811,12 +846,14 @@ function ReturnMovementDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         size="sm"
-        title="Mark movement returned"
-        description={`Returning vehicle used by ${movement.operator_name}.`}
+        title={t('workspace.extra.opsFinancingDeep.markMovementReturnedTitle')}
+        description={t('workspace.extra.opsFinancingDeep.returningVehicleUsedByDesc', {
+          name: movement.operator_name,
+        })}
         footer={
           <>
             <Button variant="ghost" onClick={onClose} disabled={isPending}>
-              Cancel
+              {t('workspace.extra.opsFinancingDeep.cancelBtn')}
             </Button>
             <Button
               type="submit"
@@ -824,7 +861,7 @@ function ReturnMovementDialog({
               variant="primary"
               isLoading={isPending}
             >
-              Confirm return
+              {t('workspace.extra.opsFinancingDeep.confirmReturnBtn')}
             </Button>
           </>
         }
@@ -835,7 +872,7 @@ function ReturnMovementDialog({
           className="space-y-4"
         >
           {error ? <Alert tone="critical">{error}</Alert> : null}
-          <Field label="Returned date & time" required>
+          <Field label={t('workspace.extra.opsFinancingDeep.returnedDateTimeLabel')} required>
             <Input
               type="datetime-local"
               value={endedAtLocal}
@@ -843,7 +880,7 @@ function ReturnMovementDialog({
             />
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Odometer in">
+            <Field label={t('workspace.extra.opsFinancingDeep.odometerInLabel')}>
               <Input
                 type="number"
                 min={movement.odometer_out ?? 0}
@@ -851,7 +888,7 @@ function ReturnMovementDialog({
                 onChange={(e) => setOdometerIn(e.target.value)}
               />
             </Field>
-            <Field label="Fuel in (%)">
+            <Field label={t('workspace.extra.opsFinancingDeep.fuelInPercentLabel')}>
               <Input
                 type="number"
                 min={0}
@@ -861,7 +898,7 @@ function ReturnMovementDialog({
               />
             </Field>
           </div>
-          <Field label="Notes">
+          <Field label={t('workspace.extra.opsFinancingDeep.notesLabel')}>
             <Textarea
               rows={2}
               maxLength={2000}

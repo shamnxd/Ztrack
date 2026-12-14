@@ -113,9 +113,15 @@ export function DepositsPage() {
         isLoading={depositsQuery.isLoading}
         items={[
           {
-            label: 'Total held in escrow',
+            label: t('workspace.extra.financePagesDeep.totalHeldEscrowLabel'),
             value: formatMultiCurrency(kpis.totalHeld),
-            hint: `${kpis.heldCount} active ${kpis.heldCount === 1 ? 'escrow' : 'escrows'}`,
+            hint: t('workspace.extra.financePagesDeep.activeEscrowsHint', {
+              count: kpis.heldCount,
+              unit:
+                kpis.heldCount === 1
+                  ? t('workspace.extra.financePagesDeep.escrowSingle')
+                  : t('workspace.extra.financePagesDeep.escrowPlural'),
+            }),
             icon: ShieldCheck,
             tone: 'brand',
           },
@@ -263,7 +269,7 @@ export function DepositsPage() {
                           <RentalStatusBadge status={row.status} />
                         </div>
                         <p className="text-ink-subtle mt-0.5 text-xs">
-                          End{' '}
+                          {t('workspace.extra.financeUi.endDatePrefix')}{' '}
                           {formatDate(new Date(row.ends_at), {
                             locale,
                             timeZone: organization.time_zone,
@@ -283,7 +289,7 @@ export function DepositsPage() {
                         </Badge>
                         {row.balance_due_minor > 0 ? (
                           <p className="text-caution-700 mt-0.5 text-xs">
-                            Rent due:{' '}
+                            {t('workspace.extra.financeUi.rentDuePrefix')}{' '}
                             {formatMoney(row.balance_due_minor, row.currency, {
                               locale,
                             })}
@@ -302,7 +308,7 @@ export function DepositsPage() {
                           })}
                         </span>
                         <p className="text-ink-subtle text-xs xl:hidden">
-                          Agreed{' '}
+                          {t('workspace.extra.financeUi.agreedPrefix')}{' '}
                           {formatMoney(row.deposit_minor, row.currency, {
                             locale,
                           })}
@@ -337,7 +343,7 @@ export function DepositsPage() {
                                 variant={state === 'needs_refund' ? 'primary' : 'ghost'}
                                 onClick={() => setAction({ rental: row, intent: 'refund-deposit' })}
                               >
-                                Refund
+                                {t('workspace.extra.financePagesDeep.refundBtn')}
                               </Button>
                             ) : null}
                           </div>
@@ -346,7 +352,7 @@ export function DepositsPage() {
                             to={rentalDetailPath(row.id)}
                             className="text-brand-600 text-xs font-medium hover:underline"
                           >
-                            View
+                            {t('workspace.extra.financePagesDeep.viewLink')}
                           </Link>
                         )}
                       </td>
@@ -390,7 +396,7 @@ export function DepositsPage() {
                         data-numeric=""
                         className="text-ink text-[0.9375rem] font-semibold whitespace-nowrap"
                       >
-                        Held{' '}
+                        {t('workspace.extra.financePagesDeep.heldPrefix')}{' '}
                         {formatMoney(row.deposit_held_minor, row.currency, {
                           locale,
                         })}
@@ -404,14 +410,14 @@ export function DepositsPage() {
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <RentalStatusBadge status={row.status} />
                     <span className="text-ink-subtle">
-                      Agreed{' '}
+                      {t('workspace.extra.financeUi.agreedPrefix')}{' '}
                       {formatMoney(row.deposit_minor, row.currency, {
                         locale,
                       })}
                     </span>
                     {row.balance_due_minor > 0 ? (
                       <span className="text-caution-700">
-                        · Rent due{' '}
+                        · {t('workspace.extra.financeUi.rentDuePrefix').replace(/:$/, '')}{' '}
                         {formatMoney(row.balance_due_minor, row.currency, {
                           locale,
                         })}
@@ -428,7 +434,7 @@ export function DepositsPage() {
                             variant={state === 'needs_refund' ? 'secondary' : 'primary'}
                             onClick={() => setAction({ rental: row, intent: 'deposit' })}
                           >
-                            Collect
+                            {t('workspace.extra.financeUi.collect')}
                           </Button>
                         ) : null}
                         {row.deposit_held_minor > 0 && row.balance_due_minor > 0 ? (
@@ -437,7 +443,7 @@ export function DepositsPage() {
                             variant="secondary"
                             onClick={() => setAction({ rental: row, intent: 'retain-deposit' })}
                           >
-                            Apply to balance
+                            {t('workspace.extra.financeUi.applyToBalance')}
                           </Button>
                         ) : null}
                         {row.deposit_held_minor > 0 ? (
@@ -446,7 +452,7 @@ export function DepositsPage() {
                             variant={state === 'needs_refund' ? 'primary' : 'secondary'}
                             onClick={() => setAction({ rental: row, intent: 'refund-deposit' })}
                           >
-                            Refund
+                            {t('workspace.extra.financePagesDeep.refundBtn')}
                           </Button>
                         ) : null}
                       </>
@@ -455,7 +461,7 @@ export function DepositsPage() {
                         to={rentalDetailPath(row.id)}
                         className="text-brand-700 text-xs font-medium hover:underline"
                       >
-                        View
+                        {t('workspace.extra.financePagesDeep.viewLink')}
                       </Link>
                     )}
                   </div>

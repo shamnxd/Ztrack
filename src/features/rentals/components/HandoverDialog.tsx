@@ -11,6 +11,7 @@ import {
   useToast,
 } from '@/components/ui'
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
 import {
   formatMoney,
@@ -63,6 +64,7 @@ export function HandoverDialog({
   priorSegmentsKm = 0,
   onAddReturnLines,
 }: HandoverDialogProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const checkOut = useCheckOutRental(rentalId)
   const checkIn = useCheckInRental(rentalId)
@@ -202,12 +204,14 @@ export function HandoverDialog({
         await onAddReturnLines(extraReturnLines)
       }
       toast.success(
-        phase === 'pickup' ? 'Vehicle handed over' : 'Return recorded',
         phase === 'pickup'
-          ? 'The contract is now out with the customer.'
+          ? t('workspace.extra.rentalOps.vehicleHandedOver')
+          : t('workspace.extra.rentalOps.returnRecorded'),
+        phase === 'pickup'
+          ? t('workspace.extra.rentalOps.contractNowWithCustomer')
           : extraReturnLines.length > 0
-            ? 'Return recorded and return charges added.'
-            : 'Add any final charges, then complete the rental.',
+            ? t('workspace.extra.rentalOps.returnChargesAdded')
+            : t('workspace.extra.rentalOps.addFinalChargesHint'),
       )
       onOpenChange(false)
     } catch (error) {
@@ -221,18 +225,22 @@ export function HandoverDialog({
       } else {
         setSubmitError(message)
       }
-      toast.error('Could not save this', message)
+      toast.error(t('workspace.extra.rentalOps.couldNotSave'), message)
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title={phase === 'pickup' ? 'Check the vehicle out' : 'Record the return'}
+        title={
+          phase === 'pickup'
+            ? t('workspace.extra.rentalOps.checkOutTitle')
+            : t('workspace.extra.rentalOps.recordReturnTitle')
+        }
         description={
           phase === 'pickup'
-            ? 'What you record here is what the customer is measured against when they bring it back.'
-            : 'Compare this against the condition at hand-over before you close the contract.'
+            ? t('workspace.extra.rentalOps.checkOutDesc')
+            : t('workspace.extra.rentalOps.recordReturnDesc')
         }
         size="md"
         footer={
@@ -242,10 +250,12 @@ export function HandoverDialog({
               onClick={() => onOpenChange(false)}
               disabled={mutation.isPending}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button variant="primary" onClick={() => void submit()} isLoading={mutation.isPending}>
-              {phase === 'pickup' ? 'Hand over' : 'Record return'}
+              {phase === 'pickup'
+                ? t('workspace.extra.rentalOps.handOverBtn')
+                : t('workspace.extra.rentalOps.recordReturnBtn')}
             </Button>
           </>
         }
@@ -254,7 +264,11 @@ export function HandoverDialog({
           {submitError ? <Alert tone="critical">{submitError}</Alert> : null}
 
           <Field
-            label={phase === 'pickup' ? 'Handed over at' : 'Returned at'}
+            label={
+              phase === 'pickup'
+                ? t('workspace.extra.rentalOps.handedOverAt')
+                : t('workspace.extra.rentalOps.returnedAt')
+            }
             required
             {...(errors.at ? { error: errors.at } : {})}
           >
@@ -270,12 +284,15 @@ export function HandoverDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label={`Odometer (${distanceUnit})`}
+              label={t('workspace.extra.rentalOps.odometerLabel', { unit: distanceUnit })}
               required
               {...(errors.odometer ? { error: errors.odometer } : {})}
               {...(currentOdometer !== null
                 ? {
-                    hint: `Last recorded: ${currentOdometer.toLocaleString(locale || 'en')} ${distanceUnit}`,
+                    hint: t('workspace.extra.rentalOps.lastRecordedHint', {
+                      value: currentOdometer.toLocaleString(locale || 'en'),
+                      unit: distanceUnit,
+                    }),
                   }
                 : {})}
             >
@@ -289,7 +306,10 @@ export function HandoverDialog({
               />
             </Field>
 
-            <Field label="Fuel (%)" {...(errors.fuelPercent ? { error: errors.fuelPercent } : {})}>
+            <Field
+              label={t('workspace.extra.rentalOps.fuelLabel')}
+              {...(errors.fuelPercent ? { error: errors.fuelPercent } : {})}
+            >
               <Input
                 value={fuelPercent}
                 inputMode="numeric"
@@ -307,27 +327,39 @@ export function HandoverDialog({
           (kmsAllowed != null || priorSegmentsKm > 0) ? (
             <div className="border-line bg-surface-muted space-y-1.5 rounded-md border p-3 text-[0.8125rem]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-ink font-medium">Distance summary</span>
+                <span className="text-ink font-medium">
+                  {t('workspace.extra.rentalOps.distanceSummary')}
+                </span>
                 <span className="numeric text-ink font-semibold">
-                  {totalDrivenKm.toLocaleString(locale ?? 'en')} {distanceUnit} driven
+                  {totalDrivenKm.toLocaleString(locale ?? 'en')} {distanceUnit}{' '}
+                  {t('workspace.extra.rentalOps.drivenSuffix')}
                 </span>
               </div>
               {priorSegmentsKm > 0 && currentLegKm !== null ? (
                 <p className="text-ink-subtle text-[0.75rem]">
-                  Combined across vehicles: {priorSegmentsKm.toLocaleString(locale ?? 'en')}{' '}
-                  {distanceUnit} (previous) + {currentLegKm.toLocaleString(locale ?? 'en')}{' '}
-                  {distanceUnit} (current)
+                  {t('workspace.extra.rentalOps.combinedAcrossVehicles', {
+                    prior: priorSegmentsKm.toLocaleString(locale ?? 'en'),
+                    current: currentLegKm.toLocaleString(locale ?? 'en'),
+                    unit: distanceUnit,
+                  })}
                 </p>
               ) : null}
               {excessMileage ? (
                 <p className="text-ink-muted text-[0.75rem]">
-                  Allowed: {excessMileage.allowedKm.toLocaleString(locale ?? 'en')} {distanceUnit} ·{' '}
+                  {t('workspace.extra.rentalOps.allowedLabel', {
+                    allowed: excessMileage.allowedKm.toLocaleString(locale ?? 'en'),
+                    unit: distanceUnit,
+                  })}{' '}
+                  ·{' '}
                   {excessMileage.excessKm > 0 ? (
                     <span className="text-caution-700 font-medium">
-                      Excess: {excessMileage.excessKm.toLocaleString(locale ?? 'en')} {distanceUnit}
+                      {t('workspace.extra.rentalOps.excessLabel', {
+                        excess: excessMileage.excessKm.toLocaleString(locale ?? 'en'),
+                        unit: distanceUnit,
+                      })}
                     </span>
                   ) : (
-                    <span>Within allowance</span>
+                    <span>{t('workspace.extra.rentalOps.withinAllowance')}</span>
                   )}
                 </p>
               ) : null}
@@ -340,7 +372,9 @@ export function HandoverDialog({
             fuelShortfall > 0 ||
             (excessMileage !== null && excessMileage.chargeMinor > 0)) ? (
             <div className="border-line bg-surface-muted space-y-3 rounded-md border p-3">
-              <p className="text-ink text-[0.8125rem] font-medium">Suggested return charges</p>
+              <p className="text-ink text-[0.8125rem] font-medium">
+                {t('workspace.extra.rentalOps.suggestedReturnCharges')}
+              </p>
               {excessMileage && excessMileage.chargeMinor > 0 && currency ? (
                 <label className="text-ink flex items-center gap-2 text-[0.8125rem]">
                   <input
@@ -350,10 +384,14 @@ export function HandoverDialog({
                     className="accent-brand-600 size-4 rounded"
                   />
                   <span>
-                    Add excess mileage ({excessMileage.excessKm.toLocaleString(locale ?? 'en')}{' '}
-                    {distanceUnit} ×{' '}
-                    {formatMoney(excessKmRateMinor, currency, { locale: locale ?? 'en' })} ={' '}
-                    {formatMoney(excessMileage.chargeMinor, currency, { locale: locale ?? 'en' })})
+                    {t('workspace.extra.rentalOps.addExcessMileage', {
+                      excess: excessMileage.excessKm.toLocaleString(locale ?? 'en'),
+                      unit: distanceUnit,
+                      rate: formatMoney(excessKmRateMinor, currency, { locale: locale ?? 'en' }),
+                      total: formatMoney(excessMileage.chargeMinor, currency, {
+                        locale: locale ?? 'en',
+                      }),
+                    })}
                   </span>
                 </label>
               ) : null}
@@ -366,16 +404,26 @@ export function HandoverDialog({
                     className="accent-brand-600 size-4 rounded"
                   />
                   <span>
-                    Add late-return fee ({lateExtraDays} {lateExtraDays === 1 ? 'day' : 'days'} ×{' '}
-                    {formatMoney(dailyRateMinor ?? 0, currency, { locale: locale ?? 'en' })} ={' '}
-                    {formatMoney(suggestedLateMinor, currency, { locale: locale ?? 'en' })})
+                    {t('workspace.extra.rentalOps.addLateReturnFee', {
+                      days: lateExtraDays,
+                      dayUnit:
+                        lateExtraDays === 1
+                          ? t('workspace.extra.rentalOps.daySingle')
+                          : t('workspace.extra.rentalOps.dayPlural'),
+                      rate: formatMoney(dailyRateMinor ?? 0, currency, { locale: locale ?? 'en' }),
+                      total: formatMoney(suggestedLateMinor, currency, { locale: locale ?? 'en' }),
+                    })}
                   </span>
                 </label>
               ) : null}
               {fuelShortfall > 0 && currency ? (
                 <Field
-                  label={`Refuelling charge (${currency})`}
-                  hint={`Fuel dropped from ${pickupFuelPercent}% at hand-over to ${parsedFuelNow}% (-${fuelShortfall}%). Leave blank to add later.`}
+                  label={t('workspace.extra.rentalOps.refuellingChargeLabel', { currency })}
+                  hint={t('workspace.extra.rentalOps.fuelDroppedHint', {
+                    from: pickupFuelPercent ?? 0,
+                    to: parsedFuelNow ?? 0,
+                    diff: fuelShortfall,
+                  })}
                   {...(errors.fuelFee ? { error: errors.fuelFee } : {})}
                 >
                   <Input
@@ -394,8 +442,8 @@ export function HandoverDialog({
           ) : null}
 
           <Field
-            label="Condition"
-            hint="Marks, damage, anything the customer should be shown now rather than argued about later."
+            label={t('workspace.extra.rentalOps.conditionLabel')}
+            hint={t('workspace.extra.rentalOps.conditionHint')}
           >
             <Textarea
               value={notes}
@@ -406,9 +454,8 @@ export function HandoverDialog({
           </Field>
 
           {phase === 'pickup' ? (
-            <Alert tone="info" title="The vehicle's mileage moves with this">
-              Saving updates the vehicle's own odometer, so the fleet stays accurate without a
-              second step.
+            <Alert tone="info" title={t('workspace.extra.rentalOps.mileageMovesTitle')}>
+              {t('workspace.extra.rentalOps.mileageMovesBody')}
             </Alert>
           ) : null}
         </div>

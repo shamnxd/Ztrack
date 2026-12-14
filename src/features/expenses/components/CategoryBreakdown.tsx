@@ -1,4 +1,5 @@
 import { Skeleton } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import type { ExpenseCategoryBreakdownRow } from '@/types/database'
 
@@ -29,6 +30,7 @@ export function CategoryBreakdown({
   onSelect,
   activeCategoryId,
 }: CategoryBreakdownProps) {
+  const { t } = useAppTranslation()
   if (isLoading) {
     return (
       <ul className="space-y-2">
@@ -46,7 +48,7 @@ export function CategoryBreakdown({
   if (rows.length === 0) {
     return (
       <p className="text-ink-subtle py-6 text-center text-[0.8125rem]">
-        No costs recorded in this period.
+        {t('workspace.extra.expensesDeep.noCostsInPeriod')}
       </p>
     )
   }
@@ -115,7 +117,9 @@ export function CategoryBreakdown({
             </ul>
 
             {inCurrency.length > 8 ? (
-              <p className="text-ink-subtle ps-1 text-xs">and {inCurrency.length - 8} more</p>
+              <p className="text-ink-subtle ps-1 text-xs">
+                {t('workspace.extra.expensesDeep.andNMore', { count: inCurrency.length - 8 })}
+              </p>
             ) : null}
           </section>
         )

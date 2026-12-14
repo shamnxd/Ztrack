@@ -121,7 +121,7 @@ function MaintenanceFormBody({
   existing: MaintenanceRecord | null
   initialVehicleId?: string
 }) {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
   const navigate = useNavigate()
@@ -152,7 +152,7 @@ function MaintenanceFormBody({
   const isSaving = createRecord.isPending || updateRecord.isPending
 
   const vehicleOptions = [
-    { value: '', label: 'Select vehicle' },
+    { value: '', label: t('workspace.extra.opsFinancingDeep.selectVehicleOption') },
     ...vehicles
       .filter((v) => !v.archived_at || v.id === existing?.vehicle_id)
       .map((v) => ({
@@ -175,23 +175,23 @@ function MaintenanceFormBody({
     setError(null)
 
     if (!form.vehicleId) {
-      setError('Select the vehicle for this service job.')
+      setError(t('workspace.extra.opsFinancingDeep.selectVehicleForJobError'))
       return
     }
     const title = form.title.trim()
     if (!title) {
-      setError('Enter a job title (for example "40,000 km periodic service").')
+      setError(t('workspace.extra.opsFinancingDeep.enterJobTitleError'))
       return
     }
 
     const odometerKm = parseOptionalInt(form.odometerKm)
     if (odometerKm === 'invalid') {
-      setError('Odometer reading must be a non-negative whole number.')
+      setError(t('workspace.extra.opsFinancingDeep.odometerNonNegativeError'))
       return
     }
     const nextServiceOdometerKm = parseOptionalInt(form.nextServiceOdometerKm)
     if (nextServiceOdometerKm === 'invalid') {
-      setError('Next service odometer must be a non-negative whole number.')
+      setError(t('workspace.extra.opsFinancingDeep.nextServiceOdometerNonNegativeError'))
       return
     }
 
@@ -199,13 +199,13 @@ function MaintenanceFormBody({
       ? parseMoneyToMinor(form.estimatedCost, currency)
       : 0
     if (estimatedMinor === null || estimatedMinor < 0) {
-      setError('Estimated cost must be zero or positive.')
+      setError(t('workspace.extra.opsFinancingDeep.estimatedCostPositiveError'))
       return
     }
 
     const actualMinor = form.actualCost.trim() ? parseMoneyToMinor(form.actualCost, currency) : 0
     if (actualMinor === null || actualMinor < 0) {
-      setError('Actual cost must be zero or positive.')
+      setError(t('workspace.extra.opsFinancingDeep.actualCostPositiveError'))
       return
     }
 
@@ -236,10 +236,10 @@ function MaintenanceFormBody({
     try {
       if (existing) {
         await updateRecord.mutateAsync({ recordId: existing.id, input })
-        toast.success('Maintenance job updated', title)
+        toast.success(t('workspace.extra.opsFinancingDeep.maintenanceJobUpdatedToast'), title)
       } else {
         await createRecord.mutateAsync(input)
-        toast.success('Maintenance job logged', title)
+        toast.success(t('workspace.extra.opsFinancingDeep.maintenanceJobLoggedToast'), title)
       }
       void navigate(paths.maintenance, { replace: true })
     } catch (cause) {
@@ -253,19 +253,23 @@ function MaintenanceFormBody({
 
       <Card>
         <CardHeader
-          title="Service details"
-          description="Select the vehicle, current job status, and scope of work."
+          title={t('workspace.extra.opsFinancingDeep.serviceDetailsTitle')}
+          description={t('workspace.extra.opsFinancingDeep.serviceDetailsDesc')}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Vehicle" required className="sm:col-span-2">
+            <Field
+              label={t('workspace.extra.opsFinancingDeep.vehicleLabel')}
+              required
+              className="sm:col-span-2"
+            >
               <Select
                 value={form.vehicleId}
                 options={vehicleOptions}
                 onChange={(e) => setForm((f) => ({ ...f, vehicleId: e.target.value }))}
               />
             </Field>
-            <Field label="Status" required>
+            <Field label={t('workspace.extra.opsFinancingDeep.statusLabel')} required>
               <Select
                 value={form.status}
                 options={MAINTENANCE_STATUS_OPTIONS.map((o) => ({
@@ -280,16 +284,20 @@ function MaintenanceFormBody({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Job title" required className="sm:col-span-2">
+            <Field
+              label={t('workspace.extra.opsFinancingDeep.jobTitleLabel')}
+              required
+              className="sm:col-span-2"
+            >
               <Input
                 autoFocus
                 maxLength={160}
                 value={form.title}
                 onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                placeholder="e.g. 40,000 km periodic service & brake pads"
+                placeholder={t('workspace.extra.opsFinancingDeep.jobTitlePlaceholder')}
               />
             </Field>
-            <Field label="Service type" required>
+            <Field label={t('workspace.extra.opsFinancingDeep.serviceTypeLabel')} required>
               <Select
                 value={form.serviceType}
                 options={MAINTENANCE_SERVICE_TYPE_OPTIONS.map((o) => ({
@@ -303,13 +311,13 @@ function MaintenanceFormBody({
             </Field>
           </div>
 
-          <Field label="Work scope">
+          <Field label={t('workspace.extra.opsFinancingDeep.workScopeLabel')}>
             <Textarea
               rows={3}
               maxLength={1000}
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="Oil, filters, parts replaced, or warranty claim details"
+              placeholder={t('workspace.extra.opsFinancingDeep.workScopePlaceholder')}
             />
           </Field>
         </CardBody>
@@ -317,8 +325,8 @@ function MaintenanceFormBody({
 
       <Card>
         <CardHeader
-          title="Workshop & schedule"
-          description="Link a supplier for faster AP billing and record service dates & mileage."
+          title={t('workspace.extra.opsFinancingDeep.workshopScheduleTitle')}
+          description={t('workspace.extra.opsFinancingDeep.workshopScheduleDesc')}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -328,32 +336,32 @@ function MaintenanceFormBody({
               canCreate={canCreateVendor}
               currentVendor={currentVendor}
             />
-            <Field label="Workshop / garage name">
+            <Field label={t('workspace.extra.opsFinancingDeep.workshopNameLabel')}>
               <Input
                 maxLength={160}
                 value={form.workshopName}
                 onChange={(e) => setForm((f) => ({ ...f, workshopName: e.target.value }))}
-                placeholder="Garage or dealer service desk"
+                placeholder={t('workspace.extra.opsFinancingDeep.workshopNamePlaceholder')}
               />
             </Field>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Scheduled date">
+            <Field label={t('workspace.extra.opsFinancingDeep.scheduledDateLabel')}>
               <Input
                 type="date"
                 value={form.scheduledOn}
                 onChange={(e) => setForm((f) => ({ ...f, scheduledOn: e.target.value }))}
               />
             </Field>
-            <Field label="Completed date">
+            <Field label={t('workspace.extra.opsFinancingDeep.completedDateLabel')}>
               <Input
                 type="date"
                 value={form.completedOn}
                 onChange={(e) => setForm((f) => ({ ...f, completedOn: e.target.value }))}
               />
             </Field>
-            <Field label="Odometer (km)">
+            <Field label={t('workspace.extra.opsFinancingDeep.odometerKmLabel')}>
               <Input
                 inputMode="numeric"
                 value={form.odometerKm}
@@ -367,12 +375,12 @@ function MaintenanceFormBody({
 
       <Card>
         <CardHeader
-          title="Costs & next interval"
-          description="Estimated vs actual workshop spend plus preventive follow-up dates."
+          title={t('workspace.extra.opsFinancingDeep.costsNextIntervalTitle')}
+          description={t('workspace.extra.opsFinancingDeep.costsNextIntervalDesc')}
         />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label={`Est. cost (${currency})`}>
+            <Field label={t('workspace.extra.opsFinancingDeep.estCostCurrencyLabel', { currency })}>
               <Input
                 inputMode="decimal"
                 prefix={getCurrencySymbol(currency, locale)}
@@ -381,7 +389,9 @@ function MaintenanceFormBody({
                 placeholder={formatCurrencyZeroPlaceholder(currency)}
               />
             </Field>
-            <Field label={`Actual cost (${currency})`}>
+            <Field
+              label={t('workspace.extra.opsFinancingDeep.actualCostCurrencyLabel', { currency })}
+            >
               <Input
                 inputMode="decimal"
                 prefix={getCurrencySymbol(currency, locale)}
@@ -390,14 +400,14 @@ function MaintenanceFormBody({
                 placeholder={formatCurrencyZeroPlaceholder(currency)}
               />
             </Field>
-            <Field label="Next service date">
+            <Field label={t('workspace.extra.opsFinancingDeep.nextServiceDateLabel')}>
               <Input
                 type="date"
                 value={form.nextServiceOn}
                 onChange={(e) => setForm((f) => ({ ...f, nextServiceOn: e.target.value }))}
               />
             </Field>
-            <Field label="Next service (km)">
+            <Field label={t('workspace.extra.opsFinancingDeep.nextServiceKmLabel')}>
               <Input
                 inputMode="numeric"
                 value={form.nextServiceOdometerKm}
@@ -407,13 +417,13 @@ function MaintenanceFormBody({
             </Field>
           </div>
 
-          <Field label="Notes">
+          <Field label={t('workspace.extra.opsFinancingDeep.notesLabel')}>
             <Textarea
               rows={2}
               maxLength={1000}
               value={form.notes}
               onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-              placeholder="Optional internal notes or technician reference"
+              placeholder={t('workspace.extra.opsFinancingDeep.maintenanceNotesPlaceholder')}
             />
           </Field>
         </CardBody>
@@ -426,10 +436,12 @@ function MaintenanceFormBody({
           onClick={() => void navigate(paths.maintenance)}
           disabled={isSaving}
         >
-          Cancel
+          {t('workspace.extra.opsFinancingDeep.cancelBtn')}
         </Button>
         <Button type="submit" variant="primary" isLoading={isSaving}>
-          {existing ? 'Save changes' : 'Save job'}
+          {existing
+            ? t('workspace.extra.opsFinancingDeep.saveChangesBtn')
+            : t('workspace.extra.opsFinancingDeep.saveJobBtn')}
         </Button>
       </div>
     </form>
@@ -437,6 +449,7 @@ function MaintenanceFormBody({
 }
 
 export function MaintenanceFormPage() {
+  const { t } = useAppTranslation()
   const { recordId } = useParams<{ recordId: string }>()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -462,18 +475,18 @@ export function MaintenanceFormPage() {
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Maintenance &amp; service
+          {t('workspace.extra.opsFinancingDeep.maintenanceBackLink')}
         </Link>
         <Card>
           <CardBody>
             <ErrorState
               error={recordQuery.error}
-              title="Maintenance job could not be loaded"
+              title={t('workspace.extra.opsFinancingDeep.maintenanceLoadError')}
               onRetry={() => void recordQuery.refetch()}
             />
             <div className="mt-4">
               <Button variant="secondary" onClick={() => void navigate(paths.maintenance)}>
-                Back to maintenance
+                {t('workspace.extra.opsFinancingDeep.backToMaintenanceBtn')}
               </Button>
             </div>
           </CardBody>
@@ -492,13 +505,17 @@ export function MaintenanceFormPage() {
           className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          Maintenance &amp; service
+          {t('workspace.extra.opsFinancingDeep.maintenanceBackLink')}
         </Link>
       </div>
 
       <PageHeader
-        title={existing ? 'Edit maintenance job' : 'Log service or repair'}
-        description="Schedule preventive servicing, track active workshop repairs, and set next service intervals."
+        title={
+          existing
+            ? t('workspace.extra.opsFinancingDeep.editMaintenanceJobTitle')
+            : t('workspace.extra.opsFinancingDeep.logServiceOrRepairTitle')
+        }
+        description={t('workspace.extra.opsFinancingDeep.maintenanceFormDesc')}
       />
 
       <MaintenanceFormBody

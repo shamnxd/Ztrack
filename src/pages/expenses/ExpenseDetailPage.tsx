@@ -51,7 +51,7 @@ import { toErrorMessage } from '@/lib/supabase/errors'
  * question a manager actually has.
  */
 export function ExpenseDetailPage() {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const { expenseId } = useParams<{ expenseId: string }>()
   const organization = useOrganization()
   const toast = useToast()
@@ -152,7 +152,10 @@ export function ExpenseDetailPage() {
 
     try {
       await updateExpense.mutateAsync(parsed.data)
-      toast.success('Cost updated', 'The change is recorded in its history.')
+      toast.success(
+        t('workspace.extra.expensesDeep.costUpdatedToast'),
+        t('workspace.extra.expensesDeep.costUpdatedDesc'),
+      )
       setIsEditing(false)
       setDraft(null)
     } catch (failure) {
@@ -170,12 +173,12 @@ export function ExpenseDetailPage() {
           className="text-ink-subtle hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem] transition-colors"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          All costs
+          {t('workspace.extra.expensesDeep.allCostsBack')}
         </Link>
       </div>
 
       <PageHeader
-        title={expense.description ?? 'Untitled cost'}
+        title={expense.description ?? t('workspace.extra.expensesDeep.untitledCost')}
         description={`${money(expense.amount_minor)} · ${formatDate(
           new Date(`${expense.incurred_on}T00:00:00Z`),
           { locale, timeZone: 'UTC' },
@@ -192,7 +195,7 @@ export function ExpenseDetailPage() {
                   setErrors({})
                 }}
               >
-                Cancel
+                {t('workspace.extra.expensesDeep.cancelBtn')}
               </Button>
               <Button
                 variant="primary"
@@ -200,19 +203,19 @@ export function ExpenseDetailPage() {
                 onClick={() => void save()}
                 isLoading={updateExpense.isPending}
               >
-                Save changes
+                {t('workspace.extra.expensesDeep.saveChangesBtn')}
               </Button>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               {editable ? (
                 <Button variant="secondary" leadingIcon={<Pencil />} onClick={startEditing}>
-                  Edit
+                  {t('workspace.extra.expensesDeep.editBtn')}
                 </Button>
               ) : null}
               {voidable ? (
                 <Button variant="ghost" leadingIcon={<Ban />} onClick={() => setIsVoiding(true)}>
-                  Void
+                  {t('workspace.extra.expensesDeep.voidBtn')}
                 </Button>
               ) : null}
             </div>
@@ -223,22 +226,27 @@ export function ExpenseDetailPage() {
       <div className="flex flex-wrap items-center gap-2">
         <ExpenseStatusBadge status={expense.status} />
         {expense.source === 'financing' ? (
-          <Badge tone="info">From a financing agreement</Badge>
+          <Badge tone="info">{t('workspace.extra.expensesDeep.fromFinancingBadge')}</Badge>
         ) : null}
-        {expense.source === 'import' ? <Badge tone="neutral">Imported</Badge> : null}
-        {expense.category_archived ? <Badge tone="neutral">Category retired</Badge> : null}
+        {expense.source === 'import' ? (
+          <Badge tone="neutral">{t('workspace.extra.expensesDeep.importedBadge')}</Badge>
+        ) : null}
+        {expense.category_archived ? (
+          <Badge tone="neutral">{t('workspace.extra.expensesDeep.categoryRetiredBadge')}</Badge>
+        ) : null}
       </div>
 
       {expense.status === 'voided' ? (
-        <Alert tone="critical" title="This cost has been voided">
-          It counts towards nothing — not the period total, not the vehicle's costs, not the
-          operating result. The record is kept so the correction is visible.
-          {expense.void_reason ? ` Reason given: ${expense.void_reason}` : ''}
+        <Alert tone="critical" title={t('workspace.extra.expensesDeep.costVoidedAlertTitle')}>
+          {t('workspace.extra.expensesDeep.costVoidedAlertDesc')}
+          {expense.void_reason
+            ? t('workspace.extra.expensesDeep.reasonGivenPrefix', { reason: expense.void_reason })
+            : ''}
         </Alert>
       ) : null}
 
       {blockedReason && expense.status !== 'voided' ? (
-        <Alert tone="info" title="This cost cannot be edited here">
+        <Alert tone="info" title={t('workspace.extra.expensesDeep.cannotEditCostTitle')}>
           {blockedReason}
         </Alert>
       ) : null}
@@ -260,24 +268,27 @@ export function ExpenseDetailPage() {
             defaultTaxLabel={settingsQuery.data?.tax_label ?? null}
             editingExpenseId={expense.id}
           />
-          <Alert tone="caution" title="This changes financial reporting" className="mt-4">
-            Editing the amount, the date or what this cost belongs to moves the figures on the
-            dashboard and on the vehicle. The previous values are kept in the history below.
+          <Alert
+            tone="caution"
+            title={t('workspace.extra.expensesDeep.changesFinancialReportingTitle')}
+            className="mt-4"
+          >
+            {t('workspace.extra.expensesDeep.changesFinancialReportingDesc')}
           </Alert>
         </div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
           <div className="space-y-5">
             <Card>
-              <CardHeader title="The cost" />
+              <CardHeader title={t('workspace.extra.expensesDeep.theCostTitle')} />
               <CardBody>
                 <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                  <Detail label="Amount paid">
+                  <Detail label={t('workspace.extra.expensesDeep.amountPaidLabel')}>
                     <span data-numeric="" className="text-[0.9375rem] font-semibold">
                       {money(expense.amount_minor)}
                     </span>
                   </Detail>
-                  <Detail label="Date incurred">
+                  <Detail label={t('workspace.extra.expensesDeep.dateIncurredLabel')}>
                     {formatDate(new Date(`${expense.incurred_on}T00:00:00Z`), {
                       locale,
                       timeZone: 'UTC',
@@ -288,45 +299,62 @@ export function ExpenseDetailPage() {
                       {computeTaxBreakdown({
                         taxMinor: expense.tax_amount_minor,
                         taxRateBps: expense.tax_rate_bps ?? 0,
-                        taxLabel: expense.tax_label ?? 'Tax included',
+                        taxLabel:
+                          expense.tax_label ?? t('workspace.extra.expensesDeep.taxIncludedLabel'),
                         countryCode: organization.country_code,
                       }).map((line) => (
                         <Detail
                           key={line.label}
-                          label={expense.tax_label ? line.label : 'Tax included'}
+                          label={
+                            expense.tax_label
+                              ? line.label
+                              : t('workspace.extra.expensesDeep.taxIncludedLabel')
+                          }
                         >
                           {money(line.amountMinor)}
                           {line.rateBps > 0 ? ` · ${line.rateText}` : ''}
                         </Detail>
                       ))}
-                      <Detail label="Before tax">{money(expense.net_amount_minor)}</Detail>
+                      <Detail label={t('workspace.extra.expensesDeep.beforeTaxLabel')}>
+                        {money(expense.net_amount_minor)}
+                      </Detail>
                     </>
                   ) : null}
-                  <Detail label="Category">
+                  <Detail label={t('workspace.extra.expensesDeep.categoryLabel')}>
                     {expense.category_name}
-                    {expense.category_archived ? ' (retired)' : ''}
+                    {expense.category_archived
+                      ? t('workspace.extra.expensesDeep.retiredParenSuffix')
+                      : ''}
                   </Detail>
-                  <Detail label="Belongs to">
+                  <Detail label={t('workspace.extra.expensesDeep.belongsToLabel')}>
                     <AllocationCell expense={expense} />
                   </Detail>
-                  <Detail label="Supplier">
-                    {expense.vendor_name ?? 'Not recorded'}
-                    {expense.vendor_archived ? ' (retired)' : ''}
+                  <Detail label={t('workspace.extra.expensesDeep.supplierLabel')}>
+                    {expense.vendor_name ?? t('workspace.extra.expensesDeep.notRecordedOption')}
+                    {expense.vendor_archived
+                      ? t('workspace.extra.expensesDeep.retiredParenSuffix')
+                      : ''}
                   </Detail>
-                  <Detail label="Paid by">
+                  <Detail label={t('workspace.extra.expensesDeep.paidByLabel')}>
                     {expense.payment_method
                       ? PAYMENT_METHOD_LABELS[expense.payment_method]
-                      : 'Not recorded'}
+                      : t('workspace.extra.expensesDeep.notRecordedOption')}
                   </Detail>
-                  <Detail label="Reference">{expense.reference ?? '—'}</Detail>
+                  <Detail label={t('workspace.extra.expensesDeep.referenceLabel')}>
+                    {expense.reference ?? '—'}
+                  </Detail>
                   {expense.odometer !== null ? (
-                    <Detail label="Odometer">{expense.odometer.toLocaleString(locale)}</Detail>
+                    <Detail label={t('workspace.extra.expensesDeep.odometerLabel')}>
+                      {expense.odometer.toLocaleString(locale)}
+                    </Detail>
                   ) : null}
                 </dl>
 
                 {expense.notes ? (
                   <div className="border-line mt-4 border-t pt-3">
-                    <p className="text-ink-subtle text-[0.75rem]">Notes</p>
+                    <p className="text-ink-subtle text-[0.75rem]">
+                      {t('workspace.extra.expensesDeep.notesLabel')}
+                    </p>
                     <p className="text-ink mt-1 text-[0.8125rem] whitespace-pre-wrap">
                       {expense.notes}
                     </p>
@@ -345,7 +373,10 @@ export function ExpenseDetailPage() {
 
           <aside className="space-y-5">
             <Card>
-              <CardHeader title="History" description="What has been corrected, and by whom." />
+              <CardHeader
+                title={t('workspace.extra.expensesDeep.historyTitle')}
+                description={t('workspace.extra.expensesDeep.historyDesc')}
+              />
               <CardBody>
                 <ChangeHistory
                   events={changesQuery.data ?? []}
@@ -357,26 +388,25 @@ export function ExpenseDetailPage() {
             </Card>
 
             <Card>
-              <CardHeader title="Provenance" />
+              <CardHeader title={t('workspace.extra.expensesDeep.provenanceTitle')} />
               <CardBody>
                 <dl className="space-y-3">
-                  <Detail label="Recorded">
+                  <Detail label={t('workspace.extra.expensesDeep.recordedLabel')}>
                     {formatDateTime(new Date(expense.created_at), { locale, timeZone })}
                   </Detail>
                   {expense.updated_at !== expense.created_at ? (
-                    <Detail label="Last changed">
+                    <Detail label={t('workspace.extra.expensesDeep.lastChangedLabel')}>
                       {formatDateTime(new Date(expense.updated_at), { locale, timeZone })}
                     </Detail>
                   ) : null}
                   {expense.voided_at ? (
-                    <Detail label="Voided">
+                    <Detail label={t('workspace.extra.expensesDeep.voidedLabel')}>
                       {formatDateTime(new Date(expense.voided_at), { locale, timeZone })}
                     </Detail>
                   ) : null}
                 </dl>
                 <p className="text-ink-subtle mt-3 text-[0.75rem]">
-                  The date above is when the record was created. What the period reports on is the
-                  date the cost was incurred.
+                  {t('workspace.extra.expensesDeep.provenanceDateExplanation')}
                 </p>
               </CardBody>
             </Card>
@@ -390,29 +420,38 @@ export function ExpenseDetailPage() {
           setIsVoiding(open)
           if (!open) setVoidReason('')
         }}
-        title="Void this cost"
-        description="It stops counting everywhere and stays on the record with your reason. Nothing is deleted."
-        confirmLabel="Void cost"
+        title={t('workspace.extra.expensesDeep.voidThisCostTitle')}
+        description={t('workspace.extra.expensesDeep.voidThisCostDesc')}
+        confirmLabel={t('workspace.extra.expensesDeep.voidCostBtn')}
         isPending={voidExpense.isPending}
         onConfirm={() => {
           void voidExpense
             .mutateAsync(voidReason.trim() || null)
             .then(() => {
-              toast.success('Cost voided', 'It no longer counts towards any total.')
+              toast.success(
+                t('workspace.extra.expensesDeep.costVoidedToast'),
+                t('workspace.extra.expensesDeep.costVoidedToastDesc'),
+              )
               setIsVoiding(false)
               setVoidReason('')
             })
             .catch((failure: unknown) => {
-              toast.error('Could not void this cost', toErrorMessage(failure))
+              toast.error(
+                t('workspace.extra.expensesDeep.couldNotVoidCostToast'),
+                toErrorMessage(failure),
+              )
             })
         }}
       >
-        <Field label="Why" hint="Kept with the record so the correction explains itself.">
+        <Field
+          label={t('workspace.extra.expensesDeep.voidReasonLabel')}
+          hint={t('workspace.extra.expensesDeep.voidReasonHint')}
+        >
           <Input
             value={voidReason}
             onChange={(event) => setVoidReason(event.target.value)}
             maxLength={500}
-            placeholder="Entered twice"
+            placeholder={t('workspace.extra.expensesDeep.voidReasonPlaceholder')}
           />
         </Field>
       </ConfirmDialog>

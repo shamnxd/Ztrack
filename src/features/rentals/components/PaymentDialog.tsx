@@ -112,45 +112,66 @@ export function PaymentDialog({
     parsedAmountMinor > remainingAgreedDeposit
   const needsExcessConfirmation = isLargeOverpayment || exceedsAgreedDeposit
 
+  const methodOptions = METHODS.map((option) => ({
+    value: option.value,
+    label:
+      option.value === 'cash'
+        ? t('workspace.extra.rentalOps.methodCash')
+        : option.value === 'card'
+          ? t('workspace.extra.rentalOps.methodCard')
+          : option.value === 'bank_transfer'
+            ? t('workspace.extra.rentalOps.methodBankTransfer')
+            : option.value === 'cheque'
+              ? t('workspace.extra.rentalOps.methodCheque')
+              : option.value === 'online'
+                ? t('workspace.extra.rentalOps.methodOnline')
+                : t('workspace.extra.rentalOps.methodOther'),
+  }))
+
   const selectChargeKind = (kind: 'full' | 'advance') => {
     setChargeKind(kind)
     setConfirmExcess(false)
+    const advanceDefaultNote = t('workspace.extra.rentalOps.advancePaymentNote')
     if (kind === 'advance') {
       const fullStr = suggested > 0 ? minorToDecimalString(suggested, currency) : ''
       if (amount === fullStr) setAmount('')
-      if (notes.trim() === '') setNotes('Advance payment')
+      if (notes.trim() === '') setNotes(advanceDefaultNote)
     } else {
       if (suggested > 0) setAmount(minorToDecimalString(suggested, currency))
-      if (notes.trim() === 'Advance payment') setNotes('')
+      if (notes.trim() === advanceDefaultNote || notes.trim() === 'Advance payment') setNotes('')
     }
   }
 
   const submit = async () => {
     const minor = parseMoneyToMinor(amount, currency)
     if (minor === null || minor <= 0) {
-      setError('Enter an amount above zero.')
+      setError(t('workspace.extra.rentalOps.amountAboveZeroError'))
       return
     }
     if ((intent === 'refund-deposit' || isRetain) && minor > depositHeldMinor) {
-      setError(`Only ${formatMoney(depositHeldMinor, currency, { locale })} is being held.`)
+      setError(
+        t('workspace.extra.rentalOps.onlyDepositHeldError', {
+          amount: formatMoney(depositHeldMinor, currency, { locale }),
+        }),
+      )
       return
     }
 
     const instant = fromDateTimeLocalValue(paidAt, timeZone)
     if (!instant) {
-      setDateError('Choose a valid date and time.')
+      setDateError(t('workspace.extra.rentalOps.validDateTimeError'))
       return
     }
     if (instant.getTime() > Date.now() + 5 * 60_000) {
-      setDateError('Payment date and time cannot be in the future.')
+      setDateError(t('workspace.extra.rentalOps.futureDateError'))
       return
     }
 
     if (needsExcessConfirmation && !confirmExcess) {
       setError(
         isLargeOverpayment
-          ? 'Tick the overpayment confirmation box below to save an amount larger than the balance due.'
-          : 'Tick the confirmation box below to take more than the agreed deposit.',
+          ? t('workspace.extra.rentalOps.confirmOverpaymentError')
+          : t('workspace.extra.rentalOps.confirmExcessDepositError'),
       )
       return
     }
@@ -162,11 +183,11 @@ export function PaymentDialog({
     const effectiveNotes =
       notes.trim() ||
       (intent === 'charge' && (chargeKind === 'advance' || minor < balanceDueMinor)
-        ? 'Advance payment'
+        ? t('workspace.extra.rentalOps.advancePaymentNote')
         : intent === 'refund-charge' && overpaidMinor > 0
-          ? 'Overpayment refund'
+          ? t('workspace.extra.rentalOps.overpaymentRefundNote')
           : isRetain
-            ? 'Deposit retained against contract charges'
+            ? t('workspace.extra.rentalOps.depositRetainedNote')
             : null)
 
     try {
@@ -176,7 +197,10 @@ export function PaymentDialog({
           notes: effectiveNotes,
           occurredAt: instant.toISOString(),
         })
-        toast.success('Deposit applied to balance', formatMoney(minor, currency, { locale }))
+        toast.success(
+          t('workspace.extra.rentalOps.depositAppliedToast'),
+          formatMoney(minor, currency, { locale }),
+        )
       } else {
         const recorded = await recordPayment.mutateAsync({
           amountMinor: minor,
@@ -188,15 +212,17 @@ export function PaymentDialog({
           notes: effectiveNotes,
         })
         const receiptSuffix =
-          !isRefund && recorded.receipt_number ? ` · Receipt ${recorded.receipt_number}` : ''
+          !isRefund && recorded.receipt_number
+            ? t('workspace.extra.rentalOps.receiptSuffix', { number: recorded.receipt_number })
+            : ''
         toast.success(
           intent === 'refund-deposit'
-            ? 'Deposit returned'
+            ? t('workspace.extra.rentalOps.depositReturnedToast')
             : intent === 'refund-charge'
-              ? 'Refund recorded'
+              ? t('workspace.extra.rentalOps.refundRecordedToast')
               : purpose === 'deposit'
-                ? 'Deposit taken'
-                : 'Payment recorded',
+                ? t('workspace.extra.rentalOps.depositTakenToast')
+                : t('workspace.extra.rentalOps.paymentRecordedToast'),
           `${formatMoney(minor, currency, { locale })}${receiptSuffix}`,
         )
       }
@@ -210,7 +236,7 @@ export function PaymentDialog({
       } else {
         setSubmitError(message)
       }
-      toast.error('Could not record this', message)
+      toast.error(t('workspace.extra.rentalOps.couldNotRecordThis'), message)
     }
   }
 
@@ -246,27 +272,30 @@ export function PaymentDialog({
           {submitError ? <Alert tone="critical">{submitError}</Alert> : null}
 
           {isRetain ? (
-            <Alert tone="info" title="Applies retained deposit to charges">
-              Reduces the held deposit of {formatMoney(depositHeldMinor, currency, { locale })} and
-              credits the contract balance for damage, late fees, or unpaid hire charges.
+            <Alert tone="info" title={t('workspace.extra.rentalOps.retainDepositAlertTitle')}>
+              {t('workspace.extra.rentalOps.retainDepositAlertBody', {
+                amount: formatMoney(depositHeldMinor, currency, { locale }),
+              })}
             </Alert>
           ) : purpose === 'deposit' && !isRefund ? (
-            <Alert tone="info" title="A deposit is not payment for the hire">
-              It is held against damage and returned at the end. It will not reduce what the
-              customer still owes, and it is never counted as revenue.
+            <Alert tone="info" title={t('workspace.extra.rentalOps.depositNotHireTitle')}>
+              {t('workspace.extra.rentalOps.depositNotHireBody')}
             </Alert>
           ) : null}
 
           {intent === 'refund-charge' && overpaidMinor > 0 ? (
-            <Alert tone="info" title="Customer overpayment credit">
-              This contract has been overpaid by {formatMoney(overpaidMinor, currency, { locale })}.
-              Refunding returns that credit and brings the balance back toward zero.
+            <Alert tone="info" title={t('workspace.extra.rentalOps.overpaymentCreditTitle')}>
+              {t('workspace.extra.rentalOps.overpaymentCreditBody', {
+                amount: formatMoney(overpaidMinor, currency, { locale }),
+              })}
             </Alert>
           ) : null}
 
           {intent === 'charge' && balanceDueMinor > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-ink-subtle text-[0.75rem]">Payment type:</span>
+              <span className="text-ink-subtle text-[0.75rem]">
+                {t('workspace.extra.rentalOps.paymentTypeLabel')}
+              </span>
               <button
                 type="button"
                 aria-pressed={chargeKind === 'advance'}
@@ -277,7 +306,7 @@ export function PaymentDialog({
                     : 'border-line bg-surface-inset text-ink hover:border-brand-500 rounded-full border px-3 py-1 text-[0.75rem] font-medium transition-colors'
                 }
               >
-                Advance
+                {t('workspace.extra.rentalOps.advanceBtn')}
               </button>
               <button
                 type="button"
@@ -289,7 +318,7 @@ export function PaymentDialog({
                     : 'border-line bg-surface-inset text-ink hover:border-brand-500 rounded-full border px-3 py-1 text-[0.75rem] font-medium transition-colors'
                 }
               >
-                Full balance
+                {t('workspace.extra.rentalOps.fullBalanceBtn')}
               </button>
             </div>
           ) : null}
@@ -322,7 +351,7 @@ export function PaymentDialog({
                 <Select
                   value={method}
                   onChange={(event) => setMethod(event.target.value as PaymentMethod)}
-                  options={METHODS}
+                  options={methodOptions}
                 />
               </Field>
             ) : null}
@@ -332,8 +361,19 @@ export function PaymentDialog({
             <div className="border-caution-300 bg-caution-50 space-y-2 rounded-md border p-3">
               <p className="text-caution-900 text-[0.8125rem] font-medium">
                 {isLargeOverpayment
-                  ? `This exceeds the open balance (${formatMoney(Math.max(balanceDueMinor, 0), currency, { locale })}) by ${formatMoney(parsedAmountMinor - Math.max(balanceDueMinor, 0), currency, { locale })} and will create customer credit.`
-                  : `This exceeds the remaining agreed deposit (${formatMoney(remainingAgreedDeposit, currency, { locale })}).`}
+                  ? t('workspace.extra.rentalOps.exceedsBalanceConfirmPrompt', {
+                      balance: formatMoney(Math.max(balanceDueMinor, 0), currency, { locale }),
+                      excess: formatMoney(
+                        parsedAmountMinor - Math.max(balanceDueMinor, 0),
+                        currency,
+                        {
+                          locale,
+                        },
+                      ),
+                    })
+                  : t('workspace.extra.rentalOps.exceedsDepositConfirmPrompt', {
+                      remaining: formatMoney(remainingAgreedDeposit, currency, { locale }),
+                    })}
               </p>
               <label className="text-ink flex items-center gap-2 text-[0.8125rem]">
                 <input
@@ -347,15 +387,21 @@ export function PaymentDialog({
                 />
                 <span>
                   {isLargeOverpayment
-                    ? 'Confirm recording this overpayment'
-                    : 'Confirm taking a larger deposit than agreed on the contract'}
+                    ? t('workspace.extra.rentalOps.confirmOverpaymentCheckbox')
+                    : t('workspace.extra.rentalOps.confirmExcessDepositCheckbox')}
                 </span>
               </label>
             </div>
           ) : null}
 
           <Field
-            label={isRetain ? 'Applied at' : isRefund ? 'Returned at' : 'Received at'}
+            label={
+              isRetain
+                ? t('workspace.extra.rentalOps.appliedAtLabel')
+                : isRefund
+                  ? t('workspace.extra.rentalOps.returnedAtLabel')
+                  : t('workspace.extra.rentalOps.receivedAtLabel')
+            }
             required
             {...(dateError ? { error: dateError } : {})}
           >
@@ -371,8 +417,8 @@ export function PaymentDialog({
 
           {!isRetain ? (
             <Field
-              label="Reference"
-              hint="Receipt number, transaction id, anything you file it by."
+              label={t('workspace.extra.rentalOps.referenceFieldLabel')}
+              hint={t('workspace.extra.rentalOps.referenceFieldHint')}
             >
               <Input
                 value={reference}
@@ -382,7 +428,7 @@ export function PaymentDialog({
             </Field>
           ) : null}
 
-          <Field label="Notes">
+          <Field label={t('workspace.ui.notes')}>
             <Textarea
               value={notes}
               rows={2}

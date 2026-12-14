@@ -7,6 +7,7 @@ import { paths } from '@/app/routes/paths'
 import { Button } from '@/components/ui'
 import { useEmailVerificationStatus } from '@/features/auth/verification-queries'
 import { useOrganization } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 
 import {
@@ -41,6 +42,7 @@ export interface NotificationBellProps {
 }
 
 export function NotificationBell({ isCompact = false, className }: NotificationBellProps) {
+  const { t } = useAppTranslation()
   const organization = useOrganization()
   const [isOpen, setIsOpen] = useState(false)
   const [verifyDialogOpen, setVerifyDialogOpen] = useState(false)
@@ -68,7 +70,12 @@ export function NotificationBell({ isCompact = false, className }: NotificationB
    */
   const badge = count > 99 ? '99+' : String(count)
   const label =
-    count === 0 ? 'Notifications' : `Notifications, ${count} unread item${count === 1 ? '' : 's'}`
+    count === 0
+      ? t('workspace.extra.calendarOverview.notifTitle')
+      : t('workspace.extra.calendarOverview.notifUnreadAria', {
+          count,
+          unit: count === 1 ? 'item' : 'items',
+        })
 
   return (
     <>
@@ -116,12 +123,12 @@ export function NotificationBell({ isCompact = false, className }: NotificationB
               'sm:max-w-[26rem]',
               'outline-none',
             )}
-            aria-label="Notifications"
+            aria-label={t('workspace.extra.calendarOverview.notifTitle')}
           >
             <div className="border-line flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
               <div className="min-w-0">
                 <Dialog.Title className="text-[0.9375rem] leading-5 font-semibold">
-                  Notifications
+                  {t('workspace.extra.calendarOverview.notifTitle')}
                 </Dialog.Title>
                 <Dialog.Description className="text-ink-subtle truncate text-[0.75rem]">
                   {organization.name}
@@ -137,12 +144,12 @@ export function NotificationBell({ isCompact = false, className }: NotificationB
                     isLoading={markAllRead.isPending}
                   >
                     <CheckCheck className="size-3.5" aria-hidden="true" />
-                    Mark all read
+                    {t('workspace.extra.calendarOverview.notifMarkAllRead')}
                   </Button>
                 ) : null}
                 <Dialog.Close
                   className="text-ink-subtle hover:bg-surface-inset hover:text-ink rounded-md p-1.5 transition-colors"
-                  aria-label="Close notifications"
+                  aria-label={t('workspace.extra.calendarOverview.notifClose')}
                 >
                   <X className="size-4" aria-hidden="true" />
                 </Dialog.Close>
@@ -157,8 +164,8 @@ export function NotificationBell({ isCompact = false, className }: NotificationB
                 onRetry={() => void feed.refetch()}
                 locale={organization.locale}
                 timeZone={organization.time_zone}
-                emptyTitle="Nothing needs your attention"
-                emptyDescription="Pick-ups, returns, expiring documents and lender payments appear here as they come due."
+                emptyTitle={t('workspace.extra.calendarOverview.notifNothingNeedsAttention')}
+                emptyDescription={t('workspace.extra.calendarOverview.notifEmptyDesc')}
                 busyFingerprint={typeof busy === 'string' ? busy : null}
                 leadingNotice={
                   needsEmailVerification ? (
@@ -184,7 +191,7 @@ export function NotificationBell({ isCompact = false, className }: NotificationB
                 onClick={() => setIsOpen(false)}
                 className="text-brand-700 text-[0.8125rem] font-medium hover:underline"
               >
-                View all notifications
+                {t('workspace.extra.calendarOverview.notifViewAll')}
               </Link>
             </div>
           </Dialog.Content>

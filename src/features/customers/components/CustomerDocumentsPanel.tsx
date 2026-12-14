@@ -118,7 +118,7 @@ export function CustomerDocumentsPanel({
               leadingIcon={<Plus />}
               onClick={() => setIsAdding(true)}
             >
-              Add document
+              {t('workspace.extra.fleetPeopleDeep.addDocumentBtn')}
             </Button>
           ) : null
         }
@@ -141,16 +141,16 @@ export function CustomerDocumentsPanel({
           <EmptyState
             size="sm"
             icon={IdCard}
-            title="No identification recorded"
+            title={t('workspace.extra.fleetPeopleDeep.noIdRecordedTitle')}
             description={
               canEdit
-                ? 'Record a passport, national ID or driving licence. A scan can be attached now or later.'
-                : 'No identification has been recorded for this customer.'
+                ? t('workspace.extra.fleetPeopleDeep.recordIdPrompt')
+                : t('workspace.extra.fleetPeopleDeep.noIdForCustomer')
             }
             action={
               canEdit ? (
                 <Button size="sm" variant="secondary" onClick={() => setIsAdding(true)}>
-                  Add document
+                  {t('workspace.extra.fleetPeopleDeep.addDocumentBtn')}
                 </Button>
               ) : undefined
             }
@@ -158,8 +158,14 @@ export function CustomerDocumentsPanel({
         ) : (
           <div className="divide-line divide-y">
             {[
-              { label: 'Driving licence', entries: licences },
-              { label: 'Identity documents', entries: identity },
+              {
+                label: t('workspace.extra.fleetPeopleDeep.drivingLicenceHeading'),
+                entries: licences,
+              },
+              {
+                label: t('workspace.extra.fleetPeopleDeep.identityDocsHeading'),
+                entries: identity,
+              },
             ]
               .filter((group) => group.entries.length > 0)
               .map((group) => (
@@ -187,15 +193,20 @@ export function CustomerDocumentsPanel({
 
                               <SensitiveValue
                                 value={document.document_number}
-                                label={`${DOCUMENT_TYPE_LABELS[document.document_type].toLowerCase()} number`}
+                                label={t('workspace.extra.fleetPeopleDeep.docNumberLower', {
+                                  docType:
+                                    DOCUMENT_TYPE_LABELS[document.document_type].toLowerCase(),
+                                })}
                               />
 
                               <p className="text-ink-subtle text-[0.75rem] break-words">
                                 {expiry
                                   ? `${describeCompliance(status)} · ${formatDate(expiry, { locale, timeZone: compliance.timeZone })}`
-                                  : 'No expiry recorded'}
+                                  : t('workspace.extra.fleetPeopleDeep.noExpiryRecorded')}
                                 {document.license_classes?.length
-                                  ? ` · Classes ${document.license_classes.join(', ')}`
+                                  ? t('workspace.extra.fleetPeopleDeep.classesPrefix', {
+                                      classes: document.license_classes.join(', '),
+                                    })
                                   : ''}
                               </p>
                             </div>
@@ -210,7 +221,7 @@ export function CustomerDocumentsPanel({
                                   leadingIcon={<Download />}
                                   onClick={() => void openFile(document)}
                                 >
-                                  Open
+                                  {t('workspace.extra.fleetPeopleDeep.openBtn')}
                                 </Button>
                               ) : canEdit ? (
                                 <Button
@@ -223,7 +234,7 @@ export function CustomerDocumentsPanel({
                                     fileInputRef.current?.click()
                                   }}
                                 >
-                                  Attach scan
+                                  {t('workspace.extra.fleetPeopleDeep.attachScanBtn')}
                                 </Button>
                               ) : null}
 
@@ -237,7 +248,7 @@ export function CustomerDocumentsPanel({
                                     fileInputRef.current?.click()
                                   }}
                                 >
-                                  Replace
+                                  {t('workspace.extra.fleetPeopleDeep.replaceBtn')}
                                 </Button>
                               ) : null}
 
@@ -246,7 +257,13 @@ export function CustomerDocumentsPanel({
                                   type="button"
                                   onClick={() => setPendingDelete(document)}
                                   className="text-ink-subtle hover:bg-critical-50 hover:text-critical-600 rounded-md p-1.5 transition-colors"
-                                  aria-label={`Delete this ${DOCUMENT_TYPE_LABELS[document.document_type].toLowerCase()}`}
+                                  aria-label={t(
+                                    'workspace.extra.fleetPeopleDeep.deleteDocTypeAria',
+                                    {
+                                      docType:
+                                        DOCUMENT_TYPE_LABELS[document.document_type].toLowerCase(),
+                                    },
+                                  )}
                                 >
                                   <Trash2 className="size-3.5" aria-hidden="true" />
                                 </button>
@@ -259,7 +276,12 @@ export function CustomerDocumentsPanel({
                               <FileText className="size-3 shrink-0" aria-hidden="true" />
                               {document.file_name}
                               {document.uploaded_at
-                                ? ` · added ${formatDate(new Date(document.uploaded_at), { locale, timeZone: compliance.timeZone })}`
+                                ? t('workspace.extra.fleetPeopleDeep.addedPrefix', {
+                                    date: formatDate(new Date(document.uploaded_at), {
+                                      locale,
+                                      timeZone: compliance.timeZone,
+                                    }),
+                                  })
                                 : ''}
                             </p>
                           ) : null}
@@ -284,7 +306,8 @@ export function CustomerDocumentsPanel({
               upload.mutate(
                 { document: attachTo, file },
                 {
-                  onSuccess: () => toast.success('Scan attached'),
+                  onSuccess: () =>
+                    toast.success(t('workspace.extra.fleetPeopleDeep.scanAttachedToast')),
                   onError: (cause) => setError(toErrorMessage(cause)),
                 },
               )
@@ -303,7 +326,7 @@ export function CustomerDocumentsPanel({
           create.mutate(values, {
             onSuccess: () => {
               setIsAdding(false)
-              toast.success('Document recorded')
+              toast.success(t('workspace.extra.fleetPeopleDeep.docRecordedToast'))
             },
             onError: (cause) => setError(toErrorMessage(cause)),
           })
@@ -313,16 +336,16 @@ export function CustomerDocumentsPanel({
       <ConfirmDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => !open && setPendingDelete(null)}
-        title="Delete this document?"
-        description="The record and any attached scan are removed. This cannot be undone."
-        confirmLabel="Delete document"
+        title={t('workspace.extra.fleetPeopleDeep.deleteDocTitle')}
+        description={t('workspace.extra.fleetPeopleDeep.deleteCustomerDocDesc')}
+        confirmLabel={t('workspace.extra.fleetPeopleDeep.deleteDocBtn')}
         isPending={remove.isPending}
         onConfirm={() => {
           if (!pendingDelete) return
           remove.mutate(pendingDelete, {
             onSuccess: () => {
               setPendingDelete(null)
-              toast.success('Document deleted')
+              toast.success(t('workspace.extra.fleetPeopleDeep.docDeletedToast'))
             },
             onError: (cause) => {
               setPendingDelete(null)
@@ -344,7 +367,7 @@ interface AddDocumentDialogProps {
 }
 
 function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocumentDialogProps) {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const countries = listCountries(activeLocale)
 
   const {
@@ -372,34 +395,44 @@ function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocum
       }}
     >
       <DialogContent
-        title="Record identification"
-        description="The number is stored as presented and shown masked. A scan can be attached afterwards."
+        title={t('workspace.extra.fleetPeopleDeep.recordIdTitle')}
+        description={t('workspace.extra.fleetPeopleDeep.recordIdDesc')}
         footer={
           <>
             <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isPending}>
-              Cancel
+              {t('workspace.extra.fleetPeopleDeep.cancelBtn')}
             </Button>
             <Button variant="primary" onClick={() => void submit()} isLoading={isPending}>
-              Add document
+              {t('workspace.extra.fleetPeopleDeep.addDocumentBtn')}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Document type" required>
+            <Field label={t('workspace.extra.fleetPeopleDeep.docTypeLabel')} required>
               <Select options={DOCUMENT_TYPE_OPTIONS} {...register('documentType')} />
             </Field>
 
-            <Field label="Issuing country" error={errors.issuingCountry?.message}>
+            <Field
+              label={t('workspace.extra.fleetPeopleDeep.issuingCountryLabel')}
+              error={errors.issuingCountry?.message}
+            >
               <Select
-                options={[{ value: '', label: 'Not recorded' }, ...countries]}
+                options={[
+                  { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
+                  ...countries,
+                ]}
                 {...register('issuingCountry')}
               />
             </Field>
           </div>
 
-          <Field label="Document number" error={errors.documentNumber?.message} required>
+          <Field
+            label={t('workspace.extra.fleetPeopleDeep.docNumberLabel')}
+            error={errors.documentNumber?.message}
+            required
+          >
             <Input
               autoComplete="off"
               spellCheck={false}
@@ -409,26 +442,38 @@ function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocum
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Issued on" error={errors.issuedOn?.message}>
+            <Field
+              label={t('workspace.extra.fleetPeopleDeep.issuedOn')}
+              error={errors.issuedOn?.message}
+            >
               <Input type="date" {...register('issuedOn')} />
             </Field>
 
-            <Field label="Expires on" error={errors.expiresOn?.message}>
+            <Field
+              label={t('workspace.extra.fleetPeopleDeep.expiresOn')}
+              error={errors.expiresOn?.message}
+            >
               <Input type="date" {...register('expiresOn')} />
             </Field>
           </div>
 
           {isLicence ? (
             <Field
-              label="Vehicle classes"
+              label={t('workspace.extra.fleetPeopleDeep.vehicleClassesLabel')}
               error={errors.licenseClasses?.message}
-              hint="Comma separated, as printed on the licence — B, C1, D."
+              hint={t('workspace.extra.fleetPeopleDeep.vehicleClassesHint')}
             >
-              <Input placeholder="B, C1" {...register('licenseClasses')} />
+              <Input
+                placeholder={t('workspace.extra.fleetPeopleDeep.vehicleClassesPlaceholder')}
+                {...register('licenseClasses')}
+              />
             </Field>
           ) : null}
 
-          <Field label="Notes" error={errors.notes?.message}>
+          <Field
+            label={t('workspace.extra.fleetPeopleDeep.notesLabel')}
+            error={errors.notes?.message}
+          >
             <Textarea rows={2} {...register('notes')} />
           </Field>
         </div>

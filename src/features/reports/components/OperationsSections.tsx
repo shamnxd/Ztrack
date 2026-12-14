@@ -12,6 +12,7 @@ import {
   EmptyState,
   Select,
 } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import type {
   ReportCustomerBalanceRow,
@@ -54,6 +55,7 @@ export function RentalsSection({
   locale: string
   isLoading: boolean
 }) {
+  const { t } = useAppTranslation()
   const scoped = currency ? values.find((row) => row.currency === currency) : undefined
 
   if (!isLoading && !operations) {
@@ -62,8 +64,8 @@ export function RentalsSection({
         <CardBody>
           <EmptyState
             icon={FileSignature}
-            title="No rental activity in this period"
-            description="Contracts, cancellations and durations appear here once hires fall inside the selected dates."
+            title={t('workspace.extra.reportsDeep.noRentalActivityTitle')}
+            description={t('workspace.extra.reportsDeep.noRentalActivityDesc')}
           />
         </CardBody>
       </Card>
@@ -74,30 +76,32 @@ export function RentalsSection({
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
-          label="Hires started"
+          label={t('workspace.extra.reportsDeep.hiresStartedLabel')}
           value={formatCount(operations?.started, locale)}
-          caption="Contracts whose hire period begins inside the window."
+          caption={t('workspace.extra.reportsDeep.hiresStartedCaption')}
           isLoading={isLoading}
           emphasis="strong"
         />
         <ReportMetric
-          label="Hires completed"
+          label={t('workspace.extra.reportsDeep.hiresCompletedLabel')}
           value={formatCount(operations?.completed, locale)}
-          caption="Closed inside the window."
+          caption={t('workspace.extra.reportsDeep.hiresCompletedCaption')}
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Average hire length"
+          label={t('workspace.extra.reportsDeep.averageHireLengthLabel')}
           value={
             operations?.avg_billable_days === null || operations?.avg_billable_days === undefined
               ? '—'
-              : `${formatDays(Number(operations.avg_billable_days), locale)} days`
+              : t('workspace.extra.reportsDeep.daysValue', {
+                  count: formatDays(Number(operations.avg_billable_days), locale),
+                })
           }
-          caption="Billable days across hires completed in the window."
+          caption={t('workspace.extra.reportsDeep.avgHireLengthCaption')}
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Average hire value"
+          label={t('workspace.extra.reportsDeep.averageHireValueLabel')}
           value={
             // A truthiness test would print an unknown for a courtesy hire that
             // was genuinely worth nothing.
@@ -105,7 +109,7 @@ export function RentalsSection({
               ? formatMoney(scoped.avg_completed_value_minor, currency, { locale })
               : '—'
           }
-          caption="Contracted total of completed hires. Deposits are not part of it."
+          caption={t('workspace.extra.reportsDeep.avgHireValueCaption')}
           isLoading={isLoading}
         />
       </div>
@@ -113,94 +117,99 @@ export function RentalsSection({
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
         <Card className="min-w-0 overflow-hidden">
           <CardHeader
-            title="Lifecycle"
-            description="Each figure is counted on its own business date."
+            title={t('workspace.extra.reportsDeep.lifecycleTitle')}
+            description={t('workspace.extra.reportsDeep.lifecycleDesc')}
           />
           <CardBody>
             <dl className="divide-line divide-y">
               <Line
-                label="Bookings created"
+                label={t('workspace.extra.reportsDeep.bookingsCreatedLabel')}
                 value={formatCount(operations?.created, locale)}
-                hint="By the date the record was entered."
+                hint={t('workspace.extra.reportsDeep.bookingsCreatedHint')}
               />
               <Line
-                label="Bookings confirmed"
+                label={t('workspace.extra.reportsDeep.bookingsConfirmedLabel')}
                 value={formatCount(operations?.confirmed, locale)}
-                hint="By the date the reservation was confirmed."
+                hint={t('workspace.extra.reportsDeep.bookingsConfirmedHint')}
               />
               <Line
-                label="Vehicles collected"
+                label={t('workspace.extra.reportsDeep.vehiclesCollectedLabel')}
                 value={formatCount(operations?.picked_up, locale)}
-                hint="By the recorded pick-up time."
+                hint={t('workspace.extra.reportsDeep.vehiclesCollectedHint')}
               />
               <Line
-                label="Vehicles returned"
+                label={t('workspace.extra.reportsDeep.vehiclesReturnedLabel')}
                 value={formatCount(operations?.returned, locale)}
-                hint="By the recorded return time."
+                hint={t('workspace.extra.reportsDeep.vehiclesReturnedHint')}
               />
               <Line
-                label="Returned late"
+                label={t('workspace.extra.reportsDeep.returnedLateLabel')}
                 value={formatCount(operations?.returned_late, locale)}
-                hint="Returned after the agreed end. Measured from the stored timestamps."
+                hint={t('workspace.extra.reportsDeep.returnedLateHint')}
               />
               <Line
-                label="Cancellations"
+                label={t('workspace.extra.reportsDeep.cancellationsLabel')}
                 value={formatCount(operations?.cancelled, locale)}
-                hint="By the date the booking was cancelled."
+                hint={t('workspace.extra.reportsDeep.cancellationsHint')}
               />
               <Line
-                label="Cancellation rate"
+                label={t('workspace.extra.reportsDeep.cancellationRateLabel')}
                 value={formatBps(operations?.cancellation_bps, locale)}
-                hint="Cancelled against confirmed plus cancelled. Abandoned drafts are not bookings and are excluded."
+                hint={t('workspace.extra.reportsDeep.cancellationRateHint')}
               />
               <Line
-                label="Extensions recorded"
+                label={t('workspace.extra.reportsDeep.extensionsRecordedLabel')}
                 value={formatCount(operations?.extensions, locale)}
-                hint="Counted on hires starting in the window. A reschedule does not increment it."
+                hint={t('workspace.extra.reportsDeep.extensionsRecordedHint')}
               />
             </dl>
           </CardBody>
         </Card>
 
         <Card className="min-w-0 overflow-hidden">
-          <CardHeader title="Right now" description="Current state, not a period figure." />
+          <CardHeader
+            title={t('workspace.extra.reportsDeep.rightNowTitle')}
+            description={t('workspace.extra.reportsDeep.rightNowDesc')}
+          />
           <CardBody>
             <dl className="divide-line divide-y">
               <Line
-                label="Out with customers"
+                label={t('workspace.extra.reportsDeep.outWithCustomersLabel')}
                 value={formatCount(operations?.active_now, locale)}
-                hint="Contracts currently active."
+                hint={t('workspace.extra.reportsDeep.outWithCustomersHint')}
               />
               <Line
-                label="Reserved"
+                label={t('workspace.extra.reportsDeep.reservedLabel')}
                 value={formatCount(operations?.reserved_now, locale)}
-                hint="Committed but not yet collected."
+                hint={t('workspace.extra.reportsDeep.reservedHint')}
               />
               <Line
-                label="Average time out"
+                label={t('workspace.extra.reportsDeep.averageTimeOutLabel')}
                 value={
                   operations?.avg_actual_hours === null ||
                   operations?.avg_actual_hours === undefined
                     ? '—'
-                    : `${formatDays(Number(operations.avg_actual_hours) / 24, locale)} days`
+                    : t('workspace.extra.reportsDeep.daysValue', {
+                        count: formatDays(Number(operations.avg_actual_hours) / 24, locale),
+                      })
                 }
-                hint="Measured from collection to return, where both were recorded. Different from billable length."
+                hint={t('workspace.extra.reportsDeep.averageTimeOutHint')}
               />
               <Line
-                label="Contracted value completed"
+                label={t('workspace.extra.reportsDeep.contractedValueCompletedLabel')}
                 value={
                   scoped && currency
                     ? formatMoney(scoped.completed_total_minor, currency, { locale })
                     : '—'
                 }
-                hint="What customers were charged, which is not the same as what they paid."
+                hint={t('workspace.extra.reportsDeep.contractedValueCompletedHint')}
               />
               <Line
-                label="Rental cash received"
+                label={t('workspace.extra.reportsDeep.rentalCashReceivedLabel')}
                 value={
                   scoped && currency ? formatMoney(scoped.revenue_minor, currency, { locale }) : '—'
                 }
-                hint="Net of refunds, in the period."
+                hint={t('workspace.extra.reportsDeep.rentalCashReceivedHint')}
               />
             </dl>
           </CardBody>
@@ -248,6 +257,7 @@ export function CustomersSection({
   canOpenCustomers: boolean
   isLoading: boolean
 }) {
+  const { t } = useAppTranslation()
   const scopedRevenue = currency ? revenue.filter((row) => row.currency === currency) : revenue
   const scopedBalances = currency ? balances.filter((row) => row.currency === currency) : balances
 
@@ -255,62 +265,63 @@ export function CustomersSection({
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
-          label="Customers who rented"
+          label={t('workspace.extra.reportsDeep.customersRentedLabel')}
           value={formatCount(cohorts?.renters_in_period, locale)}
-          caption="Distinct customers whose hire began in the window."
+          caption={t('workspace.extra.reportsDeep.customersRentedCaption')}
           isLoading={isLoading}
           emphasis="strong"
         />
         <ReportMetric
-          label="First-time renters"
+          label={t('workspace.extra.reportsDeep.firstTimeRentersLabel')}
           value={formatCount(cohorts?.first_time_renters, locale)}
-          caption="Their first hire ever, not their record's creation date."
+          caption={t('workspace.extra.reportsDeep.firstTimeRentersCaption')}
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Returning renters"
+          label={t('workspace.extra.reportsDeep.returningRentersLabel')}
           value={formatCount(cohorts?.returning_renters, locale)}
-          caption="Had hired before this window."
+          caption={t('workspace.extra.reportsDeep.returningRentersCaption')}
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Repeat rate"
+          label={t('workspace.extra.reportsDeep.repeatRateLabel')}
           value={formatBps(cohorts?.repeat_rate_bps, locale)}
-          caption="Returning renters as a share of renters in the window."
+          caption={t('workspace.extra.reportsDeep.repeatRateCaption')}
           isLoading={isLoading}
         />
       </div>
 
       {cohorts && cohorts.renters_in_period > 0 && cohorts.returning_renters === 0 ? (
-        <Alert tone="info">
-          Nobody who hired in this period had hired before. With a short history that is expected —
-          a repeat rate becomes meaningful once the agency has more than one period behind it.
-        </Alert>
+        <Alert tone="info">{t('workspace.extra.reportsDeep.noReturningRentersNotice')}</Alert>
       ) : null}
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
         <Card className="min-w-0 overflow-hidden">
           <CardHeader
-            title="Rental cash by customer"
+            title={t('workspace.extra.reportsDeep.rentalCashByCustomerTitle')}
             description={
               currency
-                ? `Received in the period, in ${currency}. Not a lifetime figure.`
-                : 'Received in the period.'
+                ? t('workspace.extra.reportsDeep.receivedInCurrencyDesc', { currency })
+                : t('workspace.extra.reportsDeep.receivedInPeriodDesc')
             }
           />
           <CardBody className="p-0">
             <RankedBars
               isLoading={isLoading}
-              emptyLabel="No rental payments in this period."
+              emptyLabel={t('workspace.extra.reportsDeep.noRentalPaymentsEmpty')}
               items={scopedRevenue.map((row) => ({
                 id: row.customer_id,
                 label: row.display_name,
                 value: row.revenue_minor,
                 display: formatMoney(row.revenue_minor, row.currency, { locale }),
-                caption: `${row.rental_count} hire${row.rental_count === 1 ? '' : 's'}`,
+                caption: `${row.rental_count} ${
+                  row.rental_count === 1
+                    ? t('workspace.extra.reportsDeep.hireWordSingle')
+                    : t('workspace.extra.reportsDeep.hireWordPlural')
+                }`,
                 badge:
                   row.customer_type === 'company' ? (
-                    <Badge tone="neutral">Company</Badge>
+                    <Badge tone="neutral">{t('workspace.extra.reportsDeep.companyBadge')}</Badge>
                   ) : undefined,
               }))}
             />
@@ -319,16 +330,16 @@ export function CustomersSection({
 
         <Card className="min-w-0 overflow-hidden">
           <CardHeader
-            title="Outstanding balances"
-            description="Money owed as at now — not filtered by the period above."
+            title={t('workspace.extra.reportsDeep.outstandingBalancesTitle')}
+            description={t('workspace.extra.reportsDeep.outstandingBalancesDesc')}
           />
           <CardBody className="p-0">
             {scopedBalances.length === 0 ? (
               <EmptyState
                 icon={Users}
                 size="sm"
-                title="Nothing outstanding"
-                description="Every contract with a balance has been settled."
+                title={t('workspace.extra.reportsDeep.nothingOutstandingTitle')}
+                description={t('workspace.extra.reportsDeep.nothingOutstandingDesc')}
               />
             ) : (
               <ul className="divide-line divide-y">
@@ -355,9 +366,16 @@ export function CustomersSection({
                         </span>
                       )}
                       <p className="text-ink-subtle truncate text-[0.75rem]">
-                        {row.rental_count} contract{row.rental_count === 1 ? '' : 's'}
+                        {row.rental_count}{' '}
+                        {row.rental_count === 1
+                          ? t('workspace.extra.reportsDeep.contractWordSingle')
+                          : t('workspace.extra.reportsDeep.contractWordPlural')}
                         {row.deposits_held_minor > 0
-                          ? ` · ${formatMoney(row.deposits_held_minor, row.currency, { locale })} deposit held`
+                          ? t('workspace.extra.reportsDeep.depositHeldInline', {
+                              amount: formatMoney(row.deposits_held_minor, row.currency, {
+                                locale,
+                              }),
+                            })
                           : ''}
                       </p>
                     </div>
@@ -372,7 +390,10 @@ export function CustomersSection({
           {balancesPageCount > 1 ? (
             <div className="border-line text-ink-muted flex items-center justify-between gap-2 border-t px-4 py-2.5 text-[0.75rem]">
               <span>
-                Page {balancesPage} of {balancesPageCount}
+                {t('workspace.extra.reportsDeep.pageXOfY', {
+                  page: balancesPage,
+                  total: balancesPageCount,
+                })}
               </span>
               <span className="flex gap-2">
                 <Button
@@ -381,7 +402,7 @@ export function CustomersSection({
                   disabled={balancesPage <= 1}
                   onClick={() => onBalancesPage(balancesPage - 1)}
                 >
-                  Previous
+                  {t('workspace.extra.reportsDeep.previousBtn')}
                 </Button>
                 <Button
                   size="sm"
@@ -389,7 +410,7 @@ export function CustomersSection({
                   disabled={balancesPage >= balancesPageCount}
                   onClick={() => onBalancesPage(balancesPage + 1)}
                 >
-                  Next
+                  {t('workspace.extra.reportsDeep.nextBtn')}
                 </Button>
               </span>
             </div>
@@ -403,12 +424,6 @@ export function CustomersSection({
 // =============================================================================
 // Costs
 // =============================================================================
-
-const DIMENSIONS: readonly { value: ReportExpenseDimension; label: string }[] = [
-  { value: 'category', label: 'By category' },
-  { value: 'vendor', label: 'By supplier' },
-  { value: 'allocation', label: 'By allocation' },
-]
 
 /**
  * Where the money goes.
@@ -437,6 +452,12 @@ export function CostsSection({
   locale: string
   isLoading: boolean
 }) {
+  const { t } = useAppTranslation()
+  const dimensions: readonly { value: ReportExpenseDimension; label: string }[] = [
+    { value: 'category', label: t('workspace.extra.reportsDeep.dimByCategory') },
+    { value: 'vendor', label: t('workspace.extra.reportsDeep.dimBySupplier') },
+    { value: 'allocation', label: t('workspace.extra.reportsDeep.dimByAllocation') },
+  ]
   const scoped = currency ? rows.filter((row) => row.currency === currency) : rows
   const total = scoped.reduce((sum, row) => sum + Number(row.gross_minor), 0)
   const count = scoped.reduce((sum, row) => sum + Number(row.expense_count), 0)
@@ -448,8 +469,8 @@ export function CostsSection({
         <CardBody>
           <EmptyState
             icon={Banknote}
-            title="No costs recorded in this period"
-            description="Fuel, servicing, insurance and everything else the agency spends appear here once they are logged."
+            title={t('workspace.extra.reportsDeep.noCostsPeriodTitle')}
+            description={t('workspace.extra.reportsDeep.noCostsPeriodDesc')}
           />
         </CardBody>
       </Card>
@@ -460,47 +481,47 @@ export function CostsSection({
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
-          label="Total recorded"
+          label={t('workspace.extra.reportsDeep.totalRecordedLabel')}
           value={currency ? formatMoney(total, currency, { locale }) : '—'}
-          caption="Gross, tax included. Voided costs count nowhere."
+          caption={t('workspace.extra.reportsDeep.totalRecordedCaption')}
           isLoading={isLoading}
           emphasis="strong"
         />
         <ReportMetric
-          label="Tax within it"
+          label={t('workspace.extra.reportsDeep.taxWithinItLabel')}
           value={currency ? formatMoney(tax, currency, { locale }) : '—'}
-          caption="Part of the gross above, never added to it."
+          caption={t('workspace.extra.reportsDeep.taxWithinItCaption')}
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Costs recorded"
+          label={t('workspace.extra.reportsDeep.costsRecordedLabel')}
           value={formatCount(count, locale)}
-          caption="Individual entries in the period."
+          caption={t('workspace.extra.reportsDeep.costsRecordedCaption')}
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Average cost"
+          label={t('workspace.extra.reportsDeep.averageCostLabel')}
           value={
             count > 0 && currency
               ? formatMoney(Math.round(total / count), currency, { locale })
               : '—'
           }
-          caption="Gross total divided by entries."
+          caption={t('workspace.extra.reportsDeep.averageCostCaption')}
           isLoading={isLoading}
         />
       </div>
 
       <Card className="min-w-0 overflow-hidden">
         <CardHeader
-          title="Spending breakdown"
-          description="Financing instalments are reported separately and are not operating cost."
+          title={t('workspace.extra.reportsDeep.spendingBreakdownTitle')}
+          description={t('workspace.extra.reportsDeep.spendingBreakdownDesc')}
           actions={
             <Select
-              aria-label="Group costs by"
+              aria-label={t('workspace.extra.reportsDeep.groupCostsByAria')}
               className="w-full sm:w-44"
               value={dimension}
               onChange={(event) => onDimensionChange(event.target.value as ReportExpenseDimension)}
-              options={DIMENSIONS.map((option) => ({ ...option }))}
+              options={dimensions.map((option) => ({ ...option }))}
             />
           }
         />
@@ -508,7 +529,7 @@ export function CostsSection({
           <RankedBars
             isLoading={isLoading}
             total={total}
-            emptyLabel="No costs recorded in this period."
+            emptyLabel={t('workspace.extra.reportsDeep.noCostsPeriodShort')}
             items={[...scoped]
               .sort((a, b) => Number(b.gross_minor) - Number(a.gross_minor))
               .map((row) => ({
@@ -516,13 +537,17 @@ export function CostsSection({
                 label: row.dimension_label,
                 value: Number(row.gross_minor),
                 display: formatMoney(row.gross_minor, row.currency, { locale }),
-                caption: `${row.expense_count} cost${row.expense_count === 1 ? '' : 's'} · ${formatShare(
-                  shareOfTotal(Number(row.gross_minor), total),
-                  locale,
-                )} of spend`,
+                caption: t('workspace.extra.reportsDeep.costShareCaption', {
+                  count: row.expense_count,
+                  unit:
+                    row.expense_count === 1
+                      ? t('workspace.extra.reportsDeep.costWordSingle')
+                      : t('workspace.extra.reportsDeep.costWordPlural'),
+                  share: formatShare(shareOfTotal(Number(row.gross_minor), total), locale),
+                }),
                 badge: row.dimension_archived ? (
-                  <Badge tone="neutral" title="Archived, but its historical spend is kept.">
-                    Archived
+                  <Badge tone="neutral" title={t('workspace.extra.reportsDeep.archivedCostTitle')}>
+                    {t('workspace.extra.reportsDeep.archivedBadge')}
                   </Badge>
                 ) : undefined,
               }))}

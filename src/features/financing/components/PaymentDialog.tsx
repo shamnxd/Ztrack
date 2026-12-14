@@ -13,6 +13,7 @@ import {
   useToast,
 } from '@/components/ui'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   formatCurrencyZeroPlaceholder,
   formatMoney,
@@ -100,6 +101,7 @@ function PaymentDialogContent({
   locale,
   todayIso,
 }: PaymentDialogProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const record = useRecordPayment(agreement.id)
 
@@ -191,39 +193,59 @@ function PaymentDialogContent({
       await record.mutateAsync({ ...parsed.data, excessMode: activeExcessMode })
       const excessDetail =
         excessMinor > 0 && activeExcessMode === 'cascade'
-          ? `${formatMoney(excessMinor, currency, { locale })} applied across upcoming instalments.`
+          ? t('workspace.extra.opsFinancingDeep.excessAppliedCascadeDesc', {
+              amount: formatMoney(excessMinor, currency, { locale }),
+            })
           : excessMinor > 0 && activeExcessMode === 'principal'
-            ? `${formatMoney(excessMinor, currency, { locale })} applied toward principal.`
+            ? t('workspace.extra.opsFinancingDeep.excessAppliedPrincipalDesc', {
+                amount: formatMoney(excessMinor, currency, { locale }),
+              })
             : unallocated > 0
-              ? `${formatMoney(unallocated, currency, { locale })} is unallocated until the split is known.`
+              ? t('workspace.extra.opsFinancingDeep.unallocatedPaymentDesc', {
+                  amount: formatMoney(unallocated, currency, { locale }),
+                })
               : undefined
-      toast.success('Payment recorded', excessDetail)
+      toast.success(t('workspace.extra.opsFinancingDeep.paymentRecordedToast'), excessDetail)
       onOpenChange(false)
     } catch (failure) {
       setErrors({ form: toErrorMessage(failure) })
     }
   }
 
+  const methods = [
+    { value: '', label: t('workspace.extra.opsFinancingDeep.notRecordedOption') },
+    { value: 'bank_transfer', label: t('workspace.extra.opsFinancingDeep.methodBankTransfer') },
+    { value: 'card', label: t('workspace.extra.opsFinancingDeep.methodCard') },
+    { value: 'cash', label: t('workspace.extra.opsFinancingDeep.methodCash') },
+    { value: 'cheque', label: t('workspace.extra.opsFinancingDeep.methodCheque') },
+    { value: 'online', label: t('workspace.extra.opsFinancingDeep.methodOnline') },
+    { value: 'other', label: t('workspace.extra.opsFinancingDeep.methodOther') },
+  ]
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Record a lender payment"
+        title={t('workspace.extra.opsFinancingDeep.recordLenderPaymentTitle')}
         description={`${agreement.lender_name} · ${agreement.vehicle_make} ${agreement.vehicle_model}`}
         size="lg"
         footer={
           <>
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('workspace.extra.opsFinancingDeep.cancelBtn')}
             </Button>
             <Button variant="primary" onClick={() => void submit()} isLoading={record.isPending}>
-              Record payment
+              {t('workspace.extra.opsFinancingDeep.recordPaymentBtn')}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Date paid" required {...(errors.paidOn ? { error: errors.paidOn } : {})}>
+            <Field
+              label={t('workspace.extra.opsFinancingDeep.datePaidLabel')}
+              required
+              {...(errors.paidOn ? { error: errors.paidOn } : {})}
+            >
               <Input
                 type="date"
                 value={values.paidOn}
@@ -232,9 +254,9 @@ function PaymentDialogContent({
             </Field>
 
             <Field
-              label={`Amount (${currency})`}
+              label={t('workspace.extra.opsFinancingDeep.amountCurrencyLabel', { currency })}
               required
-              hint="What actually left the account."
+              hint={t('workspace.extra.opsFinancingDeep.whatLeftAccountHint')}
               {...(errors.amount ? { error: errors.amount } : {})}
             >
               <Input
@@ -260,7 +282,10 @@ function PaymentDialogContent({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Settles" hint="Leave blank for a payment outside the schedule.">
+            <Field
+              label={t('workspace.extra.opsFinancingDeep.settlesLabel')}
+              hint={t('workspace.extra.opsFinancingDeep.settlesBlankHint')}
+            >
               <Select
                 value={values.installmentId ?? ''}
                 onChange={(event) => {
@@ -284,19 +309,22 @@ function PaymentDialogContent({
                   })
                 }}
                 options={[
-                  { value: '', label: 'No particular payment' },
+                  {
+                    value: '',
+                    label: t('workspace.extra.opsFinancingDeep.noParticularPaymentOption'),
+                  },
                   ...open_.map((row) => ({
                     value: row.id,
                     label: `#${row.sequence} · ${formatDate(new Date(`${row.due_on}T00:00:00Z`), {
                       locale,
                       timeZone: 'UTC',
-                    })} · ${formatMoney(row.outstanding_minor, currency, { locale })} left`,
+                    })} · ${formatMoney(row.outstanding_minor, currency, { locale })}${t('workspace.extra.opsFinancingDeep.scheduleRowLeftSuffix')}`,
                   })),
                 ]}
               />
             </Field>
 
-            <Field label="Purpose">
+            <Field label={t('workspace.extra.opsFinancingDeep.purposePaymentLabel')}>
               <Select
                 value={values.purpose}
                 onChange={(event) =>
@@ -315,16 +343,27 @@ function PaymentDialogContent({
 
           {selected && amountMinor > selected.outstanding_minor ? (
             <Field
-              label={`Excess payment (${formatMoney(amountMinor - selected.outstanding_minor, currency, { locale })})`}
-              hint="Payment exceeds this instalment's remaining balance."
+              label={t('workspace.extra.opsFinancingDeep.excessPaymentLabel', {
+                amount: formatMoney(amountMinor - selected.outstanding_minor, currency, { locale }),
+              })}
+              hint={t('workspace.extra.opsFinancingDeep.excessPaymentHint')}
             >
               <Select
                 value={excessMode}
                 onChange={(event) => setExcessMode(event.target.value as FinancingExcessMode)}
                 options={[
-                  { value: 'cascade', label: 'Apply excess to next scheduled instalment(s)' },
-                  { value: 'principal', label: 'Apply excess directly to principal' },
-                  { value: 'none', label: 'Keep excess unallocated on this payment' },
+                  {
+                    value: 'cascade',
+                    label: t('workspace.extra.opsFinancingDeep.excessCascadeOption'),
+                  },
+                  {
+                    value: 'principal',
+                    label: t('workspace.extra.opsFinancingDeep.excessPrincipalOption'),
+                  },
+                  {
+                    value: 'none',
+                    label: t('workspace.extra.opsFinancingDeep.excessKeepUnallocatedOption'),
+                  },
                 ]}
               />
             </Field>
@@ -336,7 +375,7 @@ function PaymentDialogContent({
               <div className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Field
-                    label="Principal"
+                    label={t('workspace.extra.opsFinancingDeep.principalLabel')}
                     {...(errors.principal ? { error: errors.principal } : {})}
                   >
                     <Input
@@ -350,7 +389,7 @@ function PaymentDialogContent({
                       }}
                     />
                   </Field>
-                  <Field label="Interest">
+                  <Field label={t('workspace.extra.opsFinancingDeep.interestLabel')}>
                     <Input
                       value={values.interest ?? ''}
                       inputMode="decimal"
@@ -362,7 +401,7 @@ function PaymentDialogContent({
                       }}
                     />
                   </Field>
-                  <Field label="Fees">
+                  <Field label={t('workspace.extra.opsFinancingDeep.feesLabel')}>
                     <Input
                       value={values.fees ?? ''}
                       inputMode="decimal"
@@ -375,10 +414,12 @@ function PaymentDialogContent({
 
                 {/* The arithmetic, always visible. */}
                 <div className={cnReconcile(unallocated)} aria-live="polite">
-                  {formatMoney(amountMinor, currency, { locale })} paid ={' '}
-                  {formatMoney(principalMinor, currency, { locale })} principal +{' '}
-                  {formatMoney(interestMinor, currency, { locale })} interest +{' '}
-                  {formatMoney(feesMinor, currency, { locale })} fees
+                  {t('workspace.extra.opsFinancingDeep.reconcileEquation', {
+                    total: formatMoney(amountMinor, currency, { locale }),
+                    principal: formatMoney(principalMinor, currency, { locale }),
+                    interest: formatMoney(interestMinor, currency, { locale }),
+                    fees: formatMoney(feesMinor, currency, { locale }),
+                  })}
                   {unallocated !== 0 ? (
                     <>
                       {' '}
@@ -386,22 +427,25 @@ function PaymentDialogContent({
                       <span className="font-semibold">
                         {formatMoney(Math.abs(unallocated), currency, { locale })}
                       </span>{' '}
-                      {unallocated > 0 ? 'unallocated' : 'over-allocated'}
+                      {unallocated > 0
+                        ? t('workspace.extra.opsFinancingDeep.reconcileUnallocated')
+                        : t('workspace.extra.opsFinancingDeep.reconcileOverAllocated')}
                     </>
                   ) : null}
                 </div>
 
                 {unallocated > 0 ? (
                   <p className="text-ink-subtle text-[0.75rem]">
-                    The unallocated part stays unallocated. It is not counted as interest, and it
-                    does not reduce the principal balance.
+                    {t('workspace.extra.opsFinancingDeep.unallocatedStaysNote')}
                   </p>
                 ) : null}
 
                 {suggested ? (
-                  <Alert tone="info" title="This is the scheduled split, not the lender’s">
-                    These figures come from the schedule this agreement generated. If the lender’s
-                    statement says something else, type what the statement says.
+                  <Alert
+                    tone="info"
+                    title={t('workspace.extra.opsFinancingDeep.scheduledSplitAlertTitle')}
+                  >
+                    {t('workspace.extra.opsFinancingDeep.scheduledSplitAlertDesc')}
                   </Alert>
                 ) : null}
               </div>
@@ -409,17 +453,16 @@ function PaymentDialogContent({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-ink-muted flex items-start gap-2 text-[0.8125rem]">
                   <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                  Do you know how much of this was interest? If not, leave it — the whole payment is
-                  recorded as unallocated, which is the truth.
+                  {t('workspace.extra.opsFinancingDeep.knowInterestPrompt')}
                 </p>
                 <div className="flex items-center gap-2">
                   {selected?.expected_principal_minor !== null && selected !== null ? (
                     <Button variant="ghost" size="sm" onClick={applySuggestion}>
-                      Use scheduled split
+                      {t('workspace.extra.opsFinancingDeep.useScheduledSplitBtn')}
                     </Button>
                   ) : null}
                   <Button variant="secondary" size="sm" onClick={() => setSplitOpen(true)}>
-                    Enter the split
+                    {t('workspace.extra.opsFinancingDeep.enterSplitBtn')}
                   </Button>
                 </div>
               </div>
@@ -427,15 +470,18 @@ function PaymentDialogContent({
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Paid by">
+            <Field label={t('workspace.extra.opsFinancingDeep.paidByLabel')}>
               <Select
                 value={values.method ?? ''}
                 onChange={(event) => setValues({ ...values, method: event.target.value })}
-                options={METHODS}
+                options={methods.length > 0 ? methods : METHODS}
               />
             </Field>
 
-            <Field label="Lender reference" hint="Their transaction number, if you have it.">
+            <Field
+              label={t('workspace.extra.opsFinancingDeep.lenderReferenceLabel')}
+              hint={t('workspace.extra.opsFinancingDeep.lenderReferenceHint')}
+            >
               <Input
                 value={values.reference ?? ''}
                 maxLength={96}
@@ -444,7 +490,7 @@ function PaymentDialogContent({
             </Field>
           </div>
 
-          <Field label="Notes">
+          <Field label={t('workspace.extra.opsFinancingDeep.notesLabel')}>
             <Textarea
               rows={2}
               maxLength={2000}
@@ -458,14 +504,15 @@ function PaymentDialogContent({
               tone={warnings[0]?.match_strength === 'strong' ? 'caution' : 'info'}
               title={
                 warnings[0]?.match_strength === 'strong'
-                  ? 'This reference is already recorded'
-                  : 'A similar payment is already recorded'
+                  ? t('workspace.extra.opsFinancingDeep.refAlreadyRecordedTitle')
+                  : t('workspace.extra.opsFinancingDeep.similarPaymentRecordedTitle')
               }
             >
               <ul className="mt-1 space-y-1">
                 {warnings.map((warning) => (
                   <li key={warning.payment_id} className="text-[0.8125rem]">
-                    {formatMoney(warning.amount_minor, currency, { locale })} on{' '}
+                    {formatMoney(warning.amount_minor, currency, { locale })}{' '}
+                    {t('workspace.extra.opsFinancingDeep.onDateWord')}{' '}
                     {formatDate(new Date(`${warning.paid_on}T00:00:00Z`), {
                       locale,
                       timeZone: 'UTC',
@@ -475,14 +522,16 @@ function PaymentDialogContent({
                 ))}
               </ul>
               <p className="mt-2 text-[0.75rem] opacity-90">
-                Nothing is blocked and nothing is merged. A lender really can be paid the same
-                amount twice in a day.
+                {t('workspace.extra.opsFinancingDeep.duplicatePaymentNotBlockedNote')}
               </p>
             </Alert>
           ) : null}
 
           {errors.form ? (
-            <Alert tone="critical" title="The payment was not recorded">
+            <Alert
+              tone="critical"
+              title={t('workspace.extra.opsFinancingDeep.paymentNotRecordedTitle')}
+            >
               <span className="flex items-start gap-2">
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 {errors.form}

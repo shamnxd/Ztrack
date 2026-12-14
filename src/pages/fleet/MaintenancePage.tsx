@@ -211,11 +211,17 @@ export function MaintenancePage() {
         },
       })
       toast.success(
-        'Status updated',
-        `${record.title} marked ${MAINTENANCE_STATUS_LABELS[nextStatus].toLowerCase()}.`,
+        t('workspace.extra.opsFinancingDeep.maintenanceStatusUpdatedToast'),
+        t('workspace.extra.opsFinancingDeep.maintenanceMarkedStatusDesc', {
+          title: record.title,
+          status: MAINTENANCE_STATUS_LABELS[nextStatus].toLowerCase(),
+        }),
       )
     } catch (cause) {
-      toast.error('Could not update job', toErrorMessage(cause))
+      toast.error(
+        t('workspace.extra.opsFinancingDeep.couldNotUpdateJobToast'),
+        toErrorMessage(cause),
+      )
     }
   }
 
@@ -223,10 +229,13 @@ export function MaintenancePage() {
     if (!deleting) return
     try {
       await deleteRecord.mutateAsync(deleting.id)
-      toast.success('Maintenance job removed', deleting.title)
+      toast.success(t('workspace.extra.opsFinancingDeep.maintenanceRemovedToast'), deleting.title)
       setDeleting(null)
     } catch (cause) {
-      toast.error('Could not delete job', toErrorMessage(cause))
+      toast.error(
+        t('workspace.extra.opsFinancingDeep.couldNotDeleteJobToast'),
+        toErrorMessage(cause),
+      )
     }
   }
 
@@ -242,7 +251,10 @@ export function MaintenancePage() {
       maintenanceCategoryKeys(record.service_type),
     )
     if (!categoryId) {
-      toast.error('Missing category', 'Add an expense category before logging costs.')
+      toast.error(
+        t('workspace.extra.opsFinancingDeep.missingCategoryToast'),
+        t('workspace.extra.opsFinancingDeep.addExpenseCategoryToastDesc'),
+      )
       return
     }
     setBusyRecordId(record.id)
@@ -263,17 +275,27 @@ export function MaintenancePage() {
           vendorId: record.vendor_id,
           paymentMethod: null,
           reference: null,
-          notes: record.workshop_name ? `Workshop: ${record.workshop_name}` : null,
+          notes: record.workshop_name
+            ? t('workspace.extra.opsFinancingDeep.maintenanceWorkshopNotePrefix', {
+                name: record.workshop_name,
+              })
+            : null,
           odometer: record.odometer_km,
         },
         links: { maintenanceRecordId: record.id },
       })
       toast.success(
-        'Expense recorded',
-        `${formatMoney(record.actual_cost_minor, record.currency, { locale })} logged for ${record.title}.`,
+        t('workspace.extra.opsFinancingDeep.expenseRecordedToast'),
+        t('workspace.extra.opsFinancingDeep.maintenanceCostLoggedDesc', {
+          amount: formatMoney(record.actual_cost_minor, record.currency, { locale }),
+          title: record.title,
+        }),
       )
     } catch (cause) {
-      toast.error('Could not log expense', toErrorMessage(cause))
+      toast.error(
+        t('workspace.extra.opsFinancingDeep.couldNotLogExpenseToast'),
+        toErrorMessage(cause),
+      )
     } finally {
       setBusyRecordId(null)
     }
@@ -294,7 +316,10 @@ export function MaintenancePage() {
         vehicleId: record.vehicle_id,
         categoryId,
         maintenanceRecordId: record.id,
-        payeeName: record.workshop_name || vendorName || 'Workshop',
+        payeeName:
+          record.workshop_name ||
+          vendorName ||
+          t('workspace.extra.opsFinancingDeep.defaultWorkshopPayee'),
         billNumber: null,
         description: record.title,
         currency: record.currency,
@@ -303,9 +328,17 @@ export function MaintenancePage() {
         totalMinor: record.actual_cost_minor,
         notes: record.notes,
       })
-      toast.success('Sent to Accounts Payable', `${record.title} queued as a vendor payable bill.`)
+      toast.success(
+        t('workspace.extra.opsFinancingDeep.sentToApToast'),
+        t('workspace.extra.opsFinancingDeep.queuedVendorPayableDesc', {
+          title: record.title,
+        }),
+      )
     } catch (cause) {
-      toast.error('Could not create AP bill', toErrorMessage(cause))
+      toast.error(
+        t('workspace.extra.opsFinancingDeep.couldNotCreateApBillToast'),
+        toErrorMessage(cause),
+      )
     } finally {
       setBusyRecordId(null)
     }
@@ -334,29 +367,29 @@ export function MaintenancePage() {
           isLoading={recordsQuery.isLoading}
           items={[
             {
-              label: 'Scheduled',
+              label: t('workspace.extra.opsFinancingDeep.kpiScheduled'),
               value: String(kpis.scheduledCount),
-              hint: 'Upcoming planned work orders',
+              hint: t('workspace.extra.opsFinancingDeep.kpiScheduledHint'),
               icon: CalendarClock,
               tone: kpis.scheduledCount > 0 ? 'brand' : 'default',
             },
             {
-              label: 'In workshop',
+              label: t('workspace.extra.opsFinancingDeep.kpiInWorkshop'),
               value: String(kpis.inWorkshopCount),
-              hint: 'Currently undergoing service or repair',
+              hint: t('workspace.extra.opsFinancingDeep.kpiInWorkshopHint'),
               icon: Wrench,
               tone: kpis.inWorkshopCount > 0 ? 'caution' : 'default',
             },
             {
-              label: 'Next intervals set',
+              label: t('workspace.extra.opsFinancingDeep.kpiNextIntervalsSet'),
               value: String(kpis.dueFollowupCount),
-              hint: 'Vehicles with scheduled next service date',
+              hint: t('workspace.extra.opsFinancingDeep.kpiNextIntervalsSetHint'),
               icon: CalendarClock,
             },
             {
-              label: 'Completed spend',
+              label: t('workspace.extra.opsFinancingDeep.kpiCompletedSpend'),
               value: formatMultiCurrency(kpis.completedSpend),
-              hint: 'Actual workshop spend across finished jobs',
+              hint: t('workspace.extra.opsFinancingDeep.kpiCompletedSpendHint'),
               icon: CheckCircle2,
               tone: 'positive',
             },
@@ -370,17 +403,17 @@ export function MaintenancePage() {
           setSearch(value)
           if (page !== 1) setPage(1)
         }}
-        searchPlaceholder="Search maintenance"
-        searchAriaLabel="Search maintenance jobs"
+        searchPlaceholder={t('workspace.extra.opsFinancingDeep.searchMaintenancePlaceholder')}
+        searchAriaLabel={t('workspace.extra.opsFinancingDeep.searchMaintenanceAria')}
         activeFilterCount={activeFilterCount}
         onClearAll={clearAllFilters}
       >
-        <Field label="Status">
+        <Field label={t('workspace.extra.opsFinancingDeep.statusLabel')}>
           <Select
-            aria-label="Filter by maintenance status"
+            aria-label={t('workspace.extra.opsFinancingDeep.filterByMaintenanceStatusAria')}
             value={statusFilter}
             options={[
-              { value: '', label: 'All statuses' },
+              { value: '', label: t('workspace.extra.opsFinancingDeep.allStatusesOption') },
               ...MAINTENANCE_STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
             ]}
             onChange={(e) => {
@@ -389,12 +422,12 @@ export function MaintenancePage() {
             }}
           />
         </Field>
-        <Field label="Service type">
+        <Field label={t('workspace.extra.opsFinancingDeep.serviceTypeLabel')}>
           <Select
-            aria-label="Filter by service type"
+            aria-label={t('workspace.extra.opsFinancingDeep.filterByServiceTypeAria')}
             value={typeFilter}
             options={[
-              { value: '', label: 'All service types' },
+              { value: '', label: t('workspace.extra.opsFinancingDeep.allServiceTypesOption') },
               ...MAINTENANCE_SERVICE_TYPE_OPTIONS.map((o) => ({
                 value: o.value,
                 label: o.label,
@@ -406,12 +439,12 @@ export function MaintenancePage() {
             }}
           />
         </Field>
-        <Field label="Vehicle">
+        <Field label={t('workspace.extra.opsFinancingDeep.vehicleLabel')}>
           <Select
-            aria-label="Filter by vehicle"
+            aria-label={t('workspace.extra.opsFinancingDeep.filterByVehicleAria')}
             value={vehicleFilter}
             options={[
-              { value: '', label: 'All vehicles' },
+              { value: '', label: t('workspace.extra.opsFinancingDeep.allVehiclesOption') },
               ...vehicles.map((v) => ({
                 value: v.id,
                 label: `${v.registration_plate} — ${v.make} ${v.model}`,
@@ -432,7 +465,7 @@ export function MaintenancePage() {
           <CardBody>
             <ErrorState
               error={pagedQuery.error}
-              title="Maintenance jobs could not be loaded"
+              title={t('workspace.extra.opsFinancingDeep.maintenanceLoadError')}
               onRetry={() => void pagedQuery.refetch()}
             />
           </CardBody>
@@ -444,18 +477,18 @@ export function MaintenancePage() {
               icon={Wrench}
               title={
                 records.length === 0
-                  ? 'No maintenance jobs logged yet'
-                  : 'No maintenance jobs match these filters'
+                  ? t('workspace.extra.opsFinancingDeep.noMaintenanceTitle')
+                  : t('workspace.extra.opsFinancingDeep.noMatchingMaintenanceTitle')
               }
               description={
                 records.length === 0
-                  ? 'Log periodic services, tire changes, or repairs so the desk knows which cars are scheduled or in the workshop.'
-                  : 'Adjust the search or status filter to view other service jobs.'
+                  ? t('workspace.extra.opsFinancingDeep.noMaintenanceDesc')
+                  : t('workspace.extra.opsFinancingDeep.noMatchingMaintenanceDesc')
               }
               action={
                 records.length === 0 && canCreate ? (
                   <ButtonLink variant="primary" size="sm" to={newJobHref}>
-                    Log first service job
+                    {t('workspace.extra.opsFinancingDeep.logFirstServiceJobBtn')}
                   </ButtonLink>
                 ) : undefined
               }
@@ -475,25 +508,27 @@ export function MaintenancePage() {
                     #
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Vehicle
+                    {t('workspace.extra.opsFinancingDeep.vehicleLabel')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Job &amp; workshop
+                    {t('workspace.extra.opsFinancingDeep.colJobAndWorkshop')}
                   </th>
                   <th
                     scope="col"
                     className="hidden px-3 py-2.5 text-start font-medium whitespace-nowrap xl:table-cell"
                   >
-                    Dates &amp; interval
+                    {t('workspace.extra.opsFinancingDeep.colDatesAndInterval')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    Cost
+                    {t('workspace.extra.opsFinancingDeep.colCost')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-start font-medium whitespace-nowrap">
-                    Status
+                    {t('workspace.extra.opsFinancingDeep.statusLabel')}
                   </th>
                   <th scope="col" className="px-3 py-2.5 text-end font-medium whitespace-nowrap">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">
+                      {t('workspace.extra.opsFinancingDeep.actionsSrOnly')}
+                    </span>
                   </th>
                 </tr>
               </thead>
@@ -538,7 +573,9 @@ export function MaintenancePage() {
                             </p>
                           </>
                         ) : (
-                          <span className="text-ink-subtle">Unknown vehicle</span>
+                          <span className="text-ink-subtle">
+                            {t('workspace.extra.opsFinancingDeep.unknownVehicle')}
+                          </span>
                         )}
                       </td>
                       <td className="max-w-[16rem] px-3 py-2.5">
@@ -547,41 +584,45 @@ export function MaintenancePage() {
                           {MAINTENANCE_SERVICE_TYPE_LABELS[record.service_type]}
                           {record.workshop_name ? ` · ${record.workshop_name}` : ''}
                           {record.odometer_km !== null
-                            ? ` · ${record.odometer_km.toLocaleString(locale)} km`
+                            ? ` · ${record.odometer_km.toLocaleString(locale)}${t('workspace.extra.opsFinancingDeep.kmUnitSuffix')}`
                             : ''}
                         </p>
                       </td>
                       <td className="hidden px-3 py-2.5 text-xs whitespace-nowrap xl:table-cell">
                         {record.completed_on ? (
                           <p className="text-ink">
-                            Completed{' '}
-                            {formatDate(
-                              parseIsoDate(record.completed_on, organization.time_zone) ??
-                                new Date(record.completed_on),
-                              {
-                                locale,
-                                timeZone: organization.time_zone,
-                              },
-                            )}
+                            {t('workspace.extra.opsFinancingDeep.completedDatePrefix', {
+                              date: formatDate(
+                                parseIsoDate(record.completed_on, organization.time_zone) ??
+                                  new Date(record.completed_on),
+                                {
+                                  locale,
+                                  timeZone: organization.time_zone,
+                                },
+                              ),
+                            })}
                           </p>
                         ) : record.scheduled_on ? (
                           <p className="text-ink">
-                            Scheduled{' '}
-                            {formatDate(
-                              parseIsoDate(record.scheduled_on, organization.time_zone) ??
-                                new Date(record.scheduled_on),
-                              {
-                                locale,
-                                timeZone: organization.time_zone,
-                              },
-                            )}
+                            {t('workspace.extra.opsFinancingDeep.scheduledDatePrefix', {
+                              date: formatDate(
+                                parseIsoDate(record.scheduled_on, organization.time_zone) ??
+                                  new Date(record.scheduled_on),
+                                {
+                                  locale,
+                                  timeZone: organization.time_zone,
+                                },
+                              ),
+                            })}
                           </p>
                         ) : (
-                          <p className="text-ink-subtle">Unscheduled</p>
+                          <p className="text-ink-subtle">
+                            {t('workspace.extra.opsFinancingDeep.unscheduledLabel')}
+                          </p>
                         )}
                         {record.next_service_on || record.next_service_odometer_km !== null ? (
                           <p className="text-ink-subtle">
-                            Next:{' '}
+                            {t('workspace.extra.opsFinancingDeep.nextDatePrefix')}
                             {record.next_service_on
                               ? formatDate(
                                   parseIsoDate(record.next_service_on, organization.time_zone) ??
@@ -593,10 +634,10 @@ export function MaintenancePage() {
                                 )
                               : ''}
                             {record.next_service_on && record.next_service_odometer_km !== null
-                              ? ' or '
+                              ? t('workspace.extra.opsFinancingDeep.orConnector')
                               : ''}
                             {record.next_service_odometer_km !== null
-                              ? `${record.next_service_odometer_km.toLocaleString(locale)} km`
+                              ? `${record.next_service_odometer_km.toLocaleString(locale)}${t('workspace.extra.opsFinancingDeep.kmUnitSuffix')}`
                               : ''}
                           </p>
                         ) : null}
@@ -608,7 +649,9 @@ export function MaintenancePage() {
                           })}
                         </p>
                         <p className="text-ink-subtle text-xs">
-                          {record.actual_cost_minor > 0 ? 'Actual' : 'Estimated'}
+                          {record.actual_cost_minor > 0
+                            ? t('workspace.extra.opsFinancingDeep.actualCostKind')
+                            : t('workspace.extra.opsFinancingDeep.estimatedCostKind')}
                         </p>
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
@@ -616,11 +659,20 @@ export function MaintenancePage() {
                           <Badge tone={MAINTENANCE_STATUS_TONES[record.status]}>
                             {MAINTENANCE_STATUS_LABELS[record.status]}
                           </Badge>
-                          {hasLinkedExpense ? <Badge tone="positive">In Expenses</Badge> : null}
+                          {hasLinkedExpense ? (
+                            <Badge tone="positive">
+                              {t('workspace.extra.opsFinancingDeep.inExpensesBadge')}
+                            </Badge>
+                          ) : null}
                           {linkedBill ? (
                             <Link to={paths.payables}>
                               <Badge tone={linkedBill.status === 'paid' ? 'positive' : 'caution'}>
-                                AP Bill ({linkedBill.status === 'paid' ? 'Paid' : 'Open'})
+                                {t('workspace.extra.opsFinancingDeep.apBillBadgePrefix', {
+                                  state:
+                                    linkedBill.status === 'paid'
+                                      ? t('workspace.extra.opsFinancingDeep.apBillPaid')
+                                      : t('workspace.extra.opsFinancingDeep.apBillOpen'),
+                                })}
                               </Badge>
                             </Link>
                           ) : null}
@@ -634,7 +686,7 @@ export function MaintenancePage() {
                               variant="secondary"
                               onClick={() => void quickTransition(record, 'in_progress')}
                             >
-                              Start
+                              {t('workspace.extra.opsFinancingDeep.startBtn')}
                             </Button>
                           ) : canComplete ? (
                             <Button
@@ -642,7 +694,7 @@ export function MaintenancePage() {
                               variant="secondary"
                               onClick={() => void quickTransition(record, 'completed')}
                             >
-                              Complete
+                              {t('workspace.extra.opsFinancingDeep.completeBtn')}
                             </Button>
                           ) : canLogOrSend && hasExpenses && canRecordExpense ? (
                             <Button
@@ -652,7 +704,7 @@ export function MaintenancePage() {
                               onClick={() => void logMaintenanceExpense(record)}
                             >
                               <Banknote className="size-3.5" aria-hidden="true" />
-                              Log expense
+                              {t('workspace.extra.opsFinancingDeep.logExpenseBtn')}
                             </Button>
                           ) : canLogOrSend && canCreatePayable ? (
                             <Button
@@ -662,7 +714,7 @@ export function MaintenancePage() {
                               onClick={() => void sendMaintenanceToAp(record)}
                             >
                               <FileSpreadsheet className="size-3.5" aria-hidden="true" />
-                              Send to AP
+                              {t('workspace.extra.opsFinancingDeep.sendToApBtn')}
                             </Button>
                           ) : null}
 
@@ -672,7 +724,10 @@ export function MaintenancePage() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  aria-label={`Actions for ${record.title}`}
+                                  aria-label={t(
+                                    'workspace.extra.opsFinancingDeep.actionsForNamedAria',
+                                    { name: record.title },
+                                  )}
                                   className="size-8 p-0"
                                 >
                                   <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -684,7 +739,7 @@ export function MaintenancePage() {
                                     onSelect={() => void quickTransition(record, 'completed')}
                                   >
                                     <CheckCircle2 aria-hidden="true" />
-                                    Complete
+                                    {t('workspace.extra.opsFinancingDeep.completeBtn')}
                                   </DropdownMenuItem>
                                 ) : null}
                                 {canStart ? (
@@ -692,7 +747,7 @@ export function MaintenancePage() {
                                     onSelect={() => void quickTransition(record, 'in_progress')}
                                   >
                                     <Play aria-hidden="true" />
-                                    Start
+                                    {t('workspace.extra.opsFinancingDeep.startBtn')}
                                   </DropdownMenuItem>
                                 ) : null}
                                 {canLogOrSend && hasExpenses && canRecordExpense ? (
@@ -700,7 +755,7 @@ export function MaintenancePage() {
                                     onSelect={() => void logMaintenanceExpense(record)}
                                   >
                                     <Banknote aria-hidden="true" />
-                                    Log expense
+                                    {t('workspace.extra.opsFinancingDeep.logExpenseBtn')}
                                   </DropdownMenuItem>
                                 ) : null}
                                 {canLogOrSend && canCreatePayable ? (
@@ -708,7 +763,7 @@ export function MaintenancePage() {
                                     onSelect={() => void sendMaintenanceToAp(record)}
                                   >
                                     <FileSpreadsheet aria-hidden="true" />
-                                    Send to AP
+                                    {t('workspace.extra.opsFinancingDeep.sendToApBtn')}
                                   </DropdownMenuItem>
                                 ) : null}
                                 {canUpdate ? (
@@ -716,7 +771,7 @@ export function MaintenancePage() {
                                     onSelect={() => void navigate(maintenanceEditPath(record.id))}
                                   >
                                     <Pencil aria-hidden="true" />
-                                    Edit
+                                    {t('workspace.extra.opsFinancingDeep.editBtn')}
                                   </DropdownMenuItem>
                                 ) : null}
                                 {canDelete ? (
@@ -727,7 +782,7 @@ export function MaintenancePage() {
                                       onSelect={() => setDeleting(record)}
                                     >
                                       <Trash2 aria-hidden="true" />
-                                      Delete
+                                      {t('workspace.extra.opsFinancingDeep.deleteBtn')}
                                     </DropdownMenuItem>
                                   </>
                                 ) : null}
@@ -777,7 +832,7 @@ export function MaintenancePage() {
                             {vehicle.registration_plate}
                           </Link>
                         ) : (
-                          'Unknown vehicle'
+                          t('workspace.extra.opsFinancingDeep.unknownVehicle')
                         )}{' '}
                         · {MAINTENANCE_SERVICE_TYPE_LABELS[record.service_type]}
                       </p>
@@ -800,18 +855,22 @@ export function MaintenancePage() {
                   <p className="text-ink-subtle text-xs">
                     {record.workshop_name ? `${record.workshop_name} · ` : ''}
                     {record.completed_on
-                      ? `Completed ${formatDate(
-                          parseIsoDate(record.completed_on, organization.time_zone) ??
-                            new Date(record.completed_on),
-                          { locale, timeZone: organization.time_zone },
-                        )}`
-                      : record.scheduled_on
-                        ? `Scheduled ${formatDate(
-                            parseIsoDate(record.scheduled_on, organization.time_zone) ??
-                              new Date(record.scheduled_on),
+                      ? t('workspace.extra.opsFinancingDeep.completedDatePrefix', {
+                          date: formatDate(
+                            parseIsoDate(record.completed_on, organization.time_zone) ??
+                              new Date(record.completed_on),
                             { locale, timeZone: organization.time_zone },
-                          )}`
-                        : 'Unscheduled'}
+                          ),
+                        })
+                      : record.scheduled_on
+                        ? t('workspace.extra.opsFinancingDeep.scheduledDatePrefix', {
+                            date: formatDate(
+                              parseIsoDate(record.scheduled_on, organization.time_zone) ??
+                                new Date(record.scheduled_on),
+                              { locale, timeZone: organization.time_zone },
+                            ),
+                          })
+                        : t('workspace.extra.opsFinancingDeep.unscheduledLabel')}
                   </p>
 
                   <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -822,7 +881,7 @@ export function MaintenancePage() {
                           variant="secondary"
                           onClick={() => void quickTransition(record, 'in_progress')}
                         >
-                          Start
+                          {t('workspace.extra.opsFinancingDeep.startBtn')}
                         </Button>
                       ) : canComplete ? (
                         <Button
@@ -830,7 +889,7 @@ export function MaintenancePage() {
                           variant="secondary"
                           onClick={() => void quickTransition(record, 'completed')}
                         >
-                          Complete
+                          {t('workspace.extra.opsFinancingDeep.completeBtn')}
                         </Button>
                       ) : canLogOrSend && hasExpenses && canRecordExpense ? (
                         <Button
@@ -840,7 +899,7 @@ export function MaintenancePage() {
                           onClick={() => void logMaintenanceExpense(record)}
                         >
                           <Banknote className="size-3.5" aria-hidden="true" />
-                          Log expense
+                          {t('workspace.extra.opsFinancingDeep.logExpenseBtn')}
                         </Button>
                       ) : null}
                     </div>
@@ -851,7 +910,9 @@ export function MaintenancePage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            aria-label={`Actions for ${record.title}`}
+                            aria-label={t('workspace.extra.opsFinancingDeep.actionsForNamedAria', {
+                              name: record.title,
+                            })}
                             className="size-8 p-0"
                           >
                             <MoreHorizontal className="size-4" aria-hidden="true" />
@@ -863,13 +924,13 @@ export function MaintenancePage() {
                               onSelect={() => void quickTransition(record, 'completed')}
                             >
                               <CheckCircle2 aria-hidden="true" />
-                              Complete
+                              {t('workspace.extra.opsFinancingDeep.completeBtn')}
                             </DropdownMenuItem>
                           ) : null}
                           {canLogOrSend && canCreatePayable ? (
                             <DropdownMenuItem onSelect={() => void sendMaintenanceToAp(record)}>
                               <FileSpreadsheet aria-hidden="true" />
-                              Send to AP
+                              {t('workspace.extra.opsFinancingDeep.sendToApBtn')}
                             </DropdownMenuItem>
                           ) : null}
                           {canUpdate ? (
@@ -877,7 +938,7 @@ export function MaintenancePage() {
                               onSelect={() => void navigate(maintenanceEditPath(record.id))}
                             >
                               <Pencil aria-hidden="true" />
-                              Edit
+                              {t('workspace.extra.opsFinancingDeep.editBtn')}
                             </DropdownMenuItem>
                           ) : null}
                           {canDelete ? (
@@ -888,7 +949,7 @@ export function MaintenancePage() {
                                 onSelect={() => setDeleting(record)}
                               >
                                 <Trash2 aria-hidden="true" />
-                                Delete
+                                {t('workspace.extra.opsFinancingDeep.deleteBtn')}
                               </DropdownMenuItem>
                             </>
                           ) : null}
@@ -913,13 +974,13 @@ export function MaintenancePage() {
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title="Delete maintenance job"
+        title={t('workspace.extra.opsFinancingDeep.deleteJobTitle')}
         description={
           deleting
-            ? `Permanently delete "${deleting.title}"? Recorded expenses in Finance are not removed.`
+            ? t('workspace.extra.opsFinancingDeep.deleteJobDesc', { title: deleting.title })
             : ''
         }
-        confirmLabel="Delete job"
+        confirmLabel={t('workspace.extra.opsFinancingDeep.deleteJobBtn')}
         tone="danger"
         isPending={deleteRecord.isPending}
         onConfirm={() => void handleDelete()}

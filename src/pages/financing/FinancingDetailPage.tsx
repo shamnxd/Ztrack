@@ -71,7 +71,7 @@ import type { FinancingInstallmentStatus, FinancingPayment } from '@/types/datab
  * of the page — it is the product's position on financing, and it is visible.
  */
 export function FinancingDetailPage() {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const { financingId } = useParams<{ financingId: string }>()
   const organization = useOrganization()
   const navigate = useNavigate()
@@ -109,7 +109,7 @@ export function FinancingDetailPage() {
     return (
       <Card>
         <ErrorState
-          title="This agreement could not be found"
+          title={t('workspace.extra.opsFinancingDeep.agreementNotFoundError')}
           error={agreementQuery.error}
           onRetry={() => void agreementQuery.refetch()}
         />
@@ -152,7 +152,7 @@ export function FinancingDetailPage() {
           className="text-ink-subtle hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem] transition-colors"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          All financing
+          {t('workspace.extra.opsFinancingDeep.allFinancingBackLink')}
         </Link>
       </div>
 
@@ -181,31 +181,39 @@ export function FinancingDetailPage() {
                 onClick={() =>
                   void activate
                     .mutateAsync()
-                    .then(() => toast.success('Agreement activated', 'Its schedule is ready.'))
+                    .then(() =>
+                      toast.success(
+                        t('workspace.extra.opsFinancingDeep.agreementActivatedToast'),
+                        t('workspace.extra.opsFinancingDeep.agreementScheduleReadyDesc'),
+                      ),
+                    )
                     .catch((failure: unknown) =>
-                      toast.error('Could not activate this agreement', toErrorMessage(failure)),
+                      toast.error(
+                        t('workspace.extra.opsFinancingDeep.couldNotActivateToast'),
+                        toErrorMessage(failure),
+                      ),
                     )
                 }
               >
-                Activate
+                {t('workspace.extra.opsFinancingDeep.activateBtn')}
               </Button>
             ) : null}
 
             {canRecordPayments && !paymentBlocked ? (
               <Button variant="secondary" onClick={() => setPayFor(null)}>
-                Record a payment
+                {t('workspace.extra.opsFinancingDeep.recordAPaymentBtn')}
               </Button>
             ) : null}
 
             {canManage && agreement.agreement_status === 'active' ? (
               <Button variant="ghost" onClick={() => setClosing(true)}>
-                End agreement
+                {t('workspace.extra.opsFinancingDeep.endAgreementBtn')}
               </Button>
             ) : null}
 
             {isDraft && canDelete && agreement.payment_count === 0 ? (
               <Button variant="ghost" leadingIcon={<Trash2 />} onClick={() => setDeleting(true)}>
-                Delete draft
+                {t('workspace.extra.opsFinancingDeep.deleteDraftBtn')}
               </Button>
             ) : null}
           </div>
@@ -215,30 +223,42 @@ export function FinancingDetailPage() {
       <div className="flex flex-wrap items-center gap-2">
         <AgreementStatusBadge status={agreement.agreement_status} />
         <ModeBadge mode={agreement.mode} />
-        {agreement.vehicle_archived ? <Badge tone="neutral">Vehicle retired</Badge> : null}
-        {agreement.lender_archived ? <Badge tone="neutral">Lender retired</Badge> : null}
+        {agreement.vehicle_archived ? (
+          <Badge tone="neutral">{t('workspace.extra.opsFinancingDeep.vehicleRetiredBadge')}</Badge>
+        ) : null}
+        {agreement.lender_archived ? (
+          <Badge tone="neutral">{t('workspace.extra.opsFinancingDeep.lenderRetiredBadge')}</Badge>
+        ) : null}
         <span className="text-ink-subtle text-[0.75rem]">
           {AGREEMENT_STATUS_HINTS[agreement.agreement_status]}
         </span>
       </div>
 
       {agreement.overdue_minor > 0 ? (
-        <Alert tone="critical" title={`${money(agreement.overdue_minor)} overdue`}>
-          {agreement.overdue_count} payment{agreement.overdue_count === 1 ? ' is' : 's are'} past
-          due. The vehicle being retired from the fleet would not change that — an obligation
-          outlives the car.
+        <Alert
+          tone="critical"
+          title={t('workspace.extra.opsFinancingDeep.overdueAlertTitle', {
+            amount: money(agreement.overdue_minor),
+          })}
+        >
+          {t('workspace.extra.opsFinancingDeep.overdueAlertBody', {
+            count: agreement.overdue_count,
+            beVerb:
+              agreement.overdue_count === 1
+                ? t('workspace.extra.opsFinancingDeep.singularBeIs')
+                : t('workspace.extra.opsFinancingDeep.pluralBeAre'),
+          })}
         </Alert>
       ) : null}
 
       {isDraft ? (
-        <Alert tone="info" title="This is a draft">
-          No schedule exists and no payment can be recorded yet. Terms can be corrected freely until
-          it is activated.
+        <Alert tone="info" title={t('workspace.extra.opsFinancingDeep.thisIsDraftTitle')}>
+          {t('workspace.extra.opsFinancingDeep.thisIsDraftDesc')}
         </Alert>
       ) : null}
 
       {agreement.closure_reason ? (
-        <Alert tone="info" title="Why this agreement ended">
+        <Alert tone="info" title={t('workspace.extra.opsFinancingDeep.whyAgreementEndedTitle')}>
           {agreement.closure_reason}
         </Alert>
       ) : null}
@@ -248,13 +268,13 @@ export function FinancingDetailPage() {
           {/* ------------------------------------------------ current position */}
           <Card>
             <CardHeader
-              title="Where this stands"
-              description="Cash, cost and balance are three different questions."
+              title={t('workspace.extra.opsFinancingDeep.whereThisStandsTitle')}
+              description={t('workspace.extra.opsFinancingDeep.whereThisStandsDesc')}
             />
             <CardBody>
               <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-3">
                 <Position
-                  label="Principal still owed"
+                  label={t('workspace.extra.opsFinancingDeep.principalStillOwedLabel')}
                   hint={principalExplanation(principal)}
                   value={
                     <MoneyFact
@@ -268,8 +288,8 @@ export function FinancingDetailPage() {
                   }
                 />
                 <Position
-                  label="Paid to the lender"
-                  hint="Every payment recorded against this agreement, whatever it was for. Cash out, not a cost."
+                  label={t('workspace.extra.opsFinancingDeep.paidToTheLenderLabel')}
+                  hint={t('workspace.extra.opsFinancingDeep.paidToLenderHint')}
                   value={
                     <span data-numeric="" className="text-ink text-[0.9375rem] font-semibold">
                       {money(agreement.cash_paid_minor)}
@@ -277,7 +297,7 @@ export function FinancingDetailPage() {
                   }
                 />
                 <Position
-                  label="Financing cost"
+                  label={t('workspace.extra.opsFinancingDeep.financingCostLabel')}
                   hint={costExplanation(agreement.cost_complete)}
                   value={
                     <MoneyFact
@@ -292,22 +312,22 @@ export function FinancingDetailPage() {
                 />
 
                 <Position
-                  label="Principal repaid"
+                  label={t('workspace.extra.opsFinancingDeep.principalRepaidLabel')}
                   value={<span data-numeric="">{money(agreement.principal_paid_minor)}</span>}
                 />
                 <Position
-                  label="Interest paid"
+                  label={t('workspace.extra.opsFinancingDeep.interestPaidLabel')}
                   value={<span data-numeric="">{money(agreement.interest_paid_minor)}</span>}
                 />
                 <Position
-                  label="Fees paid"
+                  label={t('workspace.extra.opsFinancingDeep.feesPaidLabel')}
                   value={<span data-numeric="">{money(agreement.fees_paid_minor)}</span>}
                 />
 
                 {agreement.unallocated_minor > 0 ? (
                   <Position
-                    label="Unallocated"
-                    hint="Cash that reached the lender without anybody recording how it was split. It is not interest and it does not reduce the balance."
+                    label={t('workspace.extra.opsFinancingDeep.unallocatedLabel')}
+                    hint={t('workspace.extra.opsFinancingDeep.unallocatedHint')}
                     value={
                       <span data-numeric="" className="text-caution-700">
                         {money(agreement.unallocated_minor)}
@@ -317,13 +337,13 @@ export function FinancingDetailPage() {
                 ) : null}
 
                 <Position
-                  label="Still scheduled"
-                  hint="What the schedule still expects. An obligation, not money spent."
+                  label={t('workspace.extra.opsFinancingDeep.stillScheduledLabel')}
+                  hint={t('workspace.extra.opsFinancingDeep.stillScheduledHint')}
                   value={<span data-numeric="">{money(agreement.remaining_scheduled_minor)}</span>}
                 />
 
                 <Position
-                  label="Next payment"
+                  label={t('workspace.extra.opsFinancingDeep.nextPaymentLabel')}
                   value={
                     agreement.next_due_on ? (
                       <>
@@ -338,16 +358,16 @@ export function FinancingDetailPage() {
                         ) : null}
                       </>
                     ) : (
-                      <span className="text-ink-subtle">Nothing scheduled</span>
+                      <span className="text-ink-subtle">
+                        {t('workspace.extra.opsFinancingDeep.nothingScheduledLabel')}
+                      </span>
                     )
                   }
                 />
               </dl>
 
               <p className="text-ink-subtle border-line mt-4 border-t pt-3 text-[0.75rem] leading-5">
-                None of these figures is profit, and none of them reaches the operating result on
-                the dashboard. Repaying principal settles a debt rather than spending money; only
-                interest and fees are the price of borrowing.
+                {t('workspace.extra.opsFinancingDeep.noneOfTheseProfitNote')}
               </p>
             </CardBody>
           </Card>
@@ -355,11 +375,14 @@ export function FinancingDetailPage() {
           {/* -------------------------------------------------------- schedule */}
           <Card className="overflow-hidden">
             <CardHeader
-              title="Payment schedule"
+              title={t('workspace.extra.opsFinancingDeep.paymentScheduleTitle')}
               description={
                 agreement.installment_rows > 0
-                  ? `${agreement.installment_rows} payments · ${money(agreement.scheduled_total_minor)} in total`
-                  : 'Generated when the agreement is activated.'
+                  ? t('workspace.extra.opsFinancingDeep.schedulePaymentsTotalDesc', {
+                      count: agreement.installment_rows,
+                      total: money(agreement.scheduled_total_minor),
+                    })
+                  : t('workspace.extra.opsFinancingDeep.generatedWhenActivatedDesc')
               }
             />
             <ScheduleTable
@@ -375,8 +398,8 @@ export function FinancingDetailPage() {
           {/* -------------------------------------------------------- payments */}
           <Card className="overflow-hidden">
             <CardHeader
-              title="Payments made"
-              description="What actually left the account, and how it was split."
+              title={t('workspace.extra.opsFinancingDeep.paymentsMadeTitle')}
+              description={t('workspace.extra.opsFinancingDeep.paymentsMadeDesc')}
             />
             <PaymentList
               payments={payments}
@@ -401,50 +424,52 @@ export function FinancingDetailPage() {
         {/* ---------------------------------------------------------- sidebar */}
         <aside className="min-w-0 space-y-5">
           <Card>
-            <CardHeader title="Terms" />
+            <CardHeader title={t('workspace.extra.opsFinancingDeep.termsTitle')} />
             <CardBody>
               <dl className="space-y-3">
-                <Term label="Amount financed">
+                <Term label={t('workspace.extra.opsFinancingDeep.amountFinancedLabel')}>
                   {agreement.financed_amount_minor === null ? (
                     <span className="text-ink-subtle inline-flex items-center gap-1">
                       <CircleHelp className="size-3.5" aria-hidden="true" />
-                      Not recorded
+                      {t('workspace.extra.opsFinancingDeep.notRecordedOption')}
                     </span>
                   ) : (
                     money(agreement.financed_amount_minor)
                   )}
                 </Term>
-                <Term label="Down payment">
+                <Term label={t('workspace.extra.opsFinancingDeep.downPaymentLabel')}>
                   {agreement.down_payment_amount_minor === null
                     ? '—'
                     : money(agreement.down_payment_amount_minor)}
                 </Term>
-                <Term label="Rate">
+                <Term label={t('workspace.extra.opsFinancingDeep.rateFactLabel')}>
                   {formatRate(agreement.rate_bps) ?? (
                     <span className="text-ink-subtle inline-flex items-center gap-1">
                       <CircleHelp className="size-3.5" aria-hidden="true" />
-                      Not recorded
+                      {t('workspace.extra.opsFinancingDeep.notRecordedOption')}
                     </span>
                   )}
                 </Term>
-                <Term label="Payment">
+                <Term label={t('workspace.extra.opsFinancingDeep.paymentLabel')}>
                   {agreement.installment_amount_minor === null
                     ? '—'
                     : `${money(agreement.installment_amount_minor)} · ${FREQUENCY_LABELS[agreement.payment_frequency].toLowerCase()}`}
                 </Term>
-                <Term label="Term">
+                <Term label={t('workspace.extra.opsFinancingDeep.termLabel')}>
                   {describeTerm(agreement.installments_count, agreement.payment_frequency) ?? '—'}
                 </Term>
                 {agreement.balloon_minor !== null ? (
-                  <Term label="Final payment">{money(agreement.balloon_minor)}</Term>
+                  <Term label={t('workspace.extra.opsFinancingDeep.finalPaymentLabel')}>
+                    {money(agreement.balloon_minor)}
+                  </Term>
                 ) : null}
-                <Term label="Starts">
+                <Term label={t('workspace.extra.opsFinancingDeep.startsLabel')}>
                   {formatDate(new Date(`${agreement.starts_on}T00:00:00Z`), {
                     locale,
                     timeZone: 'UTC',
                   })}
                 </Term>
-                <Term label="Ends">
+                <Term label={t('workspace.extra.opsFinancingDeep.endsLabel')}>
                   {agreement.ends_on
                     ? formatDate(new Date(`${agreement.ends_on}T00:00:00Z`), {
                         locale,
@@ -453,7 +478,7 @@ export function FinancingDetailPage() {
                     : '—'}
                 </Term>
                 {agreement.payoff_on ? (
-                  <Term label="Paid off">
+                  <Term label={t('workspace.extra.opsFinancingDeep.paidOffLabel')}>
                     {formatDate(new Date(`${agreement.payoff_on}T00:00:00Z`), {
                       locale,
                       timeZone: 'UTC',
@@ -470,7 +495,9 @@ export function FinancingDetailPage() {
 
               {agreement.notes ? (
                 <div className="border-line mt-4 border-t pt-3">
-                  <p className="text-ink-subtle text-[0.75rem]">Notes</p>
+                  <p className="text-ink-subtle text-[0.75rem]">
+                    {t('workspace.extra.opsFinancingDeep.notesLabel')}
+                  </p>
                   <p className="text-ink mt-1 text-[0.8125rem] whitespace-pre-wrap">
                     {agreement.notes}
                   </p>
@@ -480,7 +507,10 @@ export function FinancingDetailPage() {
           </Card>
 
           <Card>
-            <CardHeader title="History" description="What has been corrected, and by whom." />
+            <CardHeader
+              title={t('workspace.extra.opsFinancingDeep.historyTitle')}
+              description={t('workspace.extra.opsFinancingDeep.historyDesc')}
+            />
             <CardBody>
               <FinancingHistory
                 events={changesQuery.data ?? []}
@@ -509,29 +539,38 @@ export function FinancingDetailPage() {
       <ConfirmDialog
         open={voidTarget !== null}
         onOpenChange={(open) => (open ? undefined : setVoidTarget(null))}
-        title="Void this payment"
-        description="It stops counting towards cash paid, principal repaid and financing cost, and the instalment it settled reopens. Nothing is deleted."
-        confirmLabel="Void payment"
+        title={t('workspace.extra.opsFinancingDeep.voidThisPaymentTitle')}
+        description={t('workspace.extra.opsFinancingDeep.voidThisPaymentDesc')}
+        confirmLabel={t('workspace.extra.opsFinancingDeep.voidPaymentBtn')}
         isPending={voidPayment.isPending}
         onConfirm={() => {
           if (!voidTarget) return
           void voidPayment
             .mutateAsync({ paymentId: voidTarget.id, reason: voidReason.trim() || null })
             .then(() => {
-              toast.success('Payment voided', 'It no longer counts towards any total.')
+              toast.success(
+                t('workspace.extra.opsFinancingDeep.paymentVoidedToast'),
+                t('workspace.extra.opsFinancingDeep.paymentVoidedToastDesc'),
+              )
               setVoidTarget(null)
             })
             .catch((failure: unknown) => {
-              toast.error('Could not void this payment', toErrorMessage(failure))
+              toast.error(
+                t('workspace.extra.opsFinancingDeep.couldNotVoidPaymentToast'),
+                toErrorMessage(failure),
+              )
             })
         }}
       >
-        <Field label="Why" hint="Kept with the record so the correction explains itself.">
+        <Field
+          label={t('workspace.extra.opsFinancingDeep.voidReasonLabel')}
+          hint={t('workspace.extra.opsFinancingDeep.voidReasonHint')}
+        >
           <Input
             value={voidReason}
             maxLength={500}
             onChange={(event) => setVoidReason(event.target.value)}
-            placeholder="Posted twice"
+            placeholder={t('workspace.extra.opsFinancingDeep.voidReasonPlaceholder')}
           />
         </Field>
       </ConfirmDialog>
@@ -542,8 +581,8 @@ export function FinancingDetailPage() {
           setClosing(open)
           if (!open) setCloseReason('')
         }}
-        title="End this agreement"
-        confirmLabel="End agreement"
+        title={t('workspace.extra.opsFinancingDeep.endThisAgreementTitle')}
+        confirmLabel={t('workspace.extra.opsFinancingDeep.endAgreementBtn')}
         tone={closeStatus === 'paid_off' ? 'primary' : 'danger'}
         isPending={close.isPending}
         onConfirm={() => {
@@ -554,55 +593,77 @@ export function FinancingDetailPage() {
               payoffOn: closeStatus === 'paid_off' ? todayIso : null,
             })
             .then(() => {
-              toast.success('Agreement ended')
+              toast.success(t('workspace.extra.opsFinancingDeep.agreementEndedToast'))
               setClosing(false)
               setCloseReason('')
             })
             .catch((failure: unknown) => {
-              toast.error('Could not end this agreement', toErrorMessage(failure))
+              toast.error(
+                t('workspace.extra.opsFinancingDeep.couldNotEndAgreementToast'),
+                toErrorMessage(failure),
+              )
             })
         }}
       >
         <div className="space-y-3">
-          <Field label="How it ended">
+          <Field label={t('workspace.extra.opsFinancingDeep.howItEndedLabel')}>
             <Select
               value={closeStatus}
               onChange={(event) =>
                 setCloseStatus(event.target.value as 'paid_off' | 'closed' | 'cancelled')
               }
               options={[
-                { value: 'paid_off', label: 'Paid off — every obligation was met' },
-                { value: 'closed', label: 'Closed — ended for another reason' },
-                { value: 'cancelled', label: 'Cancelled — never came into effect' },
+                {
+                  value: 'paid_off',
+                  label: t('workspace.extra.opsFinancingDeep.closeStatusPaidOffOption'),
+                },
+                {
+                  value: 'closed',
+                  label: t('workspace.extra.opsFinancingDeep.closeStatusClosedOption'),
+                },
+                {
+                  value: 'cancelled',
+                  label: t('workspace.extra.opsFinancingDeep.closeStatusCancelledOption'),
+                },
               ]}
             />
           </Field>
 
           {closeStatus === 'paid_off' && payoffBlocked ? (
-            <Alert tone="caution" title="This cannot be marked paid off yet">
+            <Alert
+              tone="caution"
+              title={t('workspace.extra.opsFinancingDeep.cannotMarkPaidOffTitle')}
+            >
               <span className="flex items-start gap-2">
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                {payoffBlocked} Record the remaining payments, or close it with a reason instead.
+                {payoffBlocked}
+                {t('workspace.extra.opsFinancingDeep.cannotMarkPaidOffSuffix')}
               </span>
             </Alert>
           ) : null}
 
           {closeStatus === 'paid_off' && !payoffBlocked ? (
-            <Alert tone="positive" title="Everything scheduled has been settled">
+            <Alert
+              tone="positive"
+              title={t('workspace.extra.opsFinancingDeep.allScheduledSettledTitle')}
+            >
               <span className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                This agreement can honestly be recorded as paid off.
+                {t('workspace.extra.opsFinancingDeep.canRecordPaidOffDesc')}
               </span>
             </Alert>
           ) : null}
 
           {closeStatus !== 'paid_off' ? (
-            <Field label="Why" hint="Kept on the record. Required.">
+            <Field
+              label={t('workspace.extra.opsFinancingDeep.voidReasonLabel')}
+              hint={t('workspace.extra.opsFinancingDeep.closeWhyHint')}
+            >
               <Input
                 value={closeReason}
                 maxLength={500}
                 onChange={(event) => setCloseReason(event.target.value)}
-                placeholder="Refinanced with another bank"
+                placeholder={t('workspace.extra.opsFinancingDeep.closeReasonPlaceholder')}
               />
             </Field>
           ) : null}
@@ -612,20 +673,23 @@ export function FinancingDetailPage() {
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title="Delete this draft"
-        description="It has no payments against it, so nothing financial is lost. An agreement with any history is closed instead."
-        confirmLabel="Delete draft"
+        title={t('workspace.extra.opsFinancingDeep.deleteThisDraftTitle')}
+        description={t('workspace.extra.opsFinancingDeep.deleteThisDraftDesc')}
+        confirmLabel={t('workspace.extra.opsFinancingDeep.deleteDraftBtn')}
         isPending={removeAgreement.isPending}
         onConfirm={() => {
           void removeAgreement
             .mutateAsync(agreement.id)
             .then(() => {
-              toast.success('Draft deleted')
+              toast.success(t('workspace.extra.opsFinancingDeep.draftDeletedToast'))
               void navigate(paths.financing, { replace: true })
             })
             .catch((failure: unknown) => {
               setDeleting(false)
-              toast.error('Could not delete this draft', toErrorMessage(failure))
+              toast.error(
+                t('workspace.extra.opsFinancingDeep.couldNotDeleteDraftToast'),
+                toErrorMessage(failure),
+              )
             })
         }}
       />

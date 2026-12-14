@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
 import { Building2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
@@ -50,24 +50,16 @@ import { toErrorMessage } from '@/lib/supabase/errors'
  * cannot end up owning an empty agency they never asked for.
  */
 
-const signInSchema = z.object({
-  email: z.string().trim().min(1, 'Enter your email address.').email('Enter a valid address.'),
-  password: z.string().min(1, 'Enter your password.'),
-})
+interface SignInValues {
+  email: string
+  password: string
+}
 
-const createPasswordSchema = z
-  .object({
-    fullName: z.string().trim().min(2, 'Enter your name.').max(120, 'That name is too long.'),
-    password: z.string().min(8, 'Use at least 8 characters.').max(72, 'That is too long.'),
-    confirmPassword: z.string(),
-  })
-  .refine((values) => values.password === values.confirmPassword, {
-    message: 'Both passwords must match.',
-    path: ['confirmPassword'],
-  })
-
-type SignInValues = z.infer<typeof signInSchema>
-type CreatePasswordValues = z.infer<typeof createPasswordSchema>
+interface CreatePasswordValues {
+  fullName: string
+  password: string
+  confirmPassword: string
+}
 
 /** Reads the token out of the fragment and clears it from the address bar. */
 function useInvitationToken(): string | null {
@@ -96,6 +88,41 @@ export function AcceptInvitePage() {
   const [mode, setMode] = useState<'create-account' | 'sign-in'>('create-account')
   const [formError, setFormError] = useState<string | null>(null)
   const [isAutoJoining, setIsAutoJoining] = useState(false)
+
+  const signInSchema = useMemo(
+    () =>
+      z.object({
+        email: z
+          .string()
+          .trim()
+          .min(1, t('workspace.extra.workspaceOpsDeep.enterEmailError'))
+          .email(t('workspace.extra.workspaceOpsDeep.enterValidAddressError')),
+        password: z.string().min(1, t('workspace.extra.workspaceOpsDeep.enterPasswordError')),
+      }),
+    [t],
+  )
+
+  const createPasswordSchema = useMemo(
+    () =>
+      z
+        .object({
+          fullName: z
+            .string()
+            .trim()
+            .min(2, t('workspace.extra.workspaceOpsDeep.enterYourNameError'))
+            .max(120, t('workspace.extra.workspaceOpsDeep.nameTooLongError')),
+          password: z
+            .string()
+            .min(8, t('workspace.extra.workspaceOpsDeep.min8CharsError'))
+            .max(72, t('workspace.extra.workspaceOpsDeep.passwordTooLongError')),
+          confirmPassword: z.string(),
+        })
+        .refine((values) => values.password === values.confirmPassword, {
+          message: t('workspace.extra.workspaceOpsDeep.passwordsMustMatchError'),
+          path: ['confirmPassword'],
+        }),
+    [t],
+  )
 
   const preview = useQuery({
     // Deliberately not keyed on the token: a cache entry keyed by a bearer
@@ -158,9 +185,7 @@ export function AcceptInvitePage() {
           </Link>
         }
       >
-        <Alert tone="caution">
-          Ask whoever invited you to send a new invitation. Nothing has changed about your account.
-        </Alert>
+        <Alert tone="caution">{t('workspace.extra.workspaceOpsDeep.askInviterNewInvite')}</Alert>
       </AuthLayout>
     )
   }
@@ -180,14 +205,20 @@ export function AcceptInvitePage() {
             <Badge tone="brand">{ROLE_LABELS[invitation.role]}</Badge>
             {invitation.invitedByName ? (
               <span className="text-ink-muted text-[0.75rem]">
-                Invited by {invitation.invitedByName}
+                {t('workspace.extra.workspaceOpsDeep.invitedByName', {
+                  name: invitation.invitedByName,
+                })}
               </span>
             ) : null}
           </div>
           <p className="text-ink-subtle mt-1.5 text-[0.75rem] leading-4">
-            Sent to {invitation.emailMasked}
+            {t('workspace.extra.workspaceOpsDeep.sentToMasked', {
+              email: invitation.emailMasked,
+            })}
             {invitation.expiresAt
-              ? ` · expires ${new Date(invitation.expiresAt).toLocaleDateString(locale)}`
+              ? t('workspace.extra.workspaceOpsDeep.expiresDateSuffix', {
+                  date: new Date(invitation.expiresAt).toLocaleDateString(locale),
+                })
               : ''}
           </p>
         </div>
@@ -198,25 +229,27 @@ export function AcceptInvitePage() {
   if (settled) {
     return (
       <AuthLayout
-        title="This invitation is no longer open"
+        title={t('workspace.extra.workspaceOpsDeep.inviteNoLongerOpenTitle')}
         fullScreenOnMobile
         description={
           invitation.state === 'accepted'
-            ? 'It has already been used.'
+            ? t('workspace.extra.workspaceOpsDeep.inviteAlreadyUsedDesc')
             : invitation.state === 'expired'
-              ? 'It expired before it was used.'
-              : 'It was withdrawn.'
+              ? t('workspace.extra.workspaceOpsDeep.inviteExpiredDesc')
+              : t('workspace.extra.workspaceOpsDeep.inviteWithdrawnDesc')
         }
         footer={
           <Link to={paths.signIn} className="text-brand-700 font-medium hover:underline">
-            Go to sign in
+            {t('workspace.extra.workspaceOpsDeep.goToSignInLink')}
           </Link>
         }
       >
         <div className="space-y-4">
           {summary}
           <Alert tone="caution">
-            Ask an administrator at {invitation.organizationName} to send a new invitation.
+            {t('workspace.extra.workspaceOpsDeep.askAdminAtOrgInvite', {
+              organization: invitation.organizationName,
+            })}
           </Alert>
         </div>
       </AuthLayout>
@@ -226,7 +259,9 @@ export function AcceptInvitePage() {
   // -------------------------------------------------------------- signed in
   if (status === 'authenticated' && user) {
     if (isAutoJoining) {
-      return <FullPageLoader label="Signing you in and opening your workspace…" />
+      return (
+        <FullPageLoader label={t('workspace.extra.workspaceOpsDeep.signingInOpeningWorkspace')} />
+      )
     }
 
     const join = () => {
@@ -242,8 +277,8 @@ export function AcceptInvitePage() {
 
     return (
       <AuthLayout
-        title="Join this agency"
-        description="Your account keeps everything it already has."
+        title={t('workspace.extra.workspaceOpsDeep.joinThisAgencyTitle')}
+        description={t('workspace.extra.workspaceOpsDeep.keepAccountDataDesc')}
         fullScreenOnMobile
         footer={
           <button
@@ -251,7 +286,7 @@ export function AcceptInvitePage() {
             onClick={() => void signOut()}
             className="text-ink-muted hover:text-ink"
           >
-            Sign in as somebody else
+            {t('workspace.extra.workspaceOpsDeep.signInAsSomebodyElseBtn')}
           </button>
         }
       >
@@ -261,8 +296,9 @@ export function AcceptInvitePage() {
           {formError ? <Alert tone="critical">{formError}</Alert> : null}
 
           <p className="text-ink-muted text-[0.8125rem] leading-5">
-            You are signed in as <span className="text-ink font-medium">{user.email}</span>. If that
-            is not the address this invitation was sent to, sign in as somebody else first.
+            {t('workspace.extra.workspaceOpsDeep.signedInAsSwitchNote', {
+              email: user.email ?? '',
+            })}
           </p>
 
           <Button
@@ -273,7 +309,9 @@ export function AcceptInvitePage() {
             onClick={join}
             className="rounded-full font-semibold"
           >
-            Join {invitation.organizationName}
+            {t('workspace.extra.workspaceOpsDeep.joinOrgBtn', {
+              organization: invitation.organizationName,
+            })}
           </Button>
         </div>
       </AuthLayout>
@@ -329,13 +367,19 @@ export function AcceptInvitePage() {
 
   return (
     <AuthLayout
-      title={mode === 'create-account' ? 'Set up your password' : 'Sign in to join'}
-      description={`You have been invited to ${invitation.organizationName}.`}
+      title={
+        mode === 'create-account'
+          ? t('workspace.extra.workspaceOpsDeep.setupYourPasswordTitle')
+          : t('workspace.extra.workspaceOpsDeep.signInToJoinTitle')
+      }
+      description={t('workspace.extra.workspaceOpsDeep.invitedToOrgDesc', {
+        organization: invitation.organizationName,
+      })}
       fullScreenOnMobile
       footer={
         mode === 'sign-in' ? (
           <>
-            Need to create your password?{' '}
+            {t('workspace.extra.workspaceOpsDeep.needCreatePasswordPrompt')}{' '}
             <button
               type="button"
               onClick={() => {
@@ -344,12 +388,12 @@ export function AcceptInvitePage() {
               }}
               className="text-brand-700 font-medium hover:underline"
             >
-              Create password
+              {t('workspace.extra.workspaceOpsDeep.createPasswordBtn')}
             </button>
           </>
         ) : (
           <>
-            Already have an account?{' '}
+            {t('workspace.extra.workspaceOpsDeep.alreadyHaveAccountPrompt')}{' '}
             <button
               type="button"
               onClick={() => {
@@ -358,7 +402,7 @@ export function AcceptInvitePage() {
               }}
               className="text-brand-700 font-medium hover:underline"
             >
-              Sign in
+              {t('workspace.extra.workspaceOpsDeep.signInBtn')}
             </button>
           </>
         )
@@ -371,16 +415,24 @@ export function AcceptInvitePage() {
 
         {mode === 'sign-in' ? (
           <form onSubmit={(event) => void submitSignIn(event)} className="space-y-4" noValidate>
-            <Field label="Email" error={signInForm.formState.errors.email?.message} required>
+            <Field
+              label={t('workspace.extra.workspaceOpsDeep.emailLabel')}
+              error={signInForm.formState.errors.email?.message}
+              required
+            >
               <Input
                 type="email"
                 autoComplete="email"
                 autoFocus
-                placeholder="you@agency.com"
+                placeholder={t('workspace.extra.workspaceOpsDeep.youEmailPlaceholder')}
                 {...signInForm.register('email')}
               />
             </Field>
-            <Field label="Password" error={signInForm.formState.errors.password?.message} required>
+            <Field
+              label={t('workspace.extra.workspaceOpsDeep.passwordLabel')}
+              error={signInForm.formState.errors.password?.message}
+              required
+            >
               <Input
                 type="password"
                 autoComplete="current-password"
@@ -395,7 +447,7 @@ export function AcceptInvitePage() {
               isLoading={signInForm.formState.isSubmitting || isAutoJoining}
               className="rounded-full font-semibold"
             >
-              Sign in and join
+              {t('workspace.extra.workspaceOpsDeep.signInAndJoinBtn')}
             </Button>
           </form>
         ) : (
@@ -405,7 +457,7 @@ export function AcceptInvitePage() {
             noValidate
           >
             <Field
-              label="Your name"
+              label={t('workspace.extra.workspaceOpsDeep.yourNameLabel')}
               error={createPasswordForm.formState.errors.fullName?.message}
               required
             >
@@ -413,9 +465,9 @@ export function AcceptInvitePage() {
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                label="Create password"
+                label={t('workspace.extra.workspaceOpsDeep.createPasswordLabel')}
                 error={createPasswordForm.formState.errors.password?.message}
-                hint="At least 8 characters."
+                hint={t('workspace.extra.workspaceOpsDeep.atLeast8CharsHint')}
                 required
               >
                 <Input
@@ -425,7 +477,7 @@ export function AcceptInvitePage() {
                 />
               </Field>
               <Field
-                label="Confirm password"
+                label={t('workspace.extra.workspaceOpsDeep.confirmPasswordLabel')}
                 error={createPasswordForm.formState.errors.confirmPassword?.message}
                 required
               >
@@ -444,12 +496,13 @@ export function AcceptInvitePage() {
               isLoading={createPasswordForm.formState.isSubmitting || isAutoJoining}
               className="rounded-full font-semibold"
             >
-              Create password &amp; join
+              {t('workspace.extra.workspaceOpsDeep.createPasswordAndJoinBtn')}
             </Button>
             <p className="text-ink-subtle text-[0.75rem] leading-4">
-              Creates your account for {invitation.emailMasked}, logs you straight into{' '}
-              {invitation.organizationName}, and lets you sign in anytime with that email and
-              password.
+              {t('workspace.extra.workspaceOpsDeep.createAccountFootnote', {
+                email: invitation.emailMasked,
+                organization: invitation.organizationName,
+              })}
             </p>
           </form>
         )}

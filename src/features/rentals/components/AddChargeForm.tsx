@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button, Field, Input, Select } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   formatCurrencyZeroPlaceholder,
   getCurrencySymbol,
@@ -26,6 +27,7 @@ export function AddChargeForm({
   onAdd,
   isPending = false,
 }: AddChargeFormProps) {
+  const { t } = useAppTranslation()
   const [kind, setKind] = useState<RentalChargeKind | 'discount'>('other')
   const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
@@ -35,17 +37,17 @@ export function AddChargeForm({
   const submit = () => {
     const trimmed = description.trim()
     if (trimmed === '') {
-      setError('Say what this charge is for.')
+      setError(t('workspace.extra.rentalOps.sayWhatChargeForError'))
       return
     }
 
     const minor = parseMoneyToMinor(amount, currency)
     if (minor === null || minor <= 0) {
-      setError('Enter an amount above zero.')
+      setError(t('workspace.extra.rentalOps.amountAboveZeroError'))
       return
     }
     if (kind === 'discount' && maxDiscountMinor !== undefined && minor > maxDiscountMinor) {
-      setError('Discount cannot exceed total charges.')
+      setError(t('workspace.extra.rentalOps.discountExceedsError'))
       return
     }
 
@@ -66,7 +68,7 @@ export function AddChargeForm({
   return (
     <div className="border-line bg-surface-muted space-y-3 rounded-md border p-3">
       <div className="grid gap-3 sm:grid-cols-[10rem_1fr_8rem]">
-        <Field label="Type">
+        <Field label={t('workspace.extra.rentalOps.chargeType')}>
           <Select
             value={kind}
             onChange={(event) => setKind(event.target.value as RentalChargeKind)}
@@ -80,19 +82,23 @@ export function AddChargeForm({
           />
         </Field>
 
-        <Field label="Description">
+        <Field label={t('workspace.extra.rentalOps.descriptionLabel')}>
           <Input
             value={description}
             onChange={(event) => {
               if (error) setError(null)
               setDescription(event.target.value)
             }}
-            placeholder={kind === 'discount' ? 'Returning customer' : 'Child seat'}
+            placeholder={
+              kind === 'discount'
+                ? t('workspace.extra.rentalOps.returningCustomerPlaceholder')
+                : t('workspace.extra.rentalOps.childSeatPlaceholder')
+            }
             maxLength={200}
           />
         </Field>
 
-        <Field label="Amount">
+        <Field label={t('workspace.extra.rentalOps.amountLabel')}>
           <Input
             value={amount}
             onChange={(event) => {
@@ -114,7 +120,7 @@ export function AddChargeForm({
             onChange={(event) => setIsTaxable(event.target.checked)}
             className="accent-brand-600 size-4 rounded"
           />
-          Include in the tax base
+          {t('workspace.extra.rentalOps.includeInTaxBase')}
         </label>
 
         <Button
@@ -124,7 +130,7 @@ export function AddChargeForm({
           onClick={submit}
           isLoading={isPending}
         >
-          Add charge
+          {t('workspace.extra.rentalOps.addBtn')}
         </Button>
       </div>
 

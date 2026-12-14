@@ -13,6 +13,7 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
 import type { ExpenseCategoryRecord, ExpenseVendor } from '@/types/database'
@@ -60,6 +61,7 @@ export function ExpenseSettingsDialog({
   canManageCategories,
   canManageVendors,
 }: ExpenseSettingsDialogProps) {
+  const { t } = useAppTranslation()
   const [tab, setTab] = useState<'categories' | 'vendors'>(
     canManageCategories ? 'categories' : 'vendors',
   )
@@ -67,12 +69,12 @@ export function ExpenseSettingsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Categories and suppliers"
-        description="Retired entries stay on the costs that already use them."
+        title={t('workspace.extra.expensesDeep.categoriesAndSuppliersTitle')}
+        description={t('workspace.extra.expensesDeep.retiredEntriesStayDesc')}
         size="lg"
         footer={
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Done
+            {t('workspace.extra.expensesDeep.doneBtn')}
           </Button>
         }
       >
@@ -80,12 +82,16 @@ export function ExpenseSettingsDialog({
           <div
             className="border-line-strong bg-surface inline-flex rounded-md border p-0.5"
             role="tablist"
-            aria-label="What to manage"
+            aria-label={t('workspace.extra.expensesDeep.whatToManageAria')}
           >
             {(
               [
-                ['categories', 'Categories', canManageCategories],
-                ['vendors', 'Suppliers', canManageVendors],
+                [
+                  'categories',
+                  t('workspace.extra.expensesDeep.categoriesTab'),
+                  canManageCategories,
+                ],
+                ['vendors', t('workspace.extra.expensesDeep.suppliersTab'), canManageVendors],
               ] as const
             ).map(([value, label, allowed]) => (
               <button
@@ -123,6 +129,7 @@ export function ExpenseSettingsDialog({
 // -----------------------------------------------------------------------------
 
 function CategoryManager({ canManage }: { canManage: boolean }) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const categoriesQuery = useExpenseCategories(true)
   const createCategory = useCreateCategory()
@@ -154,17 +161,19 @@ function CategoryManager({ canManage }: { canManage: boolean }) {
   const submit = async () => {
     const parsed = categorySchema.safeParse(form)
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Check the details.')
+      setError(
+        parsed.error.issues[0]?.message ?? t('workspace.extra.expensesDeep.checkDetailsShort'),
+      )
       return
     }
 
     try {
       if (editing) {
         await updateCategory.mutateAsync({ id: editing.id, values: parsed.data })
-        toast.success('Category updated', parsed.data.name)
+        toast.success(t('workspace.extra.expensesDeep.categoryUpdatedToast'), parsed.data.name)
       } else {
         await createCategory.mutateAsync(parsed.data)
-        toast.success('Category added', parsed.data.name)
+        toast.success(t('workspace.extra.expensesDeep.categoryAddedToast'), parsed.data.name)
       }
       setEditing(null)
       setIsAdding(false)
@@ -189,14 +198,18 @@ function CategoryManager({ canManage }: { canManage: boolean }) {
               setForm({ name: '', description: '', defaultAllocation: '' })
             }}
           >
-            Add a category
+            {t('workspace.extra.expensesDeep.addCategoryBtn')}
           </Button>
         </div>
       ) : null}
 
       {isAdding || editing ? (
         <div className="border-line bg-surface-muted space-y-3 rounded-md border p-3">
-          <Field label="Name" required {...(error ? { error } : {})}>
+          <Field
+            label={t('workspace.extra.expensesDeep.nameLabel')}
+            required
+            {...(error ? { error } : {})}
+          >
             <Input
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
@@ -206,14 +219,14 @@ function CategoryManager({ canManage }: { canManage: boolean }) {
           </Field>
 
           <Field
-            label="Usually belongs to"
-            hint="Offered when this category is chosen; the desk may still say otherwise."
+            label={t('workspace.extra.expensesDeep.usuallyBelongsToLabel')}
+            hint={t('workspace.extra.expensesDeep.usuallyBelongsToHint')}
           >
             <Select
               value={form.defaultAllocation ?? ''}
               onChange={(event) => setForm({ ...form, defaultAllocation: event.target.value })}
               options={[
-                { value: '', label: 'No suggestion' },
+                { value: '', label: t('workspace.extra.expensesDeep.noSuggestionOption') },
                 { value: 'overhead', label: ALLOCATION_LABELS.overhead },
                 { value: 'vehicle', label: ALLOCATION_LABELS.vehicle },
                 { value: 'rental', label: ALLOCATION_LABELS.rental },
@@ -221,7 +234,7 @@ function CategoryManager({ canManage }: { canManage: boolean }) {
             />
           </Field>
 
-          <Field label="Description">
+          <Field label={t('workspace.extra.expensesDeep.descriptionLabel')}>
             <Textarea
               value={form.description ?? ''}
               rows={2}
@@ -240,7 +253,7 @@ function CategoryManager({ canManage }: { canManage: boolean }) {
                 setError(null)
               }}
             >
-              Cancel
+              {t('workspace.extra.expensesDeep.cancelBtn')}
             </Button>
             <Button
               variant="primary"
@@ -248,7 +261,9 @@ function CategoryManager({ canManage }: { canManage: boolean }) {
               onClick={() => void submit()}
               isLoading={createCategory.isPending || updateCategory.isPending}
             >
-              {editing ? 'Save changes' : 'Add category'}
+              {editing
+                ? t('workspace.extra.expensesDeep.saveChangesBtn')
+                : t('workspace.extra.expensesDeep.addCategoryBtn')}
             </Button>
           </div>
         </div>
@@ -269,19 +284,23 @@ function CategoryManager({ canManage }: { canManage: boolean }) {
               <span className="text-ink-subtle block truncate text-[0.6875rem]">
                 {category.default_allocation
                   ? ALLOCATION_LABELS[category.default_allocation]
-                  : 'No default'}
+                  : t('workspace.extra.expensesDeep.noDefaultLabel')}
                 {category.description ? ` · ${category.description}` : ''}
               </span>
             </span>
 
-            {category.archived_at ? <Badge tone="neutral">Retired</Badge> : null}
+            {category.archived_at ? (
+              <Badge tone="neutral">{t('workspace.extra.expensesDeep.retiredBadge')}</Badge>
+            ) : null}
 
             {canManage ? (
               <>
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`Edit ${category.name}`}
+                  aria-label={t('workspace.extra.expensesDeep.editNamedAria', {
+                    name: category.name,
+                  })}
                   onClick={() => startEdit(category)}
                 >
                   <Pencil className="size-3.5" aria-hidden="true" />
@@ -290,14 +309,23 @@ function CategoryManager({ canManage }: { canManage: boolean }) {
                   variant="ghost"
                   size="sm"
                   aria-label={
-                    category.archived_at ? `Restore ${category.name}` : `Retire ${category.name}`
+                    category.archived_at
+                      ? t('workspace.extra.expensesDeep.restoreNamedAria', {
+                          name: category.name,
+                        })
+                      : t('workspace.extra.expensesDeep.retireNamedAria', {
+                          name: category.name,
+                        })
                   }
                   isLoading={setArchived.isPending}
                   onClick={() =>
                     void setArchived
                       .mutateAsync({ id: category.id, archived: category.archived_at === null })
                       .catch((failure: unknown) =>
-                        toast.error('Could not change that', toErrorMessage(failure)),
+                        toast.error(
+                          t('workspace.extra.expensesDeep.couldNotChangeThatToast'),
+                          toErrorMessage(failure),
+                        ),
                       )
                   }
                 >
@@ -319,6 +347,7 @@ function CategoryManager({ canManage }: { canManage: boolean }) {
 // -----------------------------------------------------------------------------
 
 function VendorManager({ canManage }: { canManage: boolean }) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const vendorsQuery = useExpenseVendors({ includeArchived: true })
   const createVendor = useCreateVendor()
@@ -351,17 +380,19 @@ function VendorManager({ canManage }: { canManage: boolean }) {
   const submit = async () => {
     const parsed = vendorSchema.safeParse(form)
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Check the details.')
+      setError(
+        parsed.error.issues[0]?.message ?? t('workspace.extra.expensesDeep.checkDetailsShort'),
+      )
       return
     }
 
     try {
       if (editing) {
         await updateVendor.mutateAsync({ id: editing.id, values: parsed.data })
-        toast.success('Supplier updated', parsed.data.name)
+        toast.success(t('workspace.extra.expensesDeep.supplierUpdatedToast'), parsed.data.name)
       } else {
         await createVendor.mutateAsync(parsed.data)
-        toast.success('Supplier added', parsed.data.name)
+        toast.success(t('workspace.extra.expensesDeep.supplierAddedToast'), parsed.data.name)
       }
       setEditing(null)
       setIsAdding(false)
@@ -387,7 +418,7 @@ function VendorManager({ canManage }: { canManage: boolean }) {
               setForm(emptyVendorForm())
             }}
           >
-            Add a supplier
+            {t('workspace.extra.expensesDeep.addSupplierTitle')}
           </Button>
         </div>
       ) : null}
@@ -395,7 +426,11 @@ function VendorManager({ canManage }: { canManage: boolean }) {
       {isAdding || editing ? (
         <div className="border-line bg-surface-muted space-y-3 rounded-md border p-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Name" required {...(error ? { error } : {})}>
+            <Field
+              label={t('workspace.extra.expensesDeep.nameLabel')}
+              required
+              {...(error ? { error } : {})}
+            >
               <Input
                 value={form.name}
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
@@ -403,7 +438,10 @@ function VendorManager({ canManage }: { canManage: boolean }) {
                 autoFocus
               />
             </Field>
-            <Field label="Tax or business ID" hint="Two suppliers cannot share one.">
+            <Field
+              label={t('workspace.extra.expensesDeep.taxBusinessIdLabel')}
+              hint={t('workspace.extra.expensesDeep.twoSuppliersSameTaxIdHint')}
+            >
               <Input
                 value={form.taxIdentifier ?? ''}
                 onChange={(event) => setForm({ ...form, taxIdentifier: event.target.value })}
@@ -413,14 +451,14 @@ function VendorManager({ canManage }: { canManage: boolean }) {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Email">
+            <Field label={t('workspace.extra.expensesDeep.emailLabel')}>
               <Input
                 type="email"
                 value={form.email ?? ''}
                 onChange={(event) => setForm({ ...form, email: event.target.value })}
               />
             </Field>
-            <Field label="Phone">
+            <Field label={t('workspace.extra.expensesDeep.phoneLabel')}>
               <Input
                 value={form.phone ?? ''}
                 onChange={(event) => setForm({ ...form, phone: event.target.value })}
@@ -433,8 +471,8 @@ function VendorManager({ canManage }: { canManage: boolean }) {
               tone={duplicates[0]?.match_strength === 'strong' ? 'caution' : 'info'}
               title={
                 duplicates[0]?.match_strength === 'strong'
-                  ? 'That tax ID is already on file'
-                  : 'A supplier with this name already exists'
+                  ? t('workspace.extra.expensesDeep.taxIdAlreadyOnFileTitle')
+                  : t('workspace.extra.expensesDeep.supplierNameExistsTitle')
               }
             >
               <ul className="mt-1 space-y-1">
@@ -456,21 +494,23 @@ function VendorManager({ canManage }: { canManage: boolean }) {
                           void setArchived
                             .mutateAsync({ id: candidate.vendor_id, archived: false })
                             .then(() => {
-                              toast.success('Supplier restored', candidate.name)
+                              toast.success(
+                                t('workspace.extra.expensesDeep.supplierRestoredToast'),
+                                candidate.name,
+                              )
                               setIsAdding(false)
                               setEditing(null)
                             })
                         }
                       >
-                        Restore
+                        {t('workspace.extra.expensesDeep.restoreBtn')}
                       </Button>
                     ) : null}
                   </li>
                 ))}
               </ul>
               <p className="mt-2 text-[0.75rem] opacity-90">
-                Branches of the same chain are genuinely separate suppliers, so nothing is blocked
-                by a shared name.
+                {t('workspace.extra.expensesDeep.sharedNameBranchesNote')}
               </p>
             </Alert>
           ) : null}
@@ -485,7 +525,7 @@ function VendorManager({ canManage }: { canManage: boolean }) {
                 setError(null)
               }}
             >
-              Cancel
+              {t('workspace.extra.expensesDeep.cancelBtn')}
             </Button>
             <Button
               variant="primary"
@@ -493,7 +533,9 @@ function VendorManager({ canManage }: { canManage: boolean }) {
               onClick={() => void submit()}
               isLoading={createVendor.isPending || updateVendor.isPending}
             >
-              {editing ? 'Save changes' : 'Add supplier'}
+              {editing
+                ? t('workspace.extra.expensesDeep.saveChangesBtn')
+                : t('workspace.extra.expensesDeep.addSupplierBtn')}
             </Button>
           </div>
         </div>
@@ -513,18 +555,22 @@ function VendorManager({ canManage }: { canManage: boolean }) {
               </span>
               <span className="text-ink-subtle block truncate text-[0.6875rem]">
                 {[vendor.tax_identifier, vendor.email, vendor.phone].filter(Boolean).join(' · ') ||
-                  'No contact details'}
+                  t('workspace.extra.expensesDeep.noContactDetails')}
               </span>
             </span>
 
-            {vendor.archived_at ? <Badge tone="neutral">Retired</Badge> : null}
+            {vendor.archived_at ? (
+              <Badge tone="neutral">{t('workspace.extra.expensesDeep.retiredBadge')}</Badge>
+            ) : null}
 
             {canManage ? (
               <>
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`Edit ${vendor.name}`}
+                  aria-label={t('workspace.extra.expensesDeep.editNamedAria', {
+                    name: vendor.name,
+                  })}
                   onClick={() => {
                     setEditing(vendor)
                     setIsAdding(false)
@@ -545,14 +591,19 @@ function VendorManager({ canManage }: { canManage: boolean }) {
                   variant="ghost"
                   size="sm"
                   aria-label={
-                    vendor.archived_at ? `Restore ${vendor.name}` : `Retire ${vendor.name}`
+                    vendor.archived_at
+                      ? t('workspace.extra.expensesDeep.restoreNamedAria', { name: vendor.name })
+                      : t('workspace.extra.expensesDeep.retireNamedAria', { name: vendor.name })
                   }
                   isLoading={setArchived.isPending}
                   onClick={() =>
                     void setArchived
                       .mutateAsync({ id: vendor.id, archived: vendor.archived_at === null })
                       .catch((failure: unknown) =>
-                        toast.error('Could not change that', toErrorMessage(failure)),
+                        toast.error(
+                          t('workspace.extra.expensesDeep.couldNotChangeThatToast'),
+                          toErrorMessage(failure),
+                        ),
                       )
                   }
                 >

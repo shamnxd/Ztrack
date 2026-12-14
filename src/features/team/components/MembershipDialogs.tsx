@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { Alert, Button, ConfirmDialog, Dialog, DialogContent, Field, Select } from '@/components/ui'
 import { ROLE_LABELS } from '@/lib/authz/permissions'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { OrgRole, TeamMemberRow } from '@/types/database'
 
@@ -48,6 +49,7 @@ export function ChangeRoleDialog({
   onCancel,
   onConfirm,
 }: ChangeRoleDialogProps) {
+  const { t } = useAppTranslation()
   const options = member ? assignableRoles(actorRole, member.role) : []
   const [role, setRole] = useState<Exclude<OrgRole, 'owner'>>('staff')
   const [overrides, setOverrides] = useState<Record<string, boolean>>({})
@@ -95,17 +97,18 @@ export function ChangeRoleDialog({
     return (
       <Dialog open onOpenChange={(open) => !open && onCancel()}>
         <DialogContent
-          title="Nothing to change here"
+          title={t('workspace.extra.workspaceOpsDeep.nothingToChangeTitle')}
           size="sm"
           footer={
             <Button variant="primary" onClick={onCancel}>
-              Close
+              {t('workspace.extra.workspaceOpsDeep.closeBtn')}
             </Button>
           }
         >
           <p className="text-[0.8125rem] leading-5">
-            {member.display_name} is an owner. Ownership moves through Transfer ownership, which is
-            the only way this agency changes hands.
+            {t('workspace.extra.workspaceOpsDeep.ownerOnlyTransferMsg', {
+              name: member.display_name,
+            })}
           </p>
         </DialogContent>
       </Dialog>
@@ -115,13 +118,17 @@ export function ChangeRoleDialog({
   return (
     <Dialog open={member !== null} onOpenChange={(open) => !open && onCancel()}>
       <DialogContent
-        title="Change role"
-        description={member ? `What ${member.display_name} can do in this agency.` : undefined}
+        title={t('workspace.extra.workspaceOpsDeep.changeRoleAction')}
+        description={
+          member
+            ? t('workspace.extra.workspaceOpsDeep.changeRoleDesc', { name: member.display_name })
+            : undefined
+        }
         size="lg"
         footer={
           <>
             <Button variant="ghost" onClick={onCancel} disabled={isPending}>
-              Cancel
+              {t('workspace.extra.workspaceOpsDeep.cancelBtn')}
             </Button>
             <Button
               variant="primary"
@@ -129,7 +136,9 @@ export function ChangeRoleDialog({
               isLoading={isPending}
               disabled={isUnchanged}
             >
-              {member?.role === role && hasOverrideChanges ? 'Save permissions' : 'Change role'}
+              {member?.role === role && hasOverrideChanges
+                ? t('workspace.extra.workspaceOpsDeep.savePermissionsBtn')
+                : t('workspace.extra.workspaceOpsDeep.changeRoleAction')}
             </Button>
           </>
         }
@@ -137,7 +146,7 @@ export function ChangeRoleDialog({
         <div className="space-y-4">
           {error ? <Alert tone="critical">{error}</Alert> : null}
 
-          <Field label="Role" hint={ROLE_SUMMARY[role]}>
+          <Field label={t('workspace.extra.workspaceOpsDeep.roleLabel')} hint={ROLE_SUMMARY[role]}>
             <Select
               value={role}
               onChange={(event) => {
@@ -162,7 +171,7 @@ export function ChangeRoleDialog({
           />
 
           <p className="text-ink-subtle text-[0.75rem] leading-4">
-            This takes effect immediately, everywhere. They do not need to sign out and back in.
+            {t('workspace.extra.workspaceOpsDeep.roleChangeImmediateHint')}
           </p>
         </div>
       </DialogContent>
@@ -187,31 +196,35 @@ export function RemoveMemberDialog({
   onCancel,
   onConfirm,
 }: RemoveMemberDialogProps) {
+  const { t } = useAppTranslation()
   return (
     <ConfirmDialog
       open={member !== null}
       onOpenChange={(open) => !open && onCancel()}
-      title={member ? `Remove ${member.display_name}?` : 'Remove member'}
-      confirmLabel="Remove from agency"
+      title={
+        member
+          ? t('workspace.extra.workspaceOpsDeep.removeMemberNamedTitle', {
+              name: member.display_name,
+            })
+          : t('workspace.extra.workspaceOpsDeep.removeMemberTitle')
+      }
+      confirmLabel={t('workspace.extra.workspaceOpsDeep.removeFromAgencyAction')}
       tone="danger"
       isPending={isPending}
       onConfirm={onConfirm}
     >
       <div className="space-y-3 text-[0.8125rem] leading-5">
         {error ? <Alert tone="critical">{error}</Alert> : null}
-        <p>
-          They lose access to this agency straight away — contracts, customers, vehicles, costs and
-          reports.
-        </p>
+        <p>{t('workspace.extra.workspaceOpsDeep.removeMemberWarning')}</p>
         {/*
           Said plainly because it is what people actually worry about, and
           because it is true: this deletes a membership, not a person and not
           their work.
         */}
         <ul className="text-ink-muted list-disc space-y-1 ps-5">
-          <li>Everything they recorded stays exactly as it is, still attributed to them.</li>
-          <li>Their account is not deleted, and any other agency they belong to is untouched.</li>
-          <li>You can invite them back at any time.</li>
+          <li>{t('workspace.extra.workspaceOpsDeep.removeMemberBullet1')}</li>
+          <li>{t('workspace.extra.workspaceOpsDeep.removeMemberBullet2')}</li>
+          <li>{t('workspace.extra.workspaceOpsDeep.removeMemberBullet3')}</li>
         </ul>
       </div>
     </ConfirmDialog>
@@ -239,21 +252,23 @@ export function LeaveOrganizationDialog({
   onCancel,
   onConfirm,
 }: LeaveOrganizationDialogProps) {
+  const { t } = useAppTranslation()
   if (isOwner) {
     return (
       <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
         <DialogContent
-          title="Transfer ownership first"
+          title={t('workspace.extra.workspaceOpsDeep.transferOwnershipFirstTitle')}
           size="sm"
           footer={
             <Button variant="primary" onClick={onCancel}>
-              Close
+              {t('workspace.extra.workspaceOpsDeep.closeBtn')}
             </Button>
           }
         >
           <p className="text-[0.8125rem] leading-5">
-            An agency always has an owner, so you cannot leave {organizationName} while you are it.
-            Transfer ownership to another member first, then leave.
+            {t('workspace.extra.workspaceOpsDeep.ownerCannotLeaveMsg', {
+              organization: organizationName,
+            })}
           </p>
         </DialogContent>
       </Dialog>
@@ -264,19 +279,19 @@ export function LeaveOrganizationDialog({
     <ConfirmDialog
       open={open}
       onOpenChange={(next) => !next && onCancel()}
-      title={`Leave ${organizationName}?`}
-      confirmLabel="Leave agency"
+      title={t('workspace.extra.workspaceOpsDeep.leaveAgencyNamedTitle', {
+        organization: organizationName,
+      })}
+      confirmLabel={t('workspace.extra.workspaceOpsDeep.leaveAgencyBtn')}
       tone="danger"
       isPending={isPending}
       onConfirm={onConfirm}
     >
       <div className="space-y-3 text-[0.8125rem] leading-5">
         {error ? <Alert tone="critical">{error}</Alert> : null}
-        <p>
-          You lose access to this agency immediately. Your account and your work stay as they are.
-        </p>
+        <p>{t('workspace.extra.workspaceOpsDeep.leaveAgencyBody')}</p>
         <p className="text-ink-muted">
-          An administrator would have to invite you again to come back.
+          {t('workspace.extra.workspaceOpsDeep.leaveAgencyReinviteNote')}
         </p>
       </div>
     </ConfirmDialog>
@@ -309,6 +324,7 @@ export function TransferOwnershipDialog({
   onCancel,
   onConfirm,
 }: TransferOwnershipDialogProps) {
+  const { t } = useAppTranslation()
   const [outgoingRole, setOutgoingRole] = useState<Exclude<OrgRole, 'owner'>>('admin')
   const [error, setError] = useState<string | null>(null)
 
@@ -331,16 +347,18 @@ export function TransferOwnershipDialog({
   return (
     <Dialog open={member !== null} onOpenChange={(open) => !open && onCancel()}>
       <DialogContent
-        title="Transfer ownership"
-        description={`${organizationName} will have a new owner.`}
+        title={t('workspace.extra.workspaceOpsDeep.transferOwnershipTitle')}
+        description={t('workspace.extra.workspaceOpsDeep.newOwnerDesc', {
+          organization: organizationName,
+        })}
         size="md"
         footer={
           <>
             <Button variant="ghost" onClick={onCancel} disabled={isPending}>
-              Cancel
+              {t('workspace.extra.workspaceOpsDeep.cancelBtn')}
             </Button>
             <Button variant="primary" onClick={() => void submit()} isLoading={isPending}>
-              Transfer ownership
+              {t('workspace.extra.workspaceOpsDeep.transferOwnershipTitle')}
             </Button>
           </>
         }
@@ -350,13 +368,18 @@ export function TransferOwnershipDialog({
 
           <div className="border-line rounded-md border p-3">
             <p className="text-[0.8125rem] leading-5">
-              <span className="font-medium">{member?.display_name}</span> becomes the owner of{' '}
-              {organizationName}.
+              <span className="font-medium">{member?.display_name}</span>{' '}
+              {t('workspace.extra.workspaceOpsDeep.becomesOwnerOf', {
+                organization: organizationName,
+              })}
             </p>
             <p className="text-ink-muted mt-1 text-[0.75rem] leading-4">{member?.email}</p>
           </div>
 
-          <Field label="Your role afterwards" hint={ROLE_SUMMARY[outgoingRole]}>
+          <Field
+            label={t('workspace.extra.workspaceOpsDeep.yourRoleAfterwardsLabel')}
+            hint={ROLE_SUMMARY[outgoingRole]}
+          >
             <Select
               value={outgoingRole}
               onChange={(event) => setOutgoingRole(event.target.value as Exclude<OrgRole, 'owner'>)}
@@ -368,9 +391,9 @@ export function TransferOwnershipDialog({
           </Field>
 
           <ul className="text-ink-muted list-disc space-y-1 ps-5 text-[0.8125rem] leading-5">
-            <li>Both changes happen together. The agency is never without an owner.</li>
-            <li>Only the new owner can transfer ownership again, including back to you.</li>
-            <li>Nothing else changes: no contract, cost or customer record is touched.</li>
+            <li>{t('workspace.extra.workspaceOpsDeep.transferBullet1')}</li>
+            <li>{t('workspace.extra.workspaceOpsDeep.transferBullet2')}</li>
+            <li>{t('workspace.extra.workspaceOpsDeep.transferBullet3')}</li>
           </ul>
         </div>
       </DialogContent>

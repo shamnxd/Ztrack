@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { financingDetailPath, vehicleDetailPath } from '@/app/routes/paths'
 import { Alert, Badge, Card, CardBody, CardHeader, EmptyState } from '@/components/ui'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 import type {
@@ -55,6 +56,7 @@ export function FinancingSection({
   timeZone: string
   isLoading: boolean
 }) {
+  const { t } = useAppTranslation()
   const scoped = currency ? rows.filter((row) => row.currency === currency) : rows
 
   const totals = scoped.reduce(
@@ -78,8 +80,8 @@ export function FinancingSection({
         <CardBody>
           <EmptyState
             icon={Landmark}
-            title="No active financing"
-            description="Loans and leases against fleet vehicles appear here once an agreement is active."
+            title={t('workspace.extra.reportsDeep.noActiveFinancingTitle')}
+            description={t('workspace.extra.reportsDeep.noActiveFinancingDesc')}
           />
         </CardBody>
       </Card>
@@ -90,56 +92,72 @@ export function FinancingSection({
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
-          label="Active agreements"
+          label={t('workspace.extra.reportsDeep.activeAgreementsLabel')}
           value={formatCount(scoped.length, locale)}
-          caption="One row per agreement, so a refinanced car is counted once."
+          caption={t('workspace.extra.reportsDeep.activeAgreementsCaption')}
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Paid to lenders"
+          label={t('workspace.extra.reportsDeep.paidToLendersLabel')}
           value={currency ? formatMoney(totals.cash, currency, { locale }) : '—'}
-          caption="Lifetime cash across these agreements."
+          caption={t('workspace.extra.reportsDeep.paidToLendersCaption')}
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Cost of borrowing"
+          label={t('workspace.extra.reportsDeep.costOfBorrowingLabel')}
           value={
             currency
-              ? `${totals.incomplete > 0 ? 'At least ' : ''}${formatMoney(totals.cost, currency, { locale })}`
+              ? totals.incomplete > 0
+                ? t('workspace.extra.reportsDeep.atLeastPrefix', {
+                    amount: formatMoney(totals.cost, currency, { locale }),
+                  })
+                : formatMoney(totals.cost, currency, { locale })
               : '—'
           }
-          caption="Interest and fees. Principal repayment is not a cost."
+          caption={t('workspace.extra.reportsDeep.costOfBorrowingCaption')}
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Remaining principal"
+          label={t('workspace.extra.reportsDeep.remainingPrincipalLabel')}
           value={
             totals.unknown === scoped.length && scoped.length > 0
-              ? 'Not derivable'
+              ? t('workspace.extra.reportsDeep.notDerivableValue')
               : currency
                 ? formatMoney(totals.principal, currency, { locale })
                 : '—'
           }
           caption={
             totals.unknown > 0
-              ? `${totals.unknown} agreement${totals.unknown === 1 ? '' : 's'} excluded — balance not derivable.`
-              : 'Across agreements whose balance can be derived.'
+              ? t('workspace.extra.reportsDeep.agreementsExcludedBalanceCaption', {
+                  count: totals.unknown,
+                  unit:
+                    totals.unknown === 1
+                      ? t('workspace.extra.reportsDeep.agreementWordSingle')
+                      : t('workspace.extra.reportsDeep.agreementWordPlural'),
+                })
+              : t('workspace.extra.reportsDeep.agreementsBalanceSupportedCaption')
           }
           isLoading={isLoading}
         />
       </div>
 
       {totals.incomplete > 0 ? (
-        <Alert tone="caution" title="Cost breakdown incomplete">
-          {COST_INCOMPLETE_NOTE} This affects {totals.incomplete} agreement
-          {totals.incomplete === 1 ? '' : 's'}.
+        <Alert tone="caution" title={t('workspace.extra.reportsDeep.costBreakdownIncompleteTitle')}>
+          {COST_INCOMPLETE_NOTE}
+          {t('workspace.extra.reportsDeep.costBreakdownIncompleteAffects', {
+            count: totals.incomplete,
+            unit:
+              totals.incomplete === 1
+                ? t('workspace.extra.reportsDeep.agreementWordSingle')
+                : t('workspace.extra.reportsDeep.agreementWordPlural'),
+          })}
         </Alert>
       ) : null}
 
       <Card className="min-w-0 overflow-hidden">
         <CardHeader
-          title="By agreement"
-          description="Archived vehicles are included: a debt does not stop existing because the car left the fleet."
+          title={t('workspace.extra.reportsDeep.byAgreementTitle')}
+          description={t('workspace.extra.reportsDeep.byAgreementDesc')}
         />
         <CardBody className="p-0">
           <div className="hidden overflow-x-auto md:block">
@@ -150,25 +168,25 @@ export function FinancingSection({
                     #
                   </th>
                   <th scope="col" className="px-4 py-2 text-start font-medium">
-                    Vehicle
+                    {t('workspace.extra.reportsDeep.colVehicle')}
                   </th>
                   <th scope="col" className="px-4 py-2 text-start font-medium">
-                    Lender
+                    {t('workspace.extra.reportsDeep.colLender')}
                   </th>
                   <th scope="col" className="px-4 py-2 text-end font-medium">
-                    Paid
+                    {t('workspace.extra.reportsDeep.colPaid')}
                   </th>
                   <th scope="col" className="px-4 py-2 text-end font-medium">
-                    Cost
+                    {t('workspace.extra.reportsDeep.colCost')}
                   </th>
                   <th scope="col" className="px-4 py-2 text-end font-medium">
-                    Remaining
+                    {t('workspace.extra.reportsDeep.colRemaining')}
                   </th>
                   <th scope="col" className="px-4 py-2 text-end font-medium">
-                    Overdue
+                    {t('workspace.extra.reportsDeep.colOverdue')}
                   </th>
                   <th scope="col" className="px-4 py-2 text-end font-medium">
-                    Next due
+                    {t('workspace.extra.reportsDeep.colNextDue')}
                   </th>
                 </tr>
               </thead>
@@ -190,7 +208,7 @@ export function FinancingSection({
                       </Link>
                       {row.vehicle_archived ? (
                         <Badge tone="neutral" className="ms-1.5">
-                          Archived
+                          {t('workspace.extra.reportsDeep.archivedBadge')}
                         </Badge>
                       ) : null}
                     </td>
@@ -209,8 +227,13 @@ export function FinancingSection({
                       {formatMoney(row.cash_paid_minor, row.currency, { locale })}
                     </td>
                     <td className="px-4 py-2.5 text-end tabular-nums">
-                      {row.cost_complete ? '' : 'At least '}
-                      {formatMoney(row.financing_cost_minor, row.currency, { locale })}
+                      {row.cost_complete
+                        ? formatMoney(row.financing_cost_minor, row.currency, { locale })
+                        : t('workspace.extra.reportsDeep.atLeastPrefix', {
+                            amount: formatMoney(row.financing_cost_minor, row.currency, {
+                              locale,
+                            }),
+                          })}
                     </td>
                     <td className="px-4 py-2.5 text-end tabular-nums">
                       {row.principal_known && row.remaining_principal_minor !== null ? (
@@ -218,9 +241,9 @@ export function FinancingSection({
                       ) : (
                         <span
                           className="text-ink-subtle"
-                          title="No payment composition was stated."
+                          title={t('workspace.extra.reportsDeep.noPaymentCompositionTitle')}
                         >
-                          Not derivable
+                          {t('workspace.extra.reportsDeep.notDerivableValue')}
                         </span>
                       )}
                     </td>
@@ -271,7 +294,11 @@ export function FinancingSection({
                       >
                         {row.registration_plate}
                       </Link>
-                      {row.vehicle_archived ? <Badge tone="neutral">Archived</Badge> : null}
+                      {row.vehicle_archived ? (
+                        <Badge tone="neutral">
+                          {t('workspace.extra.reportsDeep.archivedBadge')}
+                        </Badge>
+                      ) : null}
                     </div>
                     <Link
                       to={financingDetailPath(row.agreement_id)}
@@ -285,35 +312,37 @@ export function FinancingSection({
                   </div>
                   {row.overdue_minor > 0 ? (
                     <Badge tone="critical" className="shrink-0">
-                      Overdue {formatMoney(row.overdue_minor, row.currency, { locale })}
+                      {t('workspace.extra.reportsDeep.overduePrefix', {
+                        amount: formatMoney(row.overdue_minor, row.currency, { locale }),
+                      })}
                     </Badge>
                   ) : null}
                 </div>
 
                 <dl className="text-ink-muted grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                   <div className="flex justify-between gap-2">
-                    <dt>Paid</dt>
+                    <dt>{t('workspace.extra.reportsDeep.colPaid')}</dt>
                     <dd data-numeric="">
                       {formatMoney(row.cash_paid_minor, row.currency, { locale })}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt>Remaining</dt>
+                    <dt>{t('workspace.extra.reportsDeep.colRemaining')}</dt>
                     <dd data-numeric="">
                       {row.principal_known && row.remaining_principal_minor !== null
                         ? formatMoney(row.remaining_principal_minor, row.currency, { locale })
-                        : 'Not derivable'}
+                        : t('workspace.extra.reportsDeep.notDerivableValue')}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt>Cost</dt>
+                    <dt>{t('workspace.extra.reportsDeep.colCost')}</dt>
                     <dd data-numeric="">
                       {row.cost_complete ? '' : '≥ '}
                       {formatMoney(row.financing_cost_minor, row.currency, { locale })}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt>Next due</dt>
+                    <dt>{t('workspace.extra.reportsDeep.colNextDue')}</dt>
                     <dd data-numeric="">
                       {row.next_due_on
                         ? formatDate(new Date(`${row.next_due_on}T12:00:00Z`), { locale, timeZone })
@@ -358,14 +387,16 @@ export function TrackingSection({
   timeZone: string
   isLoading: boolean
 }) {
+  const { t } = useAppTranslation()
+
   if (!isLoading && (!coverage || Number(coverage.devices_total) === 0)) {
     return (
       <Card>
         <CardBody>
           <EmptyState
             icon={MapPinned}
-            title="No tracking devices synchronised"
-            description="Connect a tracking provider and synchronise its devices, and this reports how much of the fleet is covered."
+            title={t('workspace.extra.reportsDeep.noTrackingDevicesTitle')}
+            description={t('workspace.extra.reportsDeep.noTrackingDevicesDesc')}
           />
         </CardBody>
       </Card>
@@ -380,36 +411,41 @@ export function TrackingSection({
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
-          label="Fleet with a tracker"
+          label={t('workspace.extra.reportsDeep.fleetWithTrackerLabel')}
           value={share === null ? '—' : formatBps(Math.round(share * 10_000), locale)}
           caption={
             coverage
-              ? `${formatCount(coverage.vehicles_tracked, locale)} of ${formatCount(coverage.vehicles_total, locale)} active vehicles.`
+              ? t('workspace.extra.reportsDeep.fleetTrackedCaption', {
+                  tracked: formatCount(coverage.vehicles_tracked, locale),
+                  total: formatCount(coverage.vehicles_total, locale),
+                })
               : undefined
           }
           isLoading={isLoading}
           emphasis="strong"
         />
         <ReportMetric
-          label="Without a tracker"
+          label={t('workspace.extra.reportsDeep.withoutTrackerLabel')}
           value={formatCount(coverage?.vehicles_untracked, locale)}
-          caption="Active vehicles with no device assigned."
+          caption={t('workspace.extra.reportsDeep.withoutTrackerCaption')}
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Current positions"
+          label={t('workspace.extra.reportsDeep.currentPositionsLabel')}
           value={formatCount(coverage?.positions_fresh, locale)}
           caption={
             coverage
-              ? `Reported within ${coverage.fresh_minutes} minutes — the agency's own threshold.`
+              ? t('workspace.extra.reportsDeep.currentPositionsCaption', {
+                  minutes: coverage.fresh_minutes,
+                })
               : undefined
           }
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Spare devices"
+          label={t('workspace.extra.reportsDeep.spareDevicesLabel')}
           value={formatCount(coverage?.devices_spare, locale)}
-          caption="Synchronised but not fitted to a vehicle."
+          caption={t('workspace.extra.reportsDeep.spareDevicesCaption')}
           isLoading={isLoading}
         />
       </div>
@@ -417,27 +453,39 @@ export function TrackingSection({
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
         <Card className="min-w-0 overflow-hidden">
           <CardHeader
-            title="Position freshness"
-            description="How old the newest position is for each tracked vehicle, right now."
+            title={t('workspace.extra.reportsDeep.positionFreshnessTitle')}
+            description={t('workspace.extra.reportsDeep.positionFreshnessDesc')}
           />
           <CardBody>
             <dl className="divide-line divide-y">
-              <Line label="Current" value={formatCount(coverage?.positions_fresh, locale)} />
-              <Line label="Delayed" value={formatCount(coverage?.positions_stale, locale)} />
               <Line
-                label="Last known only"
+                label={t('workspace.extra.reportsDeep.gpsCurrentLabel')}
+                value={formatCount(coverage?.positions_fresh, locale)}
+              />
+              <Line
+                label={t('workspace.extra.reportsDeep.gpsDelayedLabel')}
+                value={formatCount(coverage?.positions_stale, locale)}
+              />
+              <Line
+                label={t('workspace.extra.reportsDeep.gpsLastKnownOnlyLabel')}
                 value={formatCount(coverage?.positions_very_stale, locale)}
-                hint={coverage ? `Older than ${coverage.stale_minutes} minutes.` : undefined}
+                hint={
+                  coverage
+                    ? t('workspace.extra.reportsDeep.gpsOlderThanMinutesHint', {
+                        minutes: coverage.stale_minutes,
+                      })
+                    : undefined
+                }
               />
               <Line
-                label="Clock ahead"
+                label={t('workspace.extra.reportsDeep.gpsClockAheadLabel')}
                 value={formatCount(coverage?.positions_future, locale)}
-                hint="Timestamped in the future. Usually a tracker clock set wrong."
+                hint={t('workspace.extra.reportsDeep.gpsClockAheadHint')}
               />
               <Line
-                label="Never reported"
+                label={t('workspace.extra.reportsDeep.gpsNeverReportedLabel')}
                 value={formatCount(coverage?.positions_unknown, locale)}
-                hint="Assigned, but no usable position has arrived."
+                hint={t('workspace.extra.reportsDeep.gpsNeverReportedHint')}
               />
             </dl>
           </CardBody>
@@ -445,42 +493,45 @@ export function TrackingSection({
 
         <Card className="min-w-0 overflow-hidden">
           <CardHeader
-            title="Devices and providers"
-            description="Connection health is counted per provider connection, not per vehicle."
+            title={t('workspace.extra.reportsDeep.devicesProvidersTitle')}
+            description={t('workspace.extra.reportsDeep.devicesProvidersDesc')}
           />
           <CardBody>
             <dl className="divide-line divide-y">
               <Line
-                label="Tracker link reported online"
+                label={t('workspace.extra.reportsDeep.linkOnlineLabel')}
                 value={formatCount(coverage?.link_online, locale)}
               />
               <Line
-                label="Tracker link reported offline"
+                label={t('workspace.extra.reportsDeep.linkOfflineLabel')}
                 value={formatCount(coverage?.link_offline, locale)}
               />
               <Line
-                label="Link state not reported"
+                label={t('workspace.extra.reportsDeep.linkUnreportedLabel')}
                 value={formatCount(coverage?.link_unreported, locale)}
-                hint="The provider said nothing. Not the same as offline."
+                hint={t('workspace.extra.reportsDeep.linkUnreportedHint')}
               />
               <Line
-                label="Devices missing from the provider"
+                label={t('workspace.extra.reportsDeep.devicesMissingLabel')}
                 value={formatCount(coverage?.devices_missing, locale)}
               />
               <Line
-                label="Connections answering normally"
+                label={t('workspace.extra.reportsDeep.connectionsHealthyLabel')}
                 value={
                   coverage
-                    ? `${formatCount(coverage.connections_healthy, locale)} of ${formatCount(coverage.connections_total, locale)}`
+                    ? t('workspace.extra.reportsDeep.connectionsOfTotalValue', {
+                        healthy: formatCount(coverage.connections_healthy, locale),
+                        total: formatCount(coverage.connections_total, locale),
+                      })
                     : '—'
                 }
               />
               <Line
-                label="Last successful synchronisation"
+                label={t('workspace.extra.reportsDeep.lastSyncLabel')}
                 value={
                   coverage?.last_sync_success_at
                     ? formatDate(new Date(coverage.last_sync_success_at), { locale, timeZone })
-                    : 'Never'
+                    : t('workspace.extra.reportsDeep.neverWord')
                 }
               />
             </dl>
@@ -490,7 +541,9 @@ export function TrackingSection({
 
       {coverage ? (
         <p className="text-ink-subtle text-[0.75rem]">
-          Snapshot taken {formatDate(new Date(coverage.computed_at), { locale, timeZone })}.
+          {t('workspace.extra.reportsDeep.snapshotTakenAt', {
+            date: formatDate(new Date(coverage.computed_at), { locale, timeZone }),
+          })}
         </p>
       ) : null}
     </div>
@@ -517,23 +570,30 @@ export function ComplianceCard({
   locale: string
   isLoading: boolean
 }) {
+  const { t } = useAppTranslation()
   const attention = complianceNeedingAttention(rows)
   const leadDays = rows[0]?.lead_days ?? 30
 
   return (
     <Card className="min-w-0 overflow-hidden">
       <CardHeader
-        title="Fleet compliance"
-        description={`Against the agency's reminder threshold of ${leadDays} days.`}
+        title={t('workspace.extra.reportsDeep.fleetComplianceTitle')}
+        description={t('workspace.extra.reportsDeep.complianceThresholdDesc', { days: leadDays })}
         actions={
           attention > 0 ? (
             <Badge tone="caution">
-              {attention} need{attention === 1 ? 's' : ''} attention
+              {t('workspace.extra.reportsDeep.needsAttentionBadge', {
+                count: attention,
+                verb:
+                  attention === 1
+                    ? t('workspace.extra.reportsDeep.attentionNeedsVerb')
+                    : t('workspace.extra.reportsDeep.attentionNeedVerb'),
+              })}
             </Badge>
           ) : (
             <Badge tone="positive">
               <ShieldCheck className="size-3" aria-hidden="true" />
-              All current
+              {t('workspace.extra.reportsDeep.allCurrentBadge')}
             </Badge>
           )
         }
@@ -555,19 +615,19 @@ export function ComplianceCard({
                       #
                     </th>
                     <th scope="col" className="px-4 py-2 text-start font-medium">
-                      Document
+                      {t('workspace.extra.reportsDeep.colDocument')}
                     </th>
                     <th scope="col" className="px-4 py-2 text-end font-medium">
-                      Expired
+                      {t('workspace.extra.reportsDeep.colExpired')}
                     </th>
                     <th scope="col" className="px-4 py-2 text-end font-medium">
-                      Due soon
+                      {t('workspace.extra.reportsDeep.colDueSoon')}
                     </th>
                     <th scope="col" className="px-4 py-2 text-end font-medium">
-                      Valid
+                      {t('workspace.extra.reportsDeep.colValid')}
                     </th>
                     <th scope="col" className="px-4 py-2 text-end font-medium">
-                      Not recorded
+                      {t('workspace.extra.reportsDeep.colNotRecorded')}
                     </th>
                   </tr>
                 </thead>
@@ -619,7 +679,9 @@ export function ComplianceCard({
                   </p>
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                     <div className="flex justify-between gap-2">
-                      <dt className="text-ink-muted">Expired</dt>
+                      <dt className="text-ink-muted">
+                        {t('workspace.extra.reportsDeep.colExpired')}
+                      </dt>
                       <dd
                         data-numeric=""
                         className={cn(Number(row.expired) > 0 && 'text-critical-700 font-semibold')}
@@ -628,7 +690,9 @@ export function ComplianceCard({
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-ink-muted">Due soon</dt>
+                      <dt className="text-ink-muted">
+                        {t('workspace.extra.reportsDeep.colDueSoon')}
+                      </dt>
                       <dd
                         data-numeric=""
                         className={cn(Number(row.due_soon) > 0 && 'text-caution-700 font-semibold')}
@@ -637,11 +701,15 @@ export function ComplianceCard({
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-ink-muted">Valid</dt>
+                      <dt className="text-ink-muted">
+                        {t('workspace.extra.reportsDeep.colValid')}
+                      </dt>
                       <dd data-numeric="">{formatCount(row.valid, locale)}</dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-ink-subtle">Not recorded</dt>
+                      <dt className="text-ink-subtle">
+                        {t('workspace.extra.reportsDeep.colNotRecorded')}
+                      </dt>
                       <dd data-numeric="" className="text-ink-subtle">
                         {formatCount(row.unrecorded, locale)}
                       </dd>

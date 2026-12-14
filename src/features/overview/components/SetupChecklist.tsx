@@ -142,7 +142,11 @@ export function SetupChecklist({ organization, overview, canEditSettings }: Setu
                 )}
               >
                 {step.title}
-                <span className="sr-only">{step.isComplete ? ' — done' : ' — not done yet'}</span>
+                <span className="sr-only">
+                  {step.isComplete
+                    ? t('workspace.extra.calendarOverview.checklistDoneSr')
+                    : t('workspace.extra.calendarOverview.checklistNotDoneSr')}
+                </span>
               </p>
               <p className="text-ink-subtle mt-0.5 text-[0.75rem] leading-4">{step.detail}</p>
             </div>

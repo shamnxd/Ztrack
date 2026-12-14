@@ -12,6 +12,7 @@ import {
   useToast,
 } from '@/components/ui'
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalSwapReason, VehicleFleetEntry } from '@/types/database'
 
@@ -58,6 +59,7 @@ export function ReplaceVehicleDialog({
   distanceUnit,
   locale,
 }: ReplaceVehicleDialogProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const swapVehicle = useSwapVehicle(rentalId)
   const issueContract = useIssueContract(rentalId)
@@ -164,15 +166,18 @@ export function ReplaceVehicleDialog({
       }
 
       toast.success(
-        'Replacement vehicle assigned',
-        `${chosen.registration_plate} is now active on this agreement. Driven ${distanceUnit} will be combined across both vehicles.`,
+        t('workspace.extra.rentalOps.replacementAssignedToast'),
+        t('workspace.extra.rentalOps.replacementActiveBody', {
+          plate: chosen.registration_plate,
+          unit: distanceUnit,
+        }),
       )
       onOpenChange(false)
       setChosen(null)
     } catch (error) {
       const message = toErrorMessage(error)
       setSubmitError(message)
-      toast.error('Could not assign replacement vehicle', message)
+      toast.error(t('workspace.extra.rentalOps.couldNotAssignReplacement'), message)
     }
   }
 
@@ -181,13 +186,15 @@ export function ReplaceVehicleDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Assign replacement vehicle"
-        description={`Swap ${currentVehicleLabel} to another car under the same rental agreement.`}
+        title={t('workspace.extra.rentalOps.assignReplacementTitle')}
+        description={t('workspace.extra.rentalOps.assignReplacementDesc', {
+          vehicle: currentVehicleLabel,
+        })}
         size="lg"
         footer={
           <>
             <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="primary"
@@ -195,7 +202,7 @@ export function ReplaceVehicleDialog({
               isLoading={busy}
               disabled={!chosen}
             >
-              Confirm replacement
+              {t('workspace.extra.rentalOps.confirmReplacementBtn')}
             </Button>
           </>
         }
@@ -203,20 +210,19 @@ export function ReplaceVehicleDialog({
         <div className="space-y-4">
           {submitError ? <Alert tone="critical">{submitError}</Alert> : null}
 
-          <Alert tone="info" title="Same agreement & combined KM">
-            The rental number, pricing, and allowed KM stay unchanged. On return, driven{' '}
-            {distanceUnit} from both vehicles are combined against the agreement limit.
+          <Alert tone="info" title={t('workspace.extra.rentalOps.sameAgreementTitle')}>
+            {t('workspace.extra.rentalOps.sameAgreementBody', { unit: distanceUnit })}
           </Alert>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Swap date & time" required>
+            <Field label={t('workspace.extra.rentalOps.swapDateTime')} required>
               <Input
                 type="datetime-local"
                 value={swappedAtLocal}
                 onChange={(event) => setSwappedAtLocal(event.target.value)}
               />
             </Field>
-            <Field label="Reason">
+            <Field label={t('workspace.extra.rentalOps.reasonLabel')}>
               <Select
                 value={reason}
                 onChange={(event) => {
@@ -233,13 +239,18 @@ export function ReplaceVehicleDialog({
 
           <div className="border-line bg-surface-muted space-y-3 rounded-md border p-3">
             <p className="text-ink text-[0.8125rem] font-semibold">
-              Returning vehicle ({currentVehicleLabel})
+              {t('workspace.extra.rentalOps.returningVehicleLabel', {
+                vehicle: currentVehicleLabel,
+              })}
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field
-                label={`Odometer in (${distanceUnit})`}
+                label={t('workspace.extra.rentalOps.odometerInLabel', { unit: distanceUnit })}
                 required
-                hint={`Out at ${currentLegOdometerOut.toLocaleString(locale)} ${distanceUnit}`}
+                hint={t('workspace.extra.rentalOps.outAtHint', {
+                  value: currentLegOdometerOut.toLocaleString(locale),
+                  unit: distanceUnit,
+                })}
               >
                 <Input
                   inputMode="numeric"
@@ -247,10 +258,10 @@ export function ReplaceVehicleDialog({
                   onChange={(event) => setOldOdometerIn(event.target.value)}
                 />
               </Field>
-              <Field label="Fuel in (%)">
+              <Field label={t('workspace.extra.rentalOps.fuelInLabel')}>
                 <Input
                   inputMode="numeric"
-                  placeholder="Optional"
+                  placeholder={t('workspace.extra.rentalOps.optionalPlaceholder')}
                   value={oldFuelIn}
                   onChange={(event) => setOldFuelIn(event.target.value)}
                 />
@@ -263,12 +274,14 @@ export function ReplaceVehicleDialog({
                 onChange={(event) => setMarkMaintenance(event.target.checked)}
                 className="accent-brand-600 size-4 rounded"
               />
-              <span>Mark previous vehicle as In Maintenance</span>
+              <span>{t('workspace.extra.rentalOps.markPreviousMaintenance')}</span>
             </label>
           </div>
 
           <div className="space-y-2">
-            <p className="text-ink text-[0.8125rem] font-semibold">Choose replacement vehicle</p>
+            <p className="text-ink text-[0.8125rem] font-semibold">
+              {t('workspace.extra.rentalOps.chooseReplacementVehicle')}
+            </p>
             <VehiclePicker
               from={pickerFromIso}
               to={pickerToIso}
@@ -282,9 +295,14 @@ export function ReplaceVehicleDialog({
           {chosen ? (
             <div className="border-line bg-surface-muted grid gap-3 rounded-md border p-3 sm:grid-cols-2">
               <Field
-                label={`Replacement odometer out (${distanceUnit})`}
+                label={t('workspace.extra.rentalOps.replacementOdometerOut', {
+                  unit: distanceUnit,
+                })}
                 required
-                hint={`Recorded: ${chosen.odometer.toLocaleString(locale)} ${distanceUnit}`}
+                hint={t('workspace.extra.rentalOps.recordedHint', {
+                  value: chosen.odometer.toLocaleString(locale),
+                  unit: distanceUnit,
+                })}
               >
                 <Input
                   inputMode="numeric"
@@ -292,7 +310,7 @@ export function ReplaceVehicleDialog({
                   onChange={(event) => setNewOdometerOut(event.target.value)}
                 />
               </Field>
-              <Field label="Replacement fuel out (%)">
+              <Field label={t('workspace.extra.rentalOps.replacementFuelOut')}>
                 <Input
                   inputMode="numeric"
                   placeholder="100"
@@ -303,7 +321,7 @@ export function ReplaceVehicleDialog({
             </div>
           ) : null}
 
-          <Field label="Notes (optional)">
+          <Field label={t('workspace.extra.rentalOps.notesOptional')}>
             <Textarea
               value={notes}
               rows={2}
@@ -320,7 +338,7 @@ export function ReplaceVehicleDialog({
               onChange={(event) => setReissueContract(event.target.checked)}
               className="accent-brand-600 size-4 rounded"
             />
-            <span>Reissue rental contract with updated vehicle record</span>
+            <span>{t('workspace.extra.rentalOps.reissueContractLabel')}</span>
           </label>
         </div>
       </DialogContent>

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { financingDetailPath, paths } from '@/app/routes/paths'
 import { Card, CardBody, CardHeader, Skeleton } from '@/components/ui'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
 
@@ -29,6 +30,7 @@ const MAX_ROWS = 4
  * dashboard is a line of noise every single day.
  */
 export function FinancingObligationsCard({ locale, enabled }: FinancingObligationsCardProps) {
+  const { t } = useAppTranslation()
   const dueQuery = useDueObligations(14, enabled)
 
   if (!enabled) return null
@@ -36,7 +38,7 @@ export function FinancingObligationsCard({ locale, enabled }: FinancingObligatio
   if (dueQuery.isPending) {
     return (
       <Card>
-        <CardHeader title="Financing due" />
+        <CardHeader title={t('workspace.extra.opsFinancingDeep.financingDueTitle')} />
         <CardBody className="space-y-2">
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-4 w-1/2" />
@@ -54,15 +56,21 @@ export function FinancingObligationsCard({ locale, enabled }: FinancingObligatio
   return (
     <Card>
       <CardHeader
-        title="Financing due"
+        title={t('workspace.extra.opsFinancingDeep.financingDueTitle')}
         description={
           overdue.length > 0
-            ? `${overdue.length} payment${overdue.length === 1 ? '' : 's'} overdue`
-            : 'In the next fortnight'
+            ? t('workspace.extra.opsFinancingDeep.paymentsOverdueDesc', {
+                count: overdue.length,
+                unit:
+                  overdue.length === 1
+                    ? t('workspace.extra.opsFinancingDeep.paymentSingle')
+                    : t('workspace.extra.opsFinancingDeep.paymentPlural'),
+              })
+            : t('workspace.extra.opsFinancingDeep.inNextFortnightDesc')
         }
         actions={
           <Link to={paths.financing} className="text-ink-muted hover:text-ink text-[0.8125rem]">
-            All financing
+            {t('workspace.extra.opsFinancingDeep.allFinancingLink')}
           </Link>
         }
       />
@@ -96,12 +104,19 @@ export function FinancingObligationsCard({ locale, enabled }: FinancingObligatio
                   </span>
                   <span className="text-ink-subtle block truncate text-[0.6875rem]">
                     {obligation.is_overdue
-                      ? `Overdue since ${formatDate(new Date(`${obligation.due_on}T00:00:00Z`), { locale, timeZone: 'UTC' })}`
+                      ? t('workspace.extra.opsFinancingDeep.overdueSincePrefix', {
+                          date: formatDate(new Date(`${obligation.due_on}T00:00:00Z`), {
+                            locale,
+                            timeZone: 'UTC',
+                          }),
+                        })
                       : formatDate(new Date(`${obligation.due_on}T00:00:00Z`), {
                           locale,
                           timeZone: 'UTC',
                         })}
-                    {obligation.is_balloon ? ' · balloon' : ''}
+                    {obligation.is_balloon
+                      ? t('workspace.extra.opsFinancingDeep.balloonInlineTag')
+                      : ''}
                   </span>
                 </span>
 
@@ -121,10 +136,11 @@ export function FinancingObligationsCard({ locale, enabled }: FinancingObligatio
 
         <p className="text-ink-subtle border-line border-t px-5 py-2.5 text-[0.75rem] leading-4">
           <Landmark className="me-1 inline size-3" aria-hidden="true" />
-          Money owed to lenders. It is not an operating cost and does not change the operating
-          result above.
+          {t('workspace.extra.opsFinancingDeep.owedToLendersDashboardNote')}
           {obligations.length > MAX_ROWS
-            ? ` ${obligations.length - MAX_ROWS} more due in this window.`
+            ? t('workspace.extra.opsFinancingDeep.moreDueInWindowSuffix', {
+                count: obligations.length - MAX_ROWS,
+              })
             : ''}
         </p>
       </CardBody>

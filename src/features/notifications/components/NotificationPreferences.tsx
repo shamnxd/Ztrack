@@ -5,6 +5,7 @@ import { ErrorState } from '@/components/feedback/ErrorState'
 import { CATEGORY_DESCRIPTIONS, CATEGORY_LABELS } from '../domain'
 import { useNotificationPreferences, useSetNotificationPreference } from '../queries'
 import { getAppName } from '@/lib/config/env'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 
 /**
  * Notification preferences, in Settings.
@@ -22,21 +23,22 @@ import { getAppName } from '@/lib/config/env'
  * absent feature: it makes somebody believe they will be told.
  */
 export function NotificationPreferences() {
+  const { t } = useAppTranslation()
   const preferences = useNotificationPreferences()
   const setPreference = useSetNotificationPreference()
 
   return (
     <Card>
       <CardHeader
-        title="What you are told about"
-        description="Each row is a category of reminder. Changes here save as you make them."
+        title={t('workspace.extra.calendarOverview.notifPrefsTitle')}
+        description={t('workspace.extra.calendarOverview.notifPrefsDesc')}
       />
 
       {preferences.isError ? (
         <CardBody>
           <ErrorState
             error={preferences.error}
-            title="Preferences could not be loaded"
+            title={t('workspace.extra.calendarOverview.notifPrefsError')}
             onRetry={() => void preferences.refetch()}
           />
         </CardBody>
@@ -91,8 +93,7 @@ export function NotificationPreferences() {
           <div className="border-line text-ink-subtle flex gap-2.5 border-t px-5 py-3.5">
             <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
             <p className="text-[0.75rem] leading-5">
-              Reminders are worked out from your live records each time you open {getAppName()}.
-              Nothing runs overnight, and no email is sent for them.
+              {t('workspace.extra.calendarOverview.notifPrefsFooter', { app: getAppName() })}
             </p>
           </div>
         </>

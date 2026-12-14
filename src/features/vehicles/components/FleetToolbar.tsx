@@ -2,6 +2,7 @@ import { Search, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Badge, Button, Input, Select } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 
 import { VEHICLE_SORTS, type ComplianceFilter, type VehicleSort } from '../api'
@@ -24,12 +25,6 @@ export interface FleetToolbarProps {
   onClearAll: () => void
 }
 
-const COMPLIANCE_OPTIONS: { value: ComplianceFilter; label: string }[] = [
-  { value: 'any', label: 'Any compliance state' },
-  { value: 'expired', label: 'Has an expired document' },
-  { value: 'unrecorded', label: 'Missing a compliance date' },
-]
-
 /**
  * Search, filters and sort for the fleet.
  *
@@ -46,6 +41,12 @@ export function FleetToolbar({
   activeFilterCount,
   onClearAll,
 }: FleetToolbarProps) {
+  const { t } = useAppTranslation()
+  const complianceOptions: { value: ComplianceFilter; label: string }[] = [
+    { value: 'any', label: t('workspace.extra.fleetPeopleDeep.anyComplianceState') },
+    { value: 'expired', label: t('workspace.extra.fleetPeopleDeep.hasExpiredDocument') },
+    { value: 'unrecorded', label: t('workspace.extra.fleetPeopleDeep.missingComplianceDate') },
+  ]
   const [searchDraft, setSearchDraft] = useState(filters.search)
   const [lastAppliedSearch, setLastAppliedSearch] = useState(filters.search)
   const [showFilters, setShowFilters] = useState(false)
@@ -78,8 +79,8 @@ export function FleetToolbar({
             type="search"
             value={searchDraft}
             onChange={(event) => setSearchDraft(event.target.value)}
-            placeholder="Search make, model, plate or VIN"
-            aria-label="Search the fleet"
+            placeholder={t('workspace.extra.fleetPeopleDeep.searchFleetPlaceholder')}
+            aria-label={t('workspace.extra.fleetPeopleDeep.searchFleetAria')}
             className="ps-9"
           />
         </div>
@@ -91,7 +92,7 @@ export function FleetToolbar({
           aria-expanded={showFilters}
           aria-controls="fleet-filters"
         >
-          Filters
+          {t('workspace.extra.fleetPeopleDeep.filtersBtn')}
           {activeFilterCount > 0 ? (
             <Badge tone="brand" className="ms-1">
               {activeFilterCount}
@@ -101,7 +102,7 @@ export function FleetToolbar({
 
         <div className="ms-auto w-full sm:w-52">
           <Select
-            aria-label="Sort vehicles"
+            aria-label={t('workspace.extra.fleetPeopleDeep.sortVehiclesAria')}
             value={filters.sort}
             onChange={(event) => onChange({ sort: event.target.value as VehicleSort })}
             options={Object.entries(VEHICLE_SORTS).map(([value, config]) => ({
@@ -118,21 +119,25 @@ export function FleetToolbar({
           className="border-line bg-surface grid gap-4 rounded-lg border p-4 sm:grid-cols-2 lg:grid-cols-4"
         >
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Make</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.fleetPeopleDeep.makeLabel')}
+            </span>
             <Select
               value={filters.makes[0] ?? ''}
               onChange={(event) =>
                 onChange({ makes: event.target.value === '' ? [] : [event.target.value] })
               }
               options={[
-                { value: '', label: 'All makes' },
+                { value: '', label: t('workspace.extra.fleetPeopleDeep.allMakes') },
                 ...availableMakes.map((make) => ({ value: make, label: make })),
               ]}
             />
           </label>
 
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Model year</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.fleetPeopleDeep.modelYearLabel')}
+            </span>
             <Select
               value={filters.modelYear === null ? '' : String(filters.modelYear)}
               onChange={(event) =>
@@ -141,23 +146,27 @@ export function FleetToolbar({
                 })
               }
               options={[
-                { value: '', label: 'Any year' },
+                { value: '', label: t('workspace.extra.fleetPeopleDeep.anyYear') },
                 ...availableYears.map((year) => ({ value: String(year), label: String(year) })),
               ]}
             />
           </label>
 
           <label className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Compliance</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.fleetPeopleDeep.complianceLabel')}
+            </span>
             <Select
               value={filters.compliance}
               onChange={(event) => onChange({ compliance: event.target.value as ComplianceFilter })}
-              options={COMPLIANCE_OPTIONS}
+              options={complianceOptions}
             />
           </label>
 
           <div className="space-y-1.5">
-            <span className="text-ink block text-[0.8125rem] font-medium">Archived</span>
+            <span className="text-ink block text-[0.8125rem] font-medium">
+              {t('workspace.extra.fleetPeopleDeep.archivedLabel')}
+            </span>
             <label
               className={cn(
                 'border-line-strong bg-surface flex h-9 cursor-pointer items-center gap-2.5 rounded-md border px-3',
@@ -170,14 +179,16 @@ export function FleetToolbar({
                 onChange={(event) => onChange({ includeArchived: event.target.checked })}
                 className="accent-brand-700 size-3.5"
               />
-              <span className="text-[0.8125rem]">Include retired vehicles</span>
+              <span className="text-[0.8125rem]">
+                {t('workspace.extra.fleetPeopleDeep.includeRetiredVehicles')}
+              </span>
             </label>
           </div>
 
           {activeFilterCount > 0 ? (
             <div className="flex justify-end sm:col-span-2 lg:col-span-4">
               <Button variant="ghost" size="sm" leadingIcon={<X />} onClick={onClearAll}>
-                Clear all filters
+                {t('workspace.extra.fleetPeopleDeep.clearAllFilters')}
               </Button>
             </div>
           ) : null}

@@ -96,7 +96,8 @@ export function RentalCardList({
                 </span>
                 {rental.balance_due_minor > 0 ? (
                   <span data-numeric="" className="text-ink-muted text-xs">
-                    {formatMoney(rental.balance_due_minor, rental.currency, { locale })} owed
+                    {formatMoney(rental.balance_due_minor, rental.currency, { locale })}{' '}
+                    {t('workspace.extra.financeUi.owed').toLowerCase()}
                   </span>
                 ) : (
                   <PaymentStatusBadge status={rental.payment_status} />

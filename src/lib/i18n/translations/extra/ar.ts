@@ -1,3 +1,10 @@
+import { expensesDeepAr } from './deep/expensesDeepAr'
+import { financePagesDeepAr } from './deep/financePagesDeepAr'
+import { fleetPeopleDeepAr } from './deep/fleetPeopleDeepAr'
+import { opsFinancingDeepAr } from './deep/opsFinancingDeepAr'
+import { calendarOverviewAr, rentalOpsAr } from './deep/rentalsAndCalendarAr'
+import { reportsDeepAr } from './deep/reportsDeepAr'
+import { workspaceOpsDeepAr } from './deep/workspaceOpsDeepAr'
 import type { ExtraWorkspaceTranslations } from './types'
 
 export const extraAr: ExtraWorkspaceTranslations = {
@@ -425,4 +432,12 @@ export const extraAr: ExtraWorkspaceTranslations = {
     operatingCost: 'تكلفة التشغيل',
     operatingResult: 'صافي التشغيل',
   },
+  rentalOps: rentalOpsAr,
+  calendarOverview: calendarOverviewAr,
+  fleetPeopleDeep: fleetPeopleDeepAr,
+  workspaceOpsDeep: workspaceOpsDeepAr,
+  financePagesDeep: financePagesDeepAr,
+  expensesDeep: expensesDeepAr,
+  opsFinancingDeep: opsFinancingDeepAr,
+  reportsDeep: reportsDeepAr,
 }

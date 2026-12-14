@@ -21,16 +21,26 @@ export function AgreementMetaFields({
   disabled?: boolean
   hideMileageFields?: boolean
 }) {
-  const { locale: uiLocale } = useAppTranslation()
+  const { t, locale: uiLocale } = useAppTranslation()
   const workspace = useContext(WorkspaceContext)
   const isArabicUser =
     isRtlLocale(uiLocale) ||
     Boolean(workspace?.organization && isRtlLocale(workspace.organization.locale))
 
   const decisionOptions = [
-    { value: 'unset', label: 'Not specified' },
-    { value: 'agreed', label: isArabicUser ? 'Agreed (مقبول)' : 'Agreed' },
-    { value: 'declined', label: isArabicUser ? 'Declined (اعتذار)' : 'Declined' },
+    { value: 'unset', label: t('workspace.extra.rentalOps.notSpecified') },
+    {
+      value: 'agreed',
+      label: isArabicUser
+        ? t('workspace.extra.rentalOps.agreedArLabel')
+        : t('workspace.extra.rentalOps.agreedLabel'),
+    },
+    {
+      value: 'declined',
+      label: isArabicUser
+        ? t('workspace.extra.rentalOps.declinedArLabel')
+        : t('workspace.extra.rentalOps.declinedLabel'),
+    },
   ]
 
   return (
@@ -38,7 +48,7 @@ export function AgreementMetaFields({
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {!hideMileageFields ? (
           <>
-            <Field label="Kms allowed">
+            <Field label={t('workspace.extra.rentalOps.kmsAllowed')}>
               <Input
                 type="number"
                 min={0}
@@ -48,7 +58,7 @@ export function AgreementMetaFields({
                 onChange={(e) => onChange({ ...value, kmsAllowed: e.target.value })}
               />
             </Field>
-            <Field label={`Excess km rate (${currency})`}>
+            <Field label={t('workspace.extra.rentalOps.excessKmRateLabel', { currency })}>
               <Input
                 inputMode="decimal"
                 prefix={getCurrencySymbol(currency, uiLocale)}
@@ -60,7 +70,7 @@ export function AgreementMetaFields({
             </Field>
           </>
         ) : null}
-        <Field label="CDW coverage">
+        <Field label={t('workspace.extra.rentalOps.cdwCoverage')}>
           <Select
             disabled={disabled}
             value={value.cdwChoice}
@@ -70,7 +80,7 @@ export function AgreementMetaFields({
             options={decisionOptions}
           />
         </Field>
-        <Field label="PAI coverage">
+        <Field label={t('workspace.extra.rentalOps.paiCoverage')}>
           <Select
             disabled={disabled}
             value={value.paiChoice}
@@ -83,16 +93,16 @@ export function AgreementMetaFields({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="Docs deposited (PP/ID/L.Card/LPO)">
+        <Field label={t('workspace.extra.rentalOps.docsDeposited')}>
           <Input
             disabled={disabled}
             maxLength={160}
             value={value.documentsDeposited}
-            placeholder="e.g. Resident ID / Passport"
+            placeholder={t('workspace.extra.rentalOps.docsDepositedPlaceholder')}
             onChange={(e) => onChange({ ...value, documentsDeposited: e.target.value })}
           />
         </Field>
-        <Field label="Docs expiry date">
+        <Field label={t('workspace.extra.rentalOps.docsExpiryDate')}>
           <Input
             type="date"
             disabled={disabled}
@@ -100,21 +110,21 @@ export function AgreementMetaFields({
             onChange={(e) => onChange({ ...value, documentsDepositedExpiry: e.target.value })}
           />
         </Field>
-        <Field label="Delivered by">
+        <Field label={t('workspace.extra.rentalOps.deliveredBy')}>
           <Input
             disabled={disabled}
             maxLength={120}
             value={value.deliveredBy}
-            placeholder="Staff name"
+            placeholder={t('workspace.extra.rentalOps.staffNamePlaceholder')}
             onChange={(e) => onChange({ ...value, deliveredBy: e.target.value })}
           />
         </Field>
-        <Field label="Collected by">
+        <Field label={t('workspace.extra.rentalOps.collectedBy')}>
           <Input
             disabled={disabled}
             maxLength={120}
             value={value.collectedBy}
-            placeholder="Staff name"
+            placeholder={t('workspace.extra.rentalOps.staffNamePlaceholder')}
             onChange={(e) => onChange({ ...value, collectedBy: e.target.value })}
           />
         </Field>

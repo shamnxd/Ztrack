@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { Alert, Button, Dialog, DialogContent, Field, Input, useToast } from '@/components/ui'
 import { formatDateTime } from '@/lib/datetime/format'
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   formatCurrencyZeroPlaceholder,
   formatMoney,
@@ -50,6 +51,7 @@ export function ExtendDialog({
   locale,
   timeZone,
 }: ExtendDialogProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const extend = useExtendRental(rentalId)
 
@@ -93,13 +95,13 @@ export function ExtendDialog({
 
   const submit = async () => {
     if (!newEndsAt || !isLater) {
-      setError('The new return has to be later than the current one.')
+      setError(t('workspace.extra.rentalOps.newReturnAfterCurrentError'))
       return
     }
 
     const chargeMinor = parseMoneyToMinor(charge || '0', currency)
     if (chargeMinor === null || chargeMinor < 0) {
-      setChargeError('Enter the extension charge as a number.')
+      setChargeError(t('workspace.extra.rentalOps.invalidExtensionChargeError'))
       return
     }
 
@@ -118,8 +120,10 @@ export function ExtendDialog({
         additionalDays: Math.max(additionalDays, 1),
       })
       toast.success(
-        'Rental extended',
-        `Now due back ${formatDateTime(newEndsAt, { locale, timeZone })}.`,
+        t('workspace.extra.rentalOps.extendedToast'),
+        t('workspace.extra.rentalOps.nowDueBack', {
+          when: formatDateTime(newEndsAt, { locale, timeZone }),
+        }),
       )
       onOpenChange(false)
     } catch (failure) {
@@ -131,20 +135,22 @@ export function ExtendDialog({
       } else {
         setSubmitError(message)
       }
-      toast.error('Could not extend this rental', message)
+      toast.error(t('workspace.extra.rentalOps.couldNotExtend'), message)
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Extend this rental"
-        description={`Currently due back ${formatDateTime(new Date(currentEndsAt), { locale, timeZone })}.`}
+        title={t('workspace.extra.rentalOps.extendTitle')}
+        description={t('workspace.extra.rentalOps.currentlyDueBack', {
+          when: formatDateTime(new Date(currentEndsAt), { locale, timeZone }),
+        })}
         size="md"
         footer={
           <>
             <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={extend.isPending}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="primary"
@@ -152,7 +158,7 @@ export function ExtendDialog({
               isLoading={extend.isPending}
               disabled={conflicts.length > 0}
             >
-              Extend
+              {t('workspace.extra.rentalOps.extendBtn')}
             </Button>
           </>
         }
@@ -160,7 +166,11 @@ export function ExtendDialog({
         <div className="space-y-4">
           {submitError ? <Alert tone="critical">{submitError}</Alert> : null}
 
-          <Field label="New return" required {...(error ? { error } : {})}>
+          <Field
+            label={t('workspace.extra.rentalOps.newReturnDate')}
+            required
+            {...(error ? { error } : {})}
+          >
             <Input
               type="datetime-local"
               value={newEndsAtLocal}
@@ -173,12 +183,20 @@ export function ExtendDialog({
           </Field>
 
           <Field
-            label="Extra charge"
+            label={t('workspace.extra.rentalOps.extraChargeLabel')}
             {...(chargeError ? { error: chargeError } : {})}
             hint={
               suggested > 0
-                ? `${additionalDays} more ${additionalDays === 1 ? 'day' : 'days'} at ${formatMoney(dailyRateMinor, currency, { locale })} suggests ${formatMoney(suggested, currency, { locale })}.`
-                : 'Leave at zero to extend without charging.'
+                ? t('workspace.extra.rentalOps.suggestedExtendHint', {
+                    days: additionalDays,
+                    dayUnit:
+                      additionalDays === 1
+                        ? t('workspace.extra.rentalOps.daySingle')
+                        : t('workspace.extra.rentalOps.dayPlural'),
+                    rate: formatMoney(dailyRateMinor, currency, { locale }),
+                    total: formatMoney(suggested, currency, { locale }),
+                  })
+                : t('workspace.extra.rentalOps.leaveZeroHint')
             }
           >
             <Input
@@ -196,12 +214,16 @@ export function ExtendDialog({
           </Field>
 
           {conflicts.length > 0 ? (
-            <Alert tone="critical" title="Another contract needs this vehicle">
+            <Alert
+              tone="critical"
+              title={t('workspace.extra.rentalOps.anotherContractNeedsVehicle')}
+            >
               {conflicts.map((conflict) => (
                 <p key={conflict.rental_id}>
-                  {conflict.reference} holds it from{' '}
-                  {formatDateTime(new Date(conflict.starts_at), { locale, timeZone })}. Move that
-                  booking or offer this customer a different vehicle.
+                  {t('workspace.extra.rentalOps.holdsFrom', {
+                    reference: conflict.reference,
+                    when: formatDateTime(new Date(conflict.starts_at), { locale, timeZone }),
+                  })}
                 </p>
               ))}
             </Alert>

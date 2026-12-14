@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { expenseDetailPath, paths } from '@/app/routes/paths'
 import { ButtonLink, Card, CardBody, CardHeader, Skeleton } from '@/components/ui'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 
 import { useExpenseList, useRentalExpenseSummary } from '../queries'
@@ -24,6 +25,7 @@ export interface RentalCostPanelProps {
  * to nothing on the contract and says as much.
  */
 export function RentalCostPanel({ rentalId, locale, canRecord }: RentalCostPanelProps) {
+  const { t } = useAppTranslation()
   const summaryQuery = useRentalExpenseSummary(rentalId)
   const listQuery = useExpenseList({ rentalId, status: 'recorded', sort: 'date', pageSize: 20 })
 
@@ -33,8 +35,8 @@ export function RentalCostPanel({ rentalId, locale, canRecord }: RentalCostPanel
   return (
     <Card className="border-dashed">
       <CardHeader
-        title="Agency costs"
-        description="Money the agency spent on this hire. Not billed to the customer and not part of the contract total."
+        title={t('workspace.extra.expensesDeep.agencyCostsTitle')}
+        description={t('workspace.extra.expensesDeep.agencyCostsDesc')}
         actions={
           canRecord ? (
             <ButtonLink
@@ -43,7 +45,7 @@ export function RentalCostPanel({ rentalId, locale, canRecord }: RentalCostPanel
               leadingIcon={<Plus />}
               to={`${paths.expenseNew}?rental=${rentalId}`}
             >
-              Add a cost
+              {t('workspace.extra.expensesDeep.addCostBtn')}
             </ButtonLink>
           ) : null
         }
@@ -58,7 +60,7 @@ export function RentalCostPanel({ rentalId, locale, canRecord }: RentalCostPanel
         ) : expenses.length === 0 ? (
           <p className="text-ink-subtle flex items-center gap-2 text-[0.8125rem]">
             <Wallet className="size-3.5 shrink-0" aria-hidden="true" />
-            Nothing recorded against this hire.
+            {t('workspace.extra.expensesDeep.nothingRecordedAgainstHire')}
           </p>
         ) : (
           <div className="space-y-3">
@@ -70,7 +72,7 @@ export function RentalCostPanel({ rentalId, locale, canRecord }: RentalCostPanel
                       to={expenseDetailPath(expense.id)}
                       className="text-ink block truncate text-[0.8125rem] hover:underline"
                     >
-                      {expense.description ?? 'Untitled cost'}
+                      {expense.description ?? t('workspace.extra.expensesDeep.untitledCost')}
                     </Link>
                     <span className="text-ink-subtle block truncate text-[0.6875rem]">
                       {expense.category_name} ·{' '}
@@ -96,7 +98,11 @@ export function RentalCostPanel({ rentalId, locale, canRecord }: RentalCostPanel
               {summary.map((row) => (
                 <div key={row.currency} className="flex items-center justify-between gap-3">
                   <dt className="text-ink-muted text-[0.8125rem]">
-                    Cost to the agency{summary.length > 1 ? ` (${row.currency})` : ''}
+                    {summary.length > 1
+                      ? t('workspace.extra.expensesDeep.costToAgencyCurrencyLabel', {
+                          currency: row.currency,
+                        })
+                      : t('workspace.extra.expensesDeep.costToAgencyLabel')}
                   </dt>
                   <dd data-numeric="" className="text-ink text-[0.8125rem] font-semibold">
                     {formatMoney(row.total_minor, row.currency, { locale })}

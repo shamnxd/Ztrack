@@ -13,6 +13,7 @@ import {
   Skeleton,
 } from '@/components/ui'
 import { formatDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   addMonthsInTimeZone,
   startOfMonthInTimeZone,
@@ -80,6 +81,7 @@ export function VehicleFinancingPanel({
   canEditAcquisition = false,
   canViewOperating = false,
 }: VehicleFinancingPanelProps) {
+  const { t } = useAppTranslation()
   const [now] = useState(() => new Date())
   const [editingAcquisition, setEditingAcquisition] = useState(false)
 
@@ -128,15 +130,17 @@ export function VehicleFinancingPanel({
   const acquisition =
     acquisitionMethod || acquiredOn || acquisitionPriceMinor !== null ? (
       <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-3">
-        <Fact label="Acquired">
-          {acquisitionMethod ? ACQUISITION_METHOD_LABELS[acquisitionMethod] : 'Not recorded'}
+        <Fact label={t('workspace.extra.opsFinancingDeep.acquiredFactLabel')}>
+          {acquisitionMethod
+            ? ACQUISITION_METHOD_LABELS[acquisitionMethod]
+            : t('workspace.extra.opsFinancingDeep.notRecordedOption')}
         </Fact>
-        <Fact label="Date">
+        <Fact label={t('workspace.extra.opsFinancingDeep.dateFactLabel')}>
           {acquiredOn
             ? formatDate(new Date(`${acquiredOn}T00:00:00Z`), { locale, timeZone: 'UTC' })
             : '—'}
         </Fact>
-        <Fact label="Price">
+        <Fact label={t('workspace.extra.opsFinancingDeep.priceLabel')}>
           {acquisitionPriceMinor !== null && acquisitionCurrency
             ? formatMoney(acquisitionPriceMinor, acquisitionCurrency, { locale })
             : '—'}
@@ -144,14 +148,14 @@ export function VehicleFinancingPanel({
       </dl>
     ) : canEditAcquisition ? (
       <p className="text-ink-subtle text-[0.8125rem]">
-        How this vehicle was acquired has not been recorded.
+        {t('workspace.extra.opsFinancingDeep.acquisitionNotRecordedPanel')}
       </p>
     ) : null
 
   if (agreementsQuery.isPending) {
     return (
       <Card>
-        <CardHeader title="Financing" />
+        <CardHeader title={t('workspace.extra.opsFinancingDeep.financingTitle')} />
         <CardBody className="space-y-2">
           <Skeleton className="h-4 w-1/2" />
           <Skeleton className="h-4 w-2/3" />
@@ -164,8 +168,8 @@ export function VehicleFinancingPanel({
     return (
       <Card>
         <CardHeader
-          title="Financing"
-          description="How this vehicle was paid for."
+          title={t('workspace.extra.opsFinancingDeep.financingTitle')}
+          description={t('workspace.extra.opsFinancingDeep.financingHowPaidDesc')}
           actions={
             canEditAcquisition ? (
               <Button
@@ -174,7 +178,7 @@ export function VehicleFinancingPanel({
                 leadingIcon={<Pencil />}
                 onClick={() => setEditingAcquisition(true)}
               >
-                Acquisition
+                {t('workspace.extra.opsFinancingDeep.acquisitionBtn')}
               </Button>
             ) : null
           }
@@ -186,13 +190,13 @@ export function VehicleFinancingPanel({
             size="sm"
             title={
               acquisitionMethod === 'cash'
-                ? 'Bought outright — nothing financed'
-                : 'No financing recorded'
+                ? t('workspace.extra.opsFinancingDeep.boughtOutrightTitle')
+                : t('workspace.extra.opsFinancingDeep.noFinancingPanelTitle')
             }
             description={
               acquisitionMethod === 'cash'
-                ? 'A vehicle paid for in full needs no agreement here.'
-                : 'Record a loan, lease or instalment plan to track what is owed and when it is due.'
+                ? t('workspace.extra.opsFinancingDeep.boughtOutrightDesc')
+                : t('workspace.extra.opsFinancingDeep.addFinancingPanelDesc')
             }
             action={
               canCreate ? (
@@ -202,14 +206,13 @@ export function VehicleFinancingPanel({
                   leadingIcon={<Plus />}
                   to={`${paths.financingNew}?vehicle=${vehicleId}`}
                 >
-                  Add financing
+                  {t('workspace.extra.opsFinancingDeep.addFinancingBtn')}
                 </ButtonLink>
               ) : undefined
             }
           />
           <p className="text-ink-subtle text-[0.75rem] leading-4">
-            What a vehicle cost to buy is not an operating expense, and neither is a down payment or
-            a loan repayment. None of it reaches this vehicle’s running costs.
+            {t('workspace.extra.opsFinancingDeep.purchasePriceNotExpenseNote')}
           </p>
           {acquisitionDialog}
         </CardBody>
@@ -226,8 +229,8 @@ export function VehicleFinancingPanel({
   return (
     <Card>
       <CardHeader
-        title="Financing"
-        description="How this vehicle was paid for, and what is still owed on it."
+        title={t('workspace.extra.opsFinancingDeep.financingTitle')}
+        description={t('workspace.extra.opsFinancingDeep.financingHowPaidOwedDesc')}
         actions={
           <div className="flex items-center gap-2">
             {canEditAcquisition ? (
@@ -237,7 +240,7 @@ export function VehicleFinancingPanel({
                 leadingIcon={<Pencil />}
                 onClick={() => setEditingAcquisition(true)}
               >
-                Acquisition
+                {t('workspace.extra.opsFinancingDeep.acquisitionBtn')}
               </Button>
             ) : null}
             {live ? (
@@ -245,7 +248,7 @@ export function VehicleFinancingPanel({
                 to={financingDetailPath(live.id)}
                 className="text-ink-muted hover:text-ink inline-flex items-center gap-1 text-[0.8125rem]"
               >
-                View agreement
+                {t('workspace.extra.opsFinancingDeep.viewAgreementLink')}
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             ) : null}
@@ -271,20 +274,20 @@ export function VehicleFinancingPanel({
               </div>
 
               <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-3">
-                <Fact label="Payment">
+                <Fact label={t('workspace.extra.opsFinancingDeep.paymentFactLabel')}>
                   {live.installment_amount_minor === null
                     ? '—'
                     : `${formatMoney(live.installment_amount_minor, live.currency, { locale })} ${FREQUENCY_SHORT[live.payment_frequency]}`}
                 </Fact>
-                <Fact label="Next due">
+                <Fact label={t('workspace.extra.opsFinancingDeep.nextDueFactLabel')}>
                   {live.next_due_on
                     ? formatDate(new Date(`${live.next_due_on}T00:00:00Z`), {
                         locale,
                         timeZone: 'UTC',
                       })
-                    : 'Nothing scheduled'}
+                    : t('workspace.extra.opsFinancingDeep.nothingScheduledLabel')}
                 </Fact>
-                <Fact label="Principal still owed">
+                <Fact label={t('workspace.extra.opsFinancingDeep.principalStillOwedLabel')}>
                   <MoneyFact
                     amountMinor={live.remaining_principal_minor}
                     currency={live.currency}
@@ -306,20 +309,22 @@ export function VehicleFinancingPanel({
                   <span data-numeric="" className="font-medium">
                     {formatMoney(live.overdue_minor, live.currency, { locale })}
                   </span>{' '}
-                  overdue
+                  {t('workspace.extra.opsFinancingDeep.overdueLowerLabel')}
                 </p>
               ) : null}
             </div>
 
             {financing ? (
               <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
-                <Fact label="Paid to the lender">
+                <Fact label={t('workspace.extra.opsFinancingDeep.paidToTheLenderLabel')}>
                   <span data-numeric="">
                     {formatMoney(financing.cash_paid_minor, financing.currency, { locale })}
                   </span>
-                  <span className="text-ink-subtle block text-[0.6875rem]">last 12 months</span>
+                  <span className="text-ink-subtle block text-[0.6875rem]">
+                    {t('workspace.extra.opsFinancingDeep.last12MonthsCaption')}
+                  </span>
                 </Fact>
-                <Fact label="Interest and fees">
+                <Fact label={t('workspace.extra.opsFinancingDeep.interestAndFeesLabel')}>
                   <MoneyFact
                     amountMinor={financing.financing_cost_minor}
                     currency={financing.currency}
@@ -328,11 +333,11 @@ export function VehicleFinancingPanel({
                     reason={costExplanation(financing.cost_complete)}
                   />
                   <span className="text-ink-subtle block text-[0.6875rem]">
-                    the cost of borrowing
+                    {t('workspace.extra.opsFinancingDeep.costOfBorrowingCaption')}
                   </span>
                 </Fact>
                 {cash ? (
-                  <Fact label="Cash after financing">
+                  <Fact label={t('workspace.extra.opsFinancingDeep.cashAfterFinancingLabel')}>
                     <span
                       data-numeric=""
                       className={cn(
@@ -343,7 +348,7 @@ export function VehicleFinancingPanel({
                       {formatMoney(cash.afterFinancingMinor, financing.currency, { locale })}
                     </span>
                     <span className="text-ink-subtle block text-[0.6875rem]">
-                      contribution less lender payments
+                      {t('workspace.extra.opsFinancingDeep.contributionLessPaymentsCaption')}
                     </span>
                   </Fact>
                 ) : null}
@@ -352,13 +357,16 @@ export function VehicleFinancingPanel({
 
             {cash ? (
               <p className="text-ink-subtle border-line border-t pt-3 text-[0.75rem] leading-5">
-                Cash after financing is{' '}
-                {formatMoney(cash.operatingContributionMinor, financing!.currency, { locale })}{' '}
-                contribution less{' '}
-                {formatMoney(cash.financingCashMinor, financing!.currency, { locale })} paid to the
-                lender. It is a <strong className="font-medium">cash</strong> figure for planning,
-                not profit: it has principal repayment in it, and depreciation, overhead and tax out
-                of it.
+                {t('workspace.extra.opsFinancingDeep.cashAfterFinancingExplainPrefix', {
+                  contribution: formatMoney(cash.operatingContributionMinor, financing!.currency, {
+                    locale,
+                  }),
+                  paid: formatMoney(cash.financingCashMinor, financing!.currency, { locale }),
+                })}
+                <strong className="font-medium">
+                  {t('workspace.extra.opsFinancingDeep.cashAfterFinancingExplainBold')}
+                </strong>
+                {t('workspace.extra.opsFinancingDeep.cashAfterFinancingExplainSuffix')}
               </p>
             ) : financing && canViewOperating ? (
               /*
@@ -369,8 +377,11 @@ export function VehicleFinancingPanel({
                */
               <p className="text-ink-subtle border-line border-t pt-3 text-[0.75rem] leading-5">
                 {operatingRow
-                  ? `This agreement is in ${financing.currency} and this vehicle earns in ${operatingRow.currency}. The two are never combined — there is no exchange rate here, and one figure would be a guess.`
-                  : 'A cash-after-financing figure needs rental revenue or running costs over the same period, and none is recorded for this vehicle yet.'}
+                  ? t('workspace.extra.opsFinancingDeep.currencyMismatchFinancingNote', {
+                      financingCurrency: financing.currency,
+                      operatingCurrency: operatingRow.currency,
+                    })
+                  : t('workspace.extra.opsFinancingDeep.cashAfterFinancingNeedsRevenueNote')}
               </p>
             ) : null}
           </>
@@ -378,7 +389,9 @@ export function VehicleFinancingPanel({
 
         {agreements.filter((agreement) => agreement.agreement_status !== 'active').length > 0 ? (
           <div className="border-line border-t pt-3">
-            <p className="eyebrow mb-1.5">Earlier agreements</p>
+            <p className="eyebrow mb-1.5">
+              {t('workspace.extra.opsFinancingDeep.earlierAgreementsHeading')}
+            </p>
             <ul className="divide-line divide-y">
               {agreements
                 .filter((agreement) => agreement.agreement_status !== 'active')
@@ -414,7 +427,7 @@ export function VehicleFinancingPanel({
             leadingIcon={<Plus />}
             to={`${paths.financingNew}?vehicle=${vehicleId}`}
           >
-            Add financing
+            {t('workspace.extra.opsFinancingDeep.addFinancingBtn')}
           </ButtonLink>
         ) : null}
 

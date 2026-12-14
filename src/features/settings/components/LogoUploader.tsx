@@ -12,6 +12,7 @@ import {
 } from '@/features/workspace/api'
 import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
 import { useWorkspace } from '@/features/workspace/workspace-context'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useThemePreference } from '@/lib/theme/theme'
 import type { Organization } from '@/types/database'
@@ -31,6 +32,7 @@ export interface LogoUploaderProps {
  * permanent public link.
  */
 export function LogoUploader({ organization, canEdit }: LogoUploaderProps) {
+  const { t } = useAppTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
   const { refresh } = useWorkspace()
@@ -59,7 +61,7 @@ export function LogoUploader({ organization, canEdit }: LogoUploaderProps) {
       setError(null)
       await refresh()
       await queryClient.invalidateQueries({ queryKey: ['organization', organization.id, 'logo'] })
-      toast.success('Logo updated')
+      toast.success(t('workspace.extra.workspaceOpsDeep.logoUpdatedToast'))
     },
     onError: (cause: unknown) => {
       setError(toErrorMessage(cause))
@@ -80,7 +82,7 @@ export function LogoUploader({ organization, canEdit }: LogoUploaderProps) {
     onSuccess: async () => {
       setError(null)
       await refresh()
-      toast.success('Logo removed')
+      toast.success(t('workspace.extra.workspaceOpsDeep.logoRemovedToast'))
     },
     onError: (cause: unknown) => {
       setError(toErrorMessage(cause))
@@ -97,7 +99,7 @@ export function LogoUploader({ organization, canEdit }: LogoUploaderProps) {
         {logoUrl ? (
           <img
             src={logoUrl}
-            alt={`${organization.name} logo`}
+            alt={t('workspace.extra.workspaceOpsDeep.agencyLogoAlt', { name: organization.name })}
             className="border-line bg-surface size-20 rounded-lg border object-cover"
           />
         ) : (
@@ -109,19 +111,23 @@ export function LogoUploader({ organization, canEdit }: LogoUploaderProps) {
           </span>
         )}
 
-        <p className="eyebrow">{organization.logo_path ? 'Current logo' : 'Default logo'}</p>
+        <p className="eyebrow">
+          {organization.logo_path
+            ? t('workspace.extra.workspaceOpsDeep.currentLogoLabel')
+            : t('workspace.extra.workspaceOpsDeep.defaultLogoLabel')}
+        </p>
       </div>
 
       <div className="min-w-0 space-y-4">
         <div className="space-y-1.5">
           <p className="text-ink-muted text-[0.8125rem] leading-5">
             {organization.logo_path
-              ? 'Used in the sidebar, and on your agency’s uploaded branding slots.'
-              : 'Until a custom logo is uploaded, the default product logo is shown across your workspace.'}
+              ? t('workspace.extra.workspaceOpsDeep.currentLogoDesc')
+              : t('workspace.extra.workspaceOpsDeep.defaultLogoDesc')}
           </p>
           <ul className="text-ink-subtle space-y-0.5 text-[0.75rem] leading-4">
-            <li>PNG, JPEG or WebP, up to 2 MB.</li>
-            <li>A square image around 512×512 reproduces best.</li>
+            <li>{t('workspace.extra.workspaceOpsDeep.logoFileTypesHint')}</li>
+            <li>{t('workspace.extra.workspaceOpsDeep.logoSquareHint')}</li>
           </ul>
         </div>
 
@@ -149,7 +155,9 @@ export function LogoUploader({ organization, canEdit }: LogoUploaderProps) {
               onClick={() => inputRef.current?.click()}
               disabled={isBusy}
             >
-              {organization.logo_path ? 'Replace logo' : 'Upload logo'}
+              {organization.logo_path
+                ? t('workspace.extra.workspaceOpsDeep.replaceLogoBtn')
+                : t('workspace.extra.workspaceOpsDeep.uploadLogoBtn')}
             </Button>
 
             {organization.logo_path ? (
@@ -161,7 +169,7 @@ export function LogoUploader({ organization, canEdit }: LogoUploaderProps) {
                 onClick={() => removeMutation.mutate()}
                 disabled={isBusy}
               >
-                Remove
+                {t('workspace.extra.workspaceOpsDeep.removeBtn')}
               </Button>
             ) : null}
           </div>

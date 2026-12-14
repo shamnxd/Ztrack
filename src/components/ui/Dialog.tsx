@@ -74,7 +74,7 @@ export function DialogContent({
           </Primitive.Close>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 py-4">{children}</div>
 
         {footer ? (
           <div className="border-line bg-surface-muted flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3">

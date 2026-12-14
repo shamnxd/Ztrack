@@ -319,8 +319,8 @@ export function ExpensesPage() {
             isFiltered ? (
               <EmptyState
                 icon={SearchX}
-                title="No costs match these filters"
-                description="Try a different search, or clear the filters to see everything in this period."
+                title={t('workspace.extra.expensesDeep.noMatchingCostsTitle')}
+                description={t('workspace.extra.expensesDeep.noMatchingCostsDesc')}
                 action={
                   <Button
                     variant="secondary"
@@ -331,23 +331,25 @@ export function ExpensesPage() {
                       })
                     }
                   >
-                    Clear filters
+                    {t('workspace.extra.expensesDeep.clearFiltersBtn')}
                   </Button>
                 }
               />
             ) : (
               <EmptyState
                 icon={ReceiptText}
-                title={`Nothing recorded in ${period.label}`}
-                description="Record what the agency spends and every vehicle's real running cost follows from it."
+                title={t('workspace.extra.expensesDeep.nothingRecordedInPeriodTitle', {
+                  period: period.label,
+                })}
+                description={t('workspace.extra.expensesDeep.nothingRecordedExpensesDesc')}
                 action={
                   canCreate ? (
                     <ButtonLink variant="primary" to={paths.expenseNew}>
-                      Record a cost
+                      {t('workspace.extra.expensesDeep.recordCostBtn')}
                     </ButtonLink>
                   ) : (
                     <p className="text-ink-subtle text-[0.8125rem]">
-                      Ask a manager or administrator to record costs.
+                      {t('workspace.extra.expensesDeep.askManagerRecordCostsNote')}
                     </p>
                   )
                 }
@@ -373,7 +375,10 @@ export function ExpensesPage() {
 
         {showBreakdown ? (
           <Card className="h-fit">
-            <CardHeader title="Where it went" description={period.label} />
+            <CardHeader
+              title={t('workspace.extra.expensesDeep.whereItWentTitle')}
+              description={period.label}
+            />
             <CardBody>
               <CategoryBreakdown
                 rows={breakdownQuery.data ?? []}

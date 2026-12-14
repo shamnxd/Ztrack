@@ -13,6 +13,7 @@ import {
 } from '@/components/ui'
 import { sendAccountVerificationEmail, verifyAccountEmailCode } from '@/features/auth/api'
 import { useResendCooldown } from '@/features/auth/use-resend-cooldown'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 export interface EmailVerificationNotificationItemProps {
@@ -28,6 +29,7 @@ export function EmailVerificationNotificationItem({
   email,
   onVerifyClick,
 }: EmailVerificationNotificationItemProps) {
+  const { t } = useAppTranslation()
   return (
     <li className="bg-brand-50/40 relative flex min-w-0 items-start gap-3 px-4 py-3">
       <span
@@ -38,22 +40,26 @@ export function EmailVerificationNotificationItem({
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="text-[0.8125rem] leading-5 font-medium">Email not verified</p>
+        <p className="text-[0.8125rem] leading-5 font-medium">
+          {t('workspace.extra.calendarOverview.emailNotVerified')}
+        </p>
         <p className="text-ink-subtle mt-0.5 text-[0.75rem] leading-4 break-words">
           {email
-            ? `${email} is not verified yet. Verify your email address to secure your account.`
-            : 'Your email address is not verified yet. Verify it to secure your account.'}
+            ? t('workspace.extra.calendarOverview.emailNotVerifiedNamedDesc', { email })
+            : t('workspace.extra.calendarOverview.emailNotVerifiedGenericDesc')}
         </p>
 
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Badge tone="caution">Needs attention</Badge>
-          <span className="text-brand-700 text-[0.75rem] font-medium">Account security</span>
+          <Badge tone="caution">{t('workspace.extra.calendarOverview.notifNeedsAttention')}</Badge>
+          <span className="text-brand-700 text-[0.75rem] font-medium">
+            {t('workspace.extra.calendarOverview.emailAccountSecurity')}
+          </span>
         </div>
       </div>
 
       <div className="flex shrink-0 items-center">
         <Button type="button" variant="secondary" size="sm" onClick={onVerifyClick}>
-          Verify email
+          {t('workspace.extra.calendarOverview.verifyEmailBtn')}
         </Button>
       </div>
     </li>
@@ -73,6 +79,7 @@ export function VerifyEmailDialog({
   email,
   onVerified,
 }: VerifyEmailDialogProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
   const [code, setCode] = useState('')
   const [sending, setSending] = useState(false)
@@ -90,7 +97,7 @@ export function VerifyEmailDialog({
 
   const handleSend = async () => {
     if (!email) {
-      setError('No email address is attached to this account.')
+      setError(t('workspace.extra.calendarOverview.noEmailAttachedError'))
       return
     }
     if (sending || isCoolingDown) return
@@ -100,7 +107,10 @@ export function VerifyEmailDialog({
       await sendAccountVerificationEmail(email)
       setSentNotice(true)
       startCooldown()
-      toast.success('Verification email sent', `Check ${email} for your code or link.`)
+      toast.success(
+        t('workspace.extra.calendarOverview.verificationEmailSent'),
+        t('workspace.extra.calendarOverview.checkEmailForCode', { email }),
+      )
     } catch (cause) {
       setError(toErrorMessage(cause))
     } finally {
@@ -111,12 +121,12 @@ export function VerifyEmailDialog({
   const handleVerifyCode = async (event: FormEvent) => {
     event.preventDefault()
     if (!email) {
-      setError('No email address is attached to this account.')
+      setError(t('workspace.extra.calendarOverview.noEmailAttachedError'))
       return
     }
     const trimmed = code.trim()
     if (trimmed.length < 6) {
-      setError('Enter the verification code from your email.')
+      setError(t('workspace.extra.calendarOverview.enterVerificationCodeError'))
       return
     }
     setVerifying(true)
@@ -126,7 +136,7 @@ export function VerifyEmailDialog({
       await onVerified()
       setCode('')
       setSentNotice(false)
-      toast.success('Email address verified')
+      toast.success(t('workspace.extra.calendarOverview.emailVerifiedToast'))
       onOpenChange(false)
     } catch (cause) {
       setError(toErrorMessage(cause))
@@ -138,11 +148,11 @@ export function VerifyEmailDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        title="Verify your email address"
+        title={t('workspace.extra.calendarOverview.verifyEmailDialogTitle')}
         description={
           email
-            ? `Send a verification code or link to ${email}.`
-            : 'Verify your account email address.'
+            ? t('workspace.extra.calendarOverview.verifyEmailDialogDescNamed', { email })
+            : t('workspace.extra.calendarOverview.verifyEmailDialogDescGeneric')
         }
         size="sm"
       >
@@ -154,8 +164,9 @@ export function VerifyEmailDialog({
               <div className="flex items-start gap-2">
                 <MailCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <span>
-                  We emailed a 6-digit code and confirmation link to <strong>{email}</strong>. Enter
-                  the code below or open the link from your inbox.
+                  {t('workspace.extra.calendarOverview.verifyCodeHintBody', {
+                    email: email ?? '',
+                  })}
                 </span>
               </div>
             </Alert>
@@ -171,15 +182,18 @@ export function VerifyEmailDialog({
               onClick={() => void handleSend()}
             >
               {isCoolingDown
-                ? `Send again in ${secondsRemaining}s`
+                ? t('workspace.extra.calendarOverview.sendAgainIn', { seconds: secondsRemaining })
                 : sentNotice
-                  ? 'Resend verification email'
-                  : 'Send verification email'}
+                  ? t('workspace.extra.calendarOverview.resendVerificationEmail')
+                  : t('workspace.extra.calendarOverview.sendVerificationEmail')}
             </Button>
           </div>
 
           <form onSubmit={(event) => void handleVerifyCode(event)} className="space-y-3" noValidate>
-            <Field label="Verification code" hint="6-digit code from the email we sent you.">
+            <Field
+              label={t('workspace.extra.calendarOverview.verificationCodeLabel')}
+              hint={t('workspace.extra.calendarOverview.verificationCodeHint')}
+            >
               <Input
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -189,7 +203,7 @@ export function VerifyEmailDialog({
               />
             </Field>
             <Button type="submit" variant="primary" fullWidth isLoading={verifying}>
-              Verify email
+              {t('workspace.extra.calendarOverview.verifyEmailBtn')}
             </Button>
           </form>
         </div>

@@ -34,7 +34,7 @@ export interface QuickDriverDialogProps {
  * the Create Rental flow without losing entered dates, vehicle, or customer.
  */
 export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriverDialogProps) {
-  const { locale: activeLocale } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
   const toast = useToast()
@@ -113,7 +113,10 @@ export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriver
         dailyAllowanceMinor: dailyAllowanceMinor!,
         notes: null,
       })
-      toast.success('Driver added', `${created.full_name} selected for this rental.`)
+      toast.success(
+        t('workspace.extra.rentalOps.driverAddedToast'),
+        t('workspace.extra.rentalOps.driverAddedForContract', { name: created.full_name }),
+      )
       onCreated(created)
       handleOpenChange(false)
     } catch (cause) {
@@ -124,8 +127,8 @@ export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriver
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        title="Add new driver"
-        description="Add a staff or freelance driver and set their daily charge."
+        title={t('workspace.extra.rentalOps.addNewDriverTitle')}
+        description={t('workspace.extra.rentalOps.addNewDriverDesc')}
         size="md"
         footer={
           <>
@@ -135,7 +138,7 @@ export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriver
               disabled={createDriver.isPending}
               onClick={() => onOpenChange(false)}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
@@ -143,7 +146,7 @@ export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriver
               variant="primary"
               isLoading={createDriver.isPending}
             >
-              Save &amp; select driver
+              {t('workspace.extra.rentalOps.saveAndSelectDriver')}
             </Button>
           </>
         }
@@ -158,7 +161,7 @@ export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriver
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="Full name"
+              label={t('workspace.extra.rentalOps.driverFullName')}
               required
               {...(fieldErrors.fullName ? { error: fieldErrors.fullName } : {})}
             >
@@ -170,7 +173,7 @@ export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriver
                 onChange={(event) => setFullName(event.target.value)}
               />
             </Field>
-            <Field label="Driver type">
+            <Field label={t('workspace.extra.rentalOps.driverType')}>
               <Select
                 value={driverType}
                 options={[...DRIVER_TYPE_OPTIONS]}
@@ -181,8 +184,8 @@ export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriver
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label={`Daily driver rate (${currency})`}
-              hint="Amount per day added automatically when assigned."
+              label={t('workspace.extra.rentalOps.dailyDriverRateLabel', { currency })}
+              hint={t('workspace.extra.rentalOps.dailyDriverRateHint')}
               {...(fieldErrors.dailyRate ? { error: fieldErrors.dailyRate } : {})}
             >
               <Input
@@ -193,7 +196,10 @@ export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriver
                 onChange={(event) => setDailyRate(event.target.value)}
               />
             </Field>
-            <Field label="Phone" {...(fieldErrors.phone ? { error: fieldErrors.phone } : {})}>
+            <Field
+              label={t('workspace.extra.rentalOps.phoneLabel')}
+              {...(fieldErrors.phone ? { error: fieldErrors.phone } : {})}
+            >
               <Input
                 type="tel"
                 maxLength={40}
@@ -205,15 +211,15 @@ export function QuickDriverDialog({ open, onOpenChange, onCreated }: QuickDriver
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Licence number">
+            <Field label={t('workspace.extra.rentalOps.licenceNumber')}>
               <Input
                 maxLength={64}
-                placeholder="Optional"
+                placeholder={t('workspace.extra.rentalOps.optionalPlaceholder')}
                 value={licenseNumber}
                 onChange={(event) => setLicenseNumber(event.target.value)}
               />
             </Field>
-            <Field label="Licence expires on">
+            <Field label={t('workspace.extra.rentalOps.licenceExpiry')}>
               <Input
                 type="date"
                 value={licenseExpiresOn}

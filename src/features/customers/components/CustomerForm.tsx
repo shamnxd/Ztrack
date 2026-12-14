@@ -124,7 +124,7 @@ export function CustomerForm({
     },
     () => {
       setShowMore(true)
-      setFormError('Some fields need attention. Check the highlighted entries below.')
+      setFormError(t('workspace.extra.fleetPeopleDeep.someFieldsNeedAttention'))
     },
   )
 
@@ -164,16 +164,27 @@ export function CustomerForm({
           </div>
 
           {isCompany ? (
-            <Field label="Company name" error={errors.companyName?.message} required>
+            <Field
+              label={t('workspace.extra.fleetPeopleDeep.companyNameLabel')}
+              error={errors.companyName?.message}
+              required
+            >
               <Input autoFocus autoComplete="organization" {...register('companyName')} />
             </Field>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="First name" error={errors.firstName?.message} required>
+              <Field
+                label={t('workspace.extra.fleetPeopleDeep.firstNameLabel')}
+                error={errors.firstName?.message}
+                required
+              >
                 <Input autoFocus autoComplete="given-name" {...register('firstName')} />
               </Field>
 
-              <Field label="Last name" error={errors.lastName?.message}>
+              <Field
+                label={t('workspace.extra.fleetPeopleDeep.lastNameLabel')}
+                error={errors.lastName?.message}
+              >
                 <Input autoComplete="family-name" {...register('lastName')} />
               </Field>
             </div>
@@ -220,8 +231,8 @@ export function CustomerForm({
           className="w-full justify-between sm:w-auto"
         >
           {showMore
-            ? 'Hide more details'
-            : 'More details (date of birth, nationality, address, notes)'}
+            ? t('workspace.extra.fleetPeopleDeep.hideMoreCustomerDetails')
+            : t('workspace.extra.fleetPeopleDeep.showMoreCustomerDetails')}
         </Button>
       </div>
 
@@ -229,30 +240,39 @@ export function CustomerForm({
         <>
           <Card>
             <CardHeader
-              title="Additional details"
-              description="Identity preferences and secondary contact."
+              title={t('workspace.extra.fleetPeopleDeep.additionalDetailsTitle')}
+              description={t('workspace.extra.fleetPeopleDeep.additionalDetailsDesc')}
             />
             <CardBody className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="Date of birth" error={errors.dateOfBirth?.message}>
+                <Field
+                  label={t('workspace.extra.fleetPeopleDeep.dateOfBirthLabel')}
+                  error={errors.dateOfBirth?.message}
+                >
                   <Input type="date" {...register('dateOfBirth')} />
                 </Field>
 
                 <Field
-                  label="Nationality"
+                  label={t('workspace.extra.fleetPeopleDeep.nationalityLabel')}
                   error={errors.nationalityCountryCode?.message}
-                  hint="Separate from the address country."
+                  hint={t('workspace.extra.fleetPeopleDeep.nationalityHint')}
                 >
                   <Select
-                    options={[{ value: '', label: 'Not recorded' }, ...countries]}
+                    options={[
+                      { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
+                      ...countries,
+                    ]}
                     {...register('nationalityCountryCode')}
                   />
                 </Field>
 
-                <Field label="Preferred language" error={errors.preferredLocale?.message}>
+                <Field
+                  label={t('workspace.extra.fleetPeopleDeep.preferredLanguageLabel')}
+                  error={errors.preferredLocale?.message}
+                >
                   <Select
                     options={[
-                      { value: '', label: 'Not recorded' },
+                      { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
                       ...SUPPORTED_LOCALES.map((locale) => ({ ...locale })),
                     ]}
                     {...register('preferredLocale')}
@@ -260,9 +280,9 @@ export function CustomerForm({
                 </Field>
 
                 <Field
-                  label="Second phone"
+                  label={t('workspace.extra.fleetPeopleDeep.secondPhoneLabel')}
                   error={errors.secondaryPhone?.message}
-                  hint="A hotel, a colleague, next of kin."
+                  hint={t('workspace.extra.fleetPeopleDeep.secondPhoneHint')}
                 >
                   <Input type="tel" {...register('secondaryPhone')} />
                 </Field>
@@ -271,34 +291,58 @@ export function CustomerForm({
           </Card>
 
           <Card>
-            <CardHeader title="Address" description="Appears on the rental contract." />
+            <CardHeader
+              title={t('workspace.extra.fleetPeopleDeep.addressTitle')}
+              description={t('workspace.extra.fleetPeopleDeep.addressContractHint')}
+            />
             <CardBody className="space-y-4">
-              <Field label="Address" error={errors.addressLine1?.message}>
+              <Field
+                label={t('workspace.extra.fleetPeopleDeep.addressLine1Label')}
+                error={errors.addressLine1?.message}
+              >
                 <Input autoComplete="address-line1" {...register('addressLine1')} />
               </Field>
 
-              <Field label="Address line 2" error={errors.addressLine2?.message}>
+              <Field
+                label={t('workspace.extra.fleetPeopleDeep.addressLine2Label')}
+                error={errors.addressLine2?.message}
+              >
                 <Input autoComplete="address-line2" {...register('addressLine2')} />
               </Field>
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="City" error={errors.city?.message}>
+                <Field
+                  label={t('workspace.extra.fleetPeopleDeep.cityLabel')}
+                  error={errors.city?.message}
+                >
                   <Input autoComplete="address-level2" {...register('city')} />
                 </Field>
 
                 {/* "Region" rather than "State": most of the world does not have
                     states, and a US-shaped form is wrong nearly everywhere. */}
-                <Field label="Region" error={errors.region?.message}>
+                <Field
+                  label={t('workspace.extra.fleetPeopleDeep.regionLabel')}
+                  error={errors.region?.message}
+                >
                   <Input autoComplete="address-level1" {...register('region')} />
                 </Field>
 
-                <Field label="Postal code" error={errors.postalCode?.message}>
+                <Field
+                  label={t('workspace.extra.fleetPeopleDeep.postalCodeLabel')}
+                  error={errors.postalCode?.message}
+                >
                   <Input autoComplete="postal-code" {...register('postalCode')} />
                 </Field>
 
-                <Field label="Country" error={errors.countryCode?.message}>
+                <Field
+                  label={t('workspace.extra.fleetPeopleDeep.countryLabel')}
+                  error={errors.countryCode?.message}
+                >
                   <Select
-                    options={[{ value: '', label: 'Not recorded' }, ...countries]}
+                    options={[
+                      { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
+                      ...countries,
+                    ]}
                     {...register('countryCode')}
                   />
                 </Field>
@@ -308,14 +352,18 @@ export function CustomerForm({
 
           <Card>
             <CardHeader
-              title="Internal notes"
-              description="Visible to your team only. Never shown to the customer or printed on a contract."
+              title={t('workspace.extra.fleetPeopleDeep.internalNotesTitle')}
+              description={t('workspace.extra.fleetPeopleDeep.internalNotesCustomerDesc')}
             />
             <CardBody>
-              <Field label="Notes" hideLabel error={errors.notes?.message}>
+              <Field
+                label={t('workspace.extra.fleetPeopleDeep.notesLabel')}
+                hideLabel
+                error={errors.notes?.message}
+              >
                 <Textarea
                   rows={3}
-                  placeholder="Prefers automatic vehicles, always returns the car early…"
+                  placeholder={t('workspace.extra.fleetPeopleDeep.customerNotesPlaceholder')}
                   {...register('notes')}
                 />
               </Field>
@@ -326,7 +374,7 @@ export function CustomerForm({
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="ghost" onClick={onCancel} disabled={isSubmitting}>
-          Cancel
+          {t('workspace.extra.fleetPeopleDeep.cancelBtn')}
         </Button>
         <Button type="submit" variant="primary" isLoading={isSubmitting}>
           {submitLabel}

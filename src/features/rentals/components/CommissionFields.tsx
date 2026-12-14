@@ -1,4 +1,5 @@
 import { Field, Input, Select } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatCurrencyZeroPlaceholder, formatMoney, getCurrencySymbol } from '@/lib/money/money'
 import type { CommissionMode } from '@/types/database'
 
@@ -23,6 +24,7 @@ export function CommissionFields({
   customerTotalMinor,
   disabled = false,
 }: CommissionFieldsProps) {
+  const { t } = useAppTranslation()
   const breakdown = computeCommissionBreakdown(value, days, currency, customerTotalMinor)
 
   return (
@@ -30,27 +32,32 @@ export function CommissionFields({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-ink flex items-center gap-2 text-[0.875rem] font-semibold">
-            <span>Agent commission (internal)</span>
+            <span>{t('workspace.extra.rentalOps.agentCommissionInternal')}</span>
             <span className="border-line bg-surface text-ink-muted rounded-full border px-2 py-0.5 text-xs font-medium">
-              Hidden from customer
+              {t('workspace.extra.rentalOps.hiddenFromCustomer')}
             </span>
           </p>
           <p className="text-ink-subtle text-[0.75rem]">
-            Specify an open per-day or flat commission for agents, brokers, hotels, or staff. It is
-            synced to Accounts Payable and never shown on the customer quote or contract.
+            {t('workspace.extra.rentalOps.commissionDesc')}
           </p>
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Commission type">
+        <Field label={t('workspace.extra.rentalOps.commissionType')}>
           <Select
             disabled={disabled}
             value={value.mode}
             onChange={(e) => onChange({ ...value, mode: e.target.value as CommissionMode })}
             options={[
-              { value: 'per_day', label: `Per day (${currency}/day)` },
-              { value: 'flat', label: `Flat total (${currency})` },
+              {
+                value: 'per_day',
+                label: t('workspace.extra.rentalOps.perDayOption', { currency }),
+              },
+              {
+                value: 'flat',
+                label: t('workspace.extra.rentalOps.flatTotalOption', { currency }),
+              },
             ]}
           />
         </Field>
@@ -58,10 +65,10 @@ export function CommissionFields({
         <Field
           label={
             value.mode === 'per_day'
-              ? `Commission / day (${currency})`
-              : `Commission total (${currency})`
+              ? t('workspace.extra.rentalOps.commissionPerDayLabel', { currency })
+              : t('workspace.extra.rentalOps.commissionTotalLabel', { currency })
           }
-          error={!breakdown.isValid ? 'Enter a valid non-negative amount.' : undefined}
+          error={!breakdown.isValid ? t('workspace.extra.rentalOps.invalidNonNegError') : undefined}
         >
           <Input
             disabled={disabled}
@@ -73,12 +80,12 @@ export function CommissionFields({
           />
         </Field>
 
-        <Field label="Payee / agent name">
+        <Field label={t('workspace.extra.rentalOps.payeeAgentName')}>
           <Input
             disabled={disabled}
             maxLength={160}
             value={value.payeeName}
-            placeholder="e.g. Grand Hotel Desk or Broker"
+            placeholder={t('workspace.extra.rentalOps.payeePlaceholder')}
             onChange={(e) =>
               onChange({
                 ...value,
@@ -95,20 +102,22 @@ export function CommissionFields({
       {breakdown.totalCommissionMinor > 0 ? (
         <div className="border-line bg-surface grid gap-3 rounded-md border px-3.5 py-2.5 text-xs sm:grid-cols-3">
           <div>
-            <p className="text-ink-subtle">Customer sees (total)</p>
+            <p className="text-ink-subtle">{t('workspace.extra.rentalOps.customerSeesTotal')}</p>
             <p className="text-ink numeric font-semibold">
               {formatMoney(customerTotalMinor, currency, { locale })}
             </p>
           </div>
           <div>
-            <p className="text-ink-subtle">Agency net after commission</p>
+            <p className="text-ink-subtle">
+              {t('workspace.extra.rentalOps.agencyNetAfterCommission')}
+            </p>
             <p className="text-ink numeric font-semibold">
               {formatMoney(breakdown.netAgencyMinor, currency, { locale })}
             </p>
           </div>
           <div>
             <p className="text-ink-subtle">
-              Agent commission payable
+              {t('workspace.extra.rentalOps.agentCommissionPayable')}
               {value.mode === 'per_day' && days > 0
                 ? ` (${days} × ${formatMoney(breakdown.rateMinor, currency, { locale })})`
                 : ''}

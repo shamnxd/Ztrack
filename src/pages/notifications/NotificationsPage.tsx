@@ -34,32 +34,6 @@ import type { NotificationScope } from '@/types/database'
  * that actually happened.
  */
 
-const TABS: ReadonlyArray<{ scope: NotificationScope; label: string; empty: [string, string] }> = [
-  {
-    scope: 'active',
-    label: 'All',
-    empty: [
-      'Nothing needs your attention',
-      'Pick-ups, returns, expiring documents and lender payments appear here as they come due.',
-    ],
-  },
-  {
-    scope: 'unread',
-    label: 'Unread',
-    empty: ['Nothing unread', 'Everything currently on the list has been seen.'],
-  },
-  {
-    scope: 'attention',
-    label: 'Needs attention',
-    empty: ['Nothing urgent', 'No overdue returns, expired documents or late lender payments.'],
-  },
-  {
-    scope: 'all',
-    label: 'History',
-    empty: ['Nothing here yet', 'Dismissed items and past events are kept here.'],
-  },
-]
-
 export function NotificationsPage() {
   const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
@@ -80,9 +54,45 @@ export function NotificationsPage() {
     emailVerification.needsVerification &&
     (scope === 'active' || scope === 'unread' || scope === 'attention')
 
+  const tabs: ReadonlyArray<{ scope: NotificationScope; label: string; empty: [string, string] }> =
+    [
+      {
+        scope: 'active',
+        label: t('workspace.extra.calendarOverview.notifTabAll'),
+        empty: [
+          t('workspace.extra.calendarOverview.notifNothingNeedsAttention'),
+          t('workspace.extra.calendarOverview.notifEmptyDesc'),
+        ],
+      },
+      {
+        scope: 'unread',
+        label: t('workspace.extra.calendarOverview.notifTabUnread'),
+        empty: [
+          t('workspace.extra.calendarOverview.notifTabUnreadEmptyTitle'),
+          t('workspace.extra.calendarOverview.notifTabUnreadEmptyDesc'),
+        ],
+      },
+      {
+        scope: 'attention',
+        label: t('workspace.extra.calendarOverview.notifTabAttention'),
+        empty: [
+          t('workspace.extra.calendarOverview.notifTabAttentionEmptyTitle'),
+          t('workspace.extra.calendarOverview.notifTabAttentionEmptyDesc'),
+        ],
+      },
+      {
+        scope: 'all',
+        label: t('workspace.extra.calendarOverview.notifTabHistory'),
+        empty: [
+          t('workspace.extra.calendarOverview.notifTabHistoryEmptyTitle'),
+          t('workspace.extra.calendarOverview.notifTabHistoryEmptyDesc'),
+        ],
+      },
+    ]
+
   const rows = feed.data ?? []
   const total = (rows[0]?.total_count ?? 0) + (showEmailNotice ? 1 : 0)
-  const tab = TABS.find((entry) => entry.scope === scope) ?? TABS[0]!
+  const tab = tabs.find((entry) => entry.scope === scope) ?? tabs[0]!
   const count = unread.data ?? 0
 
   const busy =
@@ -103,7 +113,7 @@ export function NotificationsPage() {
               onClick={() => markAllRead.mutate()}
               isLoading={markAllRead.isPending}
             >
-              Mark all read
+              {t('workspace.extra.calendarOverview.notifMarkAllRead')}
             </Button>
           ) : undefined
         }
@@ -115,15 +125,18 @@ export function NotificationsPage() {
           description={
             feed.isPending || feed.isError
               ? undefined
-              : `${total} ${total === 1 ? 'item' : 'items'}`
+              : t('workspace.extra.calendarOverview.notifItemsCount', {
+                  count: total,
+                  unit: total === 1 ? 'item' : 'items',
+                })
           }
           actions={
             <div
               role="tablist"
-              aria-label="Notification view"
+              aria-label={t('workspace.extra.calendarOverview.notifViewAria')}
               className="border-line flex flex-wrap gap-0.5 rounded-md border p-0.5"
             >
-              {TABS.map((entry) => (
+              {tabs.map((entry) => (
                 <button
                   key={entry.scope}
                   type="button"
@@ -174,8 +187,11 @@ export function NotificationsPage() {
           {total > NOTIFICATIONS_PAGE_SIZE ? (
             <div className="border-line flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
               <p className="text-ink-subtle text-[0.75rem]">
-                {page * NOTIFICATIONS_PAGE_SIZE + 1}–
-                {Math.min((page + 1) * NOTIFICATIONS_PAGE_SIZE, total)} of {total}
+                {t('workspace.extra.calendarOverview.notifRangeOfTotal', {
+                  start: page * NOTIFICATIONS_PAGE_SIZE + 1,
+                  end: Math.min((page + 1) * NOTIFICATIONS_PAGE_SIZE, total),
+                  total,
+                })}
               </p>
               <div className="flex items-center gap-1.5">
                 <Button
@@ -184,7 +200,7 @@ export function NotificationsPage() {
                   disabled={page === 0 || feed.isFetching}
                   onClick={() => setPage((value) => value - 1)}
                 >
-                  Newer
+                  {t('workspace.extra.calendarOverview.notifNewer')}
                 </Button>
                 <Button
                   variant="ghost"
@@ -192,7 +208,7 @@ export function NotificationsPage() {
                   disabled={(page + 1) * NOTIFICATIONS_PAGE_SIZE >= total || feed.isFetching}
                   onClick={() => setPage((value) => value + 1)}
                 >
-                  Older
+                  {t('workspace.extra.calendarOverview.notifOlder')}
                 </Button>
               </div>
             </div>

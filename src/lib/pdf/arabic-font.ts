@@ -2,12 +2,11 @@ import { Font } from '@react-pdf/renderer'
 
 let registered = false
 
-function resolveFontSource(assetRelativePath: string): string {
-  const url = new URL(assetRelativePath, import.meta.url)
+function resolveFontUrl(assetUrl: URL): string {
   if (typeof window !== 'undefined') {
-    return url.href
+    return assetUrl.href
   }
-  return decodeURIComponent(url.pathname).replace(/^\/([A-Za-z]:)/, '$1')
+  return decodeURIComponent(assetUrl.pathname).replace(/^\/([A-Za-z]:)/, '$1')
 }
 
 /**
@@ -23,11 +22,15 @@ export function ensureArabicPdfFontsRegistered(): void {
     family: 'NotoArabic',
     fonts: [
       {
-        src: resolveFontSource('../../assets/fonts/noto-sans-arabic-400.woff'),
+        src: resolveFontUrl(
+          new URL('../../assets/fonts/noto-sans-arabic-400.woff', import.meta.url),
+        ),
         fontWeight: 400,
       },
       {
-        src: resolveFontSource('../../assets/fonts/noto-sans-arabic-700.woff'),
+        src: resolveFontUrl(
+          new URL('../../assets/fonts/noto-sans-arabic-700.woff', import.meta.url),
+        ),
         fontWeight: 700,
       },
     ],
@@ -37,11 +40,15 @@ export function ensureArabicPdfFontsRegistered(): void {
     family: 'NotoDevanagari',
     fonts: [
       {
-        src: resolveFontSource('../../assets/fonts/noto-sans-devanagari-400.woff'),
+        src: resolveFontUrl(
+          new URL('../../assets/fonts/noto-sans-devanagari-400.woff', import.meta.url),
+        ),
         fontWeight: 400,
       },
       {
-        src: resolveFontSource('../../assets/fonts/noto-sans-devanagari-700.woff'),
+        src: resolveFontUrl(
+          new URL('../../assets/fonts/noto-sans-devanagari-700.woff', import.meta.url),
+        ),
         fontWeight: 700,
       },
     ],

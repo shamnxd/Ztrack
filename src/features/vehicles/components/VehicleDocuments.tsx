@@ -25,6 +25,7 @@ import {
   type ComplianceOptions,
 } from '@/lib/compliance/expiry'
 import { formatDate, parseIsoDate } from '@/lib/datetime/format'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { VehicleDocument, VehicleDocumentType } from '@/types/database'
 
@@ -38,20 +39,16 @@ import {
 import { useVehicleDocuments, vehicleKeys } from '../queries'
 import { ComplianceBadge } from './VehicleStatusBadge'
 
-const DOCUMENT_TYPES: { value: VehicleDocumentType; label: string }[] = [
-  { value: 'insurance', label: 'Insurance' },
-  { value: 'registration', label: 'Registration' },
-  { value: 'technical_inspection', label: 'Technical inspection' },
-  { value: 'road_tax', label: 'Road tax' },
-  { value: 'permit', label: 'Permit' },
-  { value: 'purchase_invoice', label: 'Purchase invoice' },
-  { value: 'lease_agreement', label: 'Lease agreement' },
-  { value: 'other', label: 'Other' },
+const DOCUMENT_TYPE_VALUES: readonly VehicleDocumentType[] = [
+  'insurance',
+  'registration',
+  'technical_inspection',
+  'road_tax',
+  'permit',
+  'purchase_invoice',
+  'lease_agreement',
+  'other',
 ]
-
-const TYPE_LABELS = Object.fromEntries(
-  DOCUMENT_TYPES.map((type) => [type.value, type.label]),
-) as Record<VehicleDocumentType, string>
 
 export interface VehicleDocumentsProps {
   organizationId: string
@@ -76,7 +73,25 @@ export function VehicleDocuments({
   compliance,
   locale,
 }: VehicleDocumentsProps) {
+  const { t } = useAppTranslation()
   const toast = useToast()
+
+  const docTypeLabel = (type: VehicleDocumentType) =>
+    type === 'insurance'
+      ? t('workspace.extra.fleetPeopleDeep.docTypeInsurance')
+      : type === 'registration'
+        ? t('workspace.extra.fleetPeopleDeep.docTypeRegistration')
+        : type === 'technical_inspection'
+          ? t('workspace.extra.fleetPeopleDeep.docTypeInspection')
+          : type === 'road_tax'
+            ? t('workspace.extra.fleetPeopleDeep.docTypeRoadTax')
+            : type === 'permit'
+              ? t('workspace.extra.fleetPeopleDeep.docTypePermit')
+              : type === 'purchase_invoice'
+                ? t('workspace.extra.fleetPeopleDeep.docTypePurchaseInvoice')
+                : type === 'lease_agreement'
+                  ? t('workspace.extra.fleetPeopleDeep.docTypeLeaseAgreement')
+                  : t('workspace.extra.fleetPeopleDeep.docTypeOther')
   const client = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -113,7 +128,7 @@ export function VehicleDocuments({
     onSuccess: async () => {
       await invalidate()
       setIsAdding(false)
-      toast.success('Document added')
+      toast.success(t('workspace.extra.fleetPeopleDeep.docAddedToast'))
     },
     onError: (cause: unknown) => setError(toErrorMessage(cause)),
   })
@@ -128,7 +143,7 @@ export function VehicleDocuments({
       }),
     onSuccess: async () => {
       await invalidate()
-      toast.success('File attached')
+      toast.success(t('workspace.extra.fleetPeopleDeep.fileAttachedToast'))
     },
     onError: (cause: unknown) => setError(toErrorMessage(cause)),
   })
@@ -139,7 +154,7 @@ export function VehicleDocuments({
     onSuccess: async () => {
       await invalidate()
       setPendingDelete(null)
-      toast.success('Document deleted')
+      toast.success(t('workspace.extra.fleetPeopleDeep.docDeletedToast'))
     },
     onError: (cause: unknown) => {
       setPendingDelete(null)
@@ -162,8 +177,8 @@ export function VehicleDocuments({
   return (
     <>
       <CardHeader
-        title="Documents"
-        description="Insurance, registration, inspection and anything else this vehicle carries."
+        title={t('workspace.extra.fleetPeopleDeep.documentsTitle')}
+        description={t('workspace.extra.fleetPeopleDeep.vehicleDocsDesc')}
         actions={
           canEdit ? (
             <Button
@@ -172,7 +187,7 @@ export function VehicleDocuments({
               leadingIcon={<Plus />}
               onClick={() => setIsAdding(true)}
             >
-              Add document
+              {t('workspace.extra.fleetPeopleDeep.addDocumentBtn')}
             </Button>
           ) : null
         }
@@ -195,16 +210,16 @@ export function VehicleDocuments({
           <EmptyState
             size="sm"
             icon={FileText}
-            title="No documents recorded"
+            title={t('workspace.extra.fleetPeopleDeep.noDocsRecorded')}
             description={
               canEdit
-                ? 'Record a renewal date now and attach the certificate whenever you have it.'
-                : 'No documents have been recorded for this vehicle.'
+                ? t('workspace.extra.fleetPeopleDeep.recordRenewalPrompt')
+                : t('workspace.extra.fleetPeopleDeep.noDocsForVehicle')
             }
             action={
               canEdit ? (
                 <Button size="sm" variant="secondary" onClick={() => setIsAdding(true)}>
-                  Add document
+                  {t('workspace.extra.fleetPeopleDeep.addDocumentBtn')}
                 </Button>
               ) : undefined
             }
@@ -221,7 +236,7 @@ export function VehicleDocuments({
                 <li key={document.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                   <div className="min-w-0 flex-1">
                     <p className="text-ink text-[0.8125rem] font-medium">
-                      {TYPE_LABELS[document.document_type]}
+                      {docTypeLabel(document.document_type)}
                       {document.document_number ? (
                         <span className="identifier text-ink-muted ms-2">
                           {document.document_number}
@@ -246,7 +261,7 @@ export function VehicleDocuments({
                         leadingIcon={<Download />}
                         onClick={() => void openFile(document)}
                       >
-                        Open
+                        {t('workspace.extra.fleetPeopleDeep.openBtn')}
                       </Button>
                     ) : canEdit ? (
                       <Button
@@ -259,7 +274,7 @@ export function VehicleDocuments({
                           fileInputRef.current?.click()
                         }}
                       >
-                        Attach
+                        {t('workspace.extra.fleetPeopleDeep.attachBtn')}
                       </Button>
                     ) : null}
 
@@ -268,7 +283,9 @@ export function VehicleDocuments({
                         type="button"
                         onClick={() => setPendingDelete(document)}
                         className="text-ink-subtle hover:bg-critical-50 hover:text-critical-600 rounded-md p-1.5 transition-colors"
-                        aria-label={`Delete ${TYPE_LABELS[document.document_type]} document`}
+                        aria-label={t('workspace.extra.fleetPeopleDeep.deleteDocAria', {
+                          type: docTypeLabel(document.document_type),
+                        })}
                       >
                         <Trash2 className="size-3.5" aria-hidden="true" />
                       </button>
@@ -303,9 +320,9 @@ export function VehicleDocuments({
       <ConfirmDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => !open && setPendingDelete(null)}
-        title="Delete this document?"
-        description="The record and any attached file are removed. This cannot be undone."
-        confirmLabel="Delete document"
+        title={t('workspace.extra.fleetPeopleDeep.deleteDocTitle')}
+        description={t('workspace.extra.fleetPeopleDeep.deleteDocDesc')}
+        confirmLabel={t('workspace.extra.fleetPeopleDeep.deleteDocBtn')}
         isPending={remove.isPending}
         onConfirm={() => pendingDelete && remove.mutate(pendingDelete)}
       />
@@ -328,6 +345,26 @@ interface AddDocumentDialogProps {
 }
 
 function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocumentDialogProps) {
+  const { t } = useAppTranslation()
+  const documentTypeOptions = DOCUMENT_TYPE_VALUES.map((value) => ({
+    value,
+    label:
+      value === 'insurance'
+        ? t('workspace.extra.fleetPeopleDeep.docTypeInsurance')
+        : value === 'registration'
+          ? t('workspace.extra.fleetPeopleDeep.docTypeRegistration')
+          : value === 'technical_inspection'
+            ? t('workspace.extra.fleetPeopleDeep.docTypeInspection')
+            : value === 'road_tax'
+              ? t('workspace.extra.fleetPeopleDeep.docTypeRoadTax')
+              : value === 'permit'
+                ? t('workspace.extra.fleetPeopleDeep.docTypePermit')
+                : value === 'purchase_invoice'
+                  ? t('workspace.extra.fleetPeopleDeep.docTypePurchaseInvoice')
+                  : value === 'lease_agreement'
+                    ? t('workspace.extra.fleetPeopleDeep.docTypeLeaseAgreement')
+                    : t('workspace.extra.fleetPeopleDeep.docTypeOther'),
+  }))
   const [documentType, setDocumentType] = useState<VehicleDocumentType>('insurance')
   const [documentNumber, setDocumentNumber] = useState('')
   const [issuer, setIssuer] = useState('')
@@ -338,7 +375,7 @@ function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocum
 
   const submit = () => {
     if (issuedOn && expiresOn && expiresOn < issuedOn) {
-      setDateError('The expiry date must be on or after the issue date.')
+      setDateError(t('workspace.extra.fleetPeopleDeep.expiryAfterIssueError'))
       return
     }
     setDateError(undefined)
@@ -348,30 +385,30 @@ function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocum
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Add a document"
-        description="Record the renewal date now; the file can be attached later."
+        title={t('workspace.extra.fleetPeopleDeep.addDocTitle')}
+        description={t('workspace.extra.fleetPeopleDeep.addDocDesc')}
         footer={
           <>
             <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isPending}>
-              Cancel
+              {t('workspace.extra.fleetPeopleDeep.cancelBtn')}
             </Button>
             <Button variant="primary" onClick={submit} isLoading={isPending}>
-              Add document
+              {t('workspace.extra.fleetPeopleDeep.addDocumentBtn')}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
-          <Field label="Type" required>
+          <Field label={t('workspace.extra.fleetPeopleDeep.docTypeLabel')} required>
             <Select
-              options={DOCUMENT_TYPES}
+              options={documentTypeOptions}
               value={documentType}
               onChange={(event) => setDocumentType(event.target.value as VehicleDocumentType)}
             />
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Reference or policy number">
+            <Field label={t('workspace.extra.fleetPeopleDeep.referencePolicyLabel')}>
               <Input
                 value={documentNumber}
                 onChange={(event) => setDocumentNumber(event.target.value)}
@@ -379,13 +416,13 @@ function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocum
               />
             </Field>
 
-            <Field label="Issued by">
+            <Field label={t('workspace.extra.fleetPeopleDeep.issuedByLabel')}>
               <Input value={issuer} onChange={(event) => setIssuer(event.target.value)} />
             </Field>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Issued on">
+            <Field label={t('workspace.extra.fleetPeopleDeep.issuedOn')}>
               <Input
                 type="date"
                 value={issuedOn}
@@ -393,7 +430,7 @@ function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocum
               />
             </Field>
 
-            <Field label="Expires on" error={dateError}>
+            <Field label={t('workspace.extra.fleetPeopleDeep.expiresOn')} error={dateError}>
               <Input
                 type="date"
                 value={expiresOn}
@@ -402,7 +439,7 @@ function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocum
             </Field>
           </div>
 
-          <Field label="Notes">
+          <Field label={t('workspace.extra.fleetPeopleDeep.notesLabel')}>
             <Textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} />
           </Field>
         </div>

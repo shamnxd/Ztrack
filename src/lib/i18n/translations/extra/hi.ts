@@ -1,3 +1,10 @@
+import { expensesDeepHi } from './deep/expensesDeepHi'
+import { financePagesDeepHi } from './deep/financePagesDeepHi'
+import { fleetPeopleDeepHi } from './deep/fleetPeopleDeepHi'
+import { opsFinancingDeepHi } from './deep/opsFinancingDeepHi'
+import { calendarOverviewHi, rentalOpsHi } from './deep/rentalsAndCalendarHi'
+import { reportsDeepHi } from './deep/reportsDeepHi'
+import { workspaceOpsDeepHi } from './deep/workspaceOpsDeepHi'
 import type { ExtraWorkspaceTranslations } from './types'
 
 export const extraHi: ExtraWorkspaceTranslations = {
@@ -425,4 +432,12 @@ export const extraHi: ExtraWorkspaceTranslations = {
     operatingCost: 'संचालन लागत',
     operatingResult: 'संचालन परिणाम',
   },
+  rentalOps: rentalOpsHi,
+  calendarOverview: calendarOverviewHi,
+  fleetPeopleDeep: fleetPeopleDeepHi,
+  workspaceOpsDeep: workspaceOpsDeepHi,
+  financePagesDeep: financePagesDeepHi,
+  expensesDeep: expensesDeepHi,
+  opsFinancingDeep: opsFinancingDeepHi,
+  reportsDeep: reportsDeepHi,
 }

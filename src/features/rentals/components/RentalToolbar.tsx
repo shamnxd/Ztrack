@@ -99,7 +99,18 @@ export function RentalToolbar({
             onChange={(event) => onChange({ sort: event.target.value as RentalSort })}
             options={Object.entries(RENTAL_SORTS).map(([value, config]) => ({
               value,
-              label: config.label,
+              label:
+                value === 'starting'
+                  ? t('workspace.extra.rentalOps.sortStartingSoonest')
+                  : value === 'starting_desc'
+                    ? t('workspace.extra.rentalOps.sortStartingLatest')
+                    : value === 'newest'
+                      ? t('workspace.extra.rentalOps.sortRecentlyAdded')
+                      : value === 'returning'
+                        ? t('workspace.extra.rentalOps.sortReturningSoonest')
+                        : value === 'balance'
+                          ? t('workspace.extra.rentalOps.sortLargestBalance')
+                          : config.label,
             }))}
           />
         </div>

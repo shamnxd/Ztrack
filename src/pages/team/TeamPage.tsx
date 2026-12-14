@@ -165,7 +165,7 @@ export function TeamPage() {
   if (membersQuery.isError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Team" />
+        <PageHeader title={t('workspace.extra.workspaceOpsDeep.teamFallbackTitle')} />
         <Card>
           <ErrorState error={membersQuery.error} onRetry={() => void membersQuery.refetch()} />
         </Card>
@@ -178,7 +178,12 @@ export function TeamPage() {
     setActionError(null)
     remove.mutate(removeTarget.user_id, {
       onSuccess: () => {
-        toast.success('Member removed', `${removeTarget.display_name} no longer has access.`)
+        toast.success(
+          t('workspace.extra.workspaceOpsDeep.memberRemovedToast'),
+          t('workspace.extra.workspaceOpsDeep.memberRemovedDesc', {
+            name: removeTarget.display_name,
+          }),
+        )
         setRemoveTarget(null)
       },
       onError: (error) => setActionError(toErrorMessage(error)),
@@ -211,21 +216,38 @@ export function TeamPage() {
           )
           return
         }
-        toast.success('Invitation sent again', 'The previous link has stopped working.')
+        toast.success(
+          t('workspace.extra.workspaceOpsDeep.invitationResentToast'),
+          t('workspace.extra.workspaceOpsDeep.previousLinkInvalidDesc'),
+        )
       },
-      onError: (error) => toast.error('Could not resend', toErrorMessage(error)),
+      onError: (error) =>
+        toast.error(
+          t('workspace.extra.workspaceOpsDeep.couldNotResendToast'),
+          toErrorMessage(error),
+        ),
     })
   }
 
   const handleRevoke = (invitation: TeamInvitationRow) => {
     setBusyInvitation(invitation.id)
     revoke.mutate(
-      { invitationId: invitation.id, reason: 'Withdrawn by an administrator.' },
+      {
+        invitationId: invitation.id,
+        reason: t('workspace.extra.workspaceOpsDeep.withdrawnByAdminReason'),
+      },
       {
         onSettled: () => setBusyInvitation(null),
         onSuccess: () =>
-          toast.success('Invitation withdrawn', 'The link in that email no longer works.'),
-        onError: (error) => toast.error('Could not withdraw', toErrorMessage(error)),
+          toast.success(
+            t('workspace.extra.workspaceOpsDeep.invitationWithdrawnToast'),
+            t('workspace.extra.workspaceOpsDeep.withdrawnLinkInvalidDesc'),
+          ),
+        onError: (error) =>
+          toast.error(
+            t('workspace.extra.workspaceOpsDeep.couldNotWithdrawToast'),
+            toErrorMessage(error),
+          ),
       },
     )
   }
@@ -242,7 +264,7 @@ export function TeamPage() {
               leadingIcon={<UserPlus />}
               onClick={() => setInviteOpen(true)}
             >
-              Invite member
+              {t('workspace.extra.workspaceOpsDeep.inviteMemberBtn')}
             </Button>
           ) : undefined
         }
@@ -254,7 +276,13 @@ export function TeamPage() {
           description={
             membersQuery.isPending
               ? undefined
-              : `${members.length} ${members.length === 1 ? 'person' : 'people'} with access`
+              : t('workspace.extra.workspaceOpsDeep.peopleWithAccess', {
+                  count: members.length,
+                  unit:
+                    members.length === 1
+                      ? t('workspace.extra.workspaceOpsDeep.personSingle')
+                      : t('workspace.extra.workspaceOpsDeep.personPlural'),
+                })
           }
           actions={
             members.length > 4 ? (
@@ -273,16 +301,25 @@ export function TeamPage() {
                   />
                 </div>
                 <Select
-                  aria-label="Filter by role"
+                  aria-label={t('workspace.extra.workspaceOpsDeep.filterByRoleAria')}
                   className="h-8 w-40 text-[0.8125rem]"
                   value={roleFilter}
                   onChange={(event) => setRoleFilter(event.target.value as 'all' | OrgRole)}
                   options={[
-                    { value: 'all', label: 'Every role' },
-                    { value: 'owner', label: 'Owner' },
-                    { value: 'admin', label: 'Administrators' },
-                    { value: 'manager', label: 'Managers' },
-                    { value: 'staff', label: 'Staff' },
+                    { value: 'all', label: t('workspace.extra.workspaceOpsDeep.everyRoleOption') },
+                    {
+                      value: 'owner',
+                      label: t('workspace.extra.workspaceOpsDeep.ownerRoleOption'),
+                    },
+                    {
+                      value: 'admin',
+                      label: t('workspace.extra.workspaceOpsDeep.administratorsOption'),
+                    },
+                    {
+                      value: 'manager',
+                      label: t('workspace.extra.workspaceOpsDeep.managersOption'),
+                    },
+                    { value: 'staff', label: t('workspace.extra.workspaceOpsDeep.staffOption') },
                   ]}
                 />
               </div>
@@ -294,8 +331,8 @@ export function TeamPage() {
             <EmptyState
               size="sm"
               icon={SearchX}
-              title="No member matches that search"
-              description="Try a different name or email, or choose another role."
+              title={t('workspace.extra.workspaceOpsDeep.noMemberMatchesTitle')}
+              description={t('workspace.extra.workspaceOpsDeep.noMemberMatchesDesc')}
             />
           ) : (
             <TeamMembersTable
@@ -322,16 +359,20 @@ export function TeamPage() {
       {canManage ? (
         <Card>
           <CardHeader
-            title="Invitations"
+            title={t('workspace.extra.workspaceOpsDeep.invitationsTitle')}
             description={
               showHistory
-                ? 'Everything ever sent, most recent first.'
-                : 'Outstanding and recently expired.'
+                ? t('workspace.extra.workspaceOpsDeep.invitationsHistoryDesc')
+                : t('workspace.extra.workspaceOpsDeep.invitationsOutstandingDesc')
             }
             actions={
               <div className="flex items-center gap-2">
                 {invitationTotal > INVITATIONS_PAGE_SIZE ? (
-                  <Badge tone="neutral">{invitationTotal} total</Badge>
+                  <Badge tone="neutral">
+                    {t('workspace.extra.workspaceOpsDeep.totalBadge', {
+                      count: invitationTotal,
+                    })}
+                  </Badge>
                 ) : null}
                 <Button
                   variant="ghost"
@@ -341,7 +382,9 @@ export function TeamPage() {
                     setInvitationPage(0)
                   }}
                 >
-                  {showHistory ? 'Show outstanding only' : 'Show all history'}
+                  {showHistory
+                    ? t('workspace.extra.workspaceOpsDeep.showOutstandingOnlyBtn')
+                    : t('workspace.extra.workspaceOpsDeep.showAllHistoryBtn')}
                 </Button>
               </div>
             }
@@ -376,9 +419,11 @@ export function TeamPage() {
             {invitationTotal > INVITATIONS_PAGE_SIZE ? (
               <div className="border-line flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
                 <p className="text-ink-subtle text-[0.75rem]">
-                  {invitationPage * INVITATIONS_PAGE_SIZE + 1}–
-                  {Math.min((invitationPage + 1) * INVITATIONS_PAGE_SIZE, invitationTotal)} of{' '}
-                  {invitationTotal}
+                  {t('workspace.extra.workspaceOpsDeep.paginationRangeOfTotal', {
+                    start: invitationPage * INVITATIONS_PAGE_SIZE + 1,
+                    end: Math.min((invitationPage + 1) * INVITATIONS_PAGE_SIZE, invitationTotal),
+                    total: invitationTotal,
+                  })}
                 </p>
                 <div className="flex items-center gap-1.5">
                   <Button
@@ -387,7 +432,7 @@ export function TeamPage() {
                     disabled={invitationPage === 0 || invitationsQuery.isFetching}
                     onClick={() => setInvitationPage((page) => page - 1)}
                   >
-                    Newer
+                    {t('workspace.extra.workspaceOpsDeep.newerBtn')}
                   </Button>
                   <Button
                     variant="ghost"
@@ -398,7 +443,7 @@ export function TeamPage() {
                     }
                     onClick={() => setInvitationPage((page) => page + 1)}
                   >
-                    Older
+                    {t('workspace.extra.workspaceOpsDeep.olderBtn')}
                   </Button>
                 </div>
               </div>
@@ -410,8 +455,8 @@ export function TeamPage() {
       {canSeeHistory ? (
         <Card>
           <CardHeader
-            title="Recent activity"
-            description="Invitations, role changes and departures."
+            title={t('workspace.extra.workspaceOpsDeep.recentActivityTitle')}
+            description={t('workspace.extra.workspaceOpsDeep.recentActivityDesc')}
           />
           <CardBody className="p-0">
             {eventsQuery.isError ? (
@@ -478,13 +523,18 @@ export function TeamPage() {
           })
           if (nextRole === roleTarget.role) {
             toast.success(
-              'Permissions updated',
-              `Custom RBAC permissions updated for ${roleTarget.display_name}.`,
+              t('workspace.extra.workspaceOpsDeep.permissionsUpdatedToast'),
+              t('workspace.extra.workspaceOpsDeep.customRbacUpdatedDesc', {
+                name: roleTarget.display_name,
+              }),
             )
           } else {
             toast.success(
-              'Role changed',
-              `${roleTarget.display_name} is now ${ROLE_LABELS[nextRole]}.`,
+              t('workspace.extra.workspaceOpsDeep.roleChangedToast'),
+              t('workspace.extra.workspaceOpsDeep.memberIsNowRoleDesc', {
+                name: roleTarget.display_name,
+                role: ROLE_LABELS[nextRole],
+              }),
             )
           }
           setRoleTarget(null)
@@ -508,8 +558,12 @@ export function TeamPage() {
           if (!transferTarget) return
           await transfer.mutateAsync({ userId: transferTarget.user_id, outgoingRole })
           toast.success(
-            'Ownership transferred',
-            `${transferTarget.display_name} owns ${organization.name}. You are now ${ROLE_LABELS[outgoingRole]}.`,
+            t('workspace.extra.workspaceOpsDeep.ownershipTransferredToast'),
+            t('workspace.extra.workspaceOpsDeep.ownershipTransferredDesc', {
+              name: transferTarget.display_name,
+              organization: organization.name,
+              role: ROLE_LABELS[outgoingRole],
+            }),
           )
           setTransferTarget(null)
         }}

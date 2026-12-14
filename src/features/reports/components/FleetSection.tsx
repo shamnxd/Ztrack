@@ -2,6 +2,7 @@ import { CarFront } from 'lucide-react'
 import { useMemo } from 'react'
 
 import { Card, CardBody, CardHeader, EmptyState, Select } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import type { ReportFleetRow, ReportUtilisationRow } from '@/types/database'
 
@@ -53,6 +54,7 @@ export function FleetSection({
   isLoading,
   utilisationLoading,
 }: FleetSectionProps) {
+  const { t } = useAppTranslation()
   const scoped = useMemo(
     () => (currency ? rows.filter((row) => row.currency === currency) : rows),
     [rows, currency],
@@ -149,8 +151,8 @@ export function FleetSection({
         <CardBody>
           <EmptyState
             icon={CarFront}
-            title="No vehicles in the fleet yet"
-            description="Add the cars you rent out and this becomes a per-vehicle picture of what each one earns and costs."
+            title={t('workspace.extra.reportsDeep.noVehiclesFleetTitle')}
+            description={t('workspace.extra.reportsDeep.noVehiclesFleetDesc')}
           />
         </CardBody>
       </Card>
@@ -161,28 +163,34 @@ export function FleetSection({
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ReportMetric
-          label="Fleet utilisation"
+          label={t('workspace.extra.reportsDeep.fleetUtilisationLabel')}
           value={formatBps(totals.utilisationBps, locale)}
-          caption="Days on hire against days the fleet existed."
+          caption={t('workspace.extra.reportsDeep.fleetUtilisationCaption')}
           isLoading={isLoading}
           emphasis="strong"
         />
         <ReportMetric
-          label="Hires started"
+          label={t('workspace.extra.reportsDeep.hiresStartedLabel')}
           value={String(totals.hires)}
-          caption={`${totals.idle} vehicle${totals.idle === 1 ? '' : 's'} had no hire in this period.`}
+          caption={t('workspace.extra.reportsDeep.vehiclesIdleCaption', {
+            count: totals.idle,
+            unit:
+              totals.idle === 1
+                ? t('workspace.extra.reportsDeep.vehicleWordSingle')
+                : t('workspace.extra.reportsDeep.vehicleWordPlural'),
+          })}
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Fleet revenue"
+          label={t('workspace.extra.reportsDeep.fleetRevenueLabel')}
           value={currency ? formatMoney(totals.revenue, currency, { locale }) : '—'}
-          caption="Payments attributed to a vehicle through its hires."
+          caption={t('workspace.extra.reportsDeep.fleetRevenueCaption')}
           isLoading={isLoading}
         />
         <ReportMetric
-          label="Operating contribution"
+          label={t('workspace.extra.reportsDeep.operatingContributionLabel')}
           value={currency ? formatMoney(totals.contribution, currency, { locale }) : '—'}
-          caption="Fleet revenue less direct costs. Excludes agency overhead."
+          caption={t('workspace.extra.reportsDeep.operatingContributionCaption')}
           isLoading={isLoading}
           emphasis="strong"
         />
@@ -190,8 +198,8 @@ export function FleetSection({
 
       <Card className="min-w-0 overflow-hidden">
         <CardHeader
-          title="Utilisation over the period"
-          description="Vehicle-days committed to hires against vehicle-days available. Calendar availability — maintenance downtime is not recorded historically, so it is not subtracted."
+          title={t('workspace.extra.reportsDeep.utilisationOverPeriodTitle')}
+          description={t('workspace.extra.reportsDeep.utilisationOverPeriodDesc')}
         />
         <CardBody className="p-0">
           <UtilisationChart
@@ -206,15 +214,15 @@ export function FleetSection({
 
       <Card className="min-w-0 overflow-hidden">
         <CardHeader
-          title="Vehicle performance"
+          title={t('workspace.extra.reportsDeep.vehiclePerformanceTitle')}
           description={
             currency
-              ? `Ranked within ${currency}. Contribution excludes agency overhead, financing and depreciation.`
-              : 'Contribution excludes agency overhead, financing and depreciation.'
+              ? t('workspace.extra.reportsDeep.vehiclePerformanceCurrencyDesc', { currency })
+              : t('workspace.extra.reportsDeep.vehiclePerformanceDesc')
           }
           actions={
             <Select
-              aria-label="Rank vehicles by"
+              aria-label={t('workspace.extra.reportsDeep.rankVehiclesByAria')}
               className="w-full sm:w-52"
               value={sort}
               onChange={(event) => onSortChange(event.target.value as FleetSort)}
@@ -238,11 +246,14 @@ export function FleetSection({
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-2">
         <Card className="min-w-0 overflow-hidden">
-          <CardHeader title="Highest direct cost" description="Where the fleet's money goes." />
+          <CardHeader
+            title={t('workspace.extra.reportsDeep.highestDirectCostTitle')}
+            description={t('workspace.extra.reportsDeep.highestDirectCostDesc')}
+          />
           <CardBody className="p-0">
             <RankedBars
               isLoading={isLoading}
-              emptyLabel="No vehicle costs were recorded in this period."
+              emptyLabel={t('workspace.extra.reportsDeep.noVehicleCostsEmpty')}
               items={[...scoped]
                 .filter((row) => row.direct_expense_minor > 0)
                 .sort((a, b) => b.direct_expense_minor - a.direct_expense_minor)
@@ -252,7 +263,11 @@ export function FleetSection({
                   label: row.registration_plate,
                   value: row.direct_expense_minor,
                   display: formatMoney(row.direct_expense_minor, row.currency, { locale }),
-                  caption: `${row.make} ${row.model} · ${row.expense_count} cost${row.expense_count === 1 ? '' : 's'}`,
+                  caption: `${row.make} ${row.model} · ${row.expense_count} ${
+                    row.expense_count === 1
+                      ? t('workspace.extra.reportsDeep.costWordSingle')
+                      : t('workspace.extra.reportsDeep.costWordPlural')
+                  }`,
                 }))}
             />
           </CardBody>
@@ -260,13 +275,13 @@ export function FleetSection({
 
         <Card className="min-w-0 overflow-hidden">
           <CardHeader
-            title="Least used"
-            description="Vehicles with the fewest days on hire in this period."
+            title={t('workspace.extra.reportsDeep.leastUsedTitle')}
+            description={t('workspace.extra.reportsDeep.leastUsedDesc')}
           />
           <CardBody className="p-0">
             <RankedBars
               isLoading={isLoading}
-              emptyLabel="No vehicles to compare."
+              emptyLabel={t('workspace.extra.reportsDeep.noVehiclesCompareEmpty')}
               items={[...inService]
                 .sort((a, b) => Number(a.rented_days) - Number(b.rented_days))
                 .slice(0, 8)
@@ -276,8 +291,15 @@ export function FleetSection({
                   // A short bar for an idle car reads correctly: the bar is
                   // days on hire, so idle vehicles are visibly empty.
                   value: Number(row.rented_days),
-                  display: `${formatDays(Number(row.rented_days), locale)} days`,
-                  caption: `${row.make} ${row.model} · ${formatBps(row.utilisation_bps, locale)} utilised`,
+                  display: t('workspace.extra.reportsDeep.daysValue', {
+                    count: formatDays(Number(row.rented_days), locale),
+                  }),
+                  caption: `${row.make} ${row.model} · ${t(
+                    'workspace.extra.reportsDeep.utilisedPercentCaption',
+                    {
+                      percent: formatBps(row.utilisation_bps, locale),
+                    },
+                  )}`,
                 }))}
             />
           </CardBody>

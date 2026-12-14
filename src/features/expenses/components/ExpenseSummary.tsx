@@ -1,7 +1,9 @@
 import { Building2, CarFront, Coins, FileSignature } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useMemo } from 'react'
 
 import { Alert, type KpiTone, SegmentedKpiStrip } from '@/components/ui'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import type { ExpenseAllocation, ExpenseSummaryRow } from '@/types/database'
 
@@ -16,44 +18,6 @@ export interface ExpenseSummaryStripProps {
   onClear: () => void
 }
 
-const TILES: ReadonlyArray<{
-  readonly key: ExpenseAllocation
-  readonly label: string
-  readonly icon: LucideIcon
-  readonly tone: KpiTone
-  readonly field: keyof Pick<ExpenseSummaryRow, 'overhead_minor' | 'vehicle_minor' | 'rental_minor'>
-}> = [
-  {
-    key: 'overhead',
-    label: 'Agency overhead',
-    icon: Building2,
-    tone: 'default',
-    field: 'overhead_minor',
-  },
-  {
-    key: 'vehicle',
-    label: 'Vehicle costs',
-    icon: CarFront,
-    tone: 'info',
-    field: 'vehicle_minor',
-  },
-  {
-    key: 'rental',
-    label: 'Rental costs',
-    icon: FileSignature,
-    tone: 'caution',
-    field: 'rental_minor',
-  },
-]
-
-/**
- * What the period cost, split by who owns it.
- *
- * When the agency spent in one currency this is four figures. When it spent in
- * several it is a breakdown, because adding them would require an exchange rate
- * this product does not have and will not invent. The interface says so rather
- * than quietly showing the largest currency and hoping.
- */
 export function ExpenseSummaryStrip({
   rows,
   locale,
@@ -62,6 +26,44 @@ export function ExpenseSummaryStrip({
   onSelect,
   onClear,
 }: ExpenseSummaryStripProps) {
+  const { t } = useAppTranslation()
+  const tiles = useMemo<
+    ReadonlyArray<{
+      readonly key: ExpenseAllocation
+      readonly label: string
+      readonly icon: LucideIcon
+      readonly tone: KpiTone
+      readonly field: keyof Pick<
+        ExpenseSummaryRow,
+        'overhead_minor' | 'vehicle_minor' | 'rental_minor'
+      >
+    }>
+  >(
+    () => [
+      {
+        key: 'overhead',
+        label: t('workspace.extra.expensesDeep.agencyOverheadLabel'),
+        icon: Building2,
+        tone: 'default',
+        field: 'overhead_minor',
+      },
+      {
+        key: 'vehicle',
+        label: t('workspace.extra.expensesDeep.vehicleCostsLabel'),
+        icon: CarFront,
+        tone: 'info',
+        field: 'vehicle_minor',
+      },
+      {
+        key: 'rental',
+        label: t('workspace.extra.expensesDeep.rentalCostsLabel'),
+        icon: FileSignature,
+        tone: 'caution',
+        field: 'rental_minor',
+      },
+    ],
+    [t],
+  )
   const presentation = presentCurrencies(rows)
   const money = (minor: number, currency: string) => formatMoney(minor, currency, { locale })
 
@@ -70,8 +72,18 @@ export function ExpenseSummaryStrip({
       <SegmentedKpiStrip
         isLoading
         items={[
-          { label: 'Total spent', value: null, icon: Coins, tone: 'brand' },
-          ...TILES.map((t) => ({ label: t.label, value: null, icon: t.icon, tone: t.tone })),
+          {
+            label: t('workspace.extra.expensesDeep.totalSpentLabel'),
+            value: null,
+            icon: Coins,
+            tone: 'brand',
+          },
+          ...tiles.map((tile) => ({
+            label: tile.label,
+            value: null,
+            icon: tile.icon,
+            tone: tile.tone,
+          })),
         ]}
       />
     )
@@ -87,9 +99,8 @@ export function ExpenseSummaryStrip({
   if (presentation.isMixed) {
     return (
       <div className="space-y-2">
-        <Alert tone="info" title="Spending in more than one currency">
-          These costs are not added together — this product holds no exchange rate, and a combined
-          figure would be a guess. Each currency is shown on its own.
+        <Alert tone="info" title={t('workspace.extra.expensesDeep.spendingMultiCurrencyTitle')}>
+          {t('workspace.extra.expensesDeep.spendingMultiCurrencyDesc')}
         </Alert>
 
         <div className="border-line bg-surface divide-line divide-y rounded-lg border">
@@ -105,9 +116,11 @@ export function ExpenseSummaryStrip({
                 {money(row.total_minor, row.currency)}
               </span>
               <span className="text-ink-subtle text-[0.75rem]">
-                {TILES.map(
-                  (tile) => `${tile.label.toLowerCase()} ${money(row[tile.field], row.currency)}`,
-                ).join(' · ')}
+                {tiles
+                  .map(
+                    (tile) => `${tile.label.toLowerCase()} ${money(row[tile.field], row.currency)}`,
+                  )
+                  .join(' · ')}
               </span>
             </div>
           ))}
@@ -123,12 +136,18 @@ export function ExpenseSummaryStrip({
       items={[
         {
           key: 'total',
-          label: `Total spent · ${only.expense_count} ${only.expense_count === 1 ? 'cost' : 'costs'}`,
+          label: t('workspace.extra.expensesDeep.totalSpentCountLabel', {
+            count: only.expense_count,
+            unit:
+              only.expense_count === 1
+                ? t('workspace.extra.expensesDeep.costSingle')
+                : t('workspace.extra.expensesDeep.costPlural'),
+          }),
           value: money(only.total_minor, only.currency),
           icon: Coins,
           tone: 'brand',
         },
-        ...TILES.map((tile) => {
+        ...tiles.map((tile) => {
           const value = only[tile.field]
           const share = shareOfTotal(value, only.total_minor)
           const isActive = active === tile.key
