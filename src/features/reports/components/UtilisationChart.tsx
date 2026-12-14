@@ -2,7 +2,12 @@ import { CalendarRange } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { EmptyState, Skeleton } from '@/components/ui'
-import { formatDate, formatMonth, parseIsoDate } from '@/lib/datetime/format'
+import {
+  formatDate,
+  formatMonth,
+  parseIsoDate,
+  useDateTimeFormatPreferences,
+} from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useElementWidth } from '@/lib/utils/useElementWidth'
 import type { ReportUtilisationRow } from '@/types/database'
@@ -57,6 +62,7 @@ export function UtilisationChart({
   isLoading = false,
 }: UtilisationChartProps) {
   const { t } = useAppTranslation()
+  const { dateFormat } = useDateTimeFormatPreferences()
   const { ref: containerRef, width } = useElementWidth()
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
@@ -74,7 +80,7 @@ export function UtilisationChart({
         fullLabel:
           granularity === 'month'
             ? formatMonth(date, { locale, timeZone })
-            : formatDate(date, { locale, timeZone }),
+            : formatDate(date, { locale, timeZone, dateFormat }),
         axisLabel:
           granularity === 'month'
             ? new Intl.DateTimeFormat(locale, { month: 'short', timeZone }).format(date)
@@ -107,7 +113,7 @@ export function UtilisationChart({
       })
     }
     return weekly
-  }, [series, granularity, isNarrowDaily, locale, timeZone])
+  }, [series, granularity, isNarrowDaily, locale, timeZone, dateFormat])
 
   if (isLoading) {
     return (

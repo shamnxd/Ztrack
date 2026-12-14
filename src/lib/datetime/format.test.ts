@@ -3,8 +3,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   formatDate,
   formatDateTime,
+  formatHourMark,
   formatIsoDate,
+  formatTemporalDisplay,
   formatTime,
+  getTemporalPlaceholder,
+  parseTemporalDisplay,
   setDateTimeFormatPreferences,
 } from './format'
 
@@ -58,5 +62,25 @@ describe('date and time presentation', () => {
     expect(formatIsoDate('1992-06-14')).toBe('14/06/1992')
     expect(formatIsoDate(null)).toBe('—')
     expect(formatIsoDate(undefined, ' ')).toBe(' ')
+  })
+
+  it('formats and parses date, datetime-local, time, and calendar hour marks by config', () => {
+    expect(formatTemporalDisplay('2026-12-14', 'date')).toBe('14/12/2026')
+    expect(formatTemporalDisplay('2026-12-14T15:36', 'datetime-local')).toBe('14/12/2026 15:36')
+    expect(formatHourMark(6)).toBe('06')
+    expect(getTemporalPlaceholder('datetime-local')).toBe('DD/MM/YYYY HH:mm')
+
+    expect(parseTemporalDisplay('14/12/2026', 'date')).toBe('2026-12-14')
+    expect(parseTemporalDisplay('14/12/2026 15:36', 'datetime-local')).toBe('2026-12-14T15:36')
+    expect(parseTemporalDisplay('2026-12-14T15:36', 'datetime-local')).toBe('2026-12-14T15:36')
+    expect(parseTemporalDisplay('31/02/2026', 'date')).toBeNull()
+
+    setDateTimeFormatPreferences({ dateFormat: 'MM/dd/yyyy', timeFormat: '12h' })
+    expect(formatTemporalDisplay('2026-12-14T15:36', 'datetime-local')).toBe('12/14/2026 03:36 PM')
+    expect(formatTemporalDisplay('2026-12-14T00:05', 'datetime-local')).toBe('12/14/2026 12:05 AM')
+    expect(formatHourMark(18)).toBe('6p')
+    expect(getTemporalPlaceholder('datetime-local')).toBe('MM/DD/YYYY hh:mm AM')
+    expect(parseTemporalDisplay('12/14/2026 03:36 PM', 'datetime-local')).toBe('2026-12-14T15:36')
+    expect(parseTemporalDisplay('12/14/2026 12:05 AM', 'datetime-local')).toBe('2026-12-14T00:05')
   })
 })

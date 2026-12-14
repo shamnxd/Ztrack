@@ -7,6 +7,7 @@ import { paths } from '@/app/routes/paths'
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary'
 import { IosInstallBanner } from '@/components/feedback/IosInstallBanner'
 import { Alert } from '@/components/ui'
+import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useWorkspace } from '@/features/workspace/workspace-context'
 
 import { NotificationBell } from '@/features/notifications/components/NotificationBell'
@@ -58,6 +59,7 @@ function readCollapsedPreference(): boolean {
 export function AppShell() {
   const { t } = useAppTranslation()
   const { organization, role, isSubscriptionExpired, isSubscriptionPastDue } = useWorkspace()
+  useOrganizationSettings()
   const { pathname } = useLocation()
   const sectionTitle = t(resolveWorkspaceSectionTitleKey(pathname))
   useDocumentSeo({

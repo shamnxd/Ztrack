@@ -2,7 +2,12 @@ import { LineChart } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 
 import { EmptyState, Skeleton } from '@/components/ui'
-import { formatDate, formatMonth, parseIsoDate } from '@/lib/datetime/format'
+import {
+  formatDate,
+  formatMonth,
+  parseIsoDate,
+  useDateTimeFormatPreferences,
+} from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { useElementWidth } from '@/lib/utils/useElementWidth'
@@ -71,6 +76,7 @@ export function RevenueExpensesChart({
   emptyAction,
 }: RevenueExpensesChartProps) {
   const { t } = useAppTranslation()
+  const { dateFormat } = useDateTimeFormatPreferences()
   const { ref: containerRef, width } = useElementWidth()
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
 
@@ -85,14 +91,14 @@ export function RevenueExpensesChart({
           fullLabel:
             granularity === 'month'
               ? formatMonth(date, { locale, timeZone })
-              : formatDate(date, { locale, timeZone }),
+              : formatDate(date, { locale, timeZone, dateFormat }),
           axisLabel:
             granularity === 'month'
               ? new Intl.DateTimeFormat(locale, { month: 'short', timeZone }).format(date)
               : new Intl.DateTimeFormat(locale, { day: 'numeric', timeZone }).format(date),
         }
       }),
-    [series, granularity, locale, timeZone],
+    [series, granularity, locale, timeZone, dateFormat],
   )
 
   const maxValue = useMemo(

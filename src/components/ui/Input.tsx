@@ -1,9 +1,11 @@
 import { type InputHTMLAttributes, type ReactNode, forwardRef } from 'react'
 
+import { type TemporalInputKind } from '@/lib/datetime/format'
 import { cn } from '@/lib/utils/cn'
 
 import { controlBaseClasses, controlStateClasses } from './control-styles'
 import { useFieldControlProps } from './field-context'
+import { TemporalInput } from './TemporalInput'
 
 // `prefix` shadows a legacy HTML attribute of the same name; ours is a node
 // rendered inside the control, so the attribute is omitted.
@@ -21,21 +23,42 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   ref,
 ) {
   const { hasError, ...aria } = useFieldControlProps(id)
+
+  const temporalKind: TemporalInputKind | null =
+    type === 'date'
+      ? 'date'
+      : type === 'datetime-local'
+        ? 'datetime-local'
+        : type === 'time'
+          ? 'time'
+          : null
+
+  if (temporalKind !== null) {
+    return (
+      <TemporalInput
+        ref={ref}
+        kind={temporalKind}
+        className={className}
+        prefix={prefix}
+        suffix={suffix}
+        numeric={numeric}
+        hasError={hasError}
+        id={aria.id}
+        aria-invalid={aria['aria-invalid']}
+        aria-describedby={aria['aria-describedby']}
+        aria-required={aria['aria-required']}
+        {...props}
+      />
+    )
+  }
+
   const resolvedDir =
     dir ??
     (type === 'email' || type === 'url' || type === 'tel'
       ? 'ltr'
-      : type === 'number' || type === 'date' || type === 'datetime-local' || type === 'time'
+      : type === 'number'
         ? undefined
         : 'auto')
-
-  const isWidePrefix = typeof prefix === 'string' && prefix.trim().length > 2
-  const isTemporal =
-    type === 'date' ||
-    type === 'datetime-local' ||
-    type === 'time' ||
-    type === 'month' ||
-    type === 'week'
 
   const input = (
     <input
@@ -46,9 +69,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         controlBaseClasses,
         controlStateClasses(hasError),
         'h-11 px-3 sm:h-9',
-        isTemporal && 'flex appearance-none items-center overflow-hidden text-start',
         numeric && 'text-end tabular-nums',
-        prefix && (isWidePrefix ? 'ps-12' : 'ps-9'),
+        prefix && (typeof prefix === 'string' && prefix.trim().length > 2 ? 'ps-12' : 'ps-9'),
         suffix && 'pe-12',
         className,
       )}
@@ -58,6 +80,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   )
 
   if (!prefix && !suffix) return input
+
+  const isWidePrefix = typeof prefix === 'string' && prefix.trim().length > 2
 
   return (
     <div className="relative min-w-0 max-w-full">

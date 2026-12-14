@@ -1,3 +1,4 @@
+import { formatHourMark, useDateTimeFormatPreferences } from '@/lib/datetime/format'
 import { getZonedParts, zonedPartsToInstant } from '@/lib/datetime/timezone'
 import { cn } from '@/lib/utils/cn'
 
@@ -58,6 +59,7 @@ export interface TimelineHeaderProps {
 }
 
 export function TimelineHeader({ grid, locale }: TimelineHeaderProps) {
+  const { timeFormat } = useDateTimeFormatPreferences()
   // A month column is ~64px wide, which fits "SAT 1" cleanly. The range label
   // above the board already names the month, so the inline one is dropped
   // rather than allowed to collide with the next column.
@@ -118,7 +120,7 @@ export function TimelineHeader({ grid, locale }: TimelineHeaderProps) {
                   className="absolute top-0"
                   style={{ insetInlineStart: `${mark.at * 100}%` }}
                 >
-                  {String(mark.hour).padStart(2, '0')}
+                  {formatHourMark(mark.hour, timeFormat)}
                 </span>
               ))}
             </div>

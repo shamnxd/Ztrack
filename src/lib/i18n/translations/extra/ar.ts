@@ -382,6 +382,11 @@ export const extraAr: ExtraWorkspaceTranslations = {
     backToVehicleMovements: 'العودة إلى تحركات المركبات',
     noUnifiedMovementsTitle: 'لا توجد تحركات مطابقة للتصفية',
     noUnifiedMovementsDesc: 'جرّب توسيع نطاق التاريخ أو مسح فلتر المركبة أو نوع الحركة أو البحث.',
+    pickerPrevMonth: 'الشهر السابق',
+    pickerNextMonth: 'الشهر التالي',
+    pickerNow: 'الآن',
+    pickerClear: 'مسح',
+    pickerDone: 'تم',
   },
   peopleAndSettingsUi: {
     addCustomer: 'إضافة عميل',

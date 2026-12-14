@@ -383,6 +383,11 @@ export const extraHi: ExtraWorkspaceTranslations = {
     backToVehicleMovements: 'वाहन आवाजाही पर वापस जाएं',
     noUnifiedMovementsTitle: 'इन फ़िल्टर से कोई आवाजाही मेल नहीं खाती',
     noUnifiedMovementsDesc: 'तिथि सीमा बढ़ाकर देखें या वाहन, प्रकार अथवा खोज फ़िल्टर साफ़ करें।',
+    pickerPrevMonth: 'पिछला महीना',
+    pickerNextMonth: 'अगला महीना',
+    pickerNow: 'अभी',
+    pickerClear: 'साफ़ करें',
+    pickerDone: 'हो गया',
   },
   peopleAndSettingsUi: {
     addCustomer: 'ग्राहक जोड़ें',

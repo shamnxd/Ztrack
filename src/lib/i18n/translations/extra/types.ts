@@ -378,6 +378,11 @@ export interface ExtraFleetOpsUiStrings {
   readonly backToVehicleMovements: string
   readonly noUnifiedMovementsTitle: string
   readonly noUnifiedMovementsDesc: string
+  readonly pickerPrevMonth: string
+  readonly pickerNextMonth: string
+  readonly pickerNow: string
+  readonly pickerClear: string
+  readonly pickerDone: string
 }
 
 export interface ExtraPeopleAndSettingsUiStrings {

@@ -1,6 +1,6 @@
 import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
-import { formatDate, formatDateTime, formatIsoDate } from '@/lib/datetime/format'
+import { formatDateTime, formatIsoDate } from '@/lib/datetime/format'
 import { getCountryName, isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import { computeTaxBreakdown } from '@/lib/money/tax'
@@ -315,13 +315,7 @@ export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentP
                 <Row label="Name (AR)" value={renter.name_ar} />
               ) : null}
               {renter.date_of_birth ? (
-                <Row
-                  label="Date of birth"
-                  value={formatDate(new Date(`${renter.date_of_birth}T00:00:00Z`), {
-                    ...zone,
-                    timeZone: 'UTC',
-                  })}
-                />
+                <Row label="Date of birth" value={formatIsoDate(renter.date_of_birth)} />
               ) : null}
               {renter.nationality_country_code ? (
                 <Row

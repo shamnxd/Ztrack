@@ -384,6 +384,11 @@ export const extraFr: ExtraWorkspaceTranslations = {
     noUnifiedMovementsTitle: 'Aucun mouvement trouvé',
     noUnifiedMovementsDesc:
       'Essayez d’élargir la plage de dates ou d’effacer le filtre véhicule, type ou recherche.',
+    pickerPrevMonth: 'Mois précédent',
+    pickerNextMonth: 'Mois suivant',
+    pickerNow: 'Maintenant',
+    pickerClear: 'Effacer',
+    pickerDone: 'Terminé',
   },
   peopleAndSettingsUi: {
     addCustomer: 'Ajouter un client',

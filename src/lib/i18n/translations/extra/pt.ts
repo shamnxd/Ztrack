@@ -384,6 +384,11 @@ export const extraPt: ExtraWorkspaceTranslations = {
     noUnifiedMovementsTitle: 'Nenhum movimento corresponde aos filtros',
     noUnifiedMovementsDesc:
       'Tente ampliar o intervalo de datas ou limpar os filtros de veículo, tipo ou pesquisa.',
+    pickerPrevMonth: 'Mês anterior',
+    pickerNextMonth: 'Próximo mês',
+    pickerNow: 'Agora',
+    pickerClear: 'Limpar',
+    pickerDone: 'Concluir',
   },
   peopleAndSettingsUi: {
     addCustomer: 'Adicionar cliente',

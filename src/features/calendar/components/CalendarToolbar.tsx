@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, Search, SlidersHorizontal } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { Badge, Button, Input, Select } from '@/components/ui'
@@ -121,19 +121,15 @@ export function CalendarToolbar({
 
         <p className="text-ink min-w-0 text-[0.9375rem] font-semibold">{rangeLabel}</p>
 
-        <label className="relative inline-flex max-w-full items-center">
-          <span className="sr-only">{t('workspace.extra.calendarOverview.jumpToDate')}</span>
+        <div className="w-40 max-w-full">
           <Input
             type="date"
+            aria-label={t('workspace.extra.calendarOverview.jumpToDate')}
             value={anchorIso}
             onChange={(event) => onAnchorChange(event.target.value)}
-            className="shadow-raised relative h-11 w-[9.5rem] max-w-full ps-3 pe-8 text-sm tabular-nums sm:h-8 sm:text-[0.8125rem] [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:end-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-8 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0"
+            className="shadow-raised h-11 sm:h-8 sm:text-[0.8125rem]"
           />
-          <CalendarDays
-            className="text-ink-subtle pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2"
-            aria-hidden="true"
-          />
-        </label>
+        </div>
 
         <div className="ms-auto flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-56">

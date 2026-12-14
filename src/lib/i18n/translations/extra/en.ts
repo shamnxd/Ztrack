@@ -391,6 +391,11 @@ export const extraEn: ExtraWorkspaceTranslations = {
     noUnifiedMovementsTitle: 'No movements match these filters',
     noUnifiedMovementsDesc:
       'Try widening the date range or clearing the vehicle, movement type, or search filter.',
+    pickerPrevMonth: 'Previous month',
+    pickerNextMonth: 'Next month',
+    pickerNow: 'Now',
+    pickerClear: 'Clear',
+    pickerDone: 'Done',
   },
   peopleAndSettingsUi: {
     addCustomer: 'Add customer',
