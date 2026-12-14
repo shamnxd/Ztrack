@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
+import { prefetchRoute } from '@/app/routes/prefetch'
 import { Wordmark } from '@/components/brand/Wordmark'
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher'
 import { useAppTranslation } from '@/lib/i18n/i18n'
@@ -43,6 +44,9 @@ export function MarketingHeader() {
                 <Link
                   key={link.to}
                   to={link.to}
+                  onMouseEnter={() => prefetchRoute(link.to)}
+                  onFocus={() => prefetchRoute(link.to)}
+                  onTouchStart={() => prefetchRoute(link.to)}
                   className={cn(
                     'font-medium transition-colors',
                     isActive ? 'text-ink' : 'text-ink-muted hover:text-ink',
@@ -91,6 +95,8 @@ export function MarketingHeader() {
                       <Link
                         key={link.to}
                         to={link.to}
+                        onTouchStart={() => prefetchRoute(link.to)}
+                        onFocus={() => prefetchRoute(link.to)}
                         onClick={() => setIsMenuOpen(false)}
                         className="text-ink hover:bg-surface-inset rounded-md px-3 py-2.5 text-sm font-medium transition-colors"
                       >

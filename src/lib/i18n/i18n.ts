@@ -19,6 +19,36 @@ const LOCALE_LOADERS: Record<Exclude<SupportedLocale, 'en'>, LocaleLoader> = {
 }
 
 const pendingLoads = new Map<SupportedLocale, Promise<void>>()
+const loadedFonts = new Set<string>()
+const pendingFonts = new Map<string, Promise<void>>()
+
+export async function ensureFontForLocale(rawLocale: string): Promise<void> {
+  const locale = resolveLocaleTag(rawLocale)
+  if (!locale || (locale !== 'ar' && locale !== 'hi')) return
+  if (loadedFonts.has(locale)) return
+
+  const inFlight = pendingFonts.get(locale)
+  if (inFlight) return inFlight
+
+  const loadFont = (
+    locale === 'ar'
+      ? import('@fontsource-variable/noto-sans-arabic')
+      : Promise.all([
+          import('@fontsource/noto-sans-devanagari/400.css'),
+          import('@fontsource/noto-sans-devanagari/500.css'),
+          import('@fontsource/noto-sans-devanagari/700.css'),
+        ])
+  )
+    .then(() => {
+      loadedFonts.add(locale)
+    })
+    .finally(() => {
+      pendingFonts.delete(locale)
+    })
+
+  pendingFonts.set(locale, loadFont)
+  return loadFont
+}
 
 if (!i18next.isInitialized) {
   void i18next.use(initReactI18next).init({
@@ -39,6 +69,8 @@ if (!i18next.isInitialized) {
 }
 
 export async function ensureLocaleLoaded(locale: SupportedLocale): Promise<void> {
+  void ensureFontForLocale(locale)
+
   if (locale === 'en' || i18next.hasResourceBundle(locale, 'translation')) {
     return
   }

@@ -2,6 +2,7 @@ import { CalendarRange, CarFront, FileSignature, Home, Menu, Plus } from 'lucide
 import { Link, matchPath, useLocation } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
+import { prefetchRoute } from '@/app/routes/prefetch'
 import { isPlanFeatureEnabled } from '@/features/subscription/features'
 import { useWorkspace } from '@/features/workspace/workspace-context'
 import { can } from '@/lib/authz/permissions'
@@ -75,6 +76,9 @@ export function MobileBottomNav({ onOpenMore }: MobileBottomNavProps) {
       {showFab ? (
         <Link
           to={paths.rentalNew}
+          onTouchStart={() => prefetchRoute(paths.rentalNew)}
+          onMouseEnter={() => prefetchRoute(paths.rentalNew)}
+          onFocus={() => prefetchRoute(paths.rentalNew)}
           aria-label={t('nav.mobile.newRental')}
           title={t('nav.mobile.newRental')}
           className={cn(
@@ -102,6 +106,9 @@ export function MobileBottomNav({ onOpenMore }: MobileBottomNavProps) {
               <Link
                 key={tab.to}
                 to={tab.to}
+                onTouchStart={() => prefetchRoute(tab.to)}
+                onMouseEnter={() => prefetchRoute(tab.to)}
+                onFocus={() => prefetchRoute(tab.to)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs transition-colors',

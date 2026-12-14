@@ -100,6 +100,7 @@ export function usePlatformPlans(enabled = true) {
     queryKey: ['platform', 'plans', user?.id ?? null],
     queryFn: fetchPlatformPlans,
     enabled: enabled && Boolean(user),
+    staleTime: 5 * 60_000,
   })
 }
 
@@ -127,6 +128,7 @@ export function usePlatformSettings() {
     queryKey: ['platform', 'settings', user?.id ?? null],
     queryFn: fetchPlatformSettings,
     enabled: Boolean(user),
+    staleTime: 5 * 60_000,
   })
 }
 

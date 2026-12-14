@@ -39,14 +39,18 @@ export function getPublicSeoConfig(
     return {
       id: 'pricing',
       path: '/pricing',
-      title: `Pricing & Plans — ${appName} Vehicle Rental Management Software`,
-      description: `Compare monthly and annual SaaS pricing plans for ${appName}. Start free and scale fleet size, conflict-lock calendar, GST invoicing, financing, and GPS tracking.`,
+      title: `Pricing & Plans — ${appName} by ${PRODUCT_BRAND.creator} (ZKQY)`,
+      description: `Compare monthly and annual SaaS pricing plans for ${appName} by ${PRODUCT_BRAND.creator} (ZKQY). Start free and scale fleet size, conflict-lock calendar, GST/VAT invoicing, financing, and GPS tracking.`,
       keywords: [
+        `${appName} pricing`,
+        `${appName} by ${PRODUCT_BRAND.creator}`,
+        `ZKQY ${appName}`,
+        'ZKQY',
+        'ZKQY Technologies',
         'vehicle rental software pricing',
         'car rental management saas pricing',
         'fleet rental software plans',
         'car hire software free trial',
-        `${appName} pricing`,
       ],
       ogType: 'website',
       robots: 'index, follow',
@@ -59,16 +63,23 @@ export function getPublicSeoConfig(
   return {
     id: 'home',
     path: '/',
-    title: `${appName} — Vehicle Rental & Fleet Management Software`,
-    description: `${appName} helps car and vehicle rental agencies manage bookings without double-booking, signed rental contracts, deposits, GST invoices, expenses, financing, and live GPS tracking.`,
+    title: `${appName} by ${PRODUCT_BRAND.creator} (ZKQY) — Vehicle Rental & Fleet Management Software`,
+    description: `${appName} by ${PRODUCT_BRAND.creator} (ZKQY) helps car and vehicle rental agencies manage bookings without double-booking, signed rental contracts, deposits, GST/VAT invoices, expenses, financing, and live GPS tracking.`,
     keywords: [
+      appName,
+      `${appName} software`,
+      `${appName} car rental`,
+      `${appName} fleet management`,
+      `${appName} by ${PRODUCT_BRAND.creator}`,
+      'ZKQY',
+      'ZKQY Technologies',
+      `ZKQY ${appName}`,
       'vehicle rental management software',
       'car rental management system',
       'fleet rental software',
       'car hire software',
       'rental contract and billing software',
       'fleet compliance and gps tracking',
-      appName,
     ],
     ogType: 'website',
     robots: 'index, follow',
@@ -92,7 +103,9 @@ export function buildStructuredDataGraph(
     '@type': 'Organization',
     '@id': `${siteUrl}/#organization`,
     name: PRODUCT_BRAND.creator,
+    alternateName: ['ZKQY', 'zkqy.in', `${PRODUCT_BRAND.creator} (${appName})`],
     url: PRODUCT_BRAND.creatorUrl,
+    sameAs: [PRODUCT_BRAND.creatorUrl, `${siteUrl}/`],
     logo: {
       '@type': 'ImageObject',
       url: `${siteUrl}/ztrack-logo.webp`,
@@ -103,8 +116,15 @@ export function buildStructuredDataGraph(
     '@type': 'WebSite',
     '@id': `${siteUrl}/#website`,
     name: appName,
+    alternateName: [
+      `${appName} by ${PRODUCT_BRAND.creator}`,
+      `${appName} by ZKQY`,
+      `ZKQY ${appName}`,
+      'ZKQY',
+    ],
     url: `${siteUrl}/`,
     publisher: { '@id': `${siteUrl}/#organization` },
+    creator: { '@id': `${siteUrl}/#organization` },
     inLanguage: 'en',
   }
 
@@ -112,13 +132,19 @@ export function buildStructuredDataGraph(
     '@type': 'SoftwareApplication',
     '@id': `${siteUrl}/#software`,
     name: appName,
+    alternateName: [`${appName} by ZKQY`, `ZKQY ${appName}`],
     applicationCategory: 'BusinessApplication',
     applicationSubCategory: 'Vehicle Rental Management SaaS',
     operatingSystem: 'Web',
     url: `${siteUrl}/`,
     image: ogImageUrl,
     description: page.description,
+    brand: {
+      '@type': 'Brand',
+      name: appName,
+    },
     creator: { '@id': `${siteUrl}/#organization` },
+    publisher: { '@id': `${siteUrl}/#organization` },
     featureList: [
       'Conflict-free booking calendar & availability checks',
       'Digital rental contracts & PDF generation',
@@ -229,6 +255,43 @@ export function buildNoscriptFallbackHtml(
   }
 
   return `<noscript><main><h1>Run your entire rental business from one place.</h1><p>${escapeHtml(config.description)}</p><ul><li>Rentals &amp; contracts — bookings, PDF agreements, inspections, and returns.</li><li>Calendar timeline — conflict-free fleet scheduling.</li><li>Vehicles &amp; compliance — availability, service logs, insurance &amp; RC expiry alerts.</li><li>Customers &amp; drivers — renter profiles, licences, and co-drivers.</li><li>Payments &amp; deposits — separate escrow tracking from rental revenue.</li><li>Expenses &amp; financing — running costs vs lender instalments.</li><li>Operating reports &amp; GST summary.</li><li>GPS &amp; role-based team access.</li></ul><dl>${faqItems}</dl><p><a href="/pricing">Pricing</a> · <a href="/sign-up">Create agency account</a> · <a href="/sign-in">Sign in</a></p></main></noscript>`
+}
+
+export function buildLlmsTxt(options?: {
+  appName?: string | null
+  siteUrl?: string | null
+}): string {
+  const appName = options?.appName?.trim() || PRODUCT_BRAND.name
+  const siteUrl = normalizeSiteUrl(options?.siteUrl)
+  const home = getPublicSeoConfig('home', { appName, siteUrl })
+
+  return [
+    `# ${appName} by ${PRODUCT_BRAND.creator}`,
+    '',
+    `> ${home.description}`,
+    '',
+    `${appName} is built by [${PRODUCT_BRAND.creator} (ZKQY)](${PRODUCT_BRAND.creatorUrl}) to run vehicle rental operations—preventing double-bookings, issuing bilingual rental agreements and invoices, separating customer deposits from revenue, tracking vehicle financing and operating expenses, and monitoring live GPS fleets.`,
+    '',
+    '## Public Pages',
+    '',
+    `- [${appName} — Vehicle Rental & Fleet Management Software](${siteUrl}/): Product overview, capabilities, workflow summary, and FAQ.`,
+    `- [${appName} Pricing & Plans](${siteUrl}/pricing): Monthly and annual SaaS plans for rental agencies of every fleet size.`,
+    `- [${PRODUCT_BRAND.creator} (ZKQY)](${PRODUCT_BRAND.creatorUrl}): Publisher and creator of ${appName}.`,
+    '',
+    '## Key Capabilities',
+    '',
+    '- Conflict-locked booking calendar that prevents double-booking a vehicle.',
+    '- Digital & printable PDF rental agreements (including bilingual Arabic & English templates) and payment receipts.',
+    '- Vehicle fleet availability, maintenance records, non-revenue movements, compliance reminders, and GPS tracking.',
+    '- Customer KYC profiles, licensed drivers, accounts payable, tax invoices/credit notes, tolls/fines, expenses, and vehicle financing.',
+    '- Multi-tenant agency workspace with role-based team permissions and multilingual support.',
+    '',
+    '## Access Notes',
+    '',
+    `- Only [${appName} Home](${siteUrl}/) and [${appName} Pricing](${siteUrl}/pricing) are public.`,
+    '- Signed-in agency workspaces, customer records, agreements, and admin routes require authentication and are disallowed in robots.txt.',
+    '',
+  ].join('\n')
 }
 
 function escapeHtml(text: string): string {

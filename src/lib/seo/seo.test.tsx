@@ -9,7 +9,12 @@ import { MarketingHomePage } from '@/pages/marketing/MarketingHomePage'
 import { PricingPage } from '@/pages/marketing/PricingPage'
 import { HOMEPAGE_FAQS, PRICING_FAQS } from '@/pages/marketing/faq-data'
 
-import { buildNoscriptFallbackHtml, buildStructuredDataGraph, getPublicSeoConfig } from './metadata'
+import {
+  buildLlmsTxt,
+  buildNoscriptFallbackHtml,
+  buildStructuredDataGraph,
+  getPublicSeoConfig,
+} from './metadata'
 
 function unauthenticatedContext(): AuthContextValue {
   return {
@@ -68,6 +73,30 @@ describe('SEO metadata & structured data', () => {
     expect(buildNoscriptFallbackHtml('pricing')).toContain(
       'Simple plans built for every fleet size',
     )
+
+    const orgNode = homeGraph.find((node) => node['@type'] === 'Organization') as {
+      name: string
+      alternateName?: string[]
+    }
+    expect(orgNode.name).toBe('ZKQY Technologies')
+    expect(orgNode.alternateName).toContain('ZKQY')
+
+    const websiteNode = homeGraph.find((node) => node['@type'] === 'WebSite') as {
+      name: string
+      alternateName?: string[]
+    }
+    expect(websiteNode.name).toBe('Ztrack')
+    expect(websiteNode.alternateName).toEqual(
+      expect.arrayContaining(['Ztrack by ZKQY', 'ZKQY Ztrack', 'ZKQY']),
+    )
+
+    const llms = buildLlmsTxt({ appName: 'Ztrack', siteUrl: 'https://ztrack.zkqy.in' })
+    expect(llms).toMatch(/^# Ztrack by ZKQY Technologies/m)
+    expect(llms).toContain('https://ztrack.zkqy.in/')
+    expect(llms).toContain('https://ztrack.zkqy.in/pricing')
+    expect(llms).toContain('https://zkqy.in')
+    expect(llms).not.toContain('/admin')
+    expect(llms).not.toContain('/rentals')
   })
 
   it('updates head tags and JSON-LD for public routes and enforces noindex on 404/private views', () => {

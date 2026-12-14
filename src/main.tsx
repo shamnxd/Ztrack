@@ -2,15 +2,17 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import '@fontsource-variable/inter'
-import '@fontsource-variable/noto-sans-arabic'
-import '@fontsource/noto-sans-devanagari/400.css'
-import '@fontsource/noto-sans-devanagari/500.css'
-import '@fontsource/noto-sans-devanagari/700.css'
 
 import { App } from './App'
-import './lib/i18n/i18n'
+import { ensureFontForLocale, getActiveI18nLanguage } from './lib/i18n/i18n'
 import { registerServiceWorker } from './lib/pwa/pwa'
 import './styles/index.css'
+
+// Preload Arabic or Devanagari web fonts only if the active/detected locale needs them.
+if (typeof document !== 'undefined') {
+  const initialLang = document.documentElement.lang || getActiveI18nLanguage()
+  void ensureFontForLocale(initialLang)
+}
 
 const PRELOAD_RELOAD_KEY = 'ztrack.preload-reload-attempted'
 

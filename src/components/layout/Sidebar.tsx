@@ -11,6 +11,7 @@ import { useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
+import { prefetchRoute } from '@/app/routes/prefetch'
 import { NotificationBell } from '@/features/notifications/components/NotificationBell'
 import { isPlanFeatureEnabled } from '@/features/subscription/features'
 import { useAgencySupportAlert } from '@/features/support/useSupportAlertWatcher'
@@ -376,6 +377,8 @@ export function Sidebar({
                             to={item.to}
                             end={item.to === '/'}
                             onClick={onNavigate}
+                            onMouseEnter={() => prefetchRoute(item.to)}
+                            onFocus={() => prefetchRoute(item.to)}
                             title={isCollapsed ? itemTitle : undefined}
                             className={({ isActive }) =>
                               navItemClassName(themeStyle, isActive, isCollapsed)

@@ -12,6 +12,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 
 import { PRODUCT_BRAND } from './src/lib/config/brand.ts'
 import {
+  buildLlmsTxt,
   buildNoscriptFallbackHtml,
   buildStructuredDataGraph,
   getPublicSeoConfig,
@@ -94,21 +95,63 @@ function rewriteHtmlForRoute(
     )
 }
 
+function buildPreconnectTags(supabaseUrl?: string): string {
+  const trimmed = supabaseUrl?.trim()
+  if (!trimmed) return ''
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return ''
+    const origin = escapeHtmlAttr(parsed.origin)
+    return `<link rel="preconnect" href="${origin}" crossorigin />\n    <link rel="dns-prefetch" href="${origin}" />`
+  } catch {
+    return ''
+  }
+}
+
+function loadInlineThemeInit(rootDir: string): { code: string; cspHash: string } | null {
+  const themeInitPath = path.resolve(rootDir, 'public/theme-init.js')
+  if (!fs.existsSync(themeInitPath)) return null
+  const code = fs.readFileSync(themeInitPath, 'utf8').trim().replaceAll('</script>', '<\\/script>')
+  if (!code) return null
+  const digest = createHash('sha256').update(code, 'utf8').digest('base64')
+  return { code, cspHash: `'sha256-${digest}'` }
+}
+
 /**
  * Fills build-time brand/SEO metadata in `index.html`, generates static
  * route-specific HTML (`pricing.html`) for crawlers & link-preview bots, and
- * emits `sitemap.xml` (and updates `robots.txt` if `VITE_SITE_URL` is custom).
+ * emits `sitemap.xml` and `llms.txt` (and updates `robots.txt` if `VITE_SITE_URL` is custom).
  */
-function ztrackSeoPlugin(appName: string, siteUrl: string): Plugin {
+function ztrackSeoPlugin(appName: string, siteUrl: string, supabaseUrl?: string): Plugin {
+  const preconnectTags = buildPreconnectTags(supabaseUrl)
+  const llmsTxtContent = buildLlmsTxt({ appName, siteUrl })
+  let resolvedRoot = process.cwd()
   return {
     name: 'ztrack-seo-html',
     enforce: 'pre',
+    configResolved(config) {
+      resolvedRoot = config.root
+    },
+    configureServer(server) {
+      server.middlewares.use('/llms.txt', (_req, res) => {
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+        res.end(llmsTxtContent)
+      })
+    },
     transformIndexHtml: {
       order: 'pre',
       handler(html) {
-        return html
+        const inlineTheme = loadInlineThemeInit(resolvedRoot)
+        const withTheme = inlineTheme
+          ? html.replace(
+              '<script src="/theme-init.js"></script>',
+              `<script>${inlineTheme.code}</script>`,
+            )
+          : html
+        return withTheme
           .replaceAll('%VITE_APP_NAME%', appName)
           .replaceAll('%VITE_SITE_URL%', siteUrl)
+          .replaceAll('%ZTRACK_PRECONNECT%', preconnectTags)
           .replaceAll('%ZTRACK_SEO_JSONLD%', renderJsonLdScript('home', appName, siteUrl))
           .replaceAll('%ZTRACK_SEO_NOSCRIPT%', buildNoscriptFallbackHtml('home', { appName }))
       },
@@ -118,6 +161,11 @@ function ztrackSeoPlugin(appName: string, siteUrl: string): Plugin {
         type: 'asset',
         fileName: 'sitemap.xml',
         source: buildSitemapXml(appName, siteUrl),
+      })
+      this.emitFile({
+        type: 'asset',
+        fileName: 'llms.txt',
+        source: llmsTxtContent,
       })
     },
     writeBundle(outputOptions) {
@@ -139,6 +187,19 @@ function ztrackSeoPlugin(appName: string, siteUrl: string): Plugin {
           )
         fs.writeFileSync(robotsPath, robots, 'utf8')
       }
+
+      const inlineTheme = loadInlineThemeInit(resolvedRoot)
+      const htaccessPath = path.join(outDir, '.htaccess')
+      if (inlineTheme && fs.existsSync(htaccessPath)) {
+        const htaccess = fs.readFileSync(htaccessPath, 'utf8')
+        if (!htaccess.includes(inlineTheme.cspHash)) {
+          const updated = htaccess.replace(
+            "script-src 'self' ",
+            `script-src 'self' ${inlineTheme.cspHash} `,
+          )
+          fs.writeFileSync(htaccessPath, updated, 'utf8')
+        }
+      }
     },
   }
 }
@@ -153,7 +214,6 @@ function pwaAssetsPlugin(appName: string, version: string): Plugin {
     '/',
     '/index.html',
     '/manifest.webmanifest',
-    '/theme-init.js',
     '/favicon.svg',
     '/apple-touch-icon.png',
     '/icons/icon-192.png',
@@ -239,7 +299,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       tailwindcss(),
-      ztrackSeoPlugin(appName, siteUrl),
+      ztrackSeoPlugin(appName, siteUrl, env.VITE_SUPABASE_URL),
       pwaAssetsPlugin(appName, packageJson.version),
     ],
     /*
@@ -265,6 +325,39 @@ export default defineConfig(({ mode }) => {
     build: {
       // Production serves the built `dist/` directory as static assets.
       outDir: 'dist',
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-supabase',
+                test: /[\\/]node_modules[\\/]@supabase[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-query',
+                test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-i18n',
+                test: /[\\/]node_modules[\\/](i18next|react-i18next)[\\/]/,
+                priority: 15,
+              },
+              {
+                name: 'vendor-ui',
+                test: /[\\/]node_modules[\\/](@radix-ui|lucide-react|clsx|tailwind-merge)[\\/]/,
+                priority: 15,
+              },
+            ],
+          },
+        },
+      },
       /*
        * No source maps in the production bundle.
        *

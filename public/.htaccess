@@ -54,7 +54,7 @@
   </IfModule>
 </FilesMatch>
 
-<FilesMatch "^(sw\.js|manifest\.webmanifest|theme-init\.js|favicon\.svg|apple-touch-icon\.png|ztrack-logo\.webp|robots\.txt|sitemap\.xml|og-image\.jpg)$">
+<FilesMatch "^(sw\.js|manifest\.webmanifest|theme-init\.js|favicon\.svg|apple-touch-icon\.png|ztrack-logo\.webp|robots\.txt|sitemap\.xml|llms\.txt|og-image\.jpg)$">
   <IfModule mod_headers.c>
     Header set Cache-Control "no-cache, must-revalidate"
   </IfModule>
@@ -62,7 +62,7 @@
 
 <FilesMatch "index\.html$">
   <IfModule mod_headers.c>
-    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Cache-Control "no-cache, must-revalidate"
   </IfModule>
 </FilesMatch>
 
@@ -82,8 +82,12 @@
   Header always set Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' https://checkout.razorpay.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://*.supabase.in; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.supabase.in wss://*.supabase.in https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://checkout.razorpay.com https://api.razorpay.com; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';"
 </IfModule>
 
+<IfModule mod_brotli.c>
+  AddOutputFilterByType BROTLI_COMPRESS text/html text/css text/plain text/markdown text/xml application/javascript application/json application/xml application/manifest+json image/svg+xml
+</IfModule>
+
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript application/json application/xml application/manifest+json image/svg+xml
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/markdown text/xml application/javascript application/json application/xml application/manifest+json image/svg+xml
 </IfModule>
 
 # Never serve environment files, even if one is uploaded by mistake.

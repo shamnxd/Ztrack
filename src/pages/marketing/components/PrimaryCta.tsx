@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { paths } from '@/app/routes/paths'
+import { prefetchRoute } from '@/app/routes/prefetch'
 import { ButtonLink, type ButtonSize, type ButtonVariant } from '@/components/ui'
 import { useAuth } from '@/features/auth/auth-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
@@ -31,13 +32,18 @@ export function PrimaryCta({
   const { status } = useAuth()
   const isAuthenticated = status === 'authenticated'
 
+  const targetPath = isAuthenticated ? paths.overview : paths.signUp
+
   return (
     <ButtonLink
-      to={isAuthenticated ? paths.overview : paths.signUp}
+      to={targetPath}
       variant={variant}
       size={size}
       className={className}
       trailingIcon={trailingIcon}
+      onMouseEnter={() => prefetchRoute(targetPath)}
+      onTouchStart={() => prefetchRoute(targetPath)}
+      onFocus={() => prefetchRoute(targetPath)}
       onClick={onClick}
     >
       {isAuthenticated ? t('marketing.cta.openDashboard') : t('marketing.cta.startAgency')}

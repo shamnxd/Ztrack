@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Allow: /pricing
+Allow: /llms.txt
 
 # Auth, onboarding, admin, and authenticated agency workspace routes
 Disallow: /sign-in
