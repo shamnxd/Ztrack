@@ -114,6 +114,20 @@ export interface ExtraRentalOpsStrings {
   readonly contractSignedBody: string
   readonly couldNotSaveSignature: string
   readonly pdfNotInPlan: string
+  readonly reuseOrUploadSignatureHint: string
+  readonly reuseSavedSignature: string
+  readonly uploadNewSignature: string
+  readonly noSignatureImage: string
+  readonly savedSignatureBadge: string
+  readonly noRenterSignatureUploaded: string
+  readonly reuseOrUploadAgencySigHint: string
+  readonly saveAsAgencyDefault: string
+  readonly reuseOrUploadSealHint: string
+  readonly reuseSavedSeal: string
+  readonly uploadNewSeal: string
+  readonly noSealImage: string
+  readonly savedSealBadge: string
+  readonly saveSealAsAgencyDefault: string
 
   readonly chargeType: string
   readonly descriptionLabel: string
@@ -872,6 +886,9 @@ export interface ExtraFleetPeopleDeepStrings {
   readonly companyNameLabel: string
   readonly firstNameLabel: string
   readonly lastNameLabel: string
+  readonly nameInEnglishLabel: string
+  readonly nameInArabicPlaceholder: string
+  readonly companyNameInArabicPlaceholder: string
   readonly additionalDetailsTitle: string
   readonly additionalDetailsDesc: string
   readonly dateOfBirthLabel: string

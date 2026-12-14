@@ -127,6 +127,22 @@ export const rentalOpsEs: ExtraRentalOpsStrings = {
   contractSignedBody: 'La versión firmada está archivada.',
   couldNotSaveSignature: 'No se pudo guardar la firma',
   pdfNotInPlan: 'Los contratos en PDF no están incluidos en tu plan actual.',
+  reuseOrUploadSignatureHint:
+    'Reutiliza la firma guardada del cliente o sube una nueva imagen sin fondo.',
+  reuseSavedSignature: 'Reutilizar guardada',
+  uploadNewSignature: 'Subir nueva',
+  noSignatureImage: 'Ninguna',
+  savedSignatureBadge: 'Firma guardada',
+  noRenterSignatureUploaded: 'Sin firma del arrendatario adjunta',
+  reuseOrUploadAgencySigHint:
+    'Reutiliza la firma de la agencia o sube una nueva imagen transparente.',
+  saveAsAgencyDefault: 'Guardar como firma predeterminada para futuros contratos',
+  reuseOrUploadSealHint: 'Reutiliza el sello de la agencia o sube una nueva imagen transparente.',
+  reuseSavedSeal: 'Reutilizar sello',
+  uploadNewSeal: 'Subir nuevo sello',
+  noSealImage: 'Ninguno',
+  savedSealBadge: 'Sello guardado',
+  saveSealAsAgencyDefault: 'Guardar sello como predeterminado para futuros contratos',
 
   chargeType: 'Tipo',
   descriptionLabel: 'Descripción',

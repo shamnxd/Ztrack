@@ -40,6 +40,7 @@ import {
   fetchPeriodConflicts,
   fetchRental,
   fetchRentalBoardEntry,
+  fetchReusableContractSignatures,
   retainDeposit,
   setRentalCommission,
   fetchRentalContracts,
@@ -106,6 +107,8 @@ export const rentalKeys = {
     ['organization', organizationId, 'rentals', 'conflicts', vehicleId, from, to] as const,
   photoUrls: (organizationId: string, paths: readonly string[]) =>
     ['organization', organizationId, 'rentals', 'photo-urls', paths] as const,
+  reusableSignatures: (organizationId: string, renterId: string) =>
+    ['organization', organizationId, 'rentals', 'reusable-signatures', renterId] as const,
 }
 
 /**
@@ -564,6 +567,17 @@ export function useIssueContract(rentalId: string) {
     mutationFn: (reason: string | null) => issueContract(rentalId, reason),
     onSuccess: () => invalidateRentals(client, organization.id),
     meta: { silent: true },
+  })
+}
+
+export function useReusableContractSignatures(renterId: string | undefined, enabled = true) {
+  const organization = useOrganization()
+
+  return useQuery({
+    queryKey: rentalKeys.reusableSignatures(organization.id, renterId ?? 'none'),
+    queryFn: () => fetchReusableContractSignatures(organization.id, renterId!),
+    enabled: Boolean(renterId) && enabled,
+    staleTime: 60_000,
   })
 }
 

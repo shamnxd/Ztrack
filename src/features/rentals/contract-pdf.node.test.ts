@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { ContractSnapshot } from '@/types/database'
 
-import { contractElement, contractFileName } from './contract-pdf'
+import { type ContractPdfAssets, contractElement, contractFileName } from './contract-pdf'
 
 function snapshot(overrides: Partial<ContractSnapshot> = {}): ContractSnapshot {
   return {
@@ -173,8 +173,8 @@ function snapshot(overrides: Partial<ContractSnapshot> = {}): ContractSnapshot {
   }
 }
 
-async function render(input: ContractSnapshot): Promise<Buffer> {
-  return renderToBuffer(await contractElement(input))
+async function render(input: ContractSnapshot, assets?: ContractPdfAssets): Promise<Buffer> {
+  return renderToBuffer(await contractElement(input, assets))
 }
 
 /**
@@ -483,6 +483,7 @@ describe('the contract PDF', () => {
     expect(text).toContain('08/04/2028 13:00')
     expect(text).toContain('14/06/1992')
     expect(text).toContain('30/09/2030')
+    expect(text).not.toContain('208 2027')
   }, 30_000)
 
   it('omits English agency trading name from the right Arabic header on bilingual contracts', async () => {
@@ -610,5 +611,42 @@ describe('the contract PDF', () => {
     expect(rawPdf).toContain('IBMPlexSansArabic-Medium')
     const pageMatches = rawPdf.match(/\/Type\s*\/Page\b/g) ?? []
     expect(pageMatches).toHaveLength(2)
+  }, 30_000)
+
+  it('embeds uploaded renter signature, agency signature, and agency seal images onto bilingual and standard contracts', async () => {
+    const renterPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
+    const agencyPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaGAAAAEEAIFw9selAAAAAElFTkSuQmCC'
+    const sealPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC'
+    const base = snapshot()
+    const bilingual = snapshot({
+      agency: {
+        ...base.agency,
+        country_code: 'OM',
+        time_zone: 'Asia/Muscat',
+        agreement_template: 'bilingual_om',
+        bilingual_agreement_enabled: true,
+      },
+    })
+
+    const bilingualPdf = await render(bilingual, {
+      renterSignatureUrl: renterPng,
+      agencySignatureUrl: agencyPng,
+      agencySealUrl: sealPng,
+    })
+    const bilingualRaw = bilingualPdf.toString('latin1')
+    expect(bilingualRaw.match(/\/Type\s*\/Page\b/g)).toHaveLength(2)
+    expect((bilingualRaw.match(/\/Subtype\s*\/Image\b/g) ?? []).length).toBeGreaterThanOrEqual(3)
+
+    const standardPdf = await render(base, {
+      renterSignatureUrl: renterPng,
+      agencySignatureUrl: agencyPng,
+      agencySealUrl: sealPng,
+    })
+    expect(
+      (standardPdf.toString('latin1').match(/\/Subtype\s*\/Image\b/g) ?? []).length,
+    ).toBeGreaterThanOrEqual(3)
   }, 30_000)
 })

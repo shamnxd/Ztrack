@@ -263,6 +263,8 @@ type OrganizationRow = {
   region: string | null
   postal_code: string | null
   logo_path: string | null
+  signature_path?: string | null
+  seal_path?: string | null
   created_by: string | null
   created_at: string
   updated_at: string
@@ -413,6 +415,7 @@ type CustomerRow = {
   postal_code: string | null
   country_code: string | null
   tax_identifier?: string | null
+  signature_path?: string | null
   notes: string | null
   created_by: string | null
   created_at: string
@@ -717,6 +720,8 @@ export type ContractSnapshot = {
     postal_code: string | null
     country_code: string | null
     logo_path: string | null
+    signature_path?: string | null
+    seal_path?: string | null
     time_zone: string
     locale: string
     agreement_template?: AgreementTemplateId
@@ -1044,6 +1049,7 @@ type RentalContractRow = {
   renter_signature_name: string | null
   agency_signature_path: string | null
   agency_signature_name: string | null
+  agency_seal_path?: string | null
   pdf_path: string | null
   pdf_generated_at: string | null
   pdf_sha256: string | null

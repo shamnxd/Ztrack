@@ -1,8 +1,11 @@
 import { detectImageType, signMediaUrl, signMediaUrls } from '@/features/vehicles/media'
+import { createLogoSignedUrl, isOrganizationAssetPath } from '@/features/workspace/api'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { AppError, toAppError } from '@/lib/supabase/errors'
 import { SENSITIVE_FILE_CACHE_CONTROL } from '@/lib/supabase/storage'
-import type { RentalConditionPhoto } from '@/types/database'
+import type { Organization, RentalConditionPhoto, RentalContract } from '@/types/database'
+
+import { renderContractPdf } from './contract-pdf'
 
 /**
  * Contract documents, signatures and condition photographs.
@@ -31,6 +34,21 @@ function randomSegment(): string {
 
 export function contractKey(organizationId: string, rentalId: string, version: number): string {
   return `${organizationId}/${rentalId}/contract-v${version}-${randomSegment()}.pdf`
+}
+
+export type ContractSignatureAssetKind = 'renter-signature' | 'agency-signature' | 'agency-seal'
+
+export const SIGNATURE_ASSET_MAX_BYTES = 4 * 1024 * 1024
+
+export function contractAssetKey(
+  organizationId: string,
+  rentalId: string,
+  kind: ContractSignatureAssetKind,
+  contentType: string,
+): string {
+  const extension =
+    contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : 'jpg'
+  return `${organizationId}/${rentalId}/${kind}-${randomSegment()}.${extension}`
 }
 
 export function signatureKey(organizationId: string, rentalId: string): string {
@@ -110,23 +128,97 @@ export async function storeContractPdf(input: StoreContractPdfInput): Promise<st
 }
 
 // -----------------------------------------------------------------------------
-// Signatures
+// Signatures & seals
 // -----------------------------------------------------------------------------
 
-export async function storeSignature(
+export async function storeContractSignatureAsset(
   organizationId: string,
   rentalId: string,
-  png: Blob,
+  kind: ContractSignatureAssetKind,
+  file: Blob,
 ): Promise<string> {
-  const path = signatureKey(organizationId, rentalId)
-  const { error } = await getSupabaseClient().storage.from(RENTAL_BUCKET).upload(path, png, {
-    contentType: 'image/png',
+  if (file.size > SIGNATURE_ASSET_MAX_BYTES) {
+    throw new AppError('validation', 'Choose an image smaller than 4 MB.')
+  }
+
+  const contentType = await detectImageType(file)
+  if (!contentType) {
+    throw new AppError('validation', 'Choose a PNG, JPEG or WebP image.')
+  }
+
+  const path = contractAssetKey(organizationId, rentalId, kind, contentType)
+  const { error } = await getSupabaseClient().storage.from(RENTAL_BUCKET).upload(path, file, {
+    contentType,
     cacheControl: SENSITIVE_FILE_CACHE_CONTROL,
     upsert: false,
   })
 
   if (error) throw toAppError(error)
   return path
+}
+
+export function storeSignature(
+  organizationId: string,
+  rentalId: string,
+  image: Blob,
+): Promise<string> {
+  return storeContractSignatureAsset(organizationId, rentalId, 'renter-signature', image)
+}
+
+export function signContractImageUrl(path: string, expiresInSeconds = 3600): Promise<string> {
+  if (isOrganizationAssetPath(path)) {
+    return createLogoSignedUrl(path, expiresInSeconds)
+  }
+  return signMediaUrl(RENTAL_BUCKET, path, expiresInSeconds)
+}
+
+async function trySignContractImage(path: string | null | undefined): Promise<string | null> {
+  if (!path) return null
+  try {
+    return await signContractImageUrl(path, 600)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Resolves signed URLs for the agency logo, renter signature, agency signature,
+ * and agency seal (falling back from contract-specific paths to the agency's
+ * saved branding assets) and renders the PDF Blob.
+ */
+export async function resolveAndRenderContractPdf(
+  contract: Pick<
+    RentalContract,
+    'snapshot' | 'renter_signature_path' | 'agency_signature_path' | 'agency_seal_path'
+  >,
+  organization?: Pick<Organization, 'logo_path' | 'signature_path' | 'seal_path'> | null,
+): Promise<Blob> {
+  const logoPath = organization?.logo_path ?? contract.snapshot.agency.logo_path ?? null
+  const renterSignaturePath = contract.renter_signature_path ?? null
+  const agencySignaturePath =
+    contract.agency_signature_path ??
+    contract.snapshot.agency.signature_path ??
+    organization?.signature_path ??
+    null
+  const agencySealPath =
+    contract.agency_seal_path ??
+    contract.snapshot.agency.seal_path ??
+    organization?.seal_path ??
+    null
+
+  const [logoUrl, renterSignatureUrl, agencySignatureUrl, agencySealUrl] = await Promise.all([
+    trySignContractImage(logoPath),
+    trySignContractImage(renterSignaturePath),
+    trySignContractImage(agencySignaturePath),
+    trySignContractImage(agencySealPath),
+  ])
+
+  return renderContractPdf(contract.snapshot, {
+    logoUrl,
+    renterSignatureUrl,
+    agencySignatureUrl,
+    agencySealUrl,
+  })
 }
 
 // -----------------------------------------------------------------------------

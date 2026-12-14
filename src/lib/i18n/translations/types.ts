@@ -663,6 +663,24 @@ export interface TranslationDictionary {
       readonly brandingUpgrade: string
       readonly logoCardTitle: string
       readonly logoCardDesc: string
+      readonly signatureSealCardTitle: string
+      readonly signatureSealCardDesc: string
+      readonly removeBgHintTitle: string
+      readonly removeBgHintBody: string
+      readonly agencySignatureLabel: string
+      readonly agencySignatureDesc: string
+      readonly uploadSignatureBtn: string
+      readonly replaceSignatureBtn: string
+      readonly noSignatureUploaded: string
+      readonly agencySignatureUpdated: string
+      readonly agencySignatureRemoved: string
+      readonly agencySealLabel: string
+      readonly agencySealDesc: string
+      readonly uploadSealBtn: string
+      readonly replaceSealBtn: string
+      readonly noSealUploaded: string
+      readonly agencySealUpdated: string
+      readonly agencySealRemoved: string
       readonly contractTitle: string
       readonly contractDesc: string
       readonly invoicesTitle: string

@@ -12,6 +12,8 @@ import {
   Select,
   useToast,
 } from '@/components/ui'
+import { normalizeCustomerFormSubmission } from '@/features/customers/components/customer-form-values'
+import { CustomerNameFields } from '@/features/customers/components/CustomerNameFields'
 import { DuplicateWarning } from '@/features/customers/components/DuplicateWarning'
 import { InitialDocumentSection } from '@/features/customers/components/InitialDocumentSection'
 import { useAttachInitialCustomerDocument, useCreateCustomer } from '@/features/customers/queries'
@@ -25,6 +27,7 @@ import {
   emptyInitialDocumentDraft,
   parseInitialCustomerDocument,
 } from '@/features/customers/schemas'
+import { usePlanFeature } from '@/features/workspace/workspace-context'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import type { Customer, CustomerDirectoryEntry, CustomerDocument } from '@/types/database'
@@ -94,6 +97,7 @@ export interface QuickCustomerDialogProps {
  */
 export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCustomerDialogProps) {
   const { t } = useAppTranslation()
+  const bilingualNames = usePlanFeature('bilingual_arabic_agreement')
   const toast = useToast()
   const createCustomer = useCreateCustomer()
   const attachDocument = useAttachInitialCustomerDocument()
@@ -154,7 +158,10 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
 
       try {
         const created =
-          savedCustomer ?? (await createCustomer.mutateAsync({ ...values, nameAr: null }))
+          savedCustomer ??
+          (await createCustomer.mutateAsync(
+            normalizeCustomerFormSubmission(values, bilingualNames),
+          ))
         if (!savedCustomer) setSavedCustomer(created)
 
         let createdDocument: CustomerDocument | null = null
@@ -250,31 +257,12 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
             </Field>
           </div>
 
-          {isCompany ? (
-            <Field
-              label={t('workspace.extra.rentalOps.companyName')}
-              error={errors.companyName?.message}
-              required
-            >
-              <Input autoFocus autoComplete="organization" {...register('companyName')} />
-            </Field>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label={t('workspace.extra.rentalOps.firstName')}
-                error={errors.firstName?.message}
-                required
-              >
-                <Input autoFocus autoComplete="given-name" {...register('firstName')} />
-              </Field>
-              <Field
-                label={t('workspace.extra.rentalOps.lastName')}
-                error={errors.lastName?.message}
-              >
-                <Input autoComplete="family-name" {...register('lastName')} />
-              </Field>
-            </div>
-          )}
+          <CustomerNameFields
+            bilingualNames={bilingualNames}
+            isCompany={isCompany}
+            register={register}
+            errors={errors}
+          />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('workspace.extra.rentalOps.phoneLabel')} error={errors.phone?.message}>

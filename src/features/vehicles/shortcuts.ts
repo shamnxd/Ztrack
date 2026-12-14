@@ -1,6 +1,6 @@
 import { issueContract, fetchRentalContracts } from '@/features/rentals/api'
-import { contractFileName, renderContractPdf } from '@/features/rentals/contract-pdf'
-import { createLogoSignedUrl } from '@/features/workspace/api'
+import { contractFileName } from '@/features/rentals/contract-pdf'
+import { resolveAndRenderContractPdf } from '@/features/rentals/storage'
 import { downloadPdfBlob } from '@/lib/pdf/pdf-assets'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { toAppError } from '@/lib/supabase/errors'
@@ -18,6 +18,8 @@ export interface VehicleAgreementShortcutResult {
 export async function openVehicleRentalAgreement(options: {
   organizationId: string
   logoPath: string | null
+  signaturePath?: string | null
+  sealPath?: string | null
   vehicleId: string
   preferredRentalId?: string | null
   canIssue?: boolean
@@ -72,16 +74,11 @@ export async function openVehicleRentalAgreement(options: {
   }
 
   const latest = contracts[0]!
-  let logoUrl: string | null = null
-  if (options.logoPath) {
-    try {
-      logoUrl = await createLogoSignedUrl(options.logoPath, 600)
-    } catch {
-      logoUrl = null
-    }
-  }
-
-  const blob = await renderContractPdf(latest.snapshot, logoUrl)
+  const blob = await resolveAndRenderContractPdf(latest, {
+    logo_path: options.logoPath,
+    signature_path: options.signaturePath ?? null,
+    seal_path: options.sealPath ?? null,
+  })
   downloadPdfBlob(blob, contractFileName(latest.snapshot))
 
   return { kind: 'downloaded', rentalId: targetRentalId }

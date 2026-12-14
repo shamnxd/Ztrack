@@ -1,18 +1,106 @@
 import type { DocumentProps } from '@react-pdf/renderer'
 import { createElement, type ReactElement } from 'react'
 
-import { downloadPdfBlob, openPdfBlobForPrint, resolveSafeLogoForPdf } from '@/lib/pdf/pdf-assets'
+import { downloadPdfBlob, openPdfBlobForPrint, resolveSafeImageForPdf } from '@/lib/pdf/pdf-assets'
+import type {
+  Organization,
+  OrganizationSettings,
+  PaymentMethod,
+  PaymentPurpose,
+} from '@/types/database'
 
 import type { PaymentReceiptPdfData } from './receipt-document'
 
+export interface BuildPaymentReceiptInput {
+  readonly id: string
+  readonly receiptNumber: string | null | undefined
+  readonly reference: string | null | undefined
+  readonly paidAt: string
+  readonly amountMinor: number
+  readonly currency: string
+  readonly method: PaymentMethod
+  readonly purpose: PaymentPurpose
+  readonly notes: string | null | undefined
+  readonly rentalReference?: string | null
+  readonly customerName: string
+  readonly customerNameAr?: string | null
+  readonly organization: Organization
+  readonly settings?: Pick<OrganizationSettings, 'date_format' | 'time_format'> | null
+  readonly locale?: string
+  readonly bilingualArabicEnabled?: boolean
+  readonly logoUrl?: string | null
+  readonly signatureUrl?: string | null
+  readonly sealUrl?: string | null
+}
+
+export function buildPaymentReceiptPdfData(input: BuildPaymentReceiptInput): PaymentReceiptPdfData {
+  const { organization, settings } = input
+  const address = [
+    organization.address_line1,
+    organization.address_line2,
+    organization.city,
+    organization.country_code,
+  ]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .join(', ')
+
+  return {
+    receiptNumber:
+      input.receiptNumber || input.reference || `RCP-${input.id.slice(0, 6).toUpperCase()}`,
+    paidAt: input.paidAt,
+    amountMinor: input.amountMinor,
+    currency: input.currency,
+    method: input.method,
+    purpose: input.purpose,
+    reference: input.reference ?? null,
+    notes: input.notes ?? null,
+    rentalReference: input.rentalReference ?? null,
+    customerName: input.customerName,
+    customerNameAr: input.customerNameAr ?? null,
+    agency: {
+      name: organization.name,
+      nameAr: organization.name_ar ?? null,
+      legalName: organization.legal_name,
+      commercialRegistrationNo: organization.commercial_registration_no ?? null,
+      taxIdentifier: organization.tax_identifier,
+      phone: organization.phone,
+      email: organization.email,
+      addressLine: address || null,
+      addressAr: organization.address_ar ?? null,
+      locale: input.locale || organization.locale,
+      timeZone: organization.time_zone,
+      dateFormat: settings?.date_format ?? null,
+      timeFormat: settings?.time_format ?? null,
+      bilingualArabicEnabled: input.bilingualArabicEnabled ?? false,
+      logoUrl: input.logoUrl ?? null,
+      signatureUrl: input.signatureUrl ?? null,
+      sealUrl: input.sealUrl ?? null,
+    },
+  }
+}
+
 async function prepareReceiptPdfData(data: PaymentReceiptPdfData): Promise<PaymentReceiptPdfData> {
-  const safeLogoUrl = await resolveSafeLogoForPdf(data.agency.logoUrl)
-  if (safeLogoUrl === data.agency.logoUrl) return data
+  const [safeLogoUrl, safeSignatureUrl, safeSealUrl] = await Promise.all([
+    resolveSafeImageForPdf(data.agency.logoUrl),
+    resolveSafeImageForPdf(data.agency.signatureUrl),
+    resolveSafeImageForPdf(data.agency.sealUrl),
+  ])
+
+  if (
+    safeLogoUrl === data.agency.logoUrl &&
+    safeSignatureUrl === data.agency.signatureUrl &&
+    safeSealUrl === data.agency.sealUrl
+  ) {
+    return data
+  }
+
   return {
     ...data,
     agency: {
       ...data.agency,
       logoUrl: safeLogoUrl,
+      signatureUrl: safeSignatureUrl,
+      sealUrl: safeSealUrl,
     },
   }
 }

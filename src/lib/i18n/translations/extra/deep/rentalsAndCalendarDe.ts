@@ -123,6 +123,23 @@ export const rentalOpsDe: ExtraRentalOpsStrings = {
   contractSignedBody: 'Die unterzeichnete Version wurde archiviert.',
   couldNotSaveSignature: 'Unterschrift konnte nicht gespeichert werden',
   pdfNotInPlan: 'PDF-Vertragserstellung ist nicht in Ihrem Tarif enthalten.',
+  reuseOrUploadSignatureHint:
+    'Gespeicherte Kundenunterschrift wiederverwenden oder neues Bild ohne Hintergrund hochladen.',
+  reuseSavedSignature: 'Gespeicherte nutzen',
+  uploadNewSignature: 'Neu hochladen',
+  noSignatureImage: 'Keine',
+  savedSignatureBadge: 'Gespeicherte Unterschrift',
+  noRenterSignatureUploaded: 'Noch keine Mieter-Unterschrift angehängt',
+  reuseOrUploadAgencySigHint:
+    'Gespeicherte Agentur-Unterschrift wiederverwenden oder neue hochladen.',
+  saveAsAgencyDefault: 'Als Standard für zukünftige Verträge speichern',
+  reuseOrUploadSealHint:
+    'Gespeicherten Stempel wiederverwenden oder neuen transparenten Stempel hochladen.',
+  reuseSavedSeal: 'Stempel wiederverwenden',
+  uploadNewSeal: 'Neuen Stempel hochladen',
+  noSealImage: 'Keiner',
+  savedSealBadge: 'Gespeicherter Stempel',
+  saveSealAsAgencyDefault: 'Stempel als Standard für zukünftige Verträge speichern',
 
   chargeType: 'Art',
   descriptionLabel: 'Beschreibung',

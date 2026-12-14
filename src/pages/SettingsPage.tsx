@@ -24,6 +24,7 @@ import { AboutSection } from '@/features/settings/components/AboutSection'
 import { InvoiceTemplatesSection } from '@/features/settings/components/InvoiceTemplatesSection'
 import { AppearanceSection } from '@/features/settings/components/AppearanceSection'
 import { LogoUploader } from '@/features/settings/components/LogoUploader'
+import { SignatureSealUploader } from '@/features/settings/components/SignatureSealUploader'
 import { SettingsNav } from '@/features/settings/components/SettingsNav'
 import { type AgencySettingsInput, agencySettingsSchema } from '@/features/settings/schemas'
 import { updateOrganization, updateOrganizationSettings } from '@/features/workspace/api'
@@ -701,6 +702,15 @@ export function SettingsPage() {
               />
               <CardBody>
                 <LogoUploader organization={organization} canEdit={canEditBranding} />
+              </CardBody>
+            </Card>
+            <Card>
+              <CardHeader
+                title={t('workspace.settingsGeneral.signatureSealCardTitle')}
+                description={t('workspace.settingsGeneral.signatureSealCardDesc')}
+              />
+              <CardBody>
+                <SignatureSealUploader organization={organization} canEdit={canEdit} />
               </CardBody>
             </Card>
           </Section>

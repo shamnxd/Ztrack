@@ -23,16 +23,21 @@ import {
   useToast,
 } from '@/components/ui'
 import {
+  buildPaymentReceiptPdfData,
   downloadPaymentReceiptPdf,
   openPaymentReceiptPdfForPrint,
 } from '@/features/finance/receipt-pdf'
-import type { PaymentReceiptPdfData } from '@/features/finance/receipt-document'
 import { type ReceiptListRow, useReceiptsPage } from '@/features/finance/receipts'
 import { RENTAL_STATUS_LABELS } from '@/features/rentals/lifecycle'
 import { useVoidPayment } from '@/features/rentals/queries'
 import { PAYMENT_METHOD_OPTIONS } from '@/features/rentals/schemas'
-import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import { useOrganizationBrandingMedia } from '@/features/workspace/useOrganizationLogo'
+import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
@@ -43,8 +48,10 @@ import type { PaymentMethod, PaymentPurpose, RentalStatus } from '@/types/databa
 export function ReceiptsPage() {
   const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
+  const { data: organizationSettings } = useOrganizationSettings()
+  const hasBilingualAgreement = usePlanFeature('bilingual_arabic_agreement')
   const locale = activeLocale || organization.locale
-  const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
+  const { logoUrl, signatureUrl, sealUrl } = useOrganizationBrandingMedia(organization)
   const toast = useToast()
 
   const methodLabels = useMemo<Record<PaymentMethod, string>>(
@@ -88,45 +95,28 @@ export function ReceiptsPage() {
     ? `${paths.receiptNew}?rentalId=${encodeURIComponent(rentalIdFilter)}`
     : paths.receiptNew
 
-  const buildPdfData = (row: ReceiptListRow): PaymentReceiptPdfData => {
-    const address = [
-      organization.address_line1,
-      organization.address_line2,
-      organization.city,
-      organization.country_code,
-    ]
-      .filter((v): v is string => Boolean(v && v.trim()))
-      .join(', ')
-
-    return {
-      receiptNumber:
-        row.receipt_number || row.reference || `RCP-${row.id.slice(0, 6).toUpperCase()}`,
+  const buildPdfData = (row: ReceiptListRow) =>
+    buildPaymentReceiptPdfData({
+      id: row.id,
+      receiptNumber: row.receipt_number,
+      reference: row.reference,
       paidAt: row.paid_at,
       amountMinor: row.amount_minor,
       currency: row.currency,
       method: row.method,
       purpose: row.purpose,
-      reference: row.reference,
       notes: row.notes,
       rentalReference: row.rental_reference,
       customerName: row.customer_name,
       customerNameAr: row.customer_name_ar,
-      agency: {
-        name: organization.name,
-        nameAr: organization.name_ar ?? null,
-        legalName: organization.legal_name,
-        commercialRegistrationNo: organization.commercial_registration_no ?? null,
-        taxIdentifier: organization.tax_identifier,
-        phone: organization.phone,
-        email: organization.email,
-        addressLine: address || null,
-        addressAr: organization.address_ar ?? null,
-        locale,
-        timeZone: organization.time_zone,
-        logoUrl: logoUrl ?? null,
-      },
-    }
-  }
+      organization,
+      settings: organizationSettings,
+      locale,
+      bilingualArabicEnabled: hasBilingualAgreement,
+      logoUrl,
+      signatureUrl,
+      sealUrl,
+    })
 
   const handlePdf = async (row: ReceiptListRow, action: 'download' | 'print') => {
     setBusyReceiptId(row.id)

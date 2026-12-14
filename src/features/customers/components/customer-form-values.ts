@@ -1,4 +1,42 @@
-import type { CustomerFormInput } from '../schemas'
+import type { CustomerFormInput, CustomerFormValues } from '../schemas'
+import { emptyCustomerForm } from '../schemas'
+
+/**
+ * Merges legacy split first/last names into the single English name field when
+ * editing under a Bilingual Arabic & English workspace.
+ */
+export function prepareCustomerFormDefaults(
+  defaultValues: CustomerFormInput | undefined,
+  bilingualNames: boolean,
+): CustomerFormInput {
+  const base = defaultValues ?? emptyCustomerForm()
+  if (!bilingualNames) return base
+
+  const combinedEnglish = [base.firstName, base.lastName]
+    .map((part) => part?.trim() ?? '')
+    .filter(Boolean)
+    .join(' ')
+
+  return {
+    ...base,
+    firstName: combinedEnglish,
+    lastName: '',
+  }
+}
+
+export function normalizeCustomerFormSubmission(
+  values: CustomerFormValues,
+  bilingualNames: boolean,
+): CustomerFormValues {
+  if (!bilingualNames) {
+    return { ...values, nameAr: null }
+  }
+  return {
+    ...values,
+    lastName: values.customerType === 'individual' ? null : values.lastName,
+    nameAr: values.nameAr ?? null,
+  }
+}
 
 /** Turns a stored customer back into form values. */
 export function customerToFormInput(customer: {

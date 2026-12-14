@@ -8,6 +8,7 @@ import {
 } from '@/lib/supabase/pagination'
 import type {
   CommissionMode,
+  ContractSnapshot,
   ContractStatus,
   Payment,
   PaymentDirection,
@@ -944,6 +945,14 @@ export interface SignContractInput {
   readonly renterSignatureName: string
   readonly renterSignaturePath: string | null
   readonly agencySignatureName: string | null
+  readonly agencySignaturePath: string | null
+  readonly agencySealPath: string | null
+}
+
+export interface ReusableContractSignatures {
+  readonly renterSignaturePath: string | null
+  readonly agencySignaturePath: string | null
+  readonly agencySealPath: string | null
 }
 
 export async function signContract(input: SignContractInput): Promise<RentalContract> {
@@ -955,6 +964,13 @@ export async function signContract(input: SignContractInput): Promise<RentalCont
       renter_signature_name: input.renterSignatureName,
       renter_signature_path: input.renterSignaturePath,
       agency_signature_name: input.agencySignatureName,
+      agency_signature_path: input.agencySignaturePath,
+      agency_seal_path: input.agencySealPath,
+      // Force fresh PDF generation on next download so the uploaded signature and seal appear.
+      pdf_path: null,
+      pdf_generated_at: null,
+      pdf_byte_size: null,
+      pdf_sha256: null,
     })
     .eq('id', input.contractId)
     .select()
@@ -962,6 +978,59 @@ export async function signContract(input: SignContractInput): Promise<RentalCont
 
   if (error) throw toAppError(error)
   return data
+}
+
+export async function fetchReusableContractSignatures(
+  organizationId: string,
+  renterId: string,
+): Promise<ReusableContractSignatures> {
+  const supabase = getSupabaseClient()
+
+  const [customerRes, orgRes, recentContractsRes] = await Promise.all([
+    supabase.from('customers').select('signature_path').eq('id', renterId).maybeSingle(),
+    supabase
+      .from('organizations')
+      .select('signature_path, seal_path')
+      .eq('id', organizationId)
+      .single(),
+    supabase
+      .from('rental_contracts')
+      .select('renter_signature_path, agency_signature_path, agency_seal_path, snapshot')
+      .eq('organization_id', organizationId)
+      .eq('status', 'signed')
+      .order('signed_at', { ascending: false })
+      .limit(25),
+  ])
+
+  const recentContracts = recentContractsRes.data ?? []
+  const matchingRenterContract = recentContracts.find((row) => {
+    const snap = row.snapshot as ContractSnapshot | null
+    return snap?.renter?.id === renterId && Boolean(row.renter_signature_path)
+  })
+  const fallbackAgencySigContract = recentContracts.find((row) =>
+    Boolean(row.agency_signature_path),
+  )
+  const fallbackAgencySealContract = recentContracts.find((row) => Boolean(row.agency_seal_path))
+
+  return {
+    renterSignaturePath:
+      customerRes.data?.signature_path ?? matchingRenterContract?.renter_signature_path ?? null,
+    agencySignaturePath:
+      orgRes.data?.signature_path ?? fallbackAgencySigContract?.agency_signature_path ?? null,
+    agencySealPath: orgRes.data?.seal_path ?? fallbackAgencySealContract?.agency_seal_path ?? null,
+  }
+}
+
+export async function saveReusableCustomerSignature(
+  customerId: string,
+  signaturePath: string | null,
+): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from('customers')
+    .update({ signature_path: signaturePath })
+    .eq('id', customerId)
+
+  if (error) throw toAppError(error)
 }
 
 export interface AgreementsQuery {

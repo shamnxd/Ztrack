@@ -22,7 +22,7 @@ export type SniffedDocumentMimeType = 'application/pdf' | SniffedImageMimeType
 /**
  * Identifies an image file by its magic bytes rather than its declared `File.type`.
  */
-export async function detectImageType(file: File): Promise<SniffedImageMimeType | null> {
+export async function detectImageType(file: Blob): Promise<SniffedImageMimeType | null> {
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer())
   if (header.length < 12) return null
 
@@ -43,7 +43,7 @@ export async function detectImageType(file: File): Promise<SniffedImageMimeType 
 /**
  * Identifies a PDF or supported image by its magic bytes rather than `File.type`.
  */
-export async function detectDocumentType(file: File): Promise<SniffedDocumentMimeType | null> {
+export async function detectDocumentType(file: Blob): Promise<SniffedDocumentMimeType | null> {
   const header = new Uint8Array(await file.slice(0, 4).arrayBuffer())
   if (
     header.length >= 4 &&

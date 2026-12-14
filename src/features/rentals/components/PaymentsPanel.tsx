@@ -20,9 +20,13 @@ import {
   Input,
   useToast,
 } from '@/components/ui'
-import { downloadPaymentReceiptPdf } from '@/features/finance/receipt-pdf'
-import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
-import { useOrganization } from '@/features/workspace/workspace-context'
+import {
+  buildPaymentReceiptPdfData,
+  downloadPaymentReceiptPdf,
+} from '@/features/finance/receipt-pdf'
+import { useOrganizationBrandingMedia } from '@/features/workspace/useOrganizationLogo'
+import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
+import { useOrganization, usePlanFeature } from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
@@ -93,7 +97,9 @@ export function PaymentsPanel({
   customerNameAr,
 }: PaymentsPanelProps) {
   const organization = useOrganization()
-  const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
+  const { data: organizationSettings } = useOrganizationSettings()
+  const hasBilingualAgreement = usePlanFeature('bilingual_arabic_agreement')
+  const { logoUrl, signatureUrl, sealUrl } = useOrganizationBrandingMedia(organization)
   const { t } = useAppTranslation()
   const toast = useToast()
   const inRouter = useInRouterContext()
@@ -106,45 +112,28 @@ export function PaymentsPanel({
   const handleDownloadReceipt = async (payment: Payment) => {
     setDownloadingId(payment.id)
     try {
-      const address = [
-        organization.address_line1,
-        organization.address_line2,
-        organization.city,
-        organization.country_code,
-      ]
-        .filter((v): v is string => Boolean(v && v.trim()))
-        .join(', ')
-
-      await downloadPaymentReceiptPdf({
-        receiptNumber:
-          payment.receipt_number ||
-          payment.reference ||
-          `RCP-${payment.id.slice(0, 6).toUpperCase()}`,
-        paidAt: payment.paid_at,
-        amountMinor: payment.amount_minor,
-        currency: payment.currency,
-        method: payment.method,
-        purpose: payment.purpose,
-        reference: payment.reference,
-        notes: payment.notes,
-        rentalReference: rentalReference ?? null,
-        customerName: customerName ?? 'Customer',
-        customerNameAr: customerNameAr ?? null,
-        agency: {
-          name: organization.name,
-          nameAr: organization.name_ar ?? null,
-          legalName: organization.legal_name,
-          commercialRegistrationNo: organization.commercial_registration_no ?? null,
-          taxIdentifier: organization.tax_identifier,
-          phone: organization.phone,
-          email: organization.email,
-          addressLine: address || null,
-          addressAr: organization.address_ar ?? null,
-          locale: organization.locale,
-          timeZone: organization.time_zone,
-          logoUrl: logoUrl ?? null,
-        },
-      })
+      await downloadPaymentReceiptPdf(
+        buildPaymentReceiptPdfData({
+          id: payment.id,
+          receiptNumber: payment.receipt_number,
+          reference: payment.reference,
+          paidAt: payment.paid_at,
+          amountMinor: payment.amount_minor,
+          currency: payment.currency,
+          method: payment.method,
+          purpose: payment.purpose,
+          notes: payment.notes,
+          rentalReference: rentalReference ?? null,
+          customerName: customerName ?? 'Customer',
+          customerNameAr: customerNameAr ?? null,
+          organization,
+          settings: organizationSettings,
+          bilingualArabicEnabled: hasBilingualAgreement,
+          logoUrl,
+          signatureUrl,
+          sealUrl,
+        }),
+      )
     } catch (error) {
       toast.error('Could not produce receipt PDF', toErrorMessage(error))
     } finally {

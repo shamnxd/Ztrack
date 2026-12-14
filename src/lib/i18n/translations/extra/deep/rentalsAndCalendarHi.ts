@@ -124,6 +124,22 @@ export const rentalOpsHi: ExtraRentalOpsStrings = {
   contractSignedBody: 'हस्ताक्षरित प्रति सुरक्षित हो गई है।',
   couldNotSaveSignature: 'हस्ताक्षर सहेजा नहीं जा सका',
   pdfNotInPlan: 'आपके वर्तमान प्लान में PDF अनुबंध निर्माण शामिल नहीं है।',
+  reuseOrUploadSignatureHint:
+    'ग्राहक का सहेजा हुआ हस्ताक्षर पुनः उपयोग करें या बिना बैकग्राउंड वाली नई इमेज अपलोड करें।',
+  reuseSavedSignature: 'सहेजा हुआ उपयोग करें',
+  uploadNewSignature: 'नया अपलोड करें',
+  noSignatureImage: 'कोई नहीं',
+  savedSignatureBadge: 'सहेजा हुआ हस्ताक्षर',
+  noRenterSignatureUploaded: 'अभी किरायेदार का हस्ताक्षर संलग्न नहीं है',
+  reuseOrUploadAgencySigHint:
+    'एजेंसी का सहेजा हुआ हस्ताक्षर उपयोग करें या नया पारदर्शी हस्ताक्षर अपलोड करें।',
+  saveAsAgencyDefault: 'भविष्य के अनुबंधों के लिए एजेंसी डिफ़ॉल्ट के रूप में सहेजें',
+  reuseOrUploadSealHint: 'एजेंसी की मुहर पुनः उपयोग करें या नई पारदर्शी मुहर अपलोड करें।',
+  reuseSavedSeal: 'मुहर पुनः उपयोग करें',
+  uploadNewSeal: 'नई मुहर अपलोड करें',
+  noSealImage: 'कोई नहीं',
+  savedSealBadge: 'सहेजी गई मुहर',
+  saveSealAsAgencyDefault: 'भविष्य के अनुबंधों के लिए मुहर को डिफ़ॉल्ट सहेजें',
 
   chargeType: 'प्रकार',
   descriptionLabel: 'विवरण',

@@ -122,6 +122,22 @@ export const rentalOpsPt: ExtraRentalOpsStrings = {
   contractSignedBody: 'A versão assinada está arquivada.',
   couldNotSaveSignature: 'Não foi possível salvar a assinatura',
   pdfNotInPlan: 'Geração de PDF de contrato não está incluída no seu plano.',
+  reuseOrUploadSignatureHint:
+    'Reutilize a assinatura salva do cliente ou envie uma nova imagem sem fundo.',
+  reuseSavedSignature: 'Reutilizar salva',
+  uploadNewSignature: 'Enviar nova',
+  noSignatureImage: 'Nenhuma',
+  savedSignatureBadge: 'Assinatura salva',
+  noRenterSignatureUploaded: 'Nenhuma assinatura do locatário anexada',
+  reuseOrUploadAgencySigHint:
+    'Reutilize a assinatura da agência ou envie uma nova imagem transparente.',
+  saveAsAgencyDefault: 'Salvar como padrão da agência para próximos contratos',
+  reuseOrUploadSealHint: 'Reutilize o carimbo da agência ou envie um novo carimbo transparente.',
+  reuseSavedSeal: 'Reutilizar carimbo',
+  uploadNewSeal: 'Enviar novo carimbo',
+  noSealImage: 'Nenhum',
+  savedSealBadge: 'Carimbo salvo',
+  saveSealAsAgencyDefault: 'Salvar carimbo como padrão para próximos contratos',
 
   chargeType: 'Tipo',
   descriptionLabel: 'Descrição',

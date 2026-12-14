@@ -229,6 +229,23 @@ const classicStyles = StyleSheet.create({
     minHeight: 62,
     justifyContent: 'flex-end',
   },
+  sigMediaRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    minHeight: 34,
+    marginBottom: 4,
+  },
+  sigImage: {
+    maxHeight: 32,
+    maxWidth: 110,
+    objectFit: 'contain',
+  },
+  sealImage: {
+    height: 34,
+    width: 34,
+    objectFit: 'contain',
+  },
   sigLine: {
     borderTopWidth: 0.6,
     borderTopColor: '#4B5563',
@@ -253,9 +270,15 @@ const classicStyles = StyleSheet.create({
 export function ClassicCorporateContractDocument({
   snapshot,
   logoUrl = null,
+  renterSignatureUrl = null,
+  agencySignatureUrl = null,
+  agencySealUrl = null,
 }: {
   snapshot: ContractSnapshot
   logoUrl?: string | null
+  renterSignatureUrl?: string | null
+  agencySignatureUrl?: string | null
+  agencySealUrl?: string | null
 }) {
   const {
     agency,
@@ -538,11 +561,26 @@ export function ClassicCorporateContractDocument({
 
         <View style={classicStyles.sigGrid} break={false}>
           <View style={classicStyles.sigCard}>
+            {renterSignatureUrl ? (
+              <View style={classicStyles.sigMediaRow}>
+                <Image src={renterSignatureUrl} style={classicStyles.sigImage} />
+              </View>
+            ) : null}
             <Text style={classicStyles.sigLine}>
               Renter signature ({renter.display_name}) · Date
             </Text>
           </View>
           <View style={classicStyles.sigCard}>
+            {agencySignatureUrl || agencySealUrl ? (
+              <View style={classicStyles.sigMediaRow}>
+                {agencySignatureUrl ? (
+                  <Image src={agencySignatureUrl} style={classicStyles.sigImage} />
+                ) : null}
+                {agencySealUrl ? (
+                  <Image src={agencySealUrl} style={classicStyles.sealImage} />
+                ) : null}
+              </View>
+            ) : null}
             <Text style={classicStyles.sigLine}>Authorised representative ({agency.name})</Text>
           </View>
         </View>
@@ -682,10 +720,12 @@ const compactStyles = StyleSheet.create({
   sigRow: {
     flexDirection: 'row',
     gap: 20,
-    marginTop: 18,
+    marginTop: 14,
+  },
+  sigSlot: {
+    flex: 1,
   },
   sigBox: {
-    flex: 1,
     borderTopWidth: 0.7,
     borderTopColor: '#0F172A',
     paddingTop: 3,
@@ -706,9 +746,15 @@ const compactStyles = StyleSheet.create({
 export function CompactDeskContractDocument({
   snapshot,
   logoUrl = null,
+  renterSignatureUrl = null,
+  agencySignatureUrl = null,
+  agencySealUrl = null,
 }: {
   snapshot: ContractSnapshot
   logoUrl?: string | null
+  renterSignatureUrl?: string | null
+  agencySignatureUrl?: string | null
+  agencySealUrl?: string | null
 }) {
   const {
     agency,
@@ -916,11 +962,26 @@ export function CompactDeskContractDocument({
         ) : null}
 
         <View style={compactStyles.sigRow} break={false}>
-          <View style={compactStyles.sigBox}>
-            <Text>Renter: {renter.display_name}</Text>
+          <View style={compactStyles.sigSlot}>
+            <View style={classicStyles.sigMediaRow}>
+              {renterSignatureUrl ? (
+                <Image src={renterSignatureUrl} style={classicStyles.sigImage} />
+              ) : null}
+            </View>
+            <View style={compactStyles.sigBox}>
+              <Text>Renter: {renter.display_name}</Text>
+            </View>
           </View>
-          <View style={compactStyles.sigBox}>
-            <Text>Agency: {agency.name}</Text>
+          <View style={compactStyles.sigSlot}>
+            <View style={classicStyles.sigMediaRow}>
+              {agencySignatureUrl ? (
+                <Image src={agencySignatureUrl} style={classicStyles.sigImage} />
+              ) : null}
+              {agencySealUrl ? <Image src={agencySealUrl} style={classicStyles.sealImage} /> : null}
+            </View>
+            <View style={compactStyles.sigBox}>
+              <Text>Agency: {agency.name}</Text>
+            </View>
           </View>
         </View>
 

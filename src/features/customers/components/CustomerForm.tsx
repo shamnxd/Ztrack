@@ -14,6 +14,7 @@ import {
   Select,
   Textarea,
 } from '@/components/ui'
+import { usePlanFeature } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { SUPPORTED_LOCALES, listCountries } from '@/lib/i18n/regions'
 import { cn } from '@/lib/utils/cn'
@@ -25,10 +26,14 @@ import {
   type CustomerFormValues,
   type InitialCustomerDocumentDraft,
   customerSchema,
-  emptyCustomerForm,
   emptyInitialDocumentDraft,
   parseInitialCustomerDocument,
 } from '../schemas'
+import {
+  normalizeCustomerFormSubmission,
+  prepareCustomerFormDefaults,
+} from './customer-form-values'
+import { CustomerNameFields } from './CustomerNameFields'
 import { DuplicateWarning } from './DuplicateWarning'
 import { InitialDocumentSection } from './InitialDocumentSection'
 
@@ -68,6 +73,7 @@ export function CustomerForm({
   onCancel,
 }: CustomerFormProps) {
   const { t, locale: activeLocale } = useAppTranslation()
+  const bilingualNames = usePlanFeature('bilingual_arabic_agreement')
   const [formError, setFormError] = useState<string | null>(null)
   const [showMore, setShowMore] = useState(() => Boolean(defaultValues))
   const [documentDraft, setDocumentDraft] = useState<InitialCustomerDocumentDraft>(() =>
@@ -87,7 +93,7 @@ export function CustomerForm({
     formState: { errors },
   } = useForm<CustomerFormInput, unknown, CustomerFormValues>({
     resolver: zodResolver(customerSchema),
-    defaultValues: defaultValues ?? emptyCustomerForm(),
+    defaultValues: prepareCustomerFormDefaults(defaultValues, bilingualNames),
   })
 
   const customerType = useWatch({ control, name: 'customerType' })
@@ -97,7 +103,7 @@ export function CustomerForm({
 
   const submit = handleSubmit(
     (values) => {
-      const unifiedValues: CustomerFormValues = { ...values, nameAr: null }
+      const normalizedValues = normalizeCustomerFormSubmission(values, bilingualNames)
       if (docFileError) {
         setFormError(docFileError)
         return
@@ -112,7 +118,7 @@ export function CustomerForm({
         setDocFieldError(null)
         setFormError(null)
         onSubmit(
-          unifiedValues,
+          normalizedValues,
           parsedDoc.kind === 'valid'
             ? { values: parsedDoc.values, file: parsedDoc.file }
             : undefined,
@@ -120,7 +126,7 @@ export function CustomerForm({
         return
       }
       setFormError(null)
-      onSubmit(unifiedValues)
+      onSubmit(normalizedValues)
     },
     () => {
       setShowMore(true)
@@ -163,32 +169,12 @@ export function CustomerForm({
             </Field>
           </div>
 
-          {isCompany ? (
-            <Field
-              label={t('workspace.extra.fleetPeopleDeep.companyNameLabel')}
-              error={errors.companyName?.message}
-              required
-            >
-              <Input autoFocus autoComplete="organization" {...register('companyName')} />
-            </Field>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label={t('workspace.extra.fleetPeopleDeep.firstNameLabel')}
-                error={errors.firstName?.message}
-                required
-              >
-                <Input autoFocus autoComplete="given-name" {...register('firstName')} />
-              </Field>
-
-              <Field
-                label={t('workspace.extra.fleetPeopleDeep.lastNameLabel')}
-                error={errors.lastName?.message}
-              >
-                <Input autoComplete="family-name" {...register('lastName')} />
-              </Field>
-            </div>
-          )}
+          <CustomerNameFields
+            bilingualNames={bilingualNames}
+            isCompany={isCompany}
+            register={register}
+            errors={errors}
+          />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('workspace.settingsGeneral.phone')} error={errors.phone?.message}>

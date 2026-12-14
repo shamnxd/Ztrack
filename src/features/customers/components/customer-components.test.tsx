@@ -344,38 +344,43 @@ function makeWorkspaceValue(
   }
 }
 
-describe('CustomerForm unified single name input', () => {
-  it('never renders a separate Name in Arabic input even for Arabic or bilingual workspaces', () => {
-    for (const [locale, limits] of [
-      ['en-US', { bilingual_arabic_agreement: false }],
-      ['ar-OM', { bilingual_arabic_agreement: false }],
-      ['en-US', { bilingual_arabic_agreement: true }],
-    ] as const) {
+describe('CustomerForm bilingual Name in English & Name in Arabic vs First/Last name', () => {
+  it('renders First name and Last name for non-bilingual workspaces', () => {
+    for (const locale of ['en-US', 'ar-OM'] as const) {
       const { unmount } = render(
         <MemoryRouter>
-          <WorkspaceContext.Provider value={makeWorkspaceValue(locale, limits)}>
+          <WorkspaceContext.Provider
+            value={makeWorkspaceValue(locale, { bilingual_arabic_agreement: false })}
+          >
             <CustomerForm submitLabel="Save" onSubmit={vi.fn()} onCancel={vi.fn()} />
           </WorkspaceContext.Provider>
         </MemoryRouter>,
       )
 
       expect(screen.queryByLabelText(/Name in Arabic/i)).not.toBeInTheDocument()
+      expect(screen.queryByLabelText(/Name in English/i)).not.toBeInTheDocument()
       expect(screen.getByLabelText(/First name/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/Last name/i)).toBeInTheDocument()
       unmount()
     }
   })
 
-  it('accepts Arabic or other scripts in the single name field and clears legacy nameAr on save', async () => {
+  it('renders Name in English and Name in Arabic instead of First/Last name for Bilingual Arabic & English enabled users', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
 
     render(
       <MemoryRouter>
         <WorkspaceContext.Provider
-          value={makeWorkspaceValue('ar-OM', { bilingual_arabic_agreement: true })}
+          value={makeWorkspaceValue('en-OM', { bilingual_arabic_agreement: true })}
         >
           <CustomerForm
-            defaultValues={{ ...emptyCustomerForm(), firstName: '', nameAr: 'أحمد' }}
+            defaultValues={{
+              ...emptyCustomerForm(),
+              firstName: 'Ahmed',
+              lastName: 'Al Harthy',
+              nameAr: '',
+            }}
             submitLabel="Save"
             onSubmit={onSubmit}
             onCancel={vi.fn()}
@@ -384,15 +389,21 @@ describe('CustomerForm unified single name input', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.queryByLabelText(/Name in Arabic/i)).not.toBeInTheDocument()
-    const firstNameInput = screen.getByLabelText(/First name/i)
-    await user.type(firstNameInput, 'أحمد الحارثي')
+    expect(screen.queryByLabelText(/First name/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Last name/i)).not.toBeInTheDocument()
+
+    const englishInput = screen.getByLabelText<HTMLInputElement>(/Name in English/i)
+    const arabicInput = screen.getByLabelText<HTMLInputElement>(/Name in Arabic/i)
+    expect(englishInput.value).toBe('Ahmed Al Harthy')
+
+    await user.type(arabicInput, 'أحمد الحارثي')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
-        firstName: 'أحمد الحارثي',
-        nameAr: null,
+        firstName: 'Ahmed Al Harthy',
+        lastName: null,
+        nameAr: 'أحمد الحارثي',
       }),
     )
   })

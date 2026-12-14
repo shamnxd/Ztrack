@@ -19,9 +19,9 @@ import {
   useToast,
 } from '@/components/ui'
 import { useVehicleOptions } from '@/features/expenses/queries'
-import { contractFileName, renderContractPdf } from '@/features/rentals/contract-pdf'
+import { contractFileName } from '@/features/rentals/contract-pdf'
 import { useAgreementsPage } from '@/features/rentals/queries'
-import { createLogoSignedUrl } from '@/features/workspace/api'
+import { resolveAndRenderContractPdf } from '@/features/rentals/storage'
 import {
   useComplianceOptions,
   useShowArabicFields,
@@ -131,15 +131,7 @@ export function AgreementsPage() {
   const handleDownloadPdf = async (contract: RentalContract) => {
     setDownloadingId(contract.id)
     try {
-      let logoUrl: string | null = null
-      if (organization.logo_path) {
-        try {
-          logoUrl = await createLogoSignedUrl(organization.logo_path, 600)
-        } catch {
-          logoUrl = null
-        }
-      }
-      const blob = await renderContractPdf(contract.snapshot, logoUrl)
+      const blob = await resolveAndRenderContractPdf(contract, organization)
       downloadPdfBlob(blob, contractFileName(contract.snapshot))
     } catch (error) {
       toast.error('Could not generate agreement PDF', toErrorMessage(error))

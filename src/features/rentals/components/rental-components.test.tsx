@@ -36,6 +36,7 @@ import { QuickDriverDialog } from './QuickDriverDialog'
 import { QuoteSummary } from './QuoteSummary'
 import { RentalCardList } from './RentalCardList'
 import { RentalTable } from './RentalTable'
+import { SignatureImageUploader } from './SignaturePad'
 
 function makeRental(overrides: Partial<RentalBoardEntry> = {}): RentalBoardEntry {
   return {
@@ -833,5 +834,44 @@ describe('AgreementMetaFields language-specific options', () => {
 
     expect(container.textContent).toMatch(/مقبول/)
     expect(container.textContent).toMatch(/اعتذار/)
+  })
+})
+
+describe('SignatureImageUploader', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('provides reuse and upload-new controls without any canvas drawing pad', () => {
+    const onChange = vi.fn()
+    const { container } = renderWithWorkspace(
+      <SignatureImageUploader
+        organizationId="org-1"
+        label="Agency signature"
+        hint="Upload transparent image"
+        savedPath="org-1/org-signature-123.png"
+        value={{ mode: 'reuse', path: 'org-1/org-signature-123.png' }}
+        onChange={onChange}
+        reuseLabel="Reuse saved"
+        uploadNewLabel="Upload new"
+        uploadLabel="Upload signature"
+        replaceLabel="Replace signature"
+        noneLabel="None"
+        savedBadgeLabel="Saved signature"
+      />,
+    )
+
+    expect(container.querySelector('canvas')).toBeNull()
+    expect(screen.getByRole('button', { name: /Reuse saved/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Upload new/i })).toBeInTheDocument()
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement
+    expect(fileInput).not.toBeNull()
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'sign.png', {
+      type: 'image/png',
+    })
+    fireEvent.change(fileInput, { target: { files: [file] } })
+
+    expect(onChange).toHaveBeenCalledWith({ mode: 'upload', file })
   })
 })

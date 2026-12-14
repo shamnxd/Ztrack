@@ -1,43 +1,67 @@
 import type { DocumentProps } from '@react-pdf/renderer'
 import { createElement, type ReactElement } from 'react'
 
-import { resolveSafeLogoForPdf } from '@/lib/pdf/pdf-assets'
+import { resolveSafeImageForPdf } from '@/lib/pdf/pdf-assets'
 import type { ContractSnapshot } from '@/types/database'
+
+export interface ContractPdfAssets {
+  readonly logoUrl?: string | null
+  readonly renterSignatureUrl?: string | null
+  readonly agencySignatureUrl?: string | null
+  readonly agencySealUrl?: string | null
+}
+
+function normalizeAssets(logoUrlOrAssets?: string | ContractPdfAssets | null): ContractPdfAssets {
+  if (typeof logoUrlOrAssets === 'string') {
+    return { logoUrl: logoUrlOrAssets }
+  }
+  if (!logoUrlOrAssets) {
+    return {}
+  }
+  return logoUrlOrAssets
+}
 
 /**
  * Turning the contract component into PDF bytes.
  *
  * Kept apart from the component so the document stays a pure function of the
- * snapshot and can be rendered in Node by the test suite. Both the renderer and
- * the document are imported dynamically: @react-pdf is a large dependency, and
- * nobody should download a PDF engine to look at the rentals list.
- */
-
-/**
- * The renderer's signature asks for an element whose props are DocumentProps.
- * ContractDocument takes a snapshot and returns exactly such a Document, but
- * the element type cannot express that, so it is stated here once rather than
- * at every call site.
+ * snapshot and its media assets, and can be rendered in Node by the test suite.
  */
 export async function contractElement(
   snapshot: ContractSnapshot,
-  logoUrl?: string | null,
+  logoUrlOrAssets?: string | ContractPdfAssets | null,
 ): Promise<ReactElement<DocumentProps>> {
+  const assets = normalizeAssets(logoUrlOrAssets)
   const { ContractDocument } = await import('./contract-document')
   return createElement(ContractDocument, {
     snapshot,
-    logoUrl: logoUrl ?? null,
+    logoUrl: assets.logoUrl ?? null,
+    renterSignatureUrl: assets.renterSignatureUrl ?? null,
+    agencySignatureUrl: assets.agencySignatureUrl ?? null,
+    agencySealUrl: assets.agencySealUrl ?? null,
   }) as unknown as ReactElement<DocumentProps>
 }
 
 export async function renderContractPdf(
   snapshot: ContractSnapshot,
-  logoUrl?: string | null,
+  logoUrlOrAssets?: string | ContractPdfAssets | null,
 ): Promise<Blob> {
-  const safeLogoUrl = await resolveSafeLogoForPdf(logoUrl)
+  const raw = normalizeAssets(logoUrlOrAssets)
+  const [logoUrl, renterSignatureUrl, agencySignatureUrl, agencySealUrl] = await Promise.all([
+    resolveSafeImageForPdf(raw.logoUrl),
+    resolveSafeImageForPdf(raw.renterSignatureUrl),
+    resolveSafeImageForPdf(raw.agencySignatureUrl),
+    resolveSafeImageForPdf(raw.agencySealUrl),
+  ])
+
   const [{ pdf }, element] = await Promise.all([
     import('@react-pdf/renderer'),
-    contractElement(snapshot, safeLogoUrl),
+    contractElement(snapshot, {
+      logoUrl,
+      renterSignatureUrl,
+      agencySignatureUrl,
+      agencySealUrl,
+    }),
   ])
   return pdf(element).toBlob()
 }

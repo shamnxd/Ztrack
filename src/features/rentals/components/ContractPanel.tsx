@@ -14,19 +14,34 @@ import {
   Input,
   useToast,
 } from '@/components/ui'
-import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
-import { useOrganization, usePlanFeature } from '@/features/workspace/workspace-context'
+import { updateOrganization, uploadOrganizationAsset } from '@/features/workspace/api'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+  useWorkspace,
+} from '@/features/workspace/workspace-context'
 import { formatDateTime } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { downloadPdfBlob } from '@/lib/pdf/pdf-assets'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalContract } from '@/types/database'
 
-import { contractFileName, renderContractPdf } from '../contract-pdf'
-import { useIssueContract, useRentalContracts, useSignContract } from '../queries'
-import { storeContractPdf, storeSignature } from '../storage'
+import { saveReusableCustomerSignature } from '../api'
+import { contractFileName } from '../contract-pdf'
+import {
+  useIssueContract,
+  useRentalContracts,
+  useReusableContractSignatures,
+  useSignContract,
+} from '../queries'
+import {
+  resolveAndRenderContractPdf,
+  storeContractPdf,
+  storeContractSignatureAsset,
+} from '../storage'
 import { ContractStatusBadge } from './RentalBadges'
-import { SignaturePad } from './SignaturePad'
+import { type SignatureAssetChoice, SignatureImageUploader } from './SignaturePad'
 
 export interface ContractPanelProps {
   rentalId: string
@@ -60,7 +75,6 @@ export function ContractPanel({
   const { t } = useAppTranslation()
   const toast = useToast()
   const organization = useOrganization()
-  const { data: logoUrl } = useOrganizationLogo(organizationId, organization.logo_path)
   const hasPdfContracts = usePlanFeature('pdf_contracts')
   const contractsQuery = useRentalContracts(rentalId)
   const issueContract = useIssueContract(rentalId)
@@ -82,7 +96,7 @@ export function ContractPanel({
   const generate = async (contract: RentalContract, { download = true } = {}) => {
     setGenerating(contract.id)
     try {
-      const blob = await renderContractPdf(contract.snapshot, logoUrl)
+      const blob = await resolveAndRenderContractPdf(contract, organization)
 
       if (!contract.pdf_path) {
         await storeContractPdf({
@@ -250,27 +264,120 @@ function SignContractDialog({
     renterSignatureName: string
     renterSignaturePath: string | null
     agencySignatureName: string | null
+    agencySignaturePath: string | null
+    agencySealPath: string | null
   }) => Promise<void>
   isPending: boolean
 }) {
   const { t } = useAppTranslation()
   const toast = useToast()
+  const organization = useOrganization()
+  const { refresh } = useWorkspace()
+  const canUpdateOrg = usePermission('organization.update')
+  const reusableQuery = useReusableContractSignatures(contract.snapshot.renter.id)
+
   const [renterName, setRenterName] = useState(contract.snapshot.renter.display_name)
   const [agencyName, setAgencyName] = useState('')
-  const [signature, setSignature] = useState<Blob | null>(null)
+  const [renterOverride, setRenterOverride] = useState<SignatureAssetChoice | null>(null)
+  const [agencySigOverride, setAgencySigOverride] = useState<SignatureAssetChoice | null>(null)
+  const [saveAgencySigAsDefault, setSaveAgencySigAsDefault] = useState(canUpdateOrg)
+  const [agencySealOverride, setAgencySealOverride] = useState<SignatureAssetChoice | null>(null)
+  const [saveAgencySealAsDefault, setSaveAgencySealAsDefault] = useState(canUpdateOrg)
   const [isSaving, setIsSaving] = useState(false)
+
+  const savedRenterSig = reusableQuery.data?.renterSignaturePath ?? null
+  const savedAgencySig =
+    reusableQuery.data?.agencySignaturePath ?? organization.signature_path ?? null
+  const savedAgencySeal = reusableQuery.data?.agencySealPath ?? organization.seal_path ?? null
+
+  const renterChoice: SignatureAssetChoice =
+    renterOverride ?? (savedRenterSig ? { mode: 'reuse', path: savedRenterSig } : { mode: 'none' })
+  const agencySigChoice: SignatureAssetChoice =
+    agencySigOverride ??
+    (savedAgencySig ? { mode: 'reuse', path: savedAgencySig } : { mode: 'none' })
+  const agencySealChoice: SignatureAssetChoice =
+    agencySealOverride ??
+    (savedAgencySeal ? { mode: 'reuse', path: savedAgencySeal } : { mode: 'none' })
 
   const submit = async () => {
     if (renterName.trim() === '') return
 
     setIsSaving(true)
     try {
-      const path = signature ? await storeSignature(organizationId, rentalId, signature) : null
+      let renterSignaturePath: string | null = null
+      if (renterChoice.mode === 'reuse') {
+        renterSignaturePath = renterChoice.path
+      } else if (renterChoice.mode === 'upload') {
+        renterSignaturePath = await storeContractSignatureAsset(
+          organizationId,
+          rentalId,
+          'renter-signature',
+          renterChoice.file,
+        )
+        // Best-effort: save for customer reuse across future rentals even if desk role lacks customers.update.
+        try {
+          await saveReusableCustomerSignature(contract.snapshot.renter.id, renterSignaturePath)
+        } catch {
+          /* ignore permission limits */
+        }
+      }
+
+      let agencySignaturePath: string | null = null
+      let shouldRefreshOrg = false
+      if (agencySigChoice.mode === 'reuse') {
+        agencySignaturePath = agencySigChoice.path
+      } else if (agencySigChoice.mode === 'upload') {
+        if (canUpdateOrg && saveAgencySigAsDefault) {
+          agencySignaturePath = await uploadOrganizationAsset(
+            organizationId,
+            'org-signature',
+            agencySigChoice.file,
+          )
+          await updateOrganization(organizationId, { signature_path: agencySignaturePath })
+          shouldRefreshOrg = true
+        } else {
+          agencySignaturePath = await storeContractSignatureAsset(
+            organizationId,
+            rentalId,
+            'agency-signature',
+            agencySigChoice.file,
+          )
+        }
+      }
+
+      let agencySealPath: string | null = null
+      if (agencySealChoice.mode === 'reuse') {
+        agencySealPath = agencySealChoice.path
+      } else if (agencySealChoice.mode === 'upload') {
+        if (canUpdateOrg && saveAgencySealAsDefault) {
+          agencySealPath = await uploadOrganizationAsset(
+            organizationId,
+            'org-seal',
+            agencySealChoice.file,
+          )
+          await updateOrganization(organizationId, { seal_path: agencySealPath })
+          shouldRefreshOrg = true
+        } else {
+          agencySealPath = await storeContractSignatureAsset(
+            organizationId,
+            rentalId,
+            'agency-seal',
+            agencySealChoice.file,
+          )
+        }
+      }
+
+      if (shouldRefreshOrg) {
+        await refresh()
+      }
+
       await onSign({
         contractId: contract.id,
         renterSignatureName: renterName.trim(),
-        renterSignaturePath: path,
+        renterSignaturePath,
         agencySignatureName: agencyName.trim() || null,
+        agencySignaturePath,
+        agencySealPath,
       })
     } catch (error) {
       toast.error(t('workspace.extra.rentalOps.couldNotSaveSignature'), toErrorMessage(error))
@@ -284,7 +391,7 @@ function SignContractDialog({
       <DialogContent
         title={t('workspace.extra.rentalsUi.signDialogTitle')}
         description={`${contract.contract_number}, v${contract.version}.`}
-        size="md"
+        size="lg"
         footer={
           <>
             <Button variant="ghost" onClick={onClose} disabled={isPending || isSaving}>
@@ -302,6 +409,10 @@ function SignContractDialog({
         }
       >
         <div className="space-y-4">
+          <Alert tone="info" title={t('workspace.settingsGeneral.removeBgHintTitle')}>
+            {t('workspace.settingsGeneral.removeBgHintBody')}
+          </Alert>
+
           <Field
             label={t('workspace.extra.rentalsUi.signedBy')}
             required
@@ -314,9 +425,20 @@ function SignContractDialog({
             />
           </Field>
 
-          <SignaturePad
-            onChange={setSignature}
+          <SignatureImageUploader
+            organizationId={organizationId}
             label={t('workspace.extra.rentalOps.renterSignatureOptional')}
+            hint={t('workspace.extra.rentalOps.reuseOrUploadSignatureHint')}
+            savedPath={savedRenterSig}
+            value={renterChoice}
+            onChange={setRenterOverride}
+            reuseLabel={t('workspace.extra.rentalOps.reuseSavedSignature')}
+            uploadNewLabel={t('workspace.extra.rentalOps.uploadNewSignature')}
+            uploadLabel={t('workspace.settingsGeneral.uploadSignatureBtn')}
+            replaceLabel={t('workspace.settingsGeneral.replaceSignatureBtn')}
+            noneLabel={t('workspace.extra.rentalOps.noSignatureImage')}
+            savedBadgeLabel={t('workspace.extra.rentalOps.savedSignatureBadge')}
+            emptyText={t('workspace.extra.rentalOps.noRenterSignatureUploaded')}
           />
 
           <Field
@@ -329,6 +451,48 @@ function SignContractDialog({
               maxLength={160}
             />
           </Field>
+
+          <SignatureImageUploader
+            organizationId={organizationId}
+            label={t('workspace.settingsGeneral.agencySignatureLabel')}
+            hint={t('workspace.extra.rentalOps.reuseOrUploadAgencySigHint')}
+            savedPath={savedAgencySig}
+            value={agencySigChoice}
+            onChange={setAgencySigOverride}
+            reuseLabel={t('workspace.extra.rentalOps.reuseSavedSignature')}
+            uploadNewLabel={t('workspace.extra.rentalOps.uploadNewSignature')}
+            uploadLabel={t('workspace.settingsGeneral.uploadSignatureBtn')}
+            replaceLabel={t('workspace.settingsGeneral.replaceSignatureBtn')}
+            noneLabel={t('workspace.extra.rentalOps.noSignatureImage')}
+            savedBadgeLabel={t('workspace.extra.rentalOps.savedSignatureBadge')}
+            saveAsDefault={saveAgencySigAsDefault}
+            onSaveAsDefaultChange={canUpdateOrg ? setSaveAgencySigAsDefault : undefined}
+            saveAsDefaultLabel={
+              canUpdateOrg ? t('workspace.extra.rentalOps.saveAsAgencyDefault') : undefined
+            }
+            emptyText={t('workspace.settingsGeneral.noSignatureUploaded')}
+          />
+
+          <SignatureImageUploader
+            organizationId={organizationId}
+            label={t('workspace.settingsGeneral.agencySealLabel')}
+            hint={t('workspace.extra.rentalOps.reuseOrUploadSealHint')}
+            savedPath={savedAgencySeal}
+            value={agencySealChoice}
+            onChange={setAgencySealOverride}
+            reuseLabel={t('workspace.extra.rentalOps.reuseSavedSeal')}
+            uploadNewLabel={t('workspace.extra.rentalOps.uploadNewSeal')}
+            uploadLabel={t('workspace.settingsGeneral.uploadSealBtn')}
+            replaceLabel={t('workspace.settingsGeneral.replaceSealBtn')}
+            noneLabel={t('workspace.extra.rentalOps.noSealImage')}
+            savedBadgeLabel={t('workspace.extra.rentalOps.savedSealBadge')}
+            saveAsDefault={saveAgencySealAsDefault}
+            onSaveAsDefaultChange={canUpdateOrg ? setSaveAgencySealAsDefault : undefined}
+            saveAsDefaultLabel={
+              canUpdateOrg ? t('workspace.extra.rentalOps.saveSealAsAgencyDefault') : undefined
+            }
+            emptyText={t('workspace.settingsGeneral.noSealUploaded')}
+          />
 
           <Alert tone="info" title={t('workspace.extra.rentalOps.whatSignatureRecordsTitle')}>
             {t('workspace.extra.rentalOps.whatSignatureRecordsBody')}

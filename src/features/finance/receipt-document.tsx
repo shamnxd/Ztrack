@@ -1,10 +1,12 @@
 import { Document, Font, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
-import { formatDateTime } from '@/lib/datetime/format'
-import { formatDistinctBilingualName, hasArabicScript } from '@/lib/i18n/arabic'
+import { formatDateTime, normalizeDateFormat, normalizeTimeFormat } from '@/lib/datetime/format'
+import { hasArabicScript } from '@/lib/i18n/arabic'
 import { isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import {
+  PDF_ARABIC_BOLD_FONT,
+  PDF_ARABIC_FONT,
   PDF_MIXED_BOLD_FONT,
   PDF_MIXED_FONT,
   ensureArabicPdfFontsRegistered,
@@ -40,7 +42,12 @@ export interface PaymentReceiptPdfData {
     readonly addressAr?: string | null
     readonly locale: string
     readonly timeZone: string
+    readonly dateFormat?: string | null
+    readonly timeFormat?: string | null
+    readonly bilingualArabicEnabled?: boolean
     readonly logoUrl?: string | null
+    readonly signatureUrl?: string | null
+    readonly sealUrl?: string | null
   }
 }
 
@@ -74,7 +81,7 @@ const PURPOSE_AR: Record<PaymentPurpose, string> = {
 
 const BORDER = '#D1D5DB'
 const INK = '#111827'
-const MUTED = '#6B7280'
+const MUTED = '#4B5563'
 const BG = '#F9FAFB'
 
 const styles = StyleSheet.create({
@@ -89,56 +96,106 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     borderBottomWidth: 1.5,
     borderBottomColor: INK,
-    paddingBottom: 12,
-    marginBottom: 16,
+    paddingBottom: 14,
+    marginBottom: 14,
+    gap: 12,
   },
-  agencyCol: {
-    width: '52%',
+  agencyColLeft: {
+    width: '38%',
+    gap: 2,
+  },
+  agencyColWide: {
+    width: '64%',
+    gap: 2,
+  },
+  logoCenterCol: {
+    width: '24%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoRightCol: {
+    width: '32%',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  agencyColRight: {
+    width: '38%',
+    alignItems: 'flex-end',
     gap: 2,
   },
   logo: {
-    maxWidth: 110,
-    maxHeight: 36,
+    maxWidth: 155,
+    maxHeight: 58,
     objectFit: 'contain',
-    marginBottom: 4,
-  },
-  titleCol: {
-    width: '44%',
-    alignItems: 'flex-end',
-    textAlign: 'right',
-    gap: 2,
-  },
-  bold: {
-    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
   },
   agencyName: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 13,
+    fontSize: 12.2,
+    lineHeight: 1.3,
+    marginBottom: 6,
   },
   agencyNameAr: {
-    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 11,
+    fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
+    fontSize: 11.2,
+    lineHeight: 1.35,
+    textAlign: 'right',
+    marginBottom: 6,
   },
   muted: {
-    fontSize: 8,
+    fontSize: 8.2,
     color: MUTED,
+  },
+  mutedAr: {
+    fontFamily: PDF_ARABIC_FONT as unknown as string,
+    fontSize: 8.5,
+    color: MUTED,
+    textAlign: 'right',
+  },
+  arCrRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
+  },
+  titleBand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  titleBandSpacer: {
+    width: '28%',
+  },
+  titleCenterCol: {
+    width: '44%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  titleRightCol: {
+    width: '28%',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 2,
   },
   titleEn: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     fontSize: 14,
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
+    textAlign: 'center',
   },
   titleAr: {
-    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
+    fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
     fontSize: 12,
+    textAlign: 'center',
   },
   receiptNo: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 11,
-    marginTop: 4,
+    fontSize: 11.5,
+    textAlign: 'right',
   },
   amountBanner: {
     backgroundColor: BG,
@@ -154,6 +211,12 @@ const styles = StyleSheet.create({
   amountLabel: {
     fontSize: 8.5,
     color: MUTED,
+  },
+  amountLabelAr: {
+    fontFamily: PDF_ARABIC_FONT as unknown as string,
+    fontSize: 9,
+    color: MUTED,
+    marginTop: 2,
   },
   amountValue: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
@@ -174,26 +237,39 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
     paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingVertical: 7.5,
     gap: 10,
   },
   rowLast: {
     borderBottomWidth: 0,
   },
   rowLabel: {
-    width: '32%',
-    fontSize: 8.2,
+    width: '30%',
+    fontSize: 8.4,
     color: MUTED,
   },
-  rowValue: {
-    width: '38%',
+  rowValueWrap: {
+    width: '42%',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 4,
+  },
+  rowValueText: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 9,
+    fontSize: 9.2,
+    textAlign: 'center',
+  },
+  rowValueTextAr: {
+    fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
+    fontSize: 9.6,
     textAlign: 'center',
   },
   rowLabelAr: {
-    width: '30%',
-    fontSize: 8.5,
+    width: '28%',
+    fontFamily: PDF_ARABIC_FONT as unknown as string,
+    fontSize: 9,
     color: MUTED,
     textAlign: 'right',
   },
@@ -201,22 +277,49 @@ const styles = StyleSheet.create({
     borderWidth: 0.8,
     borderColor: BORDER,
     borderRadius: 4,
-    padding: 9,
+    padding: 10,
     marginBottom: 24,
+    gap: 4,
+  },
+  notesHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   signatures: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-start',
     gap: 32,
-    marginTop: 18,
+    marginTop: 22,
+  },
+  sigSlot: {
+    flex: 1,
   },
   sigBlock: {
-    flex: 1,
     borderTopWidth: 0.8,
     borderTopColor: BORDER,
     paddingTop: 5,
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  agencyAuthRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: 10,
+    marginTop: 10,
+  },
+  sigImage: {
+    maxHeight: 38,
+    maxWidth: 105,
+    objectFit: 'contain',
+  },
+  sealImage: {
+    height: 46,
+    width: 46,
+    objectFit: 'contain',
   },
   footer: {
     position: 'absolute',
@@ -235,12 +338,7 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
   const { agency } = data
   const locale = agency.locale || 'en'
   const primaryAgencyName = agency.legalName || agency.name
-  const showArabic =
-    isRtlLocale(locale) ||
-    hasArabicScript(primaryAgencyName) ||
-    hasArabicScript(agency.addressLine) ||
-    hasArabicScript(data.customerName) ||
-    Boolean(agency.nameAr?.trim() || agency.addressAr?.trim() || data.customerNameAr?.trim())
+  const showArabic = Boolean(agency.bilingualArabicEnabled) || isRtlLocale(locale)
   const distinctAgencyNameAr =
     agency.nameAr?.trim() && agency.nameAr.trim() !== primaryAgencyName.trim()
       ? agency.nameAr.trim()
@@ -250,9 +348,20 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
       ? agency.addressAr.trim()
       : null
   const pdfLocale = isWinAnsiLocale(locale) ? locale : 'en'
-  const zone = { locale: pdfLocale, timeZone: agency.timeZone || 'UTC' }
+  const zone = {
+    locale: pdfLocale,
+    timeZone: agency.timeZone || 'UTC',
+    dateFormat: agency.dateFormat ? normalizeDateFormat(agency.dateFormat) : undefined,
+    timeFormat: agency.timeFormat ? normalizeTimeFormat(agency.timeFormat) : undefined,
+  }
   const amountText = formatPdfMoney(data.amountMinor, data.currency, locale)
   const paidFormatted = formatDateTime(new Date(data.paidAt), zone)
+
+  const customerEn = data.customerName.trim()
+  const customerAr =
+    showArabic && data.customerNameAr?.trim() && data.customerNameAr.trim() !== customerEn
+      ? data.customerNameAr.trim()
+      : null
 
   return (
     <Document
@@ -263,20 +372,23 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
       producer="Ztrack"
     >
       <Page size="A4" style={styles.page}>
+        {/* Header: Company Legal Name(s), CR/Contact & Enlarged Agency Logo */}
         <View style={styles.header}>
-          <View style={styles.agencyCol}>
-            {agency.logoUrl ? <Image src={agency.logoUrl} style={styles.logo} /> : null}
-            <Text style={styles.agencyName}>{primaryAgencyName}</Text>
-            {showArabic && distinctAgencyNameAr ? (
-              <Text style={styles.agencyNameAr}>{distinctAgencyNameAr}</Text>
-            ) : null}
+          <View style={showArabic ? styles.agencyColLeft : styles.agencyColWide}>
+            <Text
+              style={[
+                styles.agencyName,
+                hasArabicScript(primaryAgencyName)
+                  ? { fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string }
+                  : {},
+              ]}
+            >
+              {primaryAgencyName}
+            </Text>
             {agency.commercialRegistrationNo ? (
               <Text style={styles.muted}>C.R. No.: {agency.commercialRegistrationNo}</Text>
             ) : null}
             {agency.addressLine ? <Text style={styles.muted}>{agency.addressLine}</Text> : null}
-            {showArabic && distinctAgencyAddressAr ? (
-              <Text style={styles.muted}>{distinctAgencyAddressAr}</Text>
-            ) : null}
             {agency.phone || agency.email ? (
               <Text style={styles.muted}>
                 {[agency.phone, agency.email].filter(Boolean).join(' · ')}
@@ -284,18 +396,53 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
             ) : null}
           </View>
 
-          <View style={styles.titleCol}>
+          {showArabic ? (
+            <>
+              <View style={styles.logoCenterCol}>
+                {agency.logoUrl ? <Image src={agency.logoUrl} style={styles.logo} /> : null}
+              </View>
+              <View style={styles.agencyColRight}>
+                {distinctAgencyNameAr ? (
+                  <Text style={styles.agencyNameAr}>{distinctAgencyNameAr}</Text>
+                ) : null}
+                {agency.commercialRegistrationNo ? (
+                  <View style={styles.arCrRow}>
+                    <Text style={styles.muted}>{agency.commercialRegistrationNo}</Text>
+                    <Text style={styles.mutedAr}>س.ت:</Text>
+                  </View>
+                ) : null}
+                {distinctAgencyAddressAr ? (
+                  <Text style={styles.mutedAr}>{distinctAgencyAddressAr}</Text>
+                ) : null}
+                {agency.phone ? (
+                  <Text style={[styles.muted, { textAlign: 'right' }]}>{agency.phone}</Text>
+                ) : null}
+              </View>
+            </>
+          ) : (
+            <View style={styles.logoRightCol}>
+              {agency.logoUrl ? <Image src={agency.logoUrl} style={styles.logo} /> : null}
+            </View>
+          )}
+        </View>
+
+        {/* Centered PAYMENT RECEIPT Title & Receipt Number on Right */}
+        <View style={styles.titleBand}>
+          <View style={styles.titleBandSpacer} />
+          <View style={styles.titleCenterCol}>
             <Text style={styles.titleEn}>PAYMENT RECEIPT</Text>
             {showArabic ? <Text style={styles.titleAr}>إيصال استلام مبلغ</Text> : null}
+          </View>
+          <View style={styles.titleRightCol}>
             <Text style={styles.receiptNo}>{data.receiptNumber}</Text>
-            <Text style={styles.muted}>{paidFormatted}</Text>
+            <Text style={[styles.muted, { textAlign: 'right' }]}>{paidFormatted}</Text>
           </View>
         </View>
 
         <View style={styles.amountBanner}>
           <View>
             <Text style={styles.amountLabel}>Amount Received</Text>
-            {showArabic ? <Text style={styles.amountLabel}>المبلغ المستلم</Text> : null}
+            {showArabic ? <Text style={styles.amountLabelAr}>المبلغ المستلم</Text> : null}
           </View>
           <Text style={styles.amountValue}>{amountText}</Text>
         </View>
@@ -303,66 +450,133 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
         <View style={styles.grid}>
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Received From</Text>
-            <Text style={[styles.rowValue, showArabic ? {} : { width: '68%', textAlign: 'right' }]}>
-              {showArabic
-                ? formatDistinctBilingualName(data.customerName, data.customerNameAr, ' · ')
-                : data.customerName}
-            </Text>
+            <View
+              style={[
+                styles.rowValueWrap,
+                showArabic ? {} : { width: '70%', justifyContent: 'flex-end' },
+              ]}
+            >
+              <Text
+                style={hasArabicScript(customerEn) ? styles.rowValueTextAr : styles.rowValueText}
+              >
+                {customerEn}
+              </Text>
+              {customerAr ? (
+                <>
+                  <Text style={styles.rowValueText}>·</Text>
+                  <Text style={styles.rowValueTextAr}>{customerAr}</Text>
+                </>
+              ) : null}
+            </View>
             {showArabic ? <Text style={styles.rowLabelAr}>استلمنا من</Text> : null}
           </View>
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Payment Method</Text>
-            <Text style={[styles.rowValue, showArabic ? {} : { width: '68%', textAlign: 'right' }]}>
-              {showArabic
-                ? `${METHOD_EN[data.method]} / ${METHOD_AR[data.method]}`
-                : METHOD_EN[data.method]}
-            </Text>
+            <View
+              style={[
+                styles.rowValueWrap,
+                showArabic ? {} : { width: '70%', justifyContent: 'flex-end' },
+              ]}
+            >
+              <Text style={styles.rowValueText}>{METHOD_EN[data.method]}</Text>
+              {showArabic ? (
+                <>
+                  <Text style={styles.rowValueText}>/</Text>
+                  <Text style={styles.rowValueTextAr}>{METHOD_AR[data.method]}</Text>
+                </>
+              ) : null}
+            </View>
             {showArabic ? <Text style={styles.rowLabelAr}>طريقة الدفع</Text> : null}
           </View>
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Purpose</Text>
-            <Text style={[styles.rowValue, showArabic ? {} : { width: '68%', textAlign: 'right' }]}>
-              {showArabic
-                ? `${PURPOSE_EN[data.purpose]} / ${PURPOSE_AR[data.purpose]}`
-                : PURPOSE_EN[data.purpose]}
-            </Text>
+            <View
+              style={[
+                styles.rowValueWrap,
+                showArabic ? {} : { width: '70%', justifyContent: 'flex-end' },
+              ]}
+            >
+              <Text style={styles.rowValueText}>{PURPOSE_EN[data.purpose]}</Text>
+              {showArabic ? (
+                <>
+                  <Text style={styles.rowValueText}>/</Text>
+                  <Text style={styles.rowValueTextAr}>{PURPOSE_AR[data.purpose]}</Text>
+                </>
+              ) : null}
+            </View>
             {showArabic ? <Text style={styles.rowLabelAr}>وذلك عن</Text> : null}
           </View>
 
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Agreement / Rental Ref</Text>
-            <Text style={[styles.rowValue, showArabic ? {} : { width: '68%', textAlign: 'right' }]}>
-              {data.rentalReference || 'Standalone receipt'}
-            </Text>
+            <View
+              style={[
+                styles.rowValueWrap,
+                showArabic ? {} : { width: '70%', justifyContent: 'flex-end' },
+              ]}
+            >
+              <Text style={styles.rowValueText}>
+                {data.rentalReference || 'Standalone receipt'}
+              </Text>
+            </View>
             {showArabic ? <Text style={styles.rowLabelAr}>رقم العقد</Text> : null}
           </View>
 
           <View style={[styles.row, styles.rowLast]}>
             <Text style={styles.rowLabel}>Reference / Cheque No.</Text>
-            <Text style={[styles.rowValue, showArabic ? {} : { width: '68%', textAlign: 'right' }]}>
-              {data.reference || '—'}
-            </Text>
+            <View
+              style={[
+                styles.rowValueWrap,
+                showArabic ? {} : { width: '70%', justifyContent: 'flex-end' },
+              ]}
+            >
+              <Text style={styles.rowValueText}>{data.reference || '—'}</Text>
+            </View>
             {showArabic ? <Text style={styles.rowLabelAr}>المرجع</Text> : null}
           </View>
         </View>
 
         {data.notes ? (
           <View style={styles.notesBox}>
-            <Text style={styles.muted}>{showArabic ? 'Notes / ملاحظات' : 'Notes'}</Text>
-            <Text>{data.notes}</Text>
+            <View style={styles.notesHeaderRow}>
+              <Text style={styles.muted}>Notes</Text>
+              {showArabic ? <Text style={styles.mutedAr}>ملاحظات</Text> : null}
+            </View>
+            <Text
+              style={
+                hasArabicScript(data.notes)
+                  ? { fontFamily: PDF_ARABIC_FONT as unknown as string }
+                  : undefined
+              }
+            >
+              {data.notes}
+            </Text>
           </View>
         ) : null}
 
         <View style={styles.signatures}>
-          <View style={styles.sigBlock}>
-            <Text style={styles.muted}>Received By</Text>
-            {showArabic ? <Text style={styles.muted}>توقيع المستلم</Text> : null}
+          <View style={styles.sigSlot}>
+            <View style={styles.sigBlock}>
+              <Text style={styles.muted}>Received By</Text>
+              {showArabic ? <Text style={styles.mutedAr}>توقيع المستلم</Text> : null}
+            </View>
+            {agency.signatureUrl || agency.sealUrl ? (
+              <View style={styles.agencyAuthRow}>
+                {agency.signatureUrl ? (
+                  <Image src={agency.signatureUrl} style={styles.sigImage} />
+                ) : null}
+                {agency.sealUrl ? <Image src={agency.sealUrl} style={styles.sealImage} /> : null}
+              </View>
+            ) : null}
           </View>
-          <View style={styles.sigBlock}>
-            <Text style={styles.muted}>Customer Signature</Text>
-            {showArabic ? <Text style={styles.muted}>توقيع العميل</Text> : null}
+
+          <View style={styles.sigSlot}>
+            <View style={styles.sigBlock}>
+              <Text style={styles.muted}>Customer Signature</Text>
+              {showArabic ? <Text style={styles.mutedAr}>توقيع العميل</Text> : null}
+            </View>
           </View>
         </View>
 

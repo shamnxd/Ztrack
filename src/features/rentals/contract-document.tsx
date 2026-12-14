@@ -1,4 +1,4 @@
-import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
+import { Document, Font, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 import { formatDateTime, formatIsoDate } from '@/lib/datetime/format'
 import { getCountryName, isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
@@ -168,7 +168,16 @@ const styles = StyleSheet.create({
 
   signatures: { flexDirection: 'row', gap: 28, marginTop: 22 },
   signatureBox: { flex: 1 },
-  signatureLine: { borderTopWidth: 0.75, borderTopColor: ink, marginTop: 34, paddingTop: 4 },
+  signatureMediaRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 10,
+    minHeight: 36,
+    marginBottom: 4,
+  },
+  signatureImage: { maxHeight: 34, maxWidth: 120, objectFit: 'contain' },
+  sealImage: { height: 36, width: 36, objectFit: 'contain' },
+  signatureLine: { borderTopWidth: 0.75, borderTopColor: ink, paddingTop: 4 },
   signatureLabel: { fontSize: 7.5, color: muted },
 
   footer: {
@@ -209,18 +218,51 @@ function vehicleName(vehicle: ContractSnapshot['vehicle']): string {
 export interface ContractDocumentProps {
   readonly snapshot: ContractSnapshot
   readonly logoUrl?: string | null
+  readonly renterSignatureUrl?: string | null
+  readonly agencySignatureUrl?: string | null
+  readonly agencySealUrl?: string | null
 }
 
-export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentProps) {
+export function ContractDocument({
+  snapshot,
+  logoUrl = null,
+  renterSignatureUrl = null,
+  agencySignatureUrl = null,
+  agencySealUrl = null,
+}: ContractDocumentProps) {
   const template = resolveContractTemplate(snapshot)
   if (template === 'bilingual_om') {
-    return <BilingualContractDocument snapshot={snapshot} logoUrl={logoUrl} />
+    return (
+      <BilingualContractDocument
+        snapshot={snapshot}
+        logoUrl={logoUrl}
+        renterSignatureUrl={renterSignatureUrl}
+        agencySignatureUrl={agencySignatureUrl}
+        agencySealUrl={agencySealUrl}
+      />
+    )
   }
   if (template === 'classic_corporate') {
-    return <ClassicCorporateContractDocument snapshot={snapshot} logoUrl={logoUrl} />
+    return (
+      <ClassicCorporateContractDocument
+        snapshot={snapshot}
+        logoUrl={logoUrl}
+        renterSignatureUrl={renterSignatureUrl}
+        agencySignatureUrl={agencySignatureUrl}
+        agencySealUrl={agencySealUrl}
+      />
+    )
   }
   if (template === 'compact_desk') {
-    return <CompactDeskContractDocument snapshot={snapshot} logoUrl={logoUrl} />
+    return (
+      <CompactDeskContractDocument
+        snapshot={snapshot}
+        logoUrl={logoUrl}
+        renterSignatureUrl={renterSignatureUrl}
+        agencySignatureUrl={agencySignatureUrl}
+        agencySealUrl={agencySealUrl}
+      />
+    )
   }
 
   const {
@@ -649,6 +691,11 @@ export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentP
 
         <View style={styles.signatures}>
           <View style={styles.signatureBox}>
+            <View style={styles.signatureMediaRow}>
+              {renterSignatureUrl ? (
+                <Image src={renterSignatureUrl} style={styles.signatureImage} />
+              ) : null}
+            </View>
             <View style={styles.signatureLine}>
               <Text style={styles.signatureLabel}>
                 Renter — {renter.display_name}, agreeing to the terms above
@@ -656,6 +703,12 @@ export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentP
             </View>
           </View>
           <View style={styles.signatureBox}>
+            <View style={styles.signatureMediaRow}>
+              {agencySignatureUrl ? (
+                <Image src={agencySignatureUrl} style={styles.signatureImage} />
+              ) : null}
+              {agencySealUrl ? <Image src={agencySealUrl} style={styles.sealImage} /> : null}
+            </View>
             <View style={styles.signatureLine}>
               <Text style={styles.signatureLabel}>For {agency.name}</Text>
             </View>

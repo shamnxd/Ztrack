@@ -13,7 +13,7 @@ import {
 } from '@react-pdf/renderer'
 
 import { formatDate, formatIsoDate, formatTime } from '@/lib/datetime/format'
-import { formatDistinctBilingualName, hasArabicScript } from '@/lib/i18n/arabic'
+import { hasArabicScript } from '@/lib/i18n/arabic'
 import { getCountryName, isWinAnsiLocale } from '@/lib/i18n/regions'
 import { formatPdfMoney } from '@/lib/money/money'
 import {
@@ -205,6 +205,29 @@ const styles = StyleSheet.create({
     lineHeight: 1.32,
     color: INK,
   },
+  bilingualNameRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 6,
+  },
+  nameValueLeft: {
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
+    fontSize: 8.3,
+    lineHeight: 1.32,
+    color: INK,
+    textAlign: 'left',
+    flexShrink: 1,
+  },
+  nameValueRight: {
+    fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
+    fontSize: 8.5,
+    lineHeight: 1.4,
+    paddingHorizontal: 1.5,
+    color: INK,
+    textAlign: 'right',
+    flexShrink: 1,
+  },
   valueNormal: {
     fontSize: 8.0,
     lineHeight: 1.3,
@@ -317,13 +340,37 @@ const styles = StyleSheet.create({
   signaturesBox: {
     flexDirection: 'row',
     paddingHorizontal: 6,
-    paddingTop: 12,
+    paddingTop: 4,
     paddingBottom: 3,
     justifyContent: 'space-between',
+    alignItems: 'flex-end',
     gap: 12,
   },
-  sigCol: {
+  sigSlot: {
     width: '48%',
+  },
+  sigMediaRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'flex-start',
+    gap: 6,
+    minHeight: 30,
+    paddingBottom: 2,
+  },
+  sigSpacer: {
+    height: 10,
+  },
+  sigImage: {
+    maxHeight: 28,
+    maxWidth: 82,
+    objectFit: 'contain',
+  },
+  sealImage: {
+    height: 30,
+    width: 30,
+    objectFit: 'contain',
+  },
+  sigCol: {
     borderTopWidth: 0.6,
     borderTopColor: RULE,
     paddingTop: 2,
@@ -612,11 +659,17 @@ function fuelBucket(percent: number | null | undefined): 'E' | '1/4' | '1/2' | '
 export interface BilingualContractDocumentProps {
   readonly snapshot: ContractSnapshot
   readonly logoUrl?: string | null
+  readonly renterSignatureUrl?: string | null
+  readonly agencySignatureUrl?: string | null
+  readonly agencySealUrl?: string | null
 }
 
 export function BilingualContractDocument({
   snapshot,
   logoUrl = null,
+  renterSignatureUrl = null,
+  agencySignatureUrl = null,
+  agencySealUrl = null,
 }: BilingualContractDocumentProps) {
   const {
     agency,
@@ -728,14 +781,7 @@ export function BilingualContractDocument({
 
   const licenceCountryCode = licenceSource?.license_country || identityDoc?.issuing_country
 
-  const renterNameText = formatDistinctBilingualName(renter.display_name, renter.name_ar)
-  const userNameText = primaryDriver
-    ? formatDistinctBilingualName(primaryDriver.display_name, primaryDriver.name_ar)
-    : '—'
-  const additionalDriverNameText = additionalDriver
-    ? formatDistinctBilingualName(additionalDriver.display_name, additionalDriver.name_ar, ' / ')
-    : ' '
-  const vehicleModelText = [vehicle.model, vehicle.model_year].filter(Boolean).join(' ')
+  const vehicleModelText = vehicle.model
   const colourText = vehicle.color ?? '—'
   const remarksText =
     [
@@ -811,16 +857,19 @@ export function BilingualContractDocument({
           <View style={styles.leftCol}>
             <View style={styles.box}>
               <BilingualLabel en="Renter's Name" ar="إسم المستأجر" />
-              <Text style={[styles.valueStrong, { fontFamily: valueFontFamily(renterNameText) }]}>
-                {renterNameText}
-              </Text>
+              <BilingualNameValue primary={renter.display_name} arabic={renter.name_ar} />
             </View>
 
             <View style={styles.box}>
               <BilingualLabel en="User's Name" ar="إسم المستخدم" />
-              <Text style={[styles.valueStrong, { fontFamily: valueFontFamily(userNameText) }]}>
-                {userNameText}
-              </Text>
+              {primaryDriver ? (
+                <BilingualNameValue
+                  primary={primaryDriver.display_name}
+                  arabic={primaryDriver.name_ar}
+                />
+              ) : (
+                <Text style={styles.valueStrong}>—</Text>
+              )}
             </View>
 
             <View style={styles.splitRow}>
@@ -890,14 +939,14 @@ export function BilingualContractDocument({
             <View style={styles.splitRow}>
               <View style={styles.halfCellLeft}>
                 <BilingualLabel en="Name" ar="الإسم" />
-                <Text
-                  style={[
-                    styles.valueStrong,
-                    { fontFamily: valueFontFamily(additionalDriverNameText) },
-                  ]}
-                >
-                  {additionalDriverNameText}
-                </Text>
+                {additionalDriver ? (
+                  <BilingualNameValue
+                    primary={additionalDriver.display_name}
+                    arabic={additionalDriver.name_ar}
+                  />
+                ) : (
+                  <Text style={styles.valueStrong}> </Text>
+                )}
               </View>
               <View style={styles.halfCellRight}>
                 <BilingualLabel en="Nationality" ar="الجنسية" />
@@ -978,13 +1027,34 @@ export function BilingualContractDocument({
             </View>
 
             <View style={styles.signaturesBox}>
-              <View style={styles.sigCol}>
-                <Text style={styles.enLabel}>Manager Signature</Text>
-                <Text style={styles.arLabel}>توقيع المدير</Text>
+              <View style={styles.sigSlot}>
+                {agencySignatureUrl || agencySealUrl ? (
+                  <View style={styles.sigMediaRow}>
+                    {agencySignatureUrl ? (
+                      <Image src={agencySignatureUrl} style={styles.sigImage} />
+                    ) : null}
+                    {agencySealUrl ? <Image src={agencySealUrl} style={styles.sealImage} /> : null}
+                  </View>
+                ) : (
+                  <View style={styles.sigSpacer} />
+                )}
+                <View style={styles.sigCol}>
+                  <Text style={styles.enLabel}>Manager Signature</Text>
+                  <Text style={styles.arLabel}>توقيع المدير</Text>
+                </View>
               </View>
-              <View style={styles.sigCol}>
-                <Text style={styles.enLabel}>Sig. Of Renter</Text>
-                <Text style={styles.arLabel}>توقيع المستأجر</Text>
+              <View style={styles.sigSlot}>
+                {renterSignatureUrl ? (
+                  <View style={styles.sigMediaRow}>
+                    <Image src={renterSignatureUrl} style={styles.sigImage} />
+                  </View>
+                ) : (
+                  <View style={styles.sigSpacer} />
+                )}
+                <View style={styles.sigCol}>
+                  <Text style={styles.enLabel}>Sig. Of Renter</Text>
+                  <Text style={styles.arLabel}>توقيع المستأجر</Text>
+                </View>
               </View>
             </View>
           </View>
@@ -1331,6 +1401,46 @@ export function BilingualContractDocument({
         </View>
       </Page>
     </Document>
+  )
+}
+
+function resolveLeftRightNames(
+  primary: string | null | undefined,
+  arabic: string | null | undefined,
+): { left: string | null; right: string | null } {
+  const enTrimmed = (primary ?? '').trim()
+  const arTrimmed = (arabic ?? '').trim()
+  if (!enTrimmed && !arTrimmed) return { left: null, right: null }
+  if (enTrimmed && arTrimmed) {
+    if (enTrimmed === arTrimmed) {
+      return hasArabicScript(enTrimmed)
+        ? { left: null, right: arTrimmed }
+        : { left: enTrimmed, right: null }
+    }
+    if (hasArabicScript(enTrimmed) && !hasArabicScript(arTrimmed)) {
+      return { left: arTrimmed, right: enTrimmed }
+    }
+    return { left: enTrimmed, right: arTrimmed }
+  }
+  if (arTrimmed) return { left: null, right: arTrimmed }
+  return hasArabicScript(enTrimmed)
+    ? { left: null, right: enTrimmed }
+    : { left: enTrimmed, right: null }
+}
+
+function BilingualNameValue({
+  primary,
+  arabic,
+}: {
+  primary: string | null | undefined
+  arabic: string | null | undefined
+}) {
+  const { left, right } = resolveLeftRightNames(primary, arabic)
+  return (
+    <View style={styles.bilingualNameRow}>
+      <Text style={styles.nameValueLeft}>{left ?? (right ? '' : '—')}</Text>
+      {right ? <Text style={styles.nameValueRight}>{right}</Text> : null}
+    </View>
   )
 }
 

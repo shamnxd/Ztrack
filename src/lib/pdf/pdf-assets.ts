@@ -1,14 +1,14 @@
 /**
- * Converts a remote or signed agency logo URL into a PNG/JPEG data URL safe for
- * `@react-pdf/renderer`'s `<Image>` element (which does not support WebP and
- * fails cleanly if skipped when unreachable or CORS-blocked).
+ * Converts a remote or signed image URL (logo, signature, or seal) into a
+ * PNG/JPEG data URL safe for `@react-pdf/renderer`'s `<Image>` element
+ * (which does not support WebP and fails cleanly if skipped when unreachable or CORS-blocked).
  */
-export async function resolveSafeLogoForPdf(
-  logoUrl: string | null | undefined,
+export async function resolveSafeImageForPdf(
+  imageUrl: string | null | undefined,
 ): Promise<string | null> {
-  if (!logoUrl) return null
-  if (logoUrl.startsWith('data:image/png') || logoUrl.startsWith('data:image/jpeg')) {
-    return logoUrl
+  if (!imageUrl) return null
+  if (imageUrl.startsWith('data:image/png') || imageUrl.startsWith('data:image/jpeg')) {
+    return imageUrl
   }
   if (typeof fetch !== 'function' || typeof FileReader === 'undefined') {
     return null
@@ -19,7 +19,7 @@ export async function resolveSafeLogoForPdf(
     const timer = controller ? setTimeout(() => controller.abort(), 4000) : null
     let response: Response
     try {
-      response = await fetch(logoUrl, controller ? { signal: controller.signal } : undefined)
+      response = await fetch(imageUrl, controller ? { signal: controller.signal } : undefined)
     } finally {
       if (timer) clearTimeout(timer)
     }
@@ -56,6 +56,8 @@ export async function resolveSafeLogoForPdf(
     return null
   }
 }
+
+export const resolveSafeLogoForPdf = resolveSafeImageForPdf
 
 /**
  * Triggers a reliable browser download from a generated PDF Blob while deferring
