@@ -31,7 +31,7 @@ import {
   useResolvedInvoiceTemplatePrefs,
 } from '@/features/finance/invoice-presets'
 import { formatInvoiceNumberSample } from '@/features/finance/invoices'
-import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
+import { useOrganizationBrandingMedia } from '@/features/workspace/useOrganizationLogo'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
@@ -72,7 +72,7 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
   const { t } = useAppTranslation()
   const organization = useOrganization()
   const { data: settings } = useOrganizationSettings()
-  const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
+  const { logoUrl, signatureUrl, sealUrl } = useOrganizationBrandingMedia(organization)
   const savedPrefs = useResolvedInvoiceTemplatePrefs(settings, organization.id)
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -231,8 +231,10 @@ export function InvoiceTemplatesSection({ canEdit, onDirtyChange }: InvoiceTempl
       liveDueMinor: subtotalMinor + taxMinor - 50_000,
       templatePrefs: draft,
       logoUrl: logoUrl ?? null,
+      signatureUrl,
+      sealUrl,
     })
-  }, [organization, settings, draft, sampleInvoiceNumber, logoUrl, nowMs, t])
+  }, [organization, settings, draft, sampleInvoiceNumber, logoUrl, signatureUrl, sealUrl, nowMs, t])
 
   async function handleSave() {
     setIsSaving(true)

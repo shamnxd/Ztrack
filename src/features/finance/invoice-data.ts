@@ -46,6 +46,8 @@ export interface InvoicePdfData {
     readonly timeZone: string
     readonly locale: string
     readonly logoUrl: string | null
+    readonly signatureUrl?: string | null
+    readonly sealUrl?: string | null
   }
   readonly customer: {
     readonly displayName: string
@@ -153,6 +155,8 @@ export interface BuildInvoicePdfInput {
   readonly liveDueMinor?: number | null
   readonly templatePrefs?: Partial<InvoiceTemplatePreferences>
   readonly logoUrl?: string | null
+  readonly signatureUrl?: string | null
+  readonly sealUrl?: string | null
 }
 
 /**
@@ -175,6 +179,8 @@ export function buildInvoicePdfData(input: BuildInvoicePdfInput): InvoicePdfData
     liveDueMinor = null,
     templatePrefs,
     logoUrl = null,
+    signatureUrl = null,
+    sealUrl = null,
   } = input
 
   const nonTaxLines = (rentalLineItems ?? []).slice().sort((a, b) => a.sort_order - b.sort_order)
@@ -284,6 +290,8 @@ export function buildInvoicePdfData(input: BuildInvoicePdfInput): InvoicePdfData
       timeZone: organization.time_zone || 'UTC',
       locale: organization.locale || 'en',
       logoUrl,
+      signatureUrl,
+      sealUrl,
     },
     customer: {
       displayName: customer?.display_name ?? customerNameFallback,

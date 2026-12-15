@@ -613,13 +613,9 @@ describe('the contract PDF', () => {
     expect(pageMatches).toHaveLength(2)
   }, 30_000)
 
-  it('embeds uploaded renter signature, agency signature, and agency seal images onto bilingual and standard contracts', async () => {
-    const renterPng =
+  it('omits uploaded signature and seal images on bilingual and standard contracts while allowing agency logo', async () => {
+    const logoPng =
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
-    const agencyPng =
-      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaGAAAAEEAIFw9selAAAAAElFTkSuQmCC'
-    const sealPng =
-      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC'
     const base = snapshot()
     const bilingual = snapshot({
       agency: {
@@ -631,22 +627,12 @@ describe('the contract PDF', () => {
       },
     })
 
-    const bilingualPdf = await render(bilingual, {
-      renterSignatureUrl: renterPng,
-      agencySignatureUrl: agencyPng,
-      agencySealUrl: sealPng,
-    })
+    const bilingualPdf = await render(bilingual, { logoUrl: logoPng })
     const bilingualRaw = bilingualPdf.toString('latin1')
     expect(bilingualRaw.match(/\/Type\s*\/Page\b/g)).toHaveLength(2)
-    expect((bilingualRaw.match(/\/Subtype\s*\/Image\b/g) ?? []).length).toBeGreaterThanOrEqual(3)
+    expect((bilingualRaw.match(/\/Subtype\s*\/Image\b/g) ?? []).length).toBe(1)
 
-    const standardPdf = await render(base, {
-      renterSignatureUrl: renterPng,
-      agencySignatureUrl: agencyPng,
-      agencySealUrl: sealPng,
-    })
-    expect(
-      (standardPdf.toString('latin1').match(/\/Subtype\s*\/Image\b/g) ?? []).length,
-    ).toBeGreaterThanOrEqual(3)
+    const standardPdf = await render(base)
+    expect((standardPdf.toString('latin1').match(/\/Subtype\s*\/Image\b/g) ?? []).length).toBe(0)
   }, 30_000)
 })

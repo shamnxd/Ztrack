@@ -15,7 +15,7 @@ import {
 } from '@/features/finance/invoice-presets'
 import { INVOICE_TYPE_LABELS } from '@/features/finance/invoices'
 import { useRentalLineItems } from '@/features/rentals/queries'
-import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
+import { useOrganizationBrandingMedia } from '@/features/workspace/useOrganizationLogo'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { toErrorMessage } from '@/lib/supabase/errors'
@@ -40,7 +40,7 @@ export function InvoicePreviewDialog({
 }: InvoicePreviewDialogProps) {
   const organization = useOrganization()
   const { data: settings } = useOrganizationSettings()
-  const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
+  const { logoUrl, signatureUrl, sealUrl } = useOrganizationBrandingMedia(organization)
   const resolvedPrefs = useResolvedInvoiceTemplatePrefs(settings, organization.id)
   const toast = useToast()
 
@@ -75,6 +75,8 @@ export function InvoicePreviewDialog({
       invoicePreset: previewPreset,
     },
     logoUrl: logoUrl ?? null,
+    signatureUrl,
+    sealUrl,
   })
 
   const presetMeta = getInvoicePresetMeta(data.preset)

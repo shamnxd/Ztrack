@@ -674,17 +674,11 @@ function fuelBucket(percent: number | null | undefined): 'E' | '1/4' | '1/2' | '
 export interface BilingualContractDocumentProps {
   readonly snapshot: ContractSnapshot
   readonly logoUrl?: string | null
-  readonly renterSignatureUrl?: string | null
-  readonly agencySignatureUrl?: string | null
-  readonly agencySealUrl?: string | null
 }
 
 export function BilingualContractDocument({
   snapshot,
   logoUrl = null,
-  renterSignatureUrl = null,
-  agencySignatureUrl = null,
-  agencySealUrl = null,
 }: BilingualContractDocumentProps) {
   const {
     agency,
@@ -1047,29 +1041,14 @@ export function BilingualContractDocument({
 
             <View style={styles.signaturesBox}>
               <View style={styles.sigSlot}>
-                {agencySignatureUrl || agencySealUrl ? (
-                  <View style={styles.sigMediaRow}>
-                    {agencySignatureUrl ? (
-                      <Image src={agencySignatureUrl} style={styles.sigImage} />
-                    ) : null}
-                    {agencySealUrl ? <Image src={agencySealUrl} style={styles.sealImage} /> : null}
-                  </View>
-                ) : (
-                  <View style={styles.sigSpacer} />
-                )}
+                <View style={styles.sigSpacer} />
                 <View style={styles.sigCol}>
                   <Text style={styles.enLabel}>Manager Signature</Text>
                   <Text style={styles.arLabel}>توقيع المدير</Text>
                 </View>
               </View>
               <View style={styles.sigSlot}>
-                {renterSignatureUrl ? (
-                  <View style={styles.sigMediaRow}>
-                    <Image src={renterSignatureUrl} style={styles.sigImage} />
-                  </View>
-                ) : (
-                  <View style={styles.sigSpacer} />
-                )}
+                <View style={styles.sigSpacer} />
                 <View style={styles.sigCol}>
                   <Text style={styles.enLabel}>Sig. Of Renter</Text>
                   <Text style={styles.arLabel}>توقيع المستأجر</Text>

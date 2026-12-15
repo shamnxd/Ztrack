@@ -674,19 +674,21 @@ export const de: TranslationDictionary = {
       logoCardDesc: 'In Seitenleiste, Verträgen und Belegen.',
       signatureSealCardTitle: 'Agentur-Unterschrift & Stempel',
       signatureSealCardDesc:
-        'Einmal hochladen und automatisch auf Verträgen wiederverwenden – kein erneutes Zeichnen nötig.',
+        'Einmal hochladen und automatisch auf Rechnungen und Belegen wiederverwenden – nicht für Mietverträge erforderlich.',
       removeBgHintTitle: 'Bitte vor dem Hochladen Bildhintergrund entfernen',
       removeBgHintBody:
-        'Bitte entfernen Sie den Hintergrund von Unterschrift und Stempel (transparentes PNG empfohlen), damit sie sauber auf Verträgen erscheinen.',
+        'Bitte entfernen Sie den Hintergrund von Unterschrift und Stempel (transparentes PNG empfohlen), damit sie sauber auf Rechnungen und Belegen erscheinen.',
       agencySignatureLabel: 'Agentur- / Geschäftsführungsunterschrift',
-      agencySignatureDesc: 'Wird auf jedem Vertrag im Unterschriftsfeld der Agentur angezeigt.',
+      agencySignatureDesc:
+        'Wird auf Rechnungen und Belegen im Unterschriftsfeld der Agentur angezeigt.',
       uploadSignatureBtn: 'Unterschrift hochladen',
       replaceSignatureBtn: 'Unterschrift ersetzen',
       noSignatureUploaded: 'Noch keine Unterschrift hochgeladen',
       agencySignatureUpdated: 'Agentur-Unterschrift aktualisiert',
       agencySignatureRemoved: 'Agentur-Unterschrift entfernt',
       agencySealLabel: 'Agentur-Stempel / Siegel',
-      agencySealDesc: 'Offizieller Firmenstempel neben der Unterschrift auf Verträgen.',
+      agencySealDesc:
+        'Offizieller Firmenstempel neben der Unterschrift auf Rechnungen und Belegen.',
       uploadSealBtn: 'Stempel hochladen',
       replaceSealBtn: 'Stempel ersetzen',
       noSealUploaded: 'Noch kein Stempel hochgeladen',

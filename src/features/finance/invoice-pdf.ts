@@ -1,18 +1,37 @@
 import type { DocumentProps } from '@react-pdf/renderer'
 import { createElement, type ReactElement } from 'react'
 
-import { downloadPdfBlob, openPdfBlobForPrint, resolveSafeLogoForPdf } from '@/lib/pdf/pdf-assets'
+import {
+  downloadPdfBlob,
+  openPdfBlobForPrint,
+  resolveSafeImageForPdf,
+  resolveSafeLogoForPdf,
+} from '@/lib/pdf/pdf-assets'
 
 import { invoiceFileName, type InvoicePdfData } from './invoice-data'
 
 async function preparePdfData(data: InvoicePdfData): Promise<InvoicePdfData> {
-  const safeLogoUrl = await resolveSafeLogoForPdf(data.agency.logoUrl)
-  if (safeLogoUrl === data.agency.logoUrl) return data
+  const [safeLogoUrl, safeSignatureUrl, safeSealUrl] = await Promise.all([
+    resolveSafeLogoForPdf(data.agency.logoUrl),
+    resolveSafeImageForPdf(data.agency.signatureUrl),
+    resolveSafeImageForPdf(data.agency.sealUrl),
+  ])
+
+  if (
+    safeLogoUrl === data.agency.logoUrl &&
+    safeSignatureUrl === data.agency.signatureUrl &&
+    safeSealUrl === data.agency.sealUrl
+  ) {
+    return data
+  }
+
   return {
     ...data,
     agency: {
       ...data.agency,
       logoUrl: safeLogoUrl,
+      signatureUrl: safeSignatureUrl,
+      sealUrl: safeSealUrl,
     },
   }
 }

@@ -270,15 +270,9 @@ const classicStyles = StyleSheet.create({
 export function ClassicCorporateContractDocument({
   snapshot,
   logoUrl = null,
-  renterSignatureUrl = null,
-  agencySignatureUrl = null,
-  agencySealUrl = null,
 }: {
   snapshot: ContractSnapshot
   logoUrl?: string | null
-  renterSignatureUrl?: string | null
-  agencySignatureUrl?: string | null
-  agencySealUrl?: string | null
 }) {
   const {
     agency,
@@ -561,26 +555,11 @@ export function ClassicCorporateContractDocument({
 
         <View style={classicStyles.sigGrid} break={false}>
           <View style={classicStyles.sigCard}>
-            {renterSignatureUrl ? (
-              <View style={classicStyles.sigMediaRow}>
-                <Image src={renterSignatureUrl} style={classicStyles.sigImage} />
-              </View>
-            ) : null}
             <Text style={classicStyles.sigLine}>
               Renter signature ({renter.display_name}) · Date
             </Text>
           </View>
           <View style={classicStyles.sigCard}>
-            {agencySignatureUrl || agencySealUrl ? (
-              <View style={classicStyles.sigMediaRow}>
-                {agencySignatureUrl ? (
-                  <Image src={agencySignatureUrl} style={classicStyles.sigImage} />
-                ) : null}
-                {agencySealUrl ? (
-                  <Image src={agencySealUrl} style={classicStyles.sealImage} />
-                ) : null}
-              </View>
-            ) : null}
             <Text style={classicStyles.sigLine}>Authorised representative ({agency.name})</Text>
           </View>
         </View>
@@ -746,15 +725,9 @@ const compactStyles = StyleSheet.create({
 export function CompactDeskContractDocument({
   snapshot,
   logoUrl = null,
-  renterSignatureUrl = null,
-  agencySignatureUrl = null,
-  agencySealUrl = null,
 }: {
   snapshot: ContractSnapshot
   logoUrl?: string | null
-  renterSignatureUrl?: string | null
-  agencySignatureUrl?: string | null
-  agencySealUrl?: string | null
 }) {
   const {
     agency,
@@ -963,22 +936,11 @@ export function CompactDeskContractDocument({
 
         <View style={compactStyles.sigRow} break={false}>
           <View style={compactStyles.sigSlot}>
-            <View style={classicStyles.sigMediaRow}>
-              {renterSignatureUrl ? (
-                <Image src={renterSignatureUrl} style={classicStyles.sigImage} />
-              ) : null}
-            </View>
             <View style={compactStyles.sigBox}>
               <Text>Renter: {renter.display_name}</Text>
             </View>
           </View>
           <View style={compactStyles.sigSlot}>
-            <View style={classicStyles.sigMediaRow}>
-              {agencySignatureUrl ? (
-                <Image src={agencySignatureUrl} style={classicStyles.sigImage} />
-              ) : null}
-              {agencySealUrl ? <Image src={agencySealUrl} style={classicStyles.sealImage} /> : null}
-            </View>
             <View style={compactStyles.sigBox}>
               <Text>Agency: {agency.name}</Text>
             </View>

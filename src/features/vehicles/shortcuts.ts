@@ -76,8 +76,6 @@ export async function openVehicleRentalAgreement(options: {
   const latest = contracts[0]!
   const blob = await resolveAndRenderContractPdf(latest, {
     logo_path: options.logoPath,
-    signature_path: options.signaturePath ?? null,
-    seal_path: options.sealPath ?? null,
   })
   downloadPdfBlob(blob, contractFileName(latest.snapshot))
 

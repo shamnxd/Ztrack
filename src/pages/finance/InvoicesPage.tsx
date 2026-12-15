@@ -68,7 +68,7 @@ import {
 } from '@/features/rentals/api'
 import { PaymentDialog } from '@/features/rentals/components/PaymentDialog'
 import { invalidateRentals, useRentalList } from '@/features/rentals/queries'
-import { useOrganizationLogo } from '@/features/workspace/useOrganizationLogo'
+import { useOrganizationBrandingMedia } from '@/features/workspace/useOrganizationLogo'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate, parseIsoDate } from '@/lib/datetime/format'
@@ -88,7 +88,7 @@ export function InvoicesPage() {
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
   const { data: settings } = useOrganizationSettings()
-  const { data: logoUrl } = useOrganizationLogo(organization.id, organization.logo_path)
+  const { logoUrl, signatureUrl, sealUrl } = useOrganizationBrandingMedia(organization)
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -359,6 +359,8 @@ export function InvoicesPage() {
             : null,
         templatePrefs,
         logoUrl: logoUrl ?? null,
+        signatureUrl,
+        sealUrl,
       })
       await downloadInvoicePdf(data)
     } catch (cause) {

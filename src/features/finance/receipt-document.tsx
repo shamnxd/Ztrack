@@ -308,17 +308,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-start',
-    gap: 10,
+    gap: 12,
     marginTop: 10,
   },
   sigImage: {
-    maxHeight: 38,
-    maxWidth: 105,
+    maxHeight: 57,
+    maxWidth: 158,
     objectFit: 'contain',
   },
   sealImage: {
-    height: 46,
-    width: 46,
+    height: 69,
+    width: 69,
     objectFit: 'contain',
   },
   footer: {

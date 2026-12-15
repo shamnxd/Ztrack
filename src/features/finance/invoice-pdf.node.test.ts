@@ -282,4 +282,30 @@ describe('invoice PDF generator', () => {
     expect(text).toContain('OMR')
     expect(text).toContain('52.500')
   }, 30_000)
+
+  it('embeds uploaded agency signature and seal onto invoice PDFs', async () => {
+    const logoPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
+    const sigPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaGAAAAEEAIFw9selAAAAAElFTkSuQmCC'
+    const sealPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC'
+
+    const sample = makeSampleData()
+    const element = await invoiceElement({
+      ...sample,
+      agency: {
+        ...sample.agency,
+        logoUrl: logoPng,
+        signatureUrl: sigPng,
+        sealUrl: sealPng,
+      },
+    })
+    const pdf = await renderToBuffer(element)
+    const raw = pdf.toString('latin1')
+    expect((raw.match(/\/Subtype\s*\/Image\b/g) ?? []).length).toBeGreaterThanOrEqual(3)
+    const text = extractText(pdf)
+    expect(text).toMatch(/AUTHORISED SIGNATORY/i)
+    expect(text.match(/AUTHORISED SIGNATORY/gi)).toHaveLength(1)
+  }, 30_000)
 })

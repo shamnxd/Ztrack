@@ -335,6 +335,33 @@ export function InvoicePaperPreview({ data, className }: InvoicePaperPreviewProp
         </div>
       </div>
 
+      {agency.signatureUrl || agency.sealUrl ? (
+        <div className="mt-6 flex flex-col items-end">
+          <p className="text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+            Authorised signatory
+          </p>
+          <div className="mt-2 flex items-center gap-3">
+            {agency.signatureUrl ? (
+              <img
+                src={agency.signatureUrl}
+                alt="Agency signature"
+                className="max-h-14 max-w-40 object-contain"
+              />
+            ) : null}
+            {agency.sealUrl ? (
+              <img
+                src={agency.sealUrl}
+                alt="Agency seal"
+                className="h-[69px] w-[69px] object-contain"
+              />
+            ) : null}
+          </div>
+          <p className="mt-1.5 min-w-36 border-t border-slate-300 pt-1 text-end text-[11px] text-slate-500">
+            For {agency.legalName || agency.name}
+          </p>
+        </div>
+      ) : null}
+
       {data.footer ? (
         <p className="mt-6 border-t border-slate-200 pt-3 text-[11px] text-slate-500">
           {data.footer}

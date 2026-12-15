@@ -1,4 +1,4 @@
-import { Document, Font, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
+import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 import { formatDateTime, formatIsoDate } from '@/lib/datetime/format'
 import { getCountryName, isRtlLocale, isWinAnsiLocale } from '@/lib/i18n/regions'
@@ -218,51 +218,18 @@ function vehicleName(vehicle: ContractSnapshot['vehicle']): string {
 export interface ContractDocumentProps {
   readonly snapshot: ContractSnapshot
   readonly logoUrl?: string | null
-  readonly renterSignatureUrl?: string | null
-  readonly agencySignatureUrl?: string | null
-  readonly agencySealUrl?: string | null
 }
 
-export function ContractDocument({
-  snapshot,
-  logoUrl = null,
-  renterSignatureUrl = null,
-  agencySignatureUrl = null,
-  agencySealUrl = null,
-}: ContractDocumentProps) {
+export function ContractDocument({ snapshot, logoUrl = null }: ContractDocumentProps) {
   const template = resolveContractTemplate(snapshot)
   if (template === 'bilingual_om') {
-    return (
-      <BilingualContractDocument
-        snapshot={snapshot}
-        logoUrl={logoUrl}
-        renterSignatureUrl={renterSignatureUrl}
-        agencySignatureUrl={agencySignatureUrl}
-        agencySealUrl={agencySealUrl}
-      />
-    )
+    return <BilingualContractDocument snapshot={snapshot} logoUrl={logoUrl} />
   }
   if (template === 'classic_corporate') {
-    return (
-      <ClassicCorporateContractDocument
-        snapshot={snapshot}
-        logoUrl={logoUrl}
-        renterSignatureUrl={renterSignatureUrl}
-        agencySignatureUrl={agencySignatureUrl}
-        agencySealUrl={agencySealUrl}
-      />
-    )
+    return <ClassicCorporateContractDocument snapshot={snapshot} logoUrl={logoUrl} />
   }
   if (template === 'compact_desk') {
-    return (
-      <CompactDeskContractDocument
-        snapshot={snapshot}
-        logoUrl={logoUrl}
-        renterSignatureUrl={renterSignatureUrl}
-        agencySignatureUrl={agencySignatureUrl}
-        agencySealUrl={agencySealUrl}
-      />
-    )
+    return <CompactDeskContractDocument snapshot={snapshot} logoUrl={logoUrl} />
   }
 
   const {
@@ -691,11 +658,7 @@ export function ContractDocument({
 
         <View style={styles.signatures}>
           <View style={styles.signatureBox}>
-            <View style={styles.signatureMediaRow}>
-              {renterSignatureUrl ? (
-                <Image src={renterSignatureUrl} style={styles.signatureImage} />
-              ) : null}
-            </View>
+            <View style={styles.signatureMediaRow} />
             <View style={styles.signatureLine}>
               <Text style={styles.signatureLabel}>
                 Renter — {renter.display_name}, agreeing to the terms above
@@ -703,12 +666,7 @@ export function ContractDocument({
             </View>
           </View>
           <View style={styles.signatureBox}>
-            <View style={styles.signatureMediaRow}>
-              {agencySignatureUrl ? (
-                <Image src={agencySignatureUrl} style={styles.signatureImage} />
-              ) : null}
-              {agencySealUrl ? <Image src={agencySealUrl} style={styles.sealImage} /> : null}
-            </View>
+            <View style={styles.signatureMediaRow} />
             <View style={styles.signatureLine}>
               <Text style={styles.signatureLabel}>For {agency.name}</Text>
             </View>

@@ -401,6 +401,37 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
     textAlign: 'right',
   },
+  authSection: {
+    marginTop: 18,
+    alignItems: 'flex-end',
+  },
+  authMediaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 12,
+    marginTop: 4,
+  },
+  authSigImage: {
+    maxHeight: 57,
+    maxWidth: 158,
+    objectFit: 'contain',
+  },
+  authSealImage: {
+    height: 69,
+    width: 69,
+    objectFit: 'contain',
+  },
+  authCaption: {
+    marginTop: 4,
+    paddingTop: 4,
+    borderTopWidth: 0.75,
+    borderTopColor: COLORS.rule,
+    minWidth: 150,
+    textAlign: 'right',
+    fontSize: 8,
+    color: COLORS.muted,
+  },
 
   footer: {
     position: 'absolute',
@@ -859,6 +890,24 @@ export function InvoiceDocument({ data }: InvoiceDocumentProps) {
             ) : null}
           </View>
         </View>
+
+        {agency.signatureUrl || agency.sealUrl ? (
+          <View
+            style={[styles.authSection, isRtl ? { alignItems: 'flex-start' } : {}]}
+            break={false}
+          >
+            <Text style={styles.sectionLabel}>Authorised signatory</Text>
+            <View style={[styles.authMediaRow, isRtl ? { justifyContent: 'flex-start' } : {}]}>
+              {agency.signatureUrl ? (
+                <Image src={agency.signatureUrl} style={styles.authSigImage} />
+              ) : null}
+              {agency.sealUrl ? <Image src={agency.sealUrl} style={styles.authSealImage} /> : null}
+            </View>
+            <Text style={[styles.authCaption, isRtl ? { textAlign: 'left' } : {}]}>
+              For {agencyDisplayName}
+            </Text>
+          </View>
+        ) : null}
 
         <View style={styles.footer} fixed>
           <Text style={styles.footerText}>

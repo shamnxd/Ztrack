@@ -38,6 +38,7 @@ vi.mock('@/features/workspace/workspace-context', () => ({
 
 vi.mock('@/features/workspace/useOrganizationLogo', () => ({
   useOrganizationLogo: () => ({ data: null }),
+  useOrganizationBrandingMedia: () => ({ logoUrl: null, signatureUrl: null, sealUrl: null }),
 }))
 
 vi.mock('@/features/workspace/useOrganizationSettings', () => ({
