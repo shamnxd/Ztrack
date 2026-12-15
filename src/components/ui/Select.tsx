@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown, Search, X } from 'lucide-react'
 import {
   type ChangeEvent,
   type SelectHTMLAttributes,
@@ -11,10 +11,14 @@ import {
   useState,
 } from 'react'
 
+import { normalizeArabicSearch } from '@/lib/i18n/arabic'
+import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 
 import { controlBaseClasses, controlStateClasses } from './control-styles'
 import { useFieldControlProps } from './field-context'
+
+export const SELECT_SEARCH_THRESHOLD = 8
 
 export interface SelectOption {
   readonly value: string
@@ -28,6 +32,8 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   placeholder?: string
   /** Optional classes applied to the outer wrapper div (useful for inline fixed widths). */
   containerClassName?: string
+  /** Override automatic search box display (defaults to `options.length >= 8`). */
+  searchable?: boolean
 }
 
 /**
@@ -50,15 +56,22 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     disabled,
     onChange,
     onBlur,
+    searchable,
     'aria-label': ariaLabel,
     ...props
   },
   forwardedRef,
 ) {
+  const { t } = useAppTranslation()
   const { hasError, ...fieldAria } = useFieldControlProps(id)
   const selectRef = useRef<HTMLSelectElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const menuListRef = useRef<HTMLDivElement | null>(null)
   const [open, setOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+
+  const isSearchable = searchable ?? options.length >= SELECT_SEARCH_THRESHOLD
 
   const isControlled = value !== undefined
   const [uncontrolledValue, setUncontrolledValue] = useState<string>(() => {
@@ -129,6 +142,24 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
 
   const displayLabel = selectedOption?.label ?? placeholder ?? options[0]?.label ?? ''
   const isPlaceholderShown = !selectedOption && Boolean(placeholder)
+  const normalizedQuery = useMemo(() => normalizeArabicSearch(searchQuery), [searchQuery])
+  const filteredOptions = useMemo(() => {
+    if (!isSearchable || normalizedQuery.length === 0) return options
+    return options.filter((option) => normalizeArabicSearch(option.label).includes(normalizedQuery))
+  }, [isSearchable, normalizedQuery, options])
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen)
+    setSearchQuery('')
+  }
+
+  useEffect(() => {
+    if (!open || !isSearchable) return
+    const frame = requestAnimationFrame(() => {
+      searchInputRef.current?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [open, isSearchable])
 
   const handleNativeChange = (event: ChangeEvent<HTMLSelectElement>) => {
     if (!isControlled) {
@@ -140,7 +171,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
   const selectOption = (nextValue: string) => {
     const el = selectRef.current
     if (!el) {
-      setOpen(false)
+      handleOpenChange(false)
       return
     }
 
@@ -153,7 +184,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
       el.dispatchEvent(new Event('change', { bubbles: true }))
     }
 
-    setOpen(false)
+    handleOpenChange(false)
   }
 
   return (
@@ -186,7 +217,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         ))}
       </select>
 
-      <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+      <DropdownMenu.Root open={open} onOpenChange={handleOpenChange}>
         <DropdownMenu.Trigger asChild disabled={disabled}>
           <button
             ref={triggerRef}
@@ -227,41 +258,116 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
               triggerRef.current?.focus()
             }}
             className={cn(
-              'bg-surface border-line-strong shadow-overlay z-[60] max-h-72 w-(--radix-dropdown-menu-trigger-width) min-w-[8rem] overflow-y-auto rounded-lg border p-1',
+              'bg-surface border-line-strong shadow-overlay z-[60] w-(--radix-dropdown-menu-trigger-width) min-w-[10rem] rounded-lg border',
+              isSearchable
+                ? 'flex max-h-72 flex-col overflow-hidden p-0'
+                : 'max-h-72 overflow-y-auto p-1',
               'overlay-enter',
             )}
           >
-            {placeholder ? (
-              <DropdownMenu.Item
-                disabled
-                className="text-ink-subtle flex items-center rounded-md px-2.5 py-2 text-[0.8125rem] opacity-60 outline-none select-none"
+            {isSearchable ? (
+              <div
+                className="border-line bg-surface shrink-0 border-b p-1.5"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => event.stopPropagation()}
               >
-                <span className="truncate">{placeholder}</span>
-              </DropdownMenu.Item>
-            ) : null}
-            {options.map((option) => {
-              const isSelected = option.value === currentValue
-              return (
-                <DropdownMenu.Item
-                  key={option.value}
-                  disabled={option.disabled}
-                  onSelect={() => selectOption(option.value)}
-                  className={cn(
-                    'flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm outline-none select-none sm:min-h-0 sm:text-[0.8125rem]',
-                    'transition-colors duration-100',
-                    'data-disabled:pointer-events-none data-disabled:opacity-50',
-                    isSelected
-                      ? 'bg-brand-50/70 text-brand-700 data-highlighted:bg-brand-50 font-medium'
-                      : 'text-ink data-highlighted:bg-surface-inset',
-                  )}
-                >
-                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                  {isSelected ? (
-                    <Check className="text-brand-600 size-3.5 shrink-0" aria-hidden="true" />
+                <div className="border-line-strong bg-surface focus-within:border-brand-600 focus-within:ring-brand-600/20 relative flex items-center rounded-md border focus-within:ring-2">
+                  <Search
+                    className="text-ink-subtle pointer-events-none ms-2.5 size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    aria-label={t('common.search')}
+                    placeholder={t('common.searchPlaceholder')}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        return
+                      }
+                      if (event.key === 'ArrowDown') {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        const firstItem = menuListRef.current?.querySelector<HTMLElement>(
+                          '[role="menuitem"]:not([aria-disabled="true"])',
+                        )
+                        firstItem?.focus()
+                        return
+                      }
+                      if (event.key === 'Enter') {
+                        const firstMatch = filteredOptions.find((option) => !option.disabled)
+                        if (firstMatch) {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          selectOption(firstMatch.value)
+                        }
+                        return
+                      }
+                      event.stopPropagation()
+                    }}
+                    className="text-ink placeholder:text-ink-subtle h-9 w-full min-w-0 bg-transparent px-2 text-sm outline-none sm:h-8 sm:text-[0.8125rem]"
+                  />
+                  {searchQuery ? (
+                    <button
+                      type="button"
+                      aria-label={t('common.clear')}
+                      onClick={() => {
+                        setSearchQuery('')
+                        searchInputRef.current?.focus()
+                      }}
+                      className="text-ink-subtle hover:text-ink me-1.5 flex size-6 shrink-0 items-center justify-center rounded"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
                   ) : null}
+                </div>
+              </div>
+            ) : null}
+
+            <div
+              ref={menuListRef}
+              className={isSearchable ? 'max-h-56 overflow-y-auto p-1' : undefined}
+            >
+              {placeholder && normalizedQuery.length === 0 ? (
+                <DropdownMenu.Item
+                  disabled
+                  className="text-ink-subtle flex items-center rounded-md px-2.5 py-2 text-[0.8125rem] opacity-60 outline-none select-none"
+                >
+                  <span className="truncate">{placeholder}</span>
                 </DropdownMenu.Item>
-              )
-            })}
+              ) : null}
+              {filteredOptions.length === 0 ? (
+                <div className="text-ink-subtle px-2.5 py-3 text-center text-xs">
+                  {t('common.noResults')}
+                </div>
+              ) : (
+                filteredOptions.map((option) => {
+                  const isSelected = option.value === currentValue
+                  return (
+                    <DropdownMenu.Item
+                      key={option.value}
+                      disabled={option.disabled}
+                      onSelect={() => selectOption(option.value)}
+                      className={cn(
+                        'flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm outline-none select-none sm:min-h-0 sm:text-[0.8125rem]',
+                        'transition-colors duration-100',
+                        'data-disabled:pointer-events-none data-disabled:opacity-50',
+                        isSelected
+                          ? 'bg-brand-50/70 text-brand-700 data-highlighted:bg-brand-50 font-medium'
+                          : 'text-ink data-highlighted:bg-surface-inset',
+                      )}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                      {isSelected ? (
+                        <Check className="text-brand-600 size-3.5 shrink-0" aria-hidden="true" />
+                      ) : null}
+                    </DropdownMenu.Item>
+                  )
+                })
+              )}
+            </div>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

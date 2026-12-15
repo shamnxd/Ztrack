@@ -183,6 +183,15 @@ export const rentalOpsFr: ExtraRentalOpsStrings = {
   graceMinutesUnit: 'min',
   withinGracePeriodNotice:
     'Dans le délai de grâce de {{grace}} (jusqu’à {{deadline}}) — aucune journée supplémentaire facturée.',
+  extendCommissionNotice:
+    'La commission d’agent ({{rate}}/jour) est mise à jour automatiquement de {{from}} à {{to}}.',
+  extendMonthlyCommissionNotice:
+    'La commission d’agent ({{rate}}/mois) est mise à jour automatiquement de {{from}} à {{to}}.',
+  numberOfDaysLabel: 'Jours',
+  monthlyRateLabel: 'Tarif mensuel',
+  monthlyRateCalcHint: '{{days}} {{dayUnit}} = {{amount}} (mois de {{baseDays}} jours).',
+  monthlyRateFallbackHint:
+    'Saisissez le tarif mensuel ({{baseDays}} jours) ou laissez vide pour le tarif journalier ({{dailyRate}}).',
 
   chargeType: 'Type',
   descriptionLabel: 'Description',
@@ -200,8 +209,11 @@ export const rentalOpsFr: ExtraRentalOpsStrings = {
     'Indiquez une commission par jour ou forfaitaire pour agents ou partenaires. Synchronisée avec les dettes.',
   commissionType: 'Type de commission',
   perDayOption: 'Par jour ({{currency}}/jour)',
+  perMonthOption: 'Par mois ({{currency}}/mois)',
   flatTotalOption: 'Forfait ({{currency}})',
   commissionPerDayLabel: 'Commission / jour ({{currency}})',
+  commissionPerMonthLabel: 'Commission / mois ({{currency}})',
+  monthUnitShort: 'mois',
   commissionTotalLabel: 'Commission totale ({{currency}})',
   invalidNonNegError: 'Saisissez un montant positif ou nul.',
   payeeAgentName: 'Nom du bénéficiaire / agent',
@@ -558,6 +570,14 @@ export const rentalOpsFr: ExtraRentalOpsStrings = {
   closeBtn: 'Fermer',
   editBtn: 'Modifier',
   excessRatePerUnit: ' · Suppl. {{amount}}/{{unit}}',
+  reopenAgreementBtn: 'Rouvrir le contrat',
+  reopenAgreementTitle: 'Rouvrir ce contrat fermé ?',
+  reopenAgreementDesc:
+    'Le contrat repassera à Ouvert afin de modifier les détails de retour, les frais ou les dates avant de le fermer à nouveau.',
+  reopenSuccessTitle: 'Contrat rouvert',
+  reopenSuccessDesc:
+    'Le contrat est de nouveau ouvert. Mettez à jour le retour ou les frais, puis fermez-le à nouveau.',
+  couldNotReopenThis: 'Impossible de rouvrir ce contrat',
 }
 
 export const calendarOverviewFr: ExtraCalendarOverviewStrings = {

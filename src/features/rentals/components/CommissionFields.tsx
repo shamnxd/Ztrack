@@ -4,6 +4,7 @@ import { formatCurrencyZeroPlaceholder, formatMoney, getCurrencySymbol } from '@
 import type { CommissionMode } from '@/types/database'
 
 import { type CommissionDraftState, computeCommissionBreakdown } from '../commission'
+import { DEFAULT_MILEAGE_ALLOWANCE } from '../pricing'
 
 export interface CommissionFieldsProps {
   value: CommissionDraftState
@@ -12,6 +13,7 @@ export interface CommissionFieldsProps {
   currency: string
   locale: string
   customerTotalMinor: number
+  monthlyDays?: number
   disabled?: boolean
 }
 
@@ -22,10 +24,17 @@ export function CommissionFields({
   currency,
   locale,
   customerTotalMinor,
+  monthlyDays = DEFAULT_MILEAGE_ALLOWANCE.monthlyDays,
   disabled = false,
 }: CommissionFieldsProps) {
   const { t } = useAppTranslation()
-  const breakdown = computeCommissionBreakdown(value, days, currency, customerTotalMinor)
+  const breakdown = computeCommissionBreakdown(
+    value,
+    days,
+    currency,
+    customerTotalMinor,
+    monthlyDays,
+  )
 
   return (
     <div className="border-line bg-surface-muted/60 space-y-3 rounded-lg border p-4">
@@ -55,6 +64,10 @@ export function CommissionFields({
                 label: t('workspace.extra.rentalOps.perDayOption', { currency }),
               },
               {
+                value: 'per_month',
+                label: t('workspace.extra.rentalOps.perMonthOption', { currency }),
+              },
+              {
                 value: 'flat',
                 label: t('workspace.extra.rentalOps.flatTotalOption', { currency }),
               },
@@ -66,7 +79,9 @@ export function CommissionFields({
           label={
             value.mode === 'per_day'
               ? t('workspace.extra.rentalOps.commissionPerDayLabel', { currency })
-              : t('workspace.extra.rentalOps.commissionTotalLabel', { currency })
+              : value.mode === 'per_month'
+                ? t('workspace.extra.rentalOps.commissionPerMonthLabel', { currency })
+                : t('workspace.extra.rentalOps.commissionTotalLabel', { currency })
           }
           error={!breakdown.isValid ? t('workspace.extra.rentalOps.invalidNonNegError') : undefined}
         >
@@ -120,7 +135,9 @@ export function CommissionFields({
               {t('workspace.extra.rentalOps.agentCommissionPayable')}
               {value.mode === 'per_day' && days > 0
                 ? ` (${days} × ${formatMoney(breakdown.rateMinor, currency, { locale })})`
-                : ''}
+                : value.mode === 'per_month' && days > 0
+                  ? ` (${formatMoney(breakdown.rateMinor, currency, { locale })}/${t('workspace.extra.rentalOps.monthUnitShort')})`
+                  : ''}
             </p>
             <p className="text-brand-700 numeric font-semibold">
               {formatMoney(breakdown.totalCommissionMinor, currency, { locale })}

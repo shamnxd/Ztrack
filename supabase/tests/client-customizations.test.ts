@@ -634,9 +634,10 @@ describe('client customizations, commission AP sync, movements & receipts', () =
         rental!.id,
       ])
       await session.sql(`select public.rental_issue_contract($1)`, [rental!.id])
-      await session.sql(`select public.rental_record_payment($1, 12000, 'inbound', 'rental_charge')`, [
-        rental!.id,
-      ])
+      await session.sql(
+        `select public.rental_record_payment($1, 12000, 'inbound', 'rental_charge')`,
+        [rental!.id],
+      )
       await session.sql(
         `insert into public.ap_bills (organization_id, rental_id, payee_name, description, currency, due_on, total_minor, created_by)
          values ($1, $2, 'Broker', 'Commission', 'OMR', current_date, 3000, $3)`,
@@ -731,5 +732,246 @@ describe('client customizations, commission AP sync, movements & receipts', () =
     )
     expect(fleet?.current_rental_id).toBeNull()
     expect(fleet?.is_available_now).toBe(true)
+  }, 60_000)
+
+  it('automatically recalculates per-day agent commission and AP bill on rental extension and reschedule', async () => {
+    const admin = await signUp(db, {
+      email: 'ext-admin@custom.test',
+      fullName: 'Ext Admin',
+    })
+    const owner = await signUp(db, {
+      email: 'ext-owner@custom.test',
+      fullName: 'Ext Owner',
+      organizationName: 'Muscat Ext Co',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const orgId = owner.organizationId!
+
+    await db.asServiceRole(admin.userId, (session) =>
+      session.sql(`select public.platform_service_grant_operator($1)`, [admin.userId]),
+    )
+
+    await db.asUser(admin.userId, (session) =>
+      session.sql(`select public.platform_set_agency_feature_overrides($1, $2::jsonb)`, [
+        orgId,
+        JSON.stringify({ commission_pricing: true }),
+      ]),
+    )
+
+    const [veh] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+       values ($1, 'Toyota', 'Camry', '7777 OO', 'OMR', 5000, 10000) returning id`,
+      [orgId],
+    )
+    const [cust] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name)
+       values ($1, 'individual', 'Salim', 'Riyami') returning id`,
+      [orgId],
+    )
+
+    // 2-day rental at 5.000 OMR/day (total 10.000 OMR), reserved.
+    const [perDayRental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select id from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          '2027-04-01T09:00:00Z'::timestamptz,
+          '2027-04-03T09:00:00Z'::timestamptz,
+          'Muscat', 'Muscat', 'OMR', 5000, 2, 0, 0, null, null,
+          '[{"kind":"base_rental","description":"Rental 2 days","quantity":2,"unit_amount_minor":5000,"amount_minor":10000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true
+        )`,
+        [orgId, veh!.id, cust!.id],
+      ),
+    )
+
+    // Per-day commission: 1.000 OMR/day * 2 days = 2.000 OMR.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_set_commission($1, 'per_day', 1000, 2000, 'Desk Partner', null, null)`,
+        [perDayRental!.id],
+      ),
+    )
+
+    // Pay the initial 2.000 OMR AP bill first to verify extensions still update an already-paid AP bill.
+    const [initialBill] = await db.sql<{ id: string; total_minor: number }>(
+      `select id, total_minor::int from public.ap_bills where rental_id = $1`,
+      [perDayRental!.id],
+    )
+    expect(initialBill?.total_minor).toBe(2000)
+
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `insert into public.ap_bill_payments (organization_id, bill_id, amount_minor, currency, method)
+         values ($1, $2, 2000, 'OMR', 'cash')`,
+        [orgId, initialBill!.id],
+      ),
+    )
+
+    // Reschedule from 2 days to 3 days -> commission automatically updates to 3.000 OMR.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_reschedule($1, '2027-04-01T09:00:00Z'::timestamptz, '2027-04-04T09:00:00Z'::timestamptz)`,
+        [perDayRental!.id],
+      ),
+    )
+
+    const [afterReschedule] = await db.sql<{
+      billable_days: number
+      commission_amount_minor: number
+    }>(`select billable_days, commission_amount_minor::int from public.rentals where id = $1`, [
+      perDayRental!.id,
+    ])
+    expect(Number(afterReschedule?.billable_days)).toBe(3)
+    expect(Number(afterReschedule?.commission_amount_minor)).toBe(3000)
+
+    // Now extend by 2 more days (total 5 days) -> commission automatically becomes 5.000 OMR and AP bill becomes partially_paid.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_extend($1, '2027-04-06T09:00:00Z'::timestamptz, 10000, 'Extension — 2 days', 2)`,
+        [perDayRental!.id],
+      ),
+    )
+
+    const [afterExtend] = await db.sql<{
+      billable_days: number
+      commission_amount_minor: number
+      total_minor: number
+    }>(
+      `select billable_days, commission_amount_minor::int, total_minor::int from public.rentals where id = $1`,
+      [perDayRental!.id],
+    )
+    expect(Number(afterExtend?.billable_days)).toBe(5)
+    expect(Number(afterExtend?.commission_amount_minor)).toBe(5000)
+    expect(Number(afterExtend?.total_minor)).toBe(20000)
+
+    const [updatedBill] = await db.sql<{
+      total_minor: number
+      balance_due_minor: number
+      status: string
+      due_on: string
+    }>(
+      `select total_minor::int, balance_due_minor::int, status::text, due_on::text from public.ap_bills where id = $1`,
+      [initialBill!.id],
+    )
+    expect(updatedBill?.total_minor).toBe(5000)
+    expect(updatedBill?.balance_due_minor).toBe(3000)
+    expect(updatedBill?.status).toBe('partially_paid')
+    expect(updatedBill?.due_on).toBe('2027-04-06')
+
+    // Log first payout as an expense, then pay the added 3.000 OMR commission and log a second expense -> rental_expense_summary totals 5.000 OMR.
+    const [commissionCat] = await db.sql<{ id: string }>(
+      `select id from public.expense_categories where organization_id = $1 and system_key = 'commission'`,
+      [orgId],
+    )
+    const [firstPayout] = await db.sql<{ id: string }>(
+      `select id from public.ap_bill_payments where bill_id = $1 limit 1`,
+      [initialBill!.id],
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `insert into public.expenses (organization_id, category_id, allocation, rental_id, amount_minor, currency, incurred_on, description, ap_bill_payment_id)
+         values ($1, $2, 'rental', $3, 2000, 'OMR', '2027-04-01', 'Agent commission payout 1', $4)`,
+        [orgId, commissionCat!.id, perDayRental!.id, firstPayout!.id],
+      ),
+    )
+    const [secondPayout] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `insert into public.ap_bill_payments (organization_id, bill_id, amount_minor, currency, paid_on, method)
+         values ($1, $2, 3000, 'OMR', '2027-04-04', 'cash') returning id`,
+        [orgId, initialBill!.id],
+      ),
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `insert into public.expenses (organization_id, category_id, allocation, rental_id, amount_minor, currency, incurred_on, description, ap_bill_payment_id)
+         values ($1, $2, 'rental', $3, 3000, 'OMR', '2027-04-04', 'Agent commission payout 2', $4)`,
+        [orgId, commissionCat!.id, perDayRental!.id, secondPayout!.id],
+      ),
+    )
+
+    const [settledBill] = await db.sql<{ status: string; balance_due_minor: number }>(
+      `select status::text, balance_due_minor::int from public.ap_bills where id = $1`,
+      [initialBill!.id],
+    )
+    expect(settledBill?.status).toBe('paid')
+    expect(settledBill?.balance_due_minor).toBe(0)
+
+    const [rentalCostSummary] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ total_minor: number }>(
+        `select total_minor::int from public.rental_expense_summary($1)`,
+        [perDayRental!.id],
+      ),
+    )
+    expect(rentalCostSummary?.total_minor).toBe(5000)
+
+    // Extending a flat commission rental must preserve the flat amount while updating due_on.
+    const [flatRental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select id from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          '2027-05-01T09:00:00Z'::timestamptz,
+          '2027-05-03T09:00:00Z'::timestamptz,
+          'Muscat', 'Muscat', 'OMR', 5000, 2, 0, 0, null, null,
+          '[{"kind":"base_rental","description":"Rental 2 days","quantity":2,"unit_amount_minor":5000,"amount_minor":10000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true
+        )`,
+        [orgId, veh!.id, cust!.id],
+      ),
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_set_commission($1, 'flat', 2500, 2500, 'Flat Broker', null, null)`,
+        [flatRental!.id],
+      ),
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_extend($1, '2027-05-04T09:00:00Z'::timestamptz, 5000, 'Extension — 1 day', 1)`,
+        [flatRental!.id],
+      ),
+    )
+    const [flatRow] = await db.sql<{ billable_days: number; commission_amount_minor: number }>(
+      `select billable_days, commission_amount_minor::int from public.rentals where id = $1`,
+      [flatRental!.id],
+    )
+    expect(Number(flatRow?.billable_days)).toBe(3)
+    expect(Number(flatRow?.commission_amount_minor)).toBe(2500)
+
+    // Per-month commission: 10.000 OMR/month on a 30-day rental -> extending +15 days scales to 15.000 OMR.
+    const [monthlyRental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select id from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          '2027-06-01T09:00:00Z'::timestamptz,
+          '2027-07-01T09:00:00Z'::timestamptz,
+          'Muscat', 'Muscat', 'OMR', 4667, 30, 0, 0, null, null,
+          '[{"kind":"base_rental","description":"1 month of hire","quantity":1,"unit_amount_minor":140000,"amount_minor":140000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true
+        )`,
+        [orgId, veh!.id, cust!.id],
+      ),
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_set_commission($1, 'per_month', 10000, 10000, 'Monthly Partner', null, null)`,
+        [monthlyRental!.id],
+      ),
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_extend($1, '2027-07-16T09:00:00Z'::timestamptz, 70000, 'Extension — 15 days', 15)`,
+        [monthlyRental!.id],
+      ),
+    )
+    const [monthlyAfterExtend] = await db.sql<{
+      billable_days: number
+      commission_amount_minor: number
+    }>(`select billable_days, commission_amount_minor::int from public.rentals where id = $1`, [
+      monthlyRental!.id,
+    ])
+    expect(Number(monthlyAfterExtend?.billable_days)).toBe(45)
+    expect(Number(monthlyAfterExtend?.commission_amount_minor)).toBe(15000)
   }, 60_000)
 })

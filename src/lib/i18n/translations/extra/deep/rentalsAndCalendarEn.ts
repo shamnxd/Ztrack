@@ -188,6 +188,15 @@ export const rentalOpsEn: ExtraRentalOpsStrings = {
   graceMinutesUnit: 'min',
   withinGracePeriodNotice:
     'Within the {{grace}} grace period (until {{deadline}}) — next-day rental will not be charged.',
+  extendCommissionNotice:
+    'Agent commission ({{rate}}/day) updates automatically from {{from}} to {{to}}.',
+  extendMonthlyCommissionNotice:
+    'Agent commission ({{rate}}/month) updates automatically from {{from}} to {{to}}.',
+  numberOfDaysLabel: 'Days',
+  monthlyRateLabel: 'Monthly rate',
+  monthlyRateCalcHint: '{{days}} {{dayUnit}} = {{amount}} ({{baseDays}}-day month).',
+  monthlyRateFallbackHint:
+    'Enter monthly rate (for {{baseDays}} days), or leave blank to use daily rate ({{dailyRate}}).',
 
   chargeType: 'Type',
   descriptionLabel: 'Description',
@@ -205,8 +214,11 @@ export const rentalOpsEn: ExtraRentalOpsStrings = {
     'Specify an open per-day or flat commission for agents, brokers, hotels, or staff. It is synced to Accounts Payable and never shown on the customer quote or contract.',
   commissionType: 'Commission type',
   perDayOption: 'Per day ({{currency}}/day)',
+  perMonthOption: 'Per month ({{currency}}/month)',
   flatTotalOption: 'Flat total ({{currency}})',
   commissionPerDayLabel: 'Commission / day ({{currency}})',
+  commissionPerMonthLabel: 'Commission / month ({{currency}})',
+  monthUnitShort: 'mo',
   commissionTotalLabel: 'Commission total ({{currency}})',
   invalidNonNegError: 'Enter a valid non-negative amount.',
   payeeAgentName: 'Payee / agent name',
@@ -573,6 +585,14 @@ export const rentalOpsEn: ExtraRentalOpsStrings = {
   closeBtn: 'Close',
   editBtn: 'Edit',
   excessRatePerUnit: ' · Excess {{amount}}/{{unit}}',
+  reopenAgreementBtn: 'Reopen agreement',
+  reopenAgreementTitle: 'Reopen closed agreement?',
+  reopenAgreementDesc:
+    'This moves the agreement back to Open so you can update return details, charges, or dates and close it again.',
+  reopenSuccessTitle: 'Agreement reopened',
+  reopenSuccessDesc:
+    'The agreement is back to Open. Update return details or charges, then close it again.',
+  couldNotReopenThis: 'Could not reopen this agreement',
 }
 
 export const calendarOverviewEn: ExtraCalendarOverviewStrings = {

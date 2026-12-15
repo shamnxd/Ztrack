@@ -22,6 +22,10 @@ export const expensesDeepFr: ExtraExpensesDeepStrings = {
   untitledCost: 'Coût sans titre',
   costToAgencyLabel: 'Coût pour l’agence',
   costToAgencyCurrencyLabel: 'Coût pour l’agence ({{currency}})',
+  pendingCommissionLabel: 'Commission agent en attente',
+  pendingCommissionHint:
+    'Solde impayé dans Comptes fournisseurs — enregistrez le paiement pour l’ajouter aux coûts.',
+  viewPayablesBtn: 'Payer dans Fournisseurs',
   docKindReceipt: 'Reçu',
   docKindInvoice: 'Facture',
   docKindSupporting: 'Pièce justificative',

@@ -78,6 +78,8 @@ export const fleetPeopleDeepPt: ExtraFleetPeopleDeepStrings = {
   hireConditionDesc: 'Tarifa e estado atual.',
   dailyRateLabel: 'Diária',
   dailyRateCurrencyHint: 'Em {{currency}}.',
+  monthlyRateLabel: 'Taxa mensal',
+  monthlyRateCurrencyHint: 'Opcional · Em {{currency}}.',
   odometerLabel: 'Hodômetro',
   colourPlaceholder: 'Branco',
   categoryHint: 'Econômico, SUV, Van…',

@@ -809,6 +809,8 @@ export const en: TranslationDictionary = {
       statusIssued: 'Issued',
       statusSuperseded: 'Superseded',
       statusVoided: 'Voided',
+      statusOpen: 'Open',
+      statusClosed: 'Closed',
       statusActive: 'Active',
       statusReserved: 'Reserved',
       statusCompleted: 'Completed',

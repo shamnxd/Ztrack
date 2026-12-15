@@ -96,6 +96,25 @@ export function buildVehicleSchema(currency: string, now: Date = new Date()) {
       return minor
     })
 
+  const monthlyRate = z
+    .string()
+    .optional()
+    .default('')
+    .transform((value, ctx) => {
+      const trimmed = value.trim()
+      if (trimmed === '') return null
+      const minor = parseMoneyToMinor(trimmed, currency)
+      if (minor === null) {
+        ctx.addIssue({ code: 'custom', message: 'Enter an amount, for example 140 or 140.00.' })
+        return z.NEVER
+      }
+      if (minor < 0) {
+        ctx.addIssue({ code: 'custom', message: 'A monthly rate cannot be negative.' })
+        return z.NEVER
+      }
+      return minor
+    })
+
   return z
     .object({
       make: z.string().trim().min(1, 'Enter the make.').max(60, 'That make is too long.'),
@@ -155,6 +174,7 @@ export function buildVehicleSchema(currency: string, now: Date = new Date()) {
         .transform(Number),
 
       dailyRate,
+      monthlyRate,
       currency: z.string().refine(isValidCurrencyCode, 'Choose a currency.'),
       status: z.enum(['available', 'maintenance', 'unavailable']),
 
@@ -196,6 +216,7 @@ export function emptyVehicleForm(currency: string): VehicleFormInput {
     seats: '',
     odometer: '0',
     dailyRate: '',
+    monthlyRate: '',
     currency,
     status: 'available',
     insuranceExpiresOn: '',

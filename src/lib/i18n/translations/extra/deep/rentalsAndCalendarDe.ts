@@ -183,6 +183,15 @@ export const rentalOpsDe: ExtraRentalOpsStrings = {
   graceMinutesUnit: 'Min.',
   withinGracePeriodNotice:
     'Innerhalb der Kulanzzeit von {{grace}} (bis {{deadline}}) — kein weiterer Miettag berechnet.',
+  extendCommissionNotice:
+    'Die Vermittlerprovision ({{rate}}/Tag) wird automatisch von {{from}} auf {{to}} aktualisiert.',
+  extendMonthlyCommissionNotice:
+    'Die Vermittlerprovision ({{rate}}/Monat) wird automatisch von {{from}} auf {{to}} aktualisiert.',
+  numberOfDaysLabel: 'Tage',
+  monthlyRateLabel: 'Monatspreis',
+  monthlyRateCalcHint: '{{days}} {{dayUnit}} = {{amount}} ({{baseDays}}-Tage-Monat).',
+  monthlyRateFallbackHint:
+    'Monatspreis eingeben (für {{baseDays}} Tage) oder leer lassen für Tagespreis ({{dailyRate}}).',
 
   chargeType: 'Art',
   descriptionLabel: 'Beschreibung',
@@ -200,8 +209,11 @@ export const rentalOpsDe: ExtraRentalOpsStrings = {
     'Tages- oder Pauschalprovision für Vermittler festlegen. Automatisch in Verbindlichkeiten erfasst.',
   commissionType: 'Provisionsart',
   perDayOption: 'Pro Tag ({{currency}}/Tag)',
+  perMonthOption: 'Pro Monat ({{currency}}/Monat)',
   flatTotalOption: 'Pauschal ({{currency}})',
   commissionPerDayLabel: 'Provision / Tag ({{currency}})',
+  commissionPerMonthLabel: 'Provision / Monat ({{currency}})',
+  monthUnitShort: 'Mon.',
   commissionTotalLabel: 'Gesamtprovision ({{currency}})',
   invalidNonNegError: 'Gültigen nicht-negativen Betrag eingeben.',
   payeeAgentName: 'Empfänger / Vermittler',
@@ -554,6 +566,14 @@ export const rentalOpsDe: ExtraRentalOpsStrings = {
   closeBtn: 'Schließen',
   editBtn: 'Bearbeiten',
   excessRatePerUnit: ' · Mehr-km {{amount}}/{{unit}}',
+  reopenAgreementBtn: 'Vertrag wieder öffnen',
+  reopenAgreementTitle: 'Geschlossenen Vertrag wieder öffnen?',
+  reopenAgreementDesc:
+    'Der Vertrag wird zurück auf Offen gesetzt, damit Sie Rückgabedetails, Gebühren oder Daten aktualisieren und erneut schließen können.',
+  reopenSuccessTitle: 'Vertrag wieder geöffnet',
+  reopenSuccessDesc:
+    'Der Vertrag ist wieder offen. Aktualisieren Sie Rückgabe oder Gebühren und schließen Sie ihn erneut.',
+  couldNotReopenThis: 'Vertrag konnte nicht wieder geöffnet werden',
 }
 
 export const calendarOverviewDe: ExtraCalendarOverviewStrings = {

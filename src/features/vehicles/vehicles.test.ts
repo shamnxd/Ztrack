@@ -112,6 +112,16 @@ describe('vehicle validation', () => {
     expect(schema.safeParse({ ...valid, dailyRate: '0' }).success).toBe(true)
   })
 
+  it('parses an optional monthly rate into minor units and treats blank as null', () => {
+    expect(schema.parse({ ...valid, monthlyRate: '' }).monthlyRate).toBeNull()
+
+    const omr = buildVehicleSchema('OMR', NOW)
+    expect(
+      omr.parse({ ...valid, currency: 'OMR', dailyRate: '10', monthlyRate: '140' }).monthlyRate,
+    ).toBe(140_000)
+    expect(omr.safeParse({ ...valid, currency: 'OMR', monthlyRate: '-5' }).success).toBe(false)
+  })
+
   it('refuses an implausible model year', () => {
     expect(schema.safeParse({ ...valid, modelYear: '1899' }).success).toBe(false)
     expect(schema.safeParse({ ...valid, modelYear: '2040' }).success).toBe(false)

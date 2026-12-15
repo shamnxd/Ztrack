@@ -46,9 +46,11 @@ import {
   baseRentalLine,
   billableDays,
   calculateDefaultAllowedKm,
+  calculateMonthlyHireMinor,
   describeDayRounding,
   driverChargeLine,
   formatTaxRate,
+  monthlyRentalLine,
   parseTaxRatePercent,
   quoteFromLines,
   RENTAL_RATE_PLAN_OPTIONS,
@@ -173,22 +175,18 @@ export function RentalNewPage() {
   // so the flow opens on the vehicle — where its availability is re-checked.
   const [step, setStep] = useState<Step>(prefill.startsAt ? 'vehicle' : 'period')
 
-  // Sensible opening dates: tomorrow morning, back three days later. Typed in
-  // the agency's own zone, which is the only zone the desk thinks in.
-  const [startsAtLocal, setStartsAtLocal] = useState(() =>
-    prefill.startsAt
-      ? toDateTimeLocalValue(prefill.startsAt, zone)
-      : toDateTimeLocalValue(addDaysInTimeZone(new Date(), zone, 1), zone)
-          .slice(0, 11)
-          .concat('09:00'),
-  )
-  const [endsAtLocal, setEndsAtLocal] = useState(() =>
-    prefill.endsAt
-      ? toDateTimeLocalValue(prefill.endsAt, zone)
-      : toDateTimeLocalValue(addDaysInTimeZone(new Date(), zone, 4), zone)
-          .slice(0, 11)
-          .concat('09:00'),
-  )
+  // Opening dates default to the current date and time, returning three days later
+  // at the same time of day — typed in the agency's own zone.
+  const [initialPeriod] = useState(() => {
+    const now = new Date()
+    return {
+      startsAtLocal: toDateTimeLocalValue(prefill.startsAt ?? now, zone),
+      endsAtLocal: toDateTimeLocalValue(prefill.endsAt ?? addDaysInTimeZone(now, zone, 3), zone),
+    }
+  })
+  const [startsAtLocal, setStartsAtLocal] = useState(initialPeriod.startsAtLocal)
+  const [endsAtLocal, setEndsAtLocal] = useState(initialPeriod.endsAtLocal)
+  const [daysDraft, setDaysDraft] = useState<string | null>(null)
   const [pickupLocation, setPickupLocation] = useState('')
   const [returnLocation, setReturnLocation] = useState('')
 
@@ -200,6 +198,7 @@ export function RentalNewPage() {
   const [quickDriverOpen, setQuickDriverOpen] = useState(false)
 
   const [dailyRate, setDailyRate] = useState('')
+  const [monthlyRate, setMonthlyRate] = useState('')
   const [deposit, setDeposit] = useState('')
   const [taxPercent, setTaxPercent] = useState('')
   const [taxLabel, setTaxLabel] = useState('')
@@ -217,8 +216,10 @@ export function RentalNewPage() {
   const [showAgreementMeta, setShowAgreementMeta] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [hasTouchedRate, setHasTouchedRate] = useState(false)
+  const [hasTouchedMonthlyRate, setHasTouchedMonthlyRate] = useState(false)
   const [hasTouchedDeposit, setHasTouchedDeposit] = useState(false)
   const [hasTouchedTax, setHasTouchedTax] = useState(false)
+  const [hasTouchedCommissionMode, setHasTouchedCommissionMode] = useState(false)
   const [ratePlanDraft, setRatePlanDraft] = useState<RentalRatePlan | null>(null)
   const [returnGraceDraft, setReturnGraceDraft] = useState<number | null>(null)
   const [kmsAllowedDraft, setKmsAllowedDraft] = useState<string | null>(null)
@@ -246,6 +247,16 @@ export function RentalNewPage() {
   }
   if (vehicle && !hasTouchedRate && dailyRate === '') {
     setDailyRate(minorToDecimalString(vehicle.daily_rate_minor, currency))
+  }
+  if (
+    vehicle &&
+    !hasTouchedMonthlyRate &&
+    monthlyRate === '' &&
+    vehicle.monthly_rate_minor !== null &&
+    vehicle.monthly_rate_minor !== undefined &&
+    vehicle.monthly_rate_minor > 0
+  ) {
+    setMonthlyRate(minorToDecimalString(vehicle.monthly_rate_minor, currency))
   }
 
   const returnGraceMinutes = returnGraceDraft ?? settings?.return_grace_minutes ?? 0
@@ -307,17 +318,30 @@ export function RentalNewPage() {
   const resolvedExcessKmRateMinor =
     excessKmRateError === null && parsedExcessKmRateMinor !== null ? parsedExcessKmRateMinor : 0
   const dailyRateMinor = parseMoneyToMinor(dailyRate || '0', currency) ?? 0
+  const monthlyRateMinor =
+    monthlyRate.trim() !== '' ? (parseMoneyToMinor(monthlyRate, currency) ?? 0) : 0
+  const useMonthlyPricing = ratePlan === 'monthly' && monthlyRateMinor > 0
+  const effectiveDailyRateMinor = useMonthlyPricing
+    ? Math.round(monthlyRateMinor / Math.max(mileageDefaults.monthlyDays, 1))
+    : dailyRateMinor
   const driverDailyRateMinor = assignedDriver
     ? (parseMoneyToMinor(driverDailyRate || '0', currency) ?? 0)
     : 0
   const depositMinor = parseMoneyToMinor(deposit || '0', currency) ?? 0
   const taxRateBps = taxEnabled || hasTouchedTax ? (parseTaxRatePercent(taxPercent) ?? 0) : 0
 
-  const hasBaseLine = days > 0 && dailyRateMinor > 0
+  const hasBaseLine = days > 0 && (useMonthlyPricing || dailyRateMinor > 0)
   const hasDriverLine = Boolean(assignedDriver && days > 0 && driverDailyRateMinor > 0)
   const lockedPrefixCount = (hasBaseLine ? 1 : 0) + (hasDriverLine ? 1 : 0)
 
-  const baseLines = days > 0 && dailyRateMinor > 0 ? [baseRentalLine(days, dailyRateMinor)] : []
+  const baseLines =
+    days > 0
+      ? useMonthlyPricing
+        ? [monthlyRentalLine(days, monthlyRateMinor, mileageDefaults.monthlyDays)]
+        : dailyRateMinor > 0
+          ? [baseRentalLine(days, dailyRateMinor)]
+          : []
+      : []
   const driverLines =
     assignedDriver && days > 0 && driverDailyRateMinor > 0
       ? [driverChargeLine(days, driverDailyRateMinor, assignedDriver.full_name)]
@@ -338,12 +362,20 @@ export function RentalNewPage() {
     setDriverDailyRate('')
   }
 
+  const effectiveCommissionDraft: CommissionDraftState = hasTouchedCommissionMode
+    ? commissionDraft
+    : {
+        ...commissionDraft,
+        mode: ratePlan === 'monthly' ? 'per_month' : 'per_day',
+      }
+
   const quote = quoteFromLines(lines, currency, taxRateBps)
   const commissionBreakdown = computeCommissionBreakdown(
-    commissionDraft,
+    effectiveCommissionDraft,
     days,
     currency,
     quote.totalMinor,
+    mileageDefaults.monthlyDays,
   )
 
   const trimmedAdvance = advanceAmount.trim()
@@ -506,7 +538,8 @@ export function RentalNewPage() {
         pickupLocation: pickupLocation.trim() || null,
         returnLocation: returnLocation.trim() || null,
         currency,
-        dailyRateMinor,
+        dailyRateMinor: effectiveDailyRateMinor,
+        monthlyRateMinor: useMonthlyPricing ? monthlyRateMinor : null,
         billableDays: days,
         depositMinor,
         taxRateBps,
@@ -524,12 +557,12 @@ export function RentalNewPage() {
         try {
           await setRentalCommission({
             rentalId: rental.id,
-            mode: commissionDraft.mode,
+            mode: effectiveCommissionDraft.mode,
             rateMinor: commissionBreakdown.rateMinor,
             amountMinor: commissionBreakdown.totalCommissionMinor,
-            payeeName: commissionDraft.payeeName.trim() || null,
-            vendorId: commissionDraft.vendorId || null,
-            driverId: commissionDraft.driverId || null,
+            payeeName: effectiveCommissionDraft.payeeName.trim() || null,
+            vendorId: effectiveCommissionDraft.vendorId || null,
+            driverId: effectiveCommissionDraft.driverId || null,
           })
         } catch (commissionError) {
           toast.error(
@@ -738,12 +771,50 @@ export function RentalNewPage() {
                 description={t('workspace.extra.rentalsUi.periodDesc')}
               />
               <CardBody className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_9.5rem_minmax(0,1fr)]">
                   <Field label={t('workspace.extra.rentalsUi.collection')} required>
                     <Input
                       type="datetime-local"
                       value={startsAtLocal}
-                      onChange={(event) => setStartsAtLocal(event.target.value)}
+                      onChange={(event) => {
+                        const nextValue = event.target.value
+                        setStartsAtLocal(nextValue)
+                        const nextStartsAt = fromDateTimeLocalValue(nextValue, zone)
+                        if (nextStartsAt) {
+                          const targetDays = Math.max(days > 0 ? days : 3, 1)
+                          setEndsAtLocal(
+                            toDateTimeLocalValue(
+                              addDaysInTimeZone(nextStartsAt, zone, targetDays),
+                              zone,
+                            ),
+                          )
+                          setDaysDraft(null)
+                        }
+                      }}
+                    />
+                  </Field>
+                  <Field label={t('workspace.extra.rentalOps.numberOfDaysLabel')}>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={3650}
+                      numeric
+                      suffix={dayUnit(days > 0 ? days : 1)}
+                      value={daysDraft ?? (days > 0 ? String(days) : '')}
+                      onChange={(event) => {
+                        const raw = event.target.value
+                        setDaysDraft(raw)
+                        const trimmed = raw.trim()
+                        if (!/^\d+$/.test(trimmed)) return
+                        const count = Number.parseInt(trimmed, 10)
+                        if (count >= 1 && count <= 3650 && startsAt) {
+                          setEndsAtLocal(
+                            toDateTimeLocalValue(addDaysInTimeZone(startsAt, zone, count), zone),
+                          )
+                        }
+                      }}
+                      onBlur={() => setDaysDraft(null)}
+                      className="border-brand-300 bg-brand-50/40 text-brand-950 font-semibold"
                     />
                   </Field>
                   <Field
@@ -756,7 +827,10 @@ export function RentalNewPage() {
                     <Input
                       type="datetime-local"
                       value={endsAtLocal}
-                      onChange={(event) => setEndsAtLocal(event.target.value)}
+                      onChange={(event) => {
+                        setDaysDraft(null)
+                        setEndsAtLocal(event.target.value)
+                      }}
                     />
                   </Field>
                 </div>
@@ -834,6 +908,18 @@ export function RentalNewPage() {
                   onSelect={(nextVehicle) => {
                     setVehicle(nextVehicle)
                     setAckExpiredVehicle(false)
+                    if (!hasTouchedRate) {
+                      setDailyRate(minorToDecimalString(nextVehicle.daily_rate_minor, currency))
+                    }
+                    if (!hasTouchedMonthlyRate) {
+                      setMonthlyRate(
+                        nextVehicle.monthly_rate_minor !== null &&
+                          nextVehicle.monthly_rate_minor !== undefined &&
+                          nextVehicle.monthly_rate_minor > 0
+                          ? minorToDecimalString(nextVehicle.monthly_rate_minor, currency)
+                          : '',
+                      )
+                    }
                   }}
                   locale={locale}
                 />
@@ -981,21 +1067,71 @@ export function RentalNewPage() {
                 <div
                   className={cn(
                     'grid gap-4',
-                    assignedDriver ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3',
+                    assignedDriver
+                      ? 'sm:grid-cols-2 lg:grid-cols-5'
+                      : 'sm:grid-cols-2 lg:grid-cols-4',
                   )}
                 >
-                  <Field label={t('workspace.extra.rentalOps.dailyRateLabel')} required>
-                    <Input
-                      value={dailyRate}
-                      inputMode="decimal"
-                      prefix={getCurrencySymbol(currency, locale)}
-                      placeholder={formatCurrencyZeroPlaceholder(currency)}
+                  <Field label={t('workspace.extra.rentalOps.rentalType')}>
+                    <Select
+                      value={ratePlan}
                       onChange={(event) => {
-                        setHasTouchedRate(true)
-                        setDailyRate(event.target.value)
+                        setRatePlanDraft(event.target.value as RentalRatePlan)
                       }}
+                      options={ratePlanOptions}
                     />
                   </Field>
+                  {ratePlan === 'monthly' ? (
+                    <Field
+                      label={t('workspace.extra.rentalOps.monthlyRateLabel')}
+                      required={dailyRateMinor <= 0}
+                      hint={
+                        monthlyRateMinor > 0
+                          ? t('workspace.extra.rentalOps.monthlyRateCalcHint', {
+                              days: Math.max(days, 1),
+                              dayUnit: dayUnit(Math.max(days, 1)),
+                              baseDays: mileageDefaults.monthlyDays,
+                              amount: formatMoney(
+                                calculateMonthlyHireMinor(
+                                  Math.max(days, 1),
+                                  monthlyRateMinor,
+                                  mileageDefaults.monthlyDays,
+                                ),
+                                currency,
+                                { locale },
+                              ),
+                            })
+                          : t('workspace.extra.rentalOps.monthlyRateFallbackHint', {
+                              baseDays: mileageDefaults.monthlyDays,
+                              dailyRate: formatMoney(dailyRateMinor, currency, { locale }),
+                            })
+                      }
+                    >
+                      <Input
+                        value={monthlyRate}
+                        inputMode="decimal"
+                        prefix={getCurrencySymbol(currency, locale)}
+                        placeholder={formatCurrencyZeroPlaceholder(currency)}
+                        onChange={(event) => {
+                          setHasTouchedMonthlyRate(true)
+                          setMonthlyRate(event.target.value)
+                        }}
+                      />
+                    </Field>
+                  ) : (
+                    <Field label={t('workspace.extra.rentalOps.dailyRateLabel')} required>
+                      <Input
+                        value={dailyRate}
+                        inputMode="decimal"
+                        prefix={getCurrencySymbol(currency, locale)}
+                        placeholder={formatCurrencyZeroPlaceholder(currency)}
+                        onChange={(event) => {
+                          setHasTouchedRate(true)
+                          setDailyRate(event.target.value)
+                        }}
+                      />
+                    </Field>
+                  )}
                   {assignedDriver ? (
                     <Field
                       label={t('workspace.extra.rentalOps.driverChargeLabel', { currency })}
@@ -1113,16 +1249,7 @@ export function RentalNewPage() {
                     ) : null}
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <Field label={t('workspace.extra.rentalOps.rentalType')}>
-                      <Select
-                        value={ratePlan}
-                        onChange={(event) => {
-                          setRatePlanDraft(event.target.value as RentalRatePlan)
-                        }}
-                        options={ratePlanOptions}
-                      />
-                    </Field>
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <Field
                       label={t('workspace.extra.rentalOps.allowedKm')}
                       {...(kmsAllowedError ? { error: kmsAllowedError } : {})}
@@ -1171,12 +1298,18 @@ export function RentalNewPage() {
 
                 {hasCommissionPricing ? (
                   <CommissionFields
-                    value={commissionDraft}
-                    onChange={setCommissionDraft}
+                    value={effectiveCommissionDraft}
+                    onChange={(next) => {
+                      if (next.mode !== effectiveCommissionDraft.mode) {
+                        setHasTouchedCommissionMode(true)
+                      }
+                      setCommissionDraft(next)
+                    }}
                     days={days}
                     currency={currency}
                     locale={locale}
                     customerTotalMinor={quote.totalMinor}
+                    monthlyDays={mileageDefaults.monthlyDays}
                   />
                 ) : null}
 

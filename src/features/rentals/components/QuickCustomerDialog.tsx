@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 
 import {
@@ -27,7 +27,8 @@ import {
   emptyInitialDocumentDraft,
   parseInitialCustomerDocument,
 } from '@/features/customers/schemas'
-import { usePlanFeature } from '@/features/workspace/workspace-context'
+import { useOrganization, usePlanFeature } from '@/features/workspace/workspace-context'
+import { listCountries, resolveDefaultCountryCode } from '@/lib/i18n/regions'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import type { Customer, CustomerDirectoryEntry, CustomerDocument } from '@/types/database'
@@ -96,16 +97,34 @@ export interface QuickCustomerDialogProps {
  * Lets desk staff create a customer without abandoning the Create Rental flow.
  */
 export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCustomerDialogProps) {
-  const { t } = useAppTranslation()
+  const { t, locale: activeLocale } = useAppTranslation()
+  const organization = useOrganization()
   const bilingualNames = usePlanFeature('bilingual_arabic_agreement')
   const toast = useToast()
   const createCustomer = useCreateCustomer()
   const attachDocument = useAttachInitialCustomerDocument()
+  const locale = activeLocale || organization.locale
+  const countries = useMemo(() => listCountries(locale), [locale])
+  const defaultCountryCode = useMemo(
+    () =>
+      resolveDefaultCountryCode({
+        countryCode: organization.country_code,
+        timeZone: organization.time_zone,
+        locale,
+      }),
+    [organization.country_code, organization.time_zone, locale],
+  )
+  const buildDefaultCustomerForm = (): CustomerFormInput => ({
+    ...emptyCustomerForm(),
+    nationalityCountryCode: defaultCountryCode,
+  })
+  const buildDefaultDocumentDraft = () =>
+    emptyInitialDocumentDraft('driver_license', defaultCountryCode)
+
   const [formError, setFormError] = useState<string | null>(null)
   const [savedCustomer, setSavedCustomer] = useState<Customer | null>(null)
-  const [documentDraft, setDocumentDraft] = useState<InitialCustomerDocumentDraft>(() =>
-    emptyInitialDocumentDraft('driver_license'),
-  )
+  const [documentDraft, setDocumentDraft] =
+    useState<InitialCustomerDocumentDraft>(buildDefaultDocumentDraft)
   const [docFieldError, setDocFieldError] = useState<{
     field: keyof InitialCustomerDocumentDraft
     message: string
@@ -120,17 +139,17 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
     formState: { errors, isSubmitting },
   } = useForm<CustomerFormInput, unknown, CustomerFormValues>({
     resolver: zodResolver(customerSchema),
-    defaultValues: emptyCustomerForm(),
+    defaultValues: buildDefaultCustomerForm(),
   })
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
       setFormError(null)
       setSavedCustomer(null)
-      setDocumentDraft(emptyInitialDocumentDraft('driver_license'))
+      setDocumentDraft(buildDefaultDocumentDraft())
       setDocFieldError(null)
       setDocFileError(null)
-      reset(emptyCustomerForm())
+      reset(buildDefaultCustomerForm())
     }
     onOpenChange(nextOpen)
   }
@@ -245,7 +264,7 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
             excludeCustomerId={savedCustomer?.id}
           />
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <Field label={t('workspace.extra.rentalOps.customerType')} required>
               <Select options={CUSTOMER_TYPE_OPTIONS} {...register('customerType')} />
             </Field>
@@ -254,6 +273,18 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
               error={errors.dateOfBirth?.message}
             >
               <Input type="date" {...register('dateOfBirth')} />
+            </Field>
+            <Field
+              label={t('workspace.extra.fleetPeopleDeep.nationalityLabel')}
+              error={errors.nationalityCountryCode?.message}
+            >
+              <Select
+                options={[
+                  { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
+                  ...countries,
+                ]}
+                {...register('nationalityCountryCode')}
+              />
             </Field>
           </div>
 

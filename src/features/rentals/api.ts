@@ -550,6 +550,7 @@ export interface CreateRentalInput {
   readonly kmsAllowed?: number | null
   readonly excessKmRateMinor?: number
   readonly returnGraceMinutes?: number | null
+  readonly monthlyRateMinor?: number | null
 }
 
 /**
@@ -594,6 +595,9 @@ export async function createRental(input: CreateRentalInput): Promise<Rental> {
     p_excess_km_rate_minor: input.excessKmRateMinor ?? 0,
     ...(input.returnGraceMinutes !== undefined && input.returnGraceMinutes !== null
       ? { p_return_grace_minutes: input.returnGraceMinutes }
+      : {}),
+    ...(input.monthlyRateMinor !== undefined && input.monthlyRateMinor !== null
+      ? { p_monthly_rate_minor: input.monthlyRateMinor }
       : {}),
   })
 
@@ -756,6 +760,14 @@ export async function checkInRental(input: HandoverInput): Promise<Rental> {
 
 export async function completeRental(rentalId: string): Promise<Rental> {
   const { data, error } = await getSupabaseClient().rpc('rental_complete', {
+    p_rental_id: rentalId,
+  })
+  if (error) throw toAppError(error)
+  return firstRow(data)
+}
+
+export async function reopenRental(rentalId: string): Promise<Rental> {
+  const { data, error } = await getSupabaseClient().rpc('rental_reopen', {
     p_rental_id: rentalId,
   })
   if (error) throw toAppError(error)
@@ -1041,10 +1053,26 @@ export async function saveReusableCustomerSignature(
   if (error) throw toAppError(error)
 }
 
+export type AgreementLifecycleStatus = 'open' | 'closed' | 'cancelled'
+export type AgreementStatusFilter = AgreementLifecycleStatus | 'all'
+
+export interface AgreementContractRow extends RentalContract {
+  readonly rental_status: RentalStatus
+}
+
+export function deriveAgreementStatus(
+  contractStatus: ContractStatus,
+  rentalStatus: RentalStatus,
+): AgreementLifecycleStatus {
+  if (rentalStatus === 'cancelled' || contractStatus === 'voided') return 'cancelled'
+  if (rentalStatus === 'completed') return 'closed'
+  return 'open'
+}
+
 export interface AgreementsQuery {
   readonly organizationId: string
   readonly vehicleId?: string
-  readonly status?: ContractStatus | 'all'
+  readonly status?: AgreementStatusFilter
   readonly search?: string
   readonly page?: number
   readonly pageSize?: number
@@ -1052,7 +1080,7 @@ export interface AgreementsQuery {
 
 export async function fetchAgreementsPage(
   query: AgreementsQuery,
-): Promise<PagedResult<RentalContract>> {
+): Promise<PagedResult<AgreementContractRow>> {
   const supabase = getSupabaseClient()
   const { page, pageSize, from, to } = resolvePaginationRange(query.page, query.pageSize)
 
@@ -1090,14 +1118,12 @@ export async function fetchAgreementsPage(
 
   let request = supabase
     .from('rental_contracts')
-    .select('*')
+    .select('*, rentals!inner(status)')
     .eq('organization_id', query.organizationId)
+    .neq('status', 'superseded')
 
   if (rentalIdsFilter) {
     request = request.in('rental_id', rentalIdsFilter)
-  }
-  if (query.status && query.status !== 'all') {
-    request = request.eq('status', query.status)
   }
 
   const { data, error } = await request
@@ -1107,11 +1133,29 @@ export async function fetchAgreementsPage(
 
   if (error) throw toAppError(error)
 
-  const allRows = data ?? []
+  const allRows: AgreementContractRow[] = (data ?? []).map((row) => {
+    const { rentals, ...contract } = row as RentalContract & {
+      rentals?: { status?: RentalStatus } | null
+    }
+    const rentalStatus: RentalStatus = rentals?.status ?? 'active'
+    return {
+      ...contract,
+      rental_status: rentalStatus,
+    }
+  })
+
+  const statusFiltered =
+    query.status && query.status !== 'all'
+      ? allRows.filter(
+          (contract) =>
+            deriveAgreementStatus(contract.status, contract.rental_status) === query.status,
+        )
+      : allRows
+
   const search = query.search?.trim() ?? ''
   const filtered =
     search.length > 0
-      ? allRows.filter((contract) => {
+      ? statusFiltered.filter((contract) => {
           const snap = contract.snapshot
           return matchesArabicSearch(search, [
             contract.contract_number,
@@ -1122,7 +1166,7 @@ export async function fetchAgreementsPage(
             snap.vehicle?.registration_plate,
           ])
         })
-      : allRows
+      : statusFiltered
 
   return buildPagedResult(filtered.slice(from, to + 1), filtered.length, page, pageSize)
 }

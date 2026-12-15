@@ -82,6 +82,95 @@ export function InitialDocumentSection({
     </Field>
   )
 
+  const row1Fields = (
+    <div className={compact ? 'grid gap-3 sm:grid-cols-3' : 'grid gap-4 sm:grid-cols-3'}>
+      <Field
+        label={t('workspace.extra.fleetPeopleDeep.docTypeLabel')}
+        error={errorFor('documentType')}
+      >
+        <Select
+          disabled={disabled}
+          value={draft.documentType}
+          options={DOCUMENT_TYPE_OPTIONS}
+          onChange={(event) =>
+            onChange({
+              ...draft,
+              documentType: event.target.value as InitialCustomerDocumentDraft['documentType'],
+            })
+          }
+        />
+      </Field>
+
+      <Field label={numberLabel} error={errorFor('documentNumber')}>
+        <Input
+          disabled={disabled}
+          autoComplete="off"
+          spellCheck={false}
+          className="identifier"
+          placeholder={
+            isLicence
+              ? t('workspace.extra.fleetPeopleDeep.docNumberPlaceholderExample')
+              : t('workspace.extra.fleetPeopleDeep.docNumberLabel')
+          }
+          value={draft.documentNumber}
+          onChange={(event) => onChange({ ...draft, documentNumber: event.target.value })}
+        />
+      </Field>
+
+      <Field
+        label={t('workspace.extra.fleetPeopleDeep.issuingCountryLabel')}
+        error={errorFor('issuingCountry')}
+      >
+        <Select
+          disabled={disabled}
+          value={draft.issuingCountry}
+          options={[
+            { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
+            ...countries,
+          ]}
+          onChange={(event) => onChange({ ...draft, issuingCountry: event.target.value })}
+        />
+      </Field>
+    </div>
+  )
+
+  const row2Fields = (
+    <div className={compact ? 'grid gap-3 sm:grid-cols-2' : 'grid gap-4 sm:grid-cols-3'}>
+      <Field label={t('workspace.extra.fleetPeopleDeep.issuedOn')} error={errorFor('issuedOn')}>
+        <Input
+          type="date"
+          disabled={disabled}
+          value={draft.issuedOn}
+          onChange={(event) => onChange({ ...draft, issuedOn: event.target.value })}
+        />
+      </Field>
+
+      <Field label={t('workspace.extra.fleetPeopleDeep.expiresOn')} error={errorFor('expiresOn')}>
+        <Input
+          type="date"
+          disabled={disabled}
+          value={draft.expiresOn}
+          onChange={(event) => onChange({ ...draft, expiresOn: event.target.value })}
+        />
+      </Field>
+
+      {!compact && isLicence ? (
+        <Field
+          label={t('workspace.extra.fleetPeopleDeep.vehicleClassesLabel')}
+          error={errorFor('licenseClasses')}
+          hint={t('workspace.extra.fleetPeopleDeep.vehicleClassesShortHint')}
+        >
+          <Input
+            disabled={disabled}
+            placeholder={t('workspace.extra.fleetPeopleDeep.vehicleClassesPlaceholder')}
+            value={draft.licenseClasses}
+            onChange={(event) => onChange({ ...draft, licenseClasses: event.target.value })}
+          />
+        </Field>
+      ) : null}
+    </div>
+  )
+
   if (compact) {
     return (
       <div className="border-line space-y-3 border-t pt-4">
@@ -94,53 +183,8 @@ export function InitialDocumentSection({
           </p>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field
-            label={t('workspace.extra.fleetPeopleDeep.docTypeLabel')}
-            error={errorFor('documentType')}
-          >
-            <Select
-              disabled={disabled}
-              value={draft.documentType}
-              options={DOCUMENT_TYPE_OPTIONS}
-              onChange={(event) =>
-                onChange({
-                  ...draft,
-                  documentType: event.target.value as InitialCustomerDocumentDraft['documentType'],
-                })
-              }
-            />
-          </Field>
-
-          <Field label={numberLabel} error={errorFor('documentNumber')}>
-            <Input
-              disabled={disabled}
-              autoComplete="off"
-              spellCheck={false}
-              className="identifier"
-              placeholder={
-                isLicence
-                  ? t('workspace.extra.fleetPeopleDeep.docNumberPlaceholderExample')
-                  : t('workspace.extra.fleetPeopleDeep.docNumberLabel')
-              }
-              value={draft.documentNumber}
-              onChange={(event) => onChange({ ...draft, documentNumber: event.target.value })}
-            />
-          </Field>
-
-          <Field
-            label={t('workspace.extra.fleetPeopleDeep.expiresOn')}
-            error={errorFor('expiresOn')}
-          >
-            <Input
-              type="date"
-              disabled={disabled}
-              value={draft.expiresOn}
-              onChange={(event) => onChange({ ...draft, expiresOn: event.target.value })}
-            />
-          </Field>
-        </div>
-
+        {row1Fields}
+        {row2Fields}
         {uploadControl}
       </div>
     )
@@ -153,94 +197,8 @@ export function InitialDocumentSection({
         description={t('workspace.extra.fleetPeopleDeep.drivingLicenceSectionDesc')}
       />
       <CardBody className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field
-            label={t('workspace.extra.fleetPeopleDeep.docTypeLabel')}
-            error={errorFor('documentType')}
-          >
-            <Select
-              disabled={disabled}
-              value={draft.documentType}
-              options={DOCUMENT_TYPE_OPTIONS}
-              onChange={(event) =>
-                onChange({
-                  ...draft,
-                  documentType: event.target.value as InitialCustomerDocumentDraft['documentType'],
-                })
-              }
-            />
-          </Field>
-
-          <Field label={numberLabel} error={errorFor('documentNumber')}>
-            <Input
-              disabled={disabled}
-              autoComplete="off"
-              spellCheck={false}
-              className="identifier"
-              placeholder={
-                isLicence
-                  ? t('workspace.extra.fleetPeopleDeep.docNumberPlaceholderExample')
-                  : t('workspace.extra.fleetPeopleDeep.docNumberLabel')
-              }
-              value={draft.documentNumber}
-              onChange={(event) => onChange({ ...draft, documentNumber: event.target.value })}
-            />
-          </Field>
-
-          <Field
-            label={t('workspace.extra.fleetPeopleDeep.issuingCountryLabel')}
-            error={errorFor('issuingCountry')}
-          >
-            <Select
-              disabled={disabled}
-              value={draft.issuingCountry}
-              options={[
-                { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
-                ...countries,
-              ]}
-              onChange={(event) => onChange({ ...draft, issuingCountry: event.target.value })}
-            />
-          </Field>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label={t('workspace.extra.fleetPeopleDeep.issuedOn')} error={errorFor('issuedOn')}>
-            <Input
-              type="date"
-              disabled={disabled}
-              value={draft.issuedOn}
-              onChange={(event) => onChange({ ...draft, issuedOn: event.target.value })}
-            />
-          </Field>
-
-          <Field
-            label={t('workspace.extra.fleetPeopleDeep.expiresOn')}
-            error={errorFor('expiresOn')}
-          >
-            <Input
-              type="date"
-              disabled={disabled}
-              value={draft.expiresOn}
-              onChange={(event) => onChange({ ...draft, expiresOn: event.target.value })}
-            />
-          </Field>
-
-          {isLicence ? (
-            <Field
-              label={t('workspace.extra.fleetPeopleDeep.vehicleClassesLabel')}
-              error={errorFor('licenseClasses')}
-              hint={t('workspace.extra.fleetPeopleDeep.vehicleClassesShortHint')}
-            >
-              <Input
-                disabled={disabled}
-                placeholder={t('workspace.extra.fleetPeopleDeep.vehicleClassesPlaceholder')}
-                value={draft.licenseClasses}
-                onChange={(event) => onChange({ ...draft, licenseClasses: event.target.value })}
-              />
-            </Field>
-          ) : null}
-        </div>
-
+        {row1Fields}
+        {row2Fields}
         {uploadControl}
       </CardBody>
     </Card>

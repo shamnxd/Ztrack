@@ -202,7 +202,7 @@ export function quoteFromLines(
   }
 }
 
-/** The opening line of a quote: so many days at the vehicle's rate. */
+/** The opening line of a quote: so many days at the vehicle's daily rate. */
 export function baseRentalLine(days: number, dailyRateMinor: number, isTaxable = true): QuoteLine {
   const plural = days === 1 ? 'day' : 'days'
   return {
@@ -211,6 +211,45 @@ export function baseRentalLine(days: number, dailyRateMinor: number, isTaxable =
     quantity: days,
     unitAmountMinor: dailyRateMinor,
     amountMinor: days * dailyRateMinor,
+    isTaxable,
+  }
+}
+
+/**
+ * Exact monthly base rental calculation without daily-division rounding drift
+ * (e.g. OMR 140.000/month for 30 days equals exact OMR 140.000).
+ */
+export function calculateMonthlyHireMinor(
+  days: number,
+  monthlyRateMinor: number,
+  monthlyDays = DEFAULT_MILEAGE_ALLOWANCE.monthlyDays,
+): number {
+  const safeDays = Math.max(1, days)
+  const baseDays = Math.max(1, monthlyDays)
+  return Math.round((monthlyRateMinor * safeDays) / baseDays)
+}
+
+/** The opening line of a monthly-rate quote, pro-rated over the configured month length. */
+export function monthlyRentalLine(
+  days: number,
+  monthlyRateMinor: number,
+  monthlyDays = DEFAULT_MILEAGE_ALLOWANCE.monthlyDays,
+  isTaxable = true,
+): QuoteLine {
+  const safeDays = Math.max(1, days)
+  const baseDays = Math.max(1, monthlyDays)
+  const monthsQty = Math.round((safeDays / baseDays) * 100) / 100
+  const quantity = monthsQty > 0 ? monthsQty : 0.01
+  const amountMinor = calculateMonthlyHireMinor(safeDays, monthlyRateMinor, baseDays)
+  const plural = safeDays === 1 ? 'day' : 'days'
+  const description =
+    safeDays === baseDays ? '1 month of hire' : `${safeDays} ${plural} of hire (monthly rate)`
+  return {
+    kind: 'base_rental',
+    description,
+    quantity,
+    unitAmountMinor: monthlyRateMinor,
+    amountMinor,
     isTaxable,
   }
 }

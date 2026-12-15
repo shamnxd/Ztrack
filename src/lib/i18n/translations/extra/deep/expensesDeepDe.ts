@@ -22,6 +22,10 @@ export const expensesDeepDe: ExtraExpensesDeepStrings = {
   untitledCost: 'Unbenannte Ausgabe',
   costToAgencyLabel: 'Kosten für die Agentur',
   costToAgencyCurrencyLabel: 'Kosten für die Agentur ({{currency}})',
+  pendingCommissionLabel: 'Offene Vermittlerprovision',
+  pendingCommissionHint:
+    'Offener Betrag in Verbindlichkeiten — Auszahlung erfassen, um sie als Agenturkosten zu verbuchen.',
+  viewPayablesBtn: 'In Verbindlichkeiten zahlen',
   docKindReceipt: 'Quittung',
   docKindInvoice: 'Rechnung',
   docKindSupporting: 'Beleg',

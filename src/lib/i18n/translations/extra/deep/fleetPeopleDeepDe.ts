@@ -80,6 +80,8 @@ export const fleetPeopleDeepDe: ExtraFleetPeopleDeepStrings = {
   hireConditionDesc: 'Tarif und aktueller Zustand.',
   dailyRateLabel: 'Tagessatz',
   dailyRateCurrencyHint: 'In {{currency}}.',
+  monthlyRateLabel: 'Monatspreis',
+  monthlyRateCurrencyHint: 'Optional · In {{currency}}.',
   odometerLabel: 'Kilometerstand',
   colourPlaceholder: 'Weiß',
   categoryHint: 'Kleinwagen, SUV, Transporter…',

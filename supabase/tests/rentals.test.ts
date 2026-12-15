@@ -198,10 +198,16 @@ describe('the lifecycle', () => {
     await addPrimaryDriver(id)
 
     await db.sql(`select public.rental_confirm($1)`, [id])
-    await db.sql(`select public.rental_check_out($1, $2, 90::smallint, 'Clean, full tank')`, [id, nextOdometer()])
+    await db.sql(`select public.rental_check_out($1, $2, 90::smallint, 'Clean, full tank')`, [
+      id,
+      nextOdometer(),
+    ])
     expect((await readRental(id)).status).toBe('active')
 
-    await db.sql(`select public.rental_check_in($1, $2, 40::smallint, 'Minor scuff, rear bumper')`, [id, nextOdometer()])
+    await db.sql(
+      `select public.rental_check_in($1, $2, 40::smallint, 'Minor scuff, rear bumper')`,
+      [id, nextOdometer()],
+    )
     // Returned is not the same as settled: the rental is still active until it
     // is completed, which leaves room to add a fuel or damage charge.
     expect((await readRental(id)).status).toBe('active')
@@ -249,8 +255,7 @@ describe('the lifecycle', () => {
 
     // Straight to completed, bypassing every function.
     await db.expectRejection(
-      () =>
-        db.sql(`update public.rentals set status = 'completed' where id = $1`, [id]),
+      () => db.sql(`update public.rentals set status = 'completed' where id = $1`, [id]),
       /checked out or cancelled/i,
     )
   })
@@ -408,7 +413,6 @@ describe('availability', () => {
     expect(conflicts).toHaveLength(1)
     expect(conflicts[0]?.rental_id).toBe(held)
     expect(conflicts[0]?.customer_name).toContain('Amina')
-
   })
 
   it('keeps the exclusion constraint immediate, not deferred', async () => {
@@ -567,7 +571,12 @@ describe('pricing', () => {
   it('leaves an exempt line out of the tax base', async () => {
     const id = await createRental({ taxRateBps: 2000 })
     await addLine(id, { amountMinor: 10000 })
-    await addLine(id, { kind: 'other', description: 'Airport levy', amountMinor: 5000, taxable: false })
+    await addLine(id, {
+      kind: 'other',
+      description: 'Airport levy',
+      amountMinor: 5000,
+      taxable: false,
+    })
 
     const rental = await readRental(id)
     expect(Number(rental.tax_minor)).toBe(2000)
@@ -602,7 +611,10 @@ describe('pricing', () => {
     await addLine(id, { kind: 'delivery', description: 'Delivery', amountMinor: 2500 })
     expect(Number((await readRental(id)).total_minor)).toBe(12500)
 
-    await db.sql(`delete from public.rental_line_items where rental_id = $1 and kind = 'delivery'`, [id])
+    await db.sql(
+      `delete from public.rental_line_items where rental_id = $1 and kind = 'delivery'`,
+      [id],
+    )
     expect(Number((await readRental(id)).total_minor)).toBe(10000)
   })
 
@@ -791,10 +803,7 @@ describe('deposits and revenue', () => {
     await db.sql(`select public.rental_check_out($1, $2)`, [id, nextOdometer()])
     await db.sql(`select public.rental_check_in($1, $2)`, [id, nextOdometer()])
 
-    await db.expectRejection(
-      () => db.sql(`select public.rental_complete($1)`, [id]),
-      /still held/i,
-    )
+    await db.expectRejection(() => db.sql(`select public.rental_complete($1)`, [id]), /still held/i)
 
     await db.sql(`select public.rental_record_payment($1, 20000, 'outbound', 'deposit')`, [id])
     await db.sql(`select public.rental_complete($1)`, [id])
@@ -963,7 +972,9 @@ describe('contracts', () => {
     const { contractId } = await issuedContract()
 
     await db.sql(`update public.customers set last_name = 'Renamed' where id = $1`, [customerId])
-    await db.sql(`update public.vehicles set registration_plate = 'RNT-999' where id = $1`, [vehicleId])
+    await db.sql(`update public.vehicles set registration_plate = 'RNT-999' where id = $1`, [
+      vehicleId,
+    ])
 
     const [row] = await db.sql<{ snapshot: Record<string, Record<string, unknown>> }>(
       `select snapshot from public.rental_contracts where id = $1`,
@@ -974,15 +985,18 @@ describe('contracts', () => {
 
     // Put the fixtures back for the tests that follow.
     await db.sql(`update public.customers set last_name = 'Tazi' where id = $1`, [customerId])
-    await db.sql(`update public.vehicles set registration_plate = 'RNT-001' where id = $1`, [vehicleId])
+    await db.sql(`update public.vehicles set registration_plate = 'RNT-001' where id = $1`, [
+      vehicleId,
+    ])
   })
 
   it('refuses to rewrite an issued snapshot', async () => {
     const { contractId } = await issuedContract()
 
-    await db.sql(`update public.rental_contracts set snapshot = '{"tampered": true}'::jsonb where id = $1`, [
-      contractId,
-    ])
+    await db.sql(
+      `update public.rental_contracts set snapshot = '{"tampered": true}'::jsonb where id = $1`,
+      [contractId],
+    )
 
     const [row] = await db.sql<{ snapshot: Record<string, unknown> }>(
       `select snapshot from public.rental_contracts where id = $1`,
@@ -1041,7 +1055,8 @@ describe('contracts', () => {
     )
 
     await db.expectRejection(
-      () => db.sql(`update public.rental_contracts set status = 'issued' where id = $1`, [contractId]),
+      () =>
+        db.sql(`update public.rental_contracts set status = 'issued' where id = $1`, [contractId]),
       /cannot be returned to unsigned/i,
     )
   })
@@ -1159,10 +1174,10 @@ describe('agency terms', () => {
     const id = await createRental()
     await addPrimaryDriver(id)
     await db.sql(`select public.rental_confirm($1)`, [id])
-    const [contract] = await db.sql<{ terms_version: number; snapshot: Record<string, Record<string, unknown>> }>(
-      `select terms_version, snapshot from public.rental_issue_contract($1)`,
-      [id],
-    )
+    const [contract] = await db.sql<{
+      terms_version: number
+      snapshot: Record<string, Record<string, unknown>>
+    }>(`select terms_version, snapshot from public.rental_issue_contract($1)`, [id])
 
     expect(Number(contract?.terms_version)).toBe(Number(settings?.terms_version))
     expect(contract!.snapshot.terms?.damage_policy).toBe('Damage is charged at cost.')
@@ -1181,7 +1196,10 @@ describe('the rentals board', () => {
       renter_is_not_driver: boolean
       primary_driver_name: string
       customer_name: string
-    }>(`select renter_is_not_driver, primary_driver_name, customer_name from public.rental_board where id = $1`, [id])
+    }>(
+      `select renter_is_not_driver, primary_driver_name, customer_name from public.rental_board where id = $1`,
+      [id],
+    )
 
     expect(row?.renter_is_not_driver).toBe(true)
     expect(row?.primary_driver_name).toContain('Youssef')
@@ -1248,22 +1266,30 @@ describe('permissions and isolation', () => {
     await db.sql(`select public.rental_issue_contract($1)`, [sharedRentalId]).catch(() => undefined)
   })
 
-  it('hides another agency\'s rentals entirely', async () => {
+  it("hides another agency's rentals entirely", async () => {
     await db.asUser(otherAgency.userId, async (session) => {
-      const rows = await session.sql(`select id from public.rentals where id = $1`, [sharedRentalId])
+      const rows = await session.sql(`select id from public.rentals where id = $1`, [
+        sharedRentalId,
+      ])
       expect(rows).toHaveLength(0)
     })
   })
 
-  it('hides another agency\'s line items and contracts', async () => {
+  it("hides another agency's line items and contracts", async () => {
     await db.asUser(otherAgency.userId, async (session) => {
       expect(
-        await session.sql(`select id from public.rental_line_items where rental_id = $1`, [sharedRentalId]),
+        await session.sql(`select id from public.rental_line_items where rental_id = $1`, [
+          sharedRentalId,
+        ]),
       ).toHaveLength(0)
       expect(
-        await session.sql(`select id from public.rental_contracts where rental_id = $1`, [sharedRentalId]),
+        await session.sql(`select id from public.rental_contracts where rental_id = $1`, [
+          sharedRentalId,
+        ]),
       ).toHaveLength(0)
-      expect(await session.sql(`select id from public.rental_board where id = $1`, [sharedRentalId])).toHaveLength(0)
+      expect(
+        await session.sql(`select id from public.rental_board where id = $1`, [sharedRentalId]),
+      ).toHaveLength(0)
     })
   })
 
@@ -1294,7 +1320,7 @@ describe('permissions and isolation', () => {
     })
   })
 
-  it('answers another agency\'s rental identically, so the id is not an oracle', async () => {
+  it("answers another agency's rental identically, so the id is not an oracle", async () => {
     await db.asUser(otherAgency.userId, async (session) => {
       const existsElsewhere = await session.sql(`select * from public.rental_usage($1)`, [
         sharedRentalId,
@@ -1344,7 +1370,10 @@ describe('permissions and isolation', () => {
 
     await db.asUser(staffId, async (session) => {
       await session.sql(`delete from public.rental_condition_photos where rental_id = $1`, [id])
-      const rows = await session.sql(`select id from public.rental_condition_photos where rental_id = $1`, [id])
+      const rows = await session.sql(
+        `select id from public.rental_condition_photos where rental_id = $1`,
+        [id],
+      )
       // The delete matched nothing: the policy is manager and above.
       expect(rows).toHaveLength(1)
     })
@@ -1367,7 +1396,7 @@ describe('permissions and isolation', () => {
     })
   })
 
-  it('keeps every rental function out of anon\'s reach', async () => {
+  it("keeps every rental function out of anon's reach", async () => {
     const rows = await db.sql<{ proname: string }>(
       `select p.proname
          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -1397,7 +1426,7 @@ describe('permissions and isolation', () => {
     )
   })
 
-  it('will not attach a line item to another agency\'s rental', async () => {
+  it("will not attach a line item to another agency's rental", async () => {
     await db.expectRejection(
       () =>
         db.sql(
@@ -1459,10 +1488,10 @@ describe('permissions and isolation', () => {
 
     await db.expectRejection(
       () =>
-        db.sql(
-          `select public.rental_check_in($1, $2, null, null, now() + interval '2 days')`,
-          [id, nextOdometer()],
-        ),
+        db.sql(`select public.rental_check_in($1, $2, null, null, now() + interval '2 days')`, [
+          id,
+          nextOdometer(),
+        ]),
       /future/i,
     )
   })
@@ -1548,5 +1577,112 @@ describe('permissions and isolation', () => {
       ],
     )
     expect(backToBack?.id).toBeTruthy()
+  })
+
+  it('stores optional monthly_rate_minor on vehicles and rentals via vehicle_fleet and rental_create', async () => {
+    await db.sql(`update public.vehicles set monthly_rate_minor = 140000 where id = $1`, [
+      secondVehicleId,
+    ])
+
+    const [fleetRow] = await db.sql<{ monthly_rate_minor: number | null }>(
+      `select monthly_rate_minor::int from public.vehicle_fleet where vehicle_id = $1`,
+      [secondVehicleId],
+    )
+    expect(fleetRow?.monthly_rate_minor).toBe(140000)
+
+    const start = '2029-09-01T09:00:00Z'
+    const end = '2029-10-01T09:00:00Z'
+    const [monthlyRental] = await db.sql<{
+      id: string
+      rate_plan: string
+      monthly_rate_minor: number | null
+      total_minor: number
+    }>(
+      `select id, rate_plan::text, monthly_rate_minor::int, total_minor::int from public.rental_create(
+         $1, $2, $3, $3, array[]::uuid[], $4::timestamptz, $5::timestamptz,
+         null, null, 'OMR', 4667, 30, 0, 0, null, null,
+         jsonb_build_array(
+           jsonb_build_object('kind', 'base_rental', 'description', '1 month of hire', 'quantity', 1, 'unit_amount_minor', 140000, 'amount_minor', 140000, 'is_taxable', true)
+         ),
+         false, null, 0, 'monthly', 4000, 0, 0, 140000
+       )`,
+      [organizationId, secondVehicleId, customerId, start, end],
+    )
+    expect(monthlyRental?.rate_plan).toBe('monthly')
+    expect(monthlyRental?.monthly_rate_minor).toBe(140000)
+    expect(monthlyRental?.total_minor).toBe(140000)
+  })
+
+  it('reopens a completed rental back to active via rental_reopen so return and charges can be updated and closed again', async () => {
+    const [reopenVehicle] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+       values ($1, 'Toyota', 'Corolla', 'RNT-REOPEN', 'EUR', 5000, 1000) returning id`,
+      [organizationId],
+    )
+    const id = await createRental({ vehicleId: reopenVehicle!.id })
+    await addPrimaryDriver(id)
+    await db.sql(`select public.rental_confirm($1)`, [id])
+    await db.sql(`select public.rental_check_out($1, $2)`, [id, 1000])
+    await db.sql(`select public.rental_check_in($1, $2)`, [id, 1200])
+    await db.sql(`select public.rental_complete($1)`, [id])
+    expect((await readRental(id)).status).toBe('completed')
+
+    await db.sql(`select public.rental_reopen($1)`, [id])
+
+    const [reopened] = await db.sql<{
+      status: string
+      returned_at: string | null
+      return_odometer: number | null
+      completed_at: string | null
+    }>(
+      `select status::text, returned_at::text, return_odometer, completed_at::text
+       from public.rentals
+       where id = $1`,
+      [id],
+    )
+    expect(reopened?.status).toBe('active')
+    expect(reopened?.returned_at).toBeNull()
+    expect(reopened?.return_odometer).toBeNull()
+    expect(reopened?.completed_at).toBeNull()
+
+    const [openLeg] = await db.sql<{ ended_at: string | null; odometer_in: number | null }>(
+      `select ended_at::text, odometer_in
+       from public.rental_vehicle_assignments
+       where rental_id = $1
+       order by sequence_no desc
+       limit 1`,
+      [id],
+    )
+    expect(openLeg?.ended_at).toBeNull()
+    expect(openLeg?.odometer_in).toBeNull()
+
+    // Can record an updated return reading and complete the agreement again.
+    await db.sql(`select public.rental_check_in($1, $2)`, [id, 1250])
+    await db.sql(`select public.rental_complete($1)`, [id])
+    const [reclosed] = await db.sql<{ status: string; return_odometer: number | null }>(
+      `select status::text, return_odometer from public.rentals where id = $1`,
+      [id],
+    )
+    expect(reclosed?.status).toBe('completed')
+    expect(reclosed?.return_odometer).toBe(1250)
+
+    // Trying to reopen a non-completed rental raises an error.
+    await db.sql(`select public.rental_reopen($1)`, [id])
+    await db.expectRejection(
+      () => db.sql(`select public.rental_reopen($1)`, [id]),
+      /completed rental/i,
+    )
+    await db.sql(`select public.rental_check_in($1, $2)`, [id, 1300])
+    await db.sql(`select public.rental_complete($1)`, [id])
+
+    // Refuses reopening if the vehicle is currently out on another active rental.
+    const nextId = await createRental({ vehicleId: reopenVehicle!.id })
+    await addPrimaryDriver(nextId)
+    await db.sql(`select public.rental_confirm($1)`, [nextId])
+    await db.sql(`select public.rental_check_out($1, $2)`, [nextId, 1350])
+    await db.expectRejection(
+      () => db.sql(`select public.rental_reopen($1)`, [id]),
+      /active rental/i,
+    )
   })
 })

@@ -77,6 +77,8 @@ export const fleetPeopleDeepAr: ExtraFleetPeopleDeepStrings = {
   hireConditionDesc: 'التسعير والوضع التشغيلي.',
   dailyRateLabel: 'السعر اليومي',
   dailyRateCurrencyHint: 'بعملة {{currency}}.',
+  monthlyRateLabel: 'الأجرة الشهرية',
+  monthlyRateCurrencyHint: 'اختياري · بعملة {{currency}}.',
   odometerLabel: 'العداد',
   colourPlaceholder: 'أبيض',
   categoryHint: 'اقتصادية، SUV، فان…',

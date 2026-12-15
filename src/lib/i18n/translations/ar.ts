@@ -785,6 +785,8 @@ export const ar: TranslationDictionary = {
       statusIssued: 'صادر',
       statusSuperseded: 'مُستبدل',
       statusVoided: 'ملغي',
+      statusOpen: 'مفتوح',
+      statusClosed: 'مغلق',
       statusActive: 'نشط',
       statusReserved: 'محجوز',
       statusCompleted: 'مكتمل',

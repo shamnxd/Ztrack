@@ -180,6 +180,14 @@ export const rentalOpsAr: ExtraRentalOpsStrings = {
   graceMinutesUnit: 'دقيقة',
   withinGracePeriodNotice:
     'ضمن فترة السماح البالغة {{grace}} (حتى {{deadline}}) — لن يتم احتساب رسوم اليوم التالي.',
+  extendCommissionNotice: 'تُحدَّث عمولة الوكيل ({{rate}}/يوم) تلقائياً من {{from}} إلى {{to}}.',
+  extendMonthlyCommissionNotice:
+    'تُحدَّث عمولة الوكيل ({{rate}}/شهر) تلقائياً من {{from}} إلى {{to}}.',
+  numberOfDaysLabel: 'عدد الأيام',
+  monthlyRateLabel: 'الأجرة الشهرية',
+  monthlyRateCalcHint: '{{days}} {{dayUnit}} = {{amount}} (شهر {{baseDays}} يوماً).',
+  monthlyRateFallbackHint:
+    'أدخل الأجرة الشهرية (لـ {{baseDays}} يوماً) أو اتركه فارغاً لاستخدام الأجرة اليومية ({{dailyRate}}).',
 
   chargeType: 'النوع',
   descriptionLabel: 'الوصف',
@@ -197,8 +205,11 @@ export const rentalOpsAr: ExtraRentalOpsStrings = {
     'حدد عمولة يومية أو مقطوعة للوكلاء أو الوسطاء أو الفنادق أو الموظفين. تُزامَن مع الذمم الدائنة ولا تظهر للعميل.',
   commissionType: 'نوع العمولة',
   perDayOption: 'يومياً ({{currency}}/يوم)',
+  perMonthOption: 'شهرياً ({{currency}}/شهر)',
   flatTotalOption: 'مبلغ مقطوع ({{currency}})',
   commissionPerDayLabel: 'العمولة / يوم ({{currency}})',
+  commissionPerMonthLabel: 'العمولة / شهر ({{currency}})',
+  monthUnitShort: 'شهر',
   commissionTotalLabel: 'إجمالي العمولة ({{currency}})',
   invalidNonNegError: 'أدخل مبلغاً غير سالب صحيح.',
   payeeAgentName: 'اسم المستفيد / الوكيل',
@@ -551,6 +562,13 @@ export const rentalOpsAr: ExtraRentalOpsStrings = {
   closeBtn: 'إغلاق',
   editBtn: 'تعديل',
   excessRatePerUnit: ' · الإضافي {{amount}}/{{unit}}',
+  reopenAgreementBtn: 'إعادة فتح العقد',
+  reopenAgreementTitle: 'إعادة فتح العقد المغلق؟',
+  reopenAgreementDesc:
+    'سيعود العقد إلى حالة مفتوح لتتمكن من تحديث تفاصيل الإرجاع أو الرسوم أو التواريخ ثم إغلاقه مرة أخرى.',
+  reopenSuccessTitle: 'تمت إعادة فتح العقد',
+  reopenSuccessDesc: 'أصبح العقد مفتوحاً الآن. حدّث تفاصيل الإرجاع أو الرسوم ثم أغلقه مرة أخرى.',
+  couldNotReopenThis: 'تعذّر إعادة فتح العقد',
 }
 
 export const calendarOverviewAr: ExtraCalendarOverviewStrings = {

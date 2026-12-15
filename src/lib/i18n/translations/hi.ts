@@ -761,6 +761,8 @@ export const hi: TranslationDictionary = {
       statusIssued: 'जारी',
       statusSuperseded: 'प्रतिस्थापित',
       statusVoided: 'रद्द',
+      statusOpen: 'खुला',
+      statusClosed: 'बंद',
       statusActive: 'सक्रिय',
       statusReserved: 'आरक्षित',
       statusCompleted: 'पूर्ण',

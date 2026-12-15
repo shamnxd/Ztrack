@@ -733,3 +733,29 @@ export function guessRegionalDefaults(options?: {
 
   return { timeZone, locale, countryCode, defaultCurrency }
 }
+
+/**
+ * Resolves a default ISO 3166-1 alpha-2 country code from the organization's
+ * configured country/time zone or, when unset, the browser's current time
+ * zone and language.
+ */
+export function resolveDefaultCountryCode(options?: {
+  countryCode?: string | null
+  timeZone?: string | null
+  locale?: string | null
+}): CountryCode | '' {
+  const explicit = options?.countryCode?.trim().toUpperCase()
+  if (explicit && isCountryCode(explicit)) return explicit
+
+  const tz = options?.timeZone?.trim()
+  if (tz) {
+    const canonical = TIMEZONE_CANONICAL_ALIASES[tz] ?? tz
+    const tzCountry = COUNTRY_BY_TIMEZONE[tz] ?? COUNTRY_BY_TIMEZONE[canonical]
+    if (tzCountry) return tzCountry
+  }
+
+  return guessRegionalDefaults({
+    ...(tz ? { timeZone: tz } : {}),
+    ...(options?.locale ? { language: options.locale } : {}),
+  }).countryCode as CountryCode
+}

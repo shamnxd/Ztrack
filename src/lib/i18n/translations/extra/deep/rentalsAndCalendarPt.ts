@@ -180,6 +180,15 @@ export const rentalOpsPt: ExtraRentalOpsStrings = {
   graceMinutesUnit: 'min',
   withinGracePeriodNotice:
     'Dentro da carência de {{grace}} (até {{deadline}}) — sem cobrança de nova diária.',
+  extendCommissionNotice:
+    'A comissão do agente ({{rate}}/dia) é atualizada automaticamente de {{from}} para {{to}}.',
+  extendMonthlyCommissionNotice:
+    'A comissão do agente ({{rate}}/mês) é atualizada automaticamente de {{from}} para {{to}}.',
+  numberOfDaysLabel: 'Dias',
+  monthlyRateLabel: 'Taxa mensal',
+  monthlyRateCalcHint: '{{days}} {{dayUnit}} = {{amount}} (mês de {{baseDays}} dias).',
+  monthlyRateFallbackHint:
+    'Informe a taxa mensal ({{baseDays}} dias) ou deixe em branco para usar a diária ({{dailyRate}}).',
 
   chargeType: 'Tipo',
   descriptionLabel: 'Descrição',
@@ -197,8 +206,11 @@ export const rentalOpsPt: ExtraRentalOpsStrings = {
     'Informe comissão diária ou fixa para agentes ou parceiros. Sincronizada em Contas a Pagar.',
   commissionType: 'Tipo de comissão',
   perDayOption: 'Por dia ({{currency}}/dia)',
+  perMonthOption: 'Por mês ({{currency}}/mês)',
   flatTotalOption: 'Valor fixo ({{currency}})',
   commissionPerDayLabel: 'Comissão / dia ({{currency}})',
+  commissionPerMonthLabel: 'Comissão / mês ({{currency}})',
+  monthUnitShort: 'mês',
   commissionTotalLabel: 'Comissão total ({{currency}})',
   invalidNonNegError: 'Informe um valor válido não negativo.',
   payeeAgentName: 'Beneficiário / agente',
@@ -551,6 +563,14 @@ export const rentalOpsPt: ExtraRentalOpsStrings = {
   closeBtn: 'Fechar',
   editBtn: 'Editar',
   excessRatePerUnit: ' · Excedente {{amount}}/{{unit}}',
+  reopenAgreementBtn: 'Reabrir contrato',
+  reopenAgreementTitle: 'Reabrir contrato fechado?',
+  reopenAgreementDesc:
+    'O contrato voltará para Aberto para que você atualize devolução, cobranças ou datas e o feche novamente.',
+  reopenSuccessTitle: 'Contrato reaberto',
+  reopenSuccessDesc:
+    'O contrato está aberto novamente. Atualize devolução ou cobranças e feche-o de novo.',
+  couldNotReopenThis: 'Não foi possível reabrir este contrato',
 }
 
 export const calendarOverviewPt: ExtraCalendarOverviewStrings = {

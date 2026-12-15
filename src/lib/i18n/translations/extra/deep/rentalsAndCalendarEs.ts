@@ -185,6 +185,15 @@ export const rentalOpsEs: ExtraRentalOpsStrings = {
   graceMinutesUnit: 'min',
   withinGracePeriodNotice:
     'Dentro del período de gracia de {{grace}} (hasta {{deadline}}) — no se cobrará día adicional.',
+  extendCommissionNotice:
+    'La comisión del agente ({{rate}}/día) se actualiza automáticamente de {{from}} a {{to}}.',
+  extendMonthlyCommissionNotice:
+    'La comisión del agente ({{rate}}/mes) se actualiza automáticamente de {{from}} a {{to}}.',
+  numberOfDaysLabel: 'Días',
+  monthlyRateLabel: 'Tarifa mensual',
+  monthlyRateCalcHint: '{{days}} {{dayUnit}} = {{amount}} (mes de {{baseDays}} días).',
+  monthlyRateFallbackHint:
+    'Ingresa la tarifa mensual (para {{baseDays}} días) o déjalo vacío para usar la diaria ({{dailyRate}}).',
 
   chargeType: 'Tipo',
   descriptionLabel: 'Descripción',
@@ -202,8 +211,11 @@ export const rentalOpsEs: ExtraRentalOpsStrings = {
     'Define una comisión diaria o fija para agentes o colaboradores. Sincronizada con Cuentas por pagar.',
   commissionType: 'Tipo de comisión',
   perDayOption: 'Por día ({{currency}}/día)',
+  perMonthOption: 'Por mes ({{currency}}/mes)',
   flatTotalOption: 'Total fijo ({{currency}})',
   commissionPerDayLabel: 'Comisión / día ({{currency}})',
+  commissionPerMonthLabel: 'Comisión / mes ({{currency}})',
+  monthUnitShort: 'mes',
   commissionTotalLabel: 'Comisión total ({{currency}})',
   invalidNonNegError: 'Introduce un importe válido no negativo.',
   payeeAgentName: 'Beneficiario / agente',
@@ -556,6 +568,14 @@ export const rentalOpsEs: ExtraRentalOpsStrings = {
   closeBtn: 'Cerrar',
   editBtn: 'Editar',
   excessRatePerUnit: ' · Exceso {{amount}}/{{unit}}',
+  reopenAgreementBtn: 'Reabrir contrato',
+  reopenAgreementTitle: '¿Reabrir el contrato cerrado?',
+  reopenAgreementDesc:
+    'El contrato volverá a Abierto para que puedas actualizar la devolución, los cargos o las fechas y volver a cerrarlo.',
+  reopenSuccessTitle: 'Contrato reabierto',
+  reopenSuccessDesc:
+    'El contrato está abierto nuevamente. Actualiza la devolución o los cargos y ciérralo de nuevo.',
+  couldNotReopenThis: 'No se pudo reabrir este contrato',
 }
 
 export const calendarOverviewEs: ExtraCalendarOverviewStrings = {

@@ -76,6 +76,7 @@ function invalidatePayables(
 ): Promise<void> {
   const tasks = [
     client.invalidateQueries({ queryKey: financeKeys.payables(organizationId) }),
+    client.invalidateQueries({ queryKey: ['organization', organizationId, 'rentals'] }),
     client.invalidateQueries({ queryKey: ['organization', organizationId, 'reports'] }),
     client.invalidateQueries({ queryKey: ['organization', organizationId, 'overview'] }),
     client.invalidateQueries({ queryKey: ['organization', organizationId, 'expenses'] }),

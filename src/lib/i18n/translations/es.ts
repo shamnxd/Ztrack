@@ -765,6 +765,8 @@ export const es: TranslationDictionary = {
       statusIssued: 'Emitido',
       statusSuperseded: 'Sustituido',
       statusVoided: 'Anulado',
+      statusOpen: 'Abierto',
+      statusClosed: 'Cerrado',
       statusActive: 'Activo',
       statusReserved: 'Reservado',
       statusCompleted: 'Completado',

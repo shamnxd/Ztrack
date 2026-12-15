@@ -79,6 +79,8 @@ export const fleetPeopleDeepHi: ExtraFleetPeopleDeepStrings = {
   hireConditionDesc: 'इसकी कीमत क्या है और वर्तमान स्थिति क्या है।',
   dailyRateLabel: 'दैनिक दर',
   dailyRateCurrencyHint: '{{currency}} में।',
+  monthlyRateLabel: 'मासिक दर',
+  monthlyRateCurrencyHint: 'वैकल्पिक · {{currency}} में।',
   odometerLabel: 'ओडोमीटर',
   colourPlaceholder: 'सफ़ेद',
   categoryHint: 'इकोनॉमी, SUV, वैन…',

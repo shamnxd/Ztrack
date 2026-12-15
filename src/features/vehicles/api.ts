@@ -234,6 +234,7 @@ interface VehicleWritePayload {
   seats: number | null
   odometer: number
   daily_rate_minor: number
+  monthly_rate_minor: number | null
   currency: string
   status: VehicleOperationalStatus
   insurance_expires_on: string | null
@@ -257,6 +258,7 @@ function toRow(values: VehicleFormValues): VehicleWritePayload {
     seats: values.seats,
     odometer: values.odometer,
     daily_rate_minor: values.dailyRate,
+    monthly_rate_minor: values.monthlyRate,
     currency: values.currency,
     status: values.status,
     insurance_expires_on: values.insuranceExpiresOn,

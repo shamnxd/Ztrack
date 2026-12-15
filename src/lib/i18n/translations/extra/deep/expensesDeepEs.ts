@@ -22,6 +22,10 @@ export const expensesDeepEs: ExtraExpensesDeepStrings = {
   untitledCost: 'Coste sin título',
   costToAgencyLabel: 'Coste para la agencia',
   costToAgencyCurrencyLabel: 'Coste para la agencia ({{currency}})',
+  pendingCommissionLabel: 'Comisión de agente pendiente',
+  pendingCommissionHint:
+    'Saldo pendiente en Cuentas por pagar — registra el pago para añadirlo a costes.',
+  viewPayablesBtn: 'Pagar en Cuentas por pagar',
   docKindReceipt: 'Recibo',
   docKindInvoice: 'Factura',
   docKindSupporting: 'Documento de respaldo',

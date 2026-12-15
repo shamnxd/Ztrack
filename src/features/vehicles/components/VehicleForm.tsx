@@ -134,7 +134,7 @@ export function VehicleForm({
           description={t('workspace.extra.fleetPeopleDeep.hireConditionDesc')}
         />
         <CardBody className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field
               label={t('workspace.extra.fleetPeopleDeep.dailyRateLabel')}
               error={errors.dailyRate?.message}
@@ -147,6 +147,20 @@ export function VehicleForm({
                 className="tabular-nums"
                 placeholder={formatCurrencyZeroPlaceholder(currency)}
                 {...register('dailyRate')}
+              />
+            </Field>
+
+            <Field
+              label={t('workspace.extra.fleetPeopleDeep.monthlyRateLabel')}
+              error={errors.monthlyRate?.message}
+              hint={t('workspace.extra.fleetPeopleDeep.monthlyRateCurrencyHint', { currency })}
+            >
+              <Input
+                inputMode="decimal"
+                prefix={getCurrencySymbol(currency, locale)}
+                className="tabular-nums"
+                placeholder={formatCurrencyZeroPlaceholder(currency)}
+                {...register('monthlyRate')}
               />
             </Field>
 

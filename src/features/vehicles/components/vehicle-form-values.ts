@@ -21,6 +21,7 @@ export function vehicleToFormInput(vehicle: {
   seats: number | null
   odometer: number
   daily_rate_minor: number
+  monthly_rate_minor?: number | null
   currency: string
   operational_status: VehicleFormInput['status']
   insurance_expires_on: string | null
@@ -44,6 +45,10 @@ export function vehicleToFormInput(vehicle: {
     // Editing shows the amount the way it is stored, not a re-formatted string,
     // so saving without touching the field cannot round it.
     dailyRate: minorToDecimalString(vehicle.daily_rate_minor, vehicle.currency),
+    monthlyRate:
+      vehicle.monthly_rate_minor !== null && vehicle.monthly_rate_minor !== undefined
+        ? minorToDecimalString(vehicle.monthly_rate_minor, vehicle.currency)
+        : '',
     currency: vehicle.currency,
     status: vehicle.operational_status,
     insuranceExpiresOn: vehicle.insurance_expires_on ?? '',

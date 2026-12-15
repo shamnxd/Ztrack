@@ -373,6 +373,13 @@ export function VehicleDetailPage() {
                     locale,
                   })}
                 </DetailRow>
+                <DetailRow label={t('workspace.extra.fleetPeopleDeep.monthlyRateLabel')}>
+                  {vehicle.monthly_rate_minor !== null && vehicle.monthly_rate_minor !== undefined
+                    ? formatMoney(vehicle.monthly_rate_minor, vehicle.currency, {
+                        locale,
+                      })
+                    : '—'}
+                </DetailRow>
                 <DetailRow label={t('workspace.extra.fleetPeopleDeep.vinChassisShort')}>
                   {vehicle.vin ? <span className="identifier">{vehicle.vin}</span> : '—'}
                 </DetailRow>

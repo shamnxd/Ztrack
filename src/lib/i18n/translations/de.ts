@@ -768,6 +768,8 @@ export const de: TranslationDictionary = {
       statusIssued: 'Ausgestellt',
       statusSuperseded: 'Ersetzt',
       statusVoided: 'Storniert',
+      statusOpen: 'Offen',
+      statusClosed: 'Geschlossen',
       statusActive: 'Aktiv',
       statusReserved: 'Reserviert',
       statusCompleted: 'Abgeschlossen',

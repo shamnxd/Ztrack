@@ -288,11 +288,12 @@ export interface InitialCustomerDocumentDraft {
 
 export function emptyInitialDocumentDraft(
   documentType: CustomerDocumentFormInput['documentType'] = 'driver_license',
+  issuingCountry = '',
 ): InitialCustomerDocumentDraft {
   return {
     documentType,
     documentNumber: '',
-    issuingCountry: '',
+    issuingCountry,
     issuedOn: '',
     expiresOn: '',
     licenseClasses: '',
@@ -303,7 +304,6 @@ export function emptyInitialDocumentDraft(
 export function hasInitialDocumentInput(draft: InitialCustomerDocumentDraft): boolean {
   return (
     draft.documentNumber.trim() !== '' ||
-    draft.issuingCountry !== '' ||
     draft.issuedOn !== '' ||
     draft.expiresOn !== '' ||
     draft.licenseClasses.trim() !== '' ||

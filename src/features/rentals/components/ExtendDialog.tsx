@@ -12,8 +12,10 @@ import {
   parseMoneyToMinor,
 } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
+import type { CommissionMode } from '@/types/database'
 
-import { billableDays } from '../pricing'
+import { computeUpdatedCommissionForDays } from '../commission'
+import { billableDays, DEFAULT_MILEAGE_ALLOWANCE } from '../pricing'
 import { useExtendRental, usePeriodConflicts } from '../queries'
 
 export interface ExtendDialogProps {
@@ -28,6 +30,11 @@ export interface ExtendDialogProps {
   locale: string
   timeZone: string
   returnGraceMinutes?: number
+  currentBillableDays?: number
+  monthlyDays?: number
+  commissionMode?: CommissionMode | null
+  commissionRateMinor?: number
+  commissionAmountMinor?: number
 }
 
 /**
@@ -52,6 +59,11 @@ export function ExtendDialog({
   locale,
   timeZone,
   returnGraceMinutes = 0,
+  currentBillableDays = 1,
+  monthlyDays = DEFAULT_MILEAGE_ALLOWANCE.monthlyDays,
+  commissionMode = null,
+  commissionRateMinor = 0,
+  commissionAmountMinor = 0,
 }: ExtendDialogProps) {
   const { t } = useAppTranslation()
   const toast = useToast()
@@ -87,6 +99,14 @@ export function ExtendDialog({
     setCharge(minorToDecimalString(suggested, currency))
   }
 
+  const projectedCommissionMinor = computeUpdatedCommissionForDays(
+    commissionMode,
+    commissionRateMinor,
+    commissionAmountMinor,
+    Math.max(currentBillableDays, 1) + additionalDays,
+    monthlyDays,
+  )
+
   const conflictsQuery = usePeriodConflicts(
     open ? vehicleId : null,
     currentEndsAt,
@@ -119,7 +139,7 @@ export function ExtendDialog({
           additionalDays > 0
             ? `Extension — ${additionalDays} ${additionalDays === 1 ? 'day' : 'days'}`
             : 'Extension',
-        additionalDays: Math.max(additionalDays, 1),
+        additionalDays,
       })
       toast.success(
         t('workspace.extra.rentalOps.extendedToast'),
@@ -214,6 +234,24 @@ export function ExtendDialog({
               }}
             />
           </Field>
+
+          {(commissionMode === 'per_day' || commissionMode === 'per_month') &&
+          commissionRateMinor > 0 &&
+          projectedCommissionMinor !== commissionAmountMinor ? (
+            <Alert tone="info">
+              {commissionMode === 'per_month'
+                ? t('workspace.extra.rentalOps.extendMonthlyCommissionNotice', {
+                    rate: formatMoney(commissionRateMinor, currency, { locale }),
+                    from: formatMoney(commissionAmountMinor, currency, { locale }),
+                    to: formatMoney(projectedCommissionMinor, currency, { locale }),
+                  })
+                : t('workspace.extra.rentalOps.extendCommissionNotice', {
+                    rate: formatMoney(commissionRateMinor, currency, { locale }),
+                    from: formatMoney(commissionAmountMinor, currency, { locale }),
+                    to: formatMoney(projectedCommissionMinor, currency, { locale }),
+                  })}
+            </Alert>
+          ) : null}
 
           {conflicts.length > 0 ? (
             <Alert

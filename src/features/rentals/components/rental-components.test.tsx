@@ -28,6 +28,7 @@ import { ContractTermsSection } from './ContractTermsSection'
 import { CommissionFields } from './CommissionFields'
 import { emptyAgreementMetaDraft, emptyCommissionDraft } from '../commission'
 import { DriverPicker } from './DriverPicker'
+import { ExtendDialog } from './ExtendDialog'
 import { HandoverDialog } from './HandoverDialog'
 import { PaymentDialog } from './PaymentDialog'
 import { PaymentsPanel } from './PaymentsPanel'
@@ -643,12 +644,20 @@ describe('driver picker and inline customer/driver creation', () => {
 
     renderWithWorkspace(<QuickCustomerDialog open onOpenChange={vi.fn()} onCreated={onCreated} />)
 
+    expect(screen.getByLabelText(/Nationality/i)).toHaveValue('IN')
+    expect(screen.getByLabelText(/Issuing country/i)).toHaveValue('IN')
+
     fireEvent.change(screen.getByLabelText(/First name/i), { target: { value: 'Meera' } })
     fireEvent.change(screen.getByLabelText(/Last name/i), { target: { value: 'Nair' } })
     fireEvent.change(screen.getByLabelText(/^Phone/i), { target: { value: '+91 98765 00000' } })
     fireEvent.click(screen.getByRole('button', { name: /Save & select customer/i }))
 
     await vi.waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce())
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nationalityCountryCode: 'IN',
+      }),
+    )
     expect(onCreated).toHaveBeenCalledWith(
       expect.objectContaining({
         customer_id: 'cust-new',
@@ -671,7 +680,7 @@ describe('driver picker and inline customer/driver creation', () => {
       phone: '+968 9123 4567',
       secondary_phone: null,
       date_of_birth: null,
-      nationality_country_code: null,
+      nationality_country_code: 'OM',
       country_code: null,
       city: null,
       region: null,
@@ -688,8 +697,8 @@ describe('driver picker and inline customer/driver creation', () => {
       document: {
         id: 'doc-dl-1',
         document_type: 'driver_license',
-        issuing_country: null,
-        issued_on: null,
+        issuing_country: 'OM',
+        issued_on: '2024-05-01',
         expires_on: '2030-05-01',
         license_classes: null,
       },
@@ -707,11 +716,21 @@ describe('driver picker and inline customer/driver creation', () => {
       data: [],
     } as unknown as ReturnType<typeof customerQueries.useDuplicateCheck>)
 
-    renderWithWorkspace(<QuickCustomerDialog open onOpenChange={vi.fn()} onCreated={onCreated} />)
+    renderWithWorkspace(<QuickCustomerDialog open onOpenChange={vi.fn()} onCreated={onCreated} />, {
+      locale: 'en-OM',
+      currency: 'OMR',
+    })
 
+    // Asia/Muscat time zone in test workspace defaults both Nationality & Issuing country to Oman ('OM') — Arabic locale resolves 'OM'.
     fireEvent.change(screen.getByLabelText(/First name/i), { target: { value: 'Salim' } })
     fireEvent.change(screen.getByLabelText(/Driving licence number/i), {
       target: { value: 'OM-DL-7788' },
+    })
+    fireEvent.change(screen.getByLabelText(/Issuing country/i), {
+      target: { value: 'OM' },
+    })
+    fireEvent.change(screen.getByLabelText(/Issued on/i), {
+      target: { value: '2024-05-01' },
     })
     const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34])
     const file = new File([pdfBytes], 'om-dl.pdf', { type: 'application/pdf' })
@@ -724,7 +743,12 @@ describe('driver picker and inline customer/driver creation', () => {
     const attachCall = attachAsync.mock.calls[0]?.[0] as
       | {
           customerId: string
-          values: { documentType: string; documentNumber: string }
+          values: {
+            documentType: string
+            documentNumber: string
+            issuingCountry: string | null
+            issuedOn: string | null
+          }
           file: File | null
         }
       | undefined
@@ -732,6 +756,8 @@ describe('driver picker and inline customer/driver creation', () => {
     expect(attachCall?.values).toMatchObject({
       documentType: 'driver_license',
       documentNumber: 'OM-DL-7788',
+      issuingCountry: 'OM',
+      issuedOn: '2024-05-01',
     })
     expect(attachCall?.file).toBe(file)
     expect(onCreated).toHaveBeenCalledWith(
@@ -967,6 +993,8 @@ describe('RenterSignaturePad', () => {
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 90, clientY: 40 })
 
     expect(onChange).toHaveBeenCalledWith(pngBlob)
+    expect(ctxStub.strokeStyle).toBe('#1D4ED8')
+    expect(ctxStub.fillStyle).toBe('#1D4ED8')
 
     rerender(
       <RenterSignaturePad
@@ -979,5 +1007,89 @@ describe('RenterSignaturePad', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Clear/i }))
     expect(onChange).toHaveBeenLastCalledWith(null)
+  })
+})
+
+describe('ExtendDialog commission recalculation preview', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('previews updated per-day agent commission when extending a booking', () => {
+    vi.spyOn(rentalQueries, 'useExtendRental').mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof rentalQueries.useExtendRental>)
+    vi.spyOn(rentalQueries, 'usePeriodConflicts').mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof rentalQueries.usePeriodConflicts>)
+
+    renderWithWorkspace(
+      <ExtendDialog
+        open
+        onOpenChange={vi.fn()}
+        rentalId="rental-1"
+        vehicleId="vehicle-1"
+        startsAt="2028-06-01T09:00:00Z"
+        currentEndsAt="2028-06-03T09:00:00Z"
+        dailyRateMinor={5000}
+        currency="OMR"
+        locale="en-OM"
+        timeZone="Asia/Muscat"
+        currentBillableDays={2}
+        commissionMode="per_day"
+        commissionRateMinor={1000}
+        commissionAmountMinor={2000}
+      />,
+      { locale: 'en-OM', currency: 'OMR' },
+    )
+
+    expect(
+      screen.getByText(
+        /Agent commission \(OMR 1\.000\/day\) updates automatically from OMR 2\.000 to OMR 3\.000\./i,
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('previews updated per-month agent commission when extending a monthly booking', () => {
+    vi.spyOn(rentalQueries, 'useExtendRental').mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof rentalQueries.useExtendRental>)
+    vi.spyOn(rentalQueries, 'usePeriodConflicts').mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof rentalQueries.usePeriodConflicts>)
+
+    renderWithWorkspace(
+      <ExtendDialog
+        open
+        onOpenChange={vi.fn()}
+        rentalId="rental-2"
+        vehicleId="vehicle-1"
+        startsAt="2028-06-01T09:00:00Z"
+        currentEndsAt="2028-07-01T09:00:00Z"
+        dailyRateMinor={4667}
+        currency="OMR"
+        locale="en-OM"
+        timeZone="Asia/Muscat"
+        currentBillableDays={30}
+        monthlyDays={30}
+        commissionMode="per_month"
+        commissionRateMinor={10000}
+        commissionAmountMinor={10000}
+      />,
+      { locale: 'en-OM', currency: 'OMR' },
+    )
+
+    fireEvent.change(screen.getByLabelText(/New return date/i), {
+      target: { value: '16/07/2028 13:00' },
+    })
+
+    expect(
+      screen.getByText(
+        /Agent commission \(OMR 10\.000\/month\) updates automatically from OMR 10\.000 to OMR 15\.000\./i,
+      ),
+    ).toBeInTheDocument()
   })
 })

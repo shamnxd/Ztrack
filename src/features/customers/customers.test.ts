@@ -212,6 +212,16 @@ describe('document validation', () => {
   it('handles optional initial document capture during customer creation', () => {
     const empty = emptyInitialDocumentDraft('driver_license')
     expect(parseInitialCustomerDocument(empty)).toEqual({ kind: 'none' })
+    expect(parseInitialCustomerDocument(emptyInitialDocumentDraft('driver_license', 'OM'))).toEqual(
+      {
+        kind: 'none',
+      },
+    )
+    expect(parseInitialCustomerDocument(emptyInitialDocumentDraft('driver_license', 'OM'))).toEqual(
+      {
+        kind: 'none',
+      },
+    )
 
     const scanOnly = {
       ...empty,

@@ -183,6 +183,14 @@ export const rentalOpsHi: ExtraRentalOpsStrings = {
   graceMinutesUnit: 'मिनट',
   withinGracePeriodNotice:
     '{{grace}} के ग्रेस पीरियड के भीतर ({{deadline}} तक) — अगले दिन का शुल्क नहीं जोड़ा जाएगा।',
+  extendCommissionNotice: 'एजेंट कमीशन ({{rate}}/दिन) स्वतः {{from}} से {{to}} पर अपडेट हो जाएगा।',
+  extendMonthlyCommissionNotice:
+    'एजेंट कमीशन ({{rate}}/माह) स्वतः {{from}} से {{to}} पर अपडेट हो जाएगा।',
+  numberOfDaysLabel: 'दिन',
+  monthlyRateLabel: 'मासिक दर',
+  monthlyRateCalcHint: '{{days}} {{dayUnit}} = {{amount}} ({{baseDays}}-दिन का माह)।',
+  monthlyRateFallbackHint:
+    '{{baseDays}} दिनों की मासिक दर दर्ज करें, या दैनिक दर ({{dailyRate}}) हेतु खाली छोड़ें।',
 
   chargeType: 'प्रकार',
   descriptionLabel: 'विवरण',
@@ -200,8 +208,11 @@ export const rentalOpsHi: ExtraRentalOpsStrings = {
     'एजेंट, ब्रोकर, होटल या स्टाफ हेतु प्रति-दिन या एकमुश्त कमीशन दर्ज करें। यह ग्राहक को नहीं दिखेगा।',
   commissionType: 'कमीशन प्रकार',
   perDayOption: 'प्रति दिन ({{currency}}/दिन)',
+  perMonthOption: 'प्रति माह ({{currency}}/माह)',
   flatTotalOption: 'एकमुश्त ({{currency}})',
   commissionPerDayLabel: 'कमीशन / दिन ({{currency}})',
+  commissionPerMonthLabel: 'कमीशन / माह ({{currency}})',
+  monthUnitShort: 'माह',
   commissionTotalLabel: 'कुल कमीशन ({{currency}})',
   invalidNonNegError: 'मान्य गैर-ऋणात्मक राशि दर्ज करें।',
   payeeAgentName: 'प्राप्तकर्ता / एजेंट नाम',
@@ -557,6 +568,13 @@ export const rentalOpsHi: ExtraRentalOpsStrings = {
   closeBtn: 'बंद करें',
   editBtn: 'संपादित करें',
   excessRatePerUnit: ' · अतिरिक्त {{amount}}/{{unit}}',
+  reopenAgreementBtn: 'समझौता फिर खोलें',
+  reopenAgreementTitle: 'बंद समझौता फिर खोलें?',
+  reopenAgreementDesc:
+    'यह समझौते को वापस खुला कर देगा ताकि आप वापसी विवरण, शुल्क या तिथियाँ बदलकर फिर से बंद कर सकें।',
+  reopenSuccessTitle: 'समझौता फिर से खुल गया',
+  reopenSuccessDesc: 'समझौता अब खुला है। वापसी या शुल्क अपडेट करें, फिर दोबारा बंद करें।',
+  couldNotReopenThis: 'समझौता फिर से नहीं खुल सका',
 }
 
 export const calendarOverviewHi: ExtraCalendarOverviewStrings = {

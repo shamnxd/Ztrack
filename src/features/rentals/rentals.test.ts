@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { RENTAL_DESK_VIEWS, deskViewFilter, isRentalDeskView } from './api'
+import { RENTAL_DESK_VIEWS, deriveAgreementStatus, deskViewFilter, isRentalDeskView } from './api'
+import {
+  computeCommissionBreakdown,
+  computeUpdatedCommissionForDays,
+  emptyCommissionDraft,
+} from './commission'
 import { actionState, canTransition, isTerminal, primaryAction } from './lifecycle'
 import type { RentalSnapshot } from './lifecycle'
 import {
@@ -8,11 +13,13 @@ import {
   billableDays,
   calculateDefaultAllowedKm,
   calculateExcessMileage,
+  calculateMonthlyHireMinor,
   describeDayRounding,
   driverChargeLine,
   formatGracePeriod,
   formatTaxRate,
   lateReturnBillableDays,
+  monthlyRentalLine,
   parseTaxRatePercent,
   quoteFromLines,
   suggestDefaultRatePlan,
@@ -470,5 +477,63 @@ describe('rental rate plan, allowed KM & excess mileage', () => {
         returnedAt: '2028-06-02T10:00:00Z',
       }).available,
     ).toBe(false)
+  })
+
+  it('recalculates per-day and per-month commissions when rental days change while preserving flat commissions', () => {
+    expect(computeUpdatedCommissionForDays('per_day', 1000, 2000, 4)).toBe(4000)
+    expect(computeUpdatedCommissionForDays('per_month', 10000, 10000, 30, 30)).toBe(10000)
+    expect(computeUpdatedCommissionForDays('per_month', 10000, 10000, 45, 30)).toBe(15000)
+    expect(computeUpdatedCommissionForDays('flat', 2500, 2500, 4)).toBe(2500)
+    expect(computeUpdatedCommissionForDays(null, 0, 0, 4)).toBe(0)
+
+    const monthlyBreakdown = computeCommissionBreakdown(
+      { ...emptyCommissionDraft('per_month'), amountInput: '10' },
+      30,
+      'OMR',
+      140_000,
+      30,
+    )
+    expect(monthlyBreakdown.rateMinor).toBe(10_000)
+    expect(monthlyBreakdown.totalCommissionMinor).toBe(10_000)
+    expect(monthlyBreakdown.netAgencyMinor).toBe(130_000)
+  })
+
+  it('prices monthly rentals cleanly from monthly rate without daily rounding error', () => {
+    // 140.000 OMR/month for 30 days = exact 140.000 OMR (never 4.6665 * 30).
+    expect(calculateMonthlyHireMinor(30, 140_000, 30)).toBe(140_000)
+    expect(calculateMonthlyHireMinor(45, 140_000, 30)).toBe(210_000)
+
+    const line = monthlyRentalLine(30, 140_000, 30)
+    expect(line).toMatchObject({
+      kind: 'base_rental',
+      description: '1 month of hire',
+      quantity: 1,
+      unitAmountMinor: 140_000,
+      amountMinor: 140_000,
+    })
+  })
+
+  it('allows reopening only completed agreements and derives open/closed/cancelled statuses', () => {
+    const snap = (status: RentalSnapshot['status']): RentalSnapshot => ({
+      status,
+      hasPrimaryDriver: true,
+      returnedAt: status === 'completed' ? '2028-06-02T10:00:00Z' : null,
+      depositHeldMinor: 0,
+      balanceDueMinor: 0,
+    })
+
+    expect(actionState('reopen', snap('completed')).available).toBe(true)
+    expect(actionState('reopen', snap('active')).available).toBe(false)
+    expect(actionState('reopen', snap('reserved')).available).toBe(false)
+    expect(actionState('reopen', snap('cancelled')).available).toBe(false)
+
+    expect(deriveAgreementStatus('signed', 'active')).toBe('open')
+    expect(deriveAgreementStatus('issued', 'reserved')).toBe('open')
+    expect(deriveAgreementStatus('issued', 'draft')).toBe('open')
+    expect(deriveAgreementStatus('signed', 'completed')).toBe('closed')
+    expect(deriveAgreementStatus('issued', 'completed')).toBe('closed')
+    expect(deriveAgreementStatus('signed', 'cancelled')).toBe('cancelled')
+    expect(deriveAgreementStatus('voided', 'active')).toBe('cancelled')
+    expect(deriveAgreementStatus('voided', 'completed')).toBe('cancelled')
   })
 })

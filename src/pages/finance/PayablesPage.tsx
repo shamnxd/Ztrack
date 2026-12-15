@@ -13,7 +13,7 @@ import {
 import { type FormEvent, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { paths, payableEditPath, rentalDetailPath } from '@/app/routes/paths'
+import { paths, payableEditPath, rentalDetailPath, vehicleDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
   Alert,
@@ -45,6 +45,7 @@ import {
   useCreateLinkedExpense,
   useExpenseCategories,
   useExpenseLinks,
+  useVehicleOptions,
 } from '@/features/expenses/queries'
 import { PAYMENT_METHOD_LABELS, PAYMENT_METHOD_VALUES } from '@/features/expenses/schemas'
 import { KpiStrip } from '@/features/finance/components/KpiStrip'
@@ -81,6 +82,31 @@ import {
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useNow } from '@/lib/utils/useNow'
 import type { ApBill, ApBillPayment, ApBillStatus, PaymentMethod } from '@/types/database'
+
+function BillDescriptionLine({
+  description,
+  vehicle,
+}: {
+  readonly description: string | null
+  readonly vehicle?: { readonly id: string; readonly registration_plate: string }
+}) {
+  return (
+    <>
+      {description}
+      {vehicle ? (
+        <>
+          {description ? ' · ' : ''}
+          <Link
+            to={vehicleDetailPath(vehicle.id)}
+            className="identifier text-ink font-medium hover:underline"
+          >
+            {vehicle.registration_plate}
+          </Link>
+        </>
+      ) : null}
+    </>
+  )
+}
 
 function ApBillPaymentsDialog({
   bill,
@@ -512,10 +538,15 @@ export function PayablesPage() {
     ...(statusFilter === 'overdue' ? { today } : {}),
     page,
   })
+  const vehiclesQuery = useVehicleOptions()
   const voidBill = useVoidApBill()
   const deleteBill = useDeleteApBill()
 
   const bills = useMemo(() => billsQuery.data ?? [], [billsQuery.data])
+  const vehicleMap = useMemo(
+    () => new Map((vehiclesQuery.data ?? []).map((v) => [v.id, v])),
+    [vehiclesQuery.data],
+  )
   const rows = pagedQuery.data?.rows ?? []
   const total = pagedQuery.data?.total ?? 0
   const pageCount = pagedQuery.data?.pageCount ?? 1
@@ -740,6 +771,7 @@ export function PayablesPage() {
               <tbody className="divide-line divide-y">
                 {rows.map((bill, index) => {
                   const timing = apBillDueTiming(bill, organization.time_zone, now)
+                  const vehicle = bill.vehicle_id ? vehicleMap.get(bill.vehicle_id) : undefined
                   const canVoid =
                     canUpdate && bill.status !== 'voided' && bill.amount_paid_minor === 0
                   const canEdit = canUpdate && bill.status !== 'voided'
@@ -787,11 +819,13 @@ export function PayablesPage() {
                           })}
                         </p>
                         <p className="text-ink-muted mt-0.5 truncate text-xs 2xl:hidden">
-                          {bill.description}
+                          <BillDescriptionLine description={bill.description} vehicle={vehicle} />
                         </p>
                       </td>
                       <td className="text-ink-muted hidden max-w-[18rem] px-3 py-2.5 2xl:table-cell">
-                        <span className="line-clamp-2">{bill.description}</span>
+                        <span className="line-clamp-2">
+                          <BillDescriptionLine description={bill.description} vehicle={vehicle} />
+                        </span>
                       </td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <p className="text-ink">
@@ -907,6 +941,7 @@ export function PayablesPage() {
           <ul className="divide-line divide-y md:hidden">
             {rows.map((bill) => {
               const timing = apBillDueTiming(bill, organization.time_zone, now)
+              const vehicle = bill.vehicle_id ? vehicleMap.get(bill.vehicle_id) : undefined
               const canVoid = canUpdate && bill.status !== 'voided' && bill.amount_paid_minor === 0
               const canEdit = canUpdate && bill.status !== 'voided'
               const hasMenu = canEdit || canVoid || canDelete
@@ -965,8 +1000,10 @@ export function PayablesPage() {
                     </div>
                   </div>
 
-                  {bill.description ? (
-                    <p className="text-ink-muted line-clamp-2 text-xs">{bill.description}</p>
+                  {bill.description || vehicle ? (
+                    <p className="text-ink-muted line-clamp-2 text-xs">
+                      <BillDescriptionLine description={bill.description} vehicle={vehicle} />
+                    </p>
                   ) : null}
 
                   <div className="flex flex-wrap items-center gap-2 text-xs">

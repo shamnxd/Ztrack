@@ -55,6 +55,7 @@ import {
   issueContract,
   recordPayment,
   removeCharge,
+  reopenRental,
   signContract,
   substituteVehicle,
   swapVehicle,
@@ -452,6 +453,21 @@ export function useCompleteRental(rentalId: string) {
 
   return useMutation({
     mutationFn: () => completeRental(rentalId),
+    onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
+  })
+}
+
+export function useReopenRental(rentalId?: string) {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (overrideId?: string | void) => {
+      const targetId = typeof overrideId === 'string' ? overrideId : rentalId
+      if (!targetId) throw new Error('Rental id is required.')
+      return reopenRental(targetId)
+    },
     onSuccess: () => invalidateRentals(client, organization.id),
     meta: { silent: true },
   })

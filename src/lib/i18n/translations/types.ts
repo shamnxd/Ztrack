@@ -754,6 +754,8 @@ export interface TranslationDictionary {
       readonly statusIssued: string
       readonly statusSuperseded: string
       readonly statusVoided: string
+      readonly statusOpen: string
+      readonly statusClosed: string
       readonly statusActive: string
       readonly statusReserved: string
       readonly statusCompleted: string

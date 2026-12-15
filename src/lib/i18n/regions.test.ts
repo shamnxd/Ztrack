@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { getCurrencyForCountry, guessRegionalDefaults } from './regions'
+import { getCurrencyForCountry, guessRegionalDefaults, resolveDefaultCountryCode } from './regions'
 
 describe('guessRegionalDefaults', () => {
   it('resolves India country, INR, and Asia/Kolkata when the browser reports Asia/Calcutta with en-US', () => {
@@ -116,5 +116,13 @@ describe('getCurrencyForCountry', () => {
     expect(getCurrencyForCountry('GB')).toBe('GBP')
     expect(getCurrencyForCountry('AE')).toBe('AED')
     expect(getCurrencyForCountry('OM')).toBe('OMR')
+  })
+})
+
+describe('resolveDefaultCountryCode', () => {
+  it('prefers explicit organization country code, otherwise resolves from time zone', () => {
+    expect(resolveDefaultCountryCode({ countryCode: 'om', timeZone: 'Asia/Kolkata' })).toBe('OM')
+    expect(resolveDefaultCountryCode({ countryCode: null, timeZone: 'Asia/Muscat' })).toBe('OM')
+    expect(resolveDefaultCountryCode({ countryCode: null, timeZone: 'Asia/Kolkata' })).toBe('IN')
   })
 })

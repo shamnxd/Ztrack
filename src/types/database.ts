@@ -216,7 +216,7 @@ export type VehicleDocumentType =
   | 'purchase_invoice'
   | 'lease_agreement'
   | 'other'
-export type CommissionMode = 'per_day' | 'flat'
+export type CommissionMode = 'per_day' | 'per_month' | 'flat'
 export type AgreementTemplateId = 'standard' | 'classic_corporate' | 'compact_desk' | 'bilingual_om'
 export type VehicleMovementType =
   'personal' | 'staff' | 'workshop' | 'delivery' | 'fuel_wash' | 'other'
@@ -350,6 +350,7 @@ type VehicleRow = {
   odometer: number
   odometer_updated_at: string | null
   daily_rate_minor: number
+  monthly_rate_minor?: number | null
   currency: string
   status: VehicleOperationalStatus
   insurance_expires_on: string | null
@@ -461,6 +462,7 @@ type VehicleFleetRow = {
   seats: number | null
   odometer: number
   daily_rate_minor: number
+  monthly_rate_minor?: number | null
   currency: string
   insurance_expires_on: string | null
   inspection_expires_on: string | null
@@ -634,6 +636,7 @@ type RentalRow = {
   return_location: string | null
   currency: string
   daily_rate_minor: number
+  monthly_rate_minor?: number | null
   billable_days: number | null
   subtotal_minor: number
   extras_minor: number
@@ -4101,6 +4104,10 @@ export interface Database {
         Args: { p_rental_id: string }
         Returns: RentalRow
       }
+      rental_reopen: {
+        Args: { p_rental_id: string }
+        Returns: RentalRow
+      }
       rental_cancel: {
         Args: { p_rental_id: string; p_reason?: string | null }
         Returns: RentalRow
@@ -4186,6 +4193,7 @@ export interface Database {
           p_kms_allowed?: number | null
           p_excess_km_rate_minor?: number
           p_return_grace_minutes?: number | null
+          p_monthly_rate_minor?: number | null
         }
         Returns: RentalRow
       }

@@ -74,6 +74,7 @@ export type RentalAction =
   | 'check-out'
   | 'check-in'
   | 'complete'
+  | 'reopen'
   | 'cancel'
   | 'extend'
   | 'substitute-vehicle'
@@ -102,6 +103,7 @@ export const ACTION_PERMISSIONS: Readonly<Record<RentalAction, Permission>> = {
   'check-out': 'rentals.update',
   'check-in': 'rentals.update',
   complete: 'rentals.update',
+  reopen: 'rentals.update',
   cancel: 'rentals.update',
   extend: 'rentals.update',
   'substitute-vehicle': 'rentals.update',
@@ -142,6 +144,10 @@ export function actionState(action: RentalAction, rental: RentalSnapshot): Renta
       if (rental.status !== 'active') return no('Only a rental that is out can be completed.')
       if (rental.returnedAt === null) return no('Record the return first.')
       if (rental.depositHeldMinor > 0) return no('Refund or retain the deposit first.')
+      return ok
+
+    case 'reopen':
+      if (rental.status !== 'completed') return no('Only a closed rental can be reopened.')
       return ok
 
     case 'cancel':
@@ -205,6 +211,7 @@ export const ACTION_LABELS: Readonly<Record<RentalAction, string>> = {
   'check-out': 'Check out',
   'check-in': 'Record return',
   complete: 'Complete rental',
+  reopen: 'Reopen agreement',
   cancel: 'Cancel',
   extend: 'Extend',
   'substitute-vehicle': 'Change vehicle',

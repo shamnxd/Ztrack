@@ -164,6 +164,12 @@ export interface ExtraRentalOpsStrings {
   readonly graceHoursUnit: string
   readonly graceMinutesUnit: string
   readonly withinGracePeriodNotice: string
+  readonly extendCommissionNotice: string
+  readonly extendMonthlyCommissionNotice: string
+  readonly numberOfDaysLabel: string
+  readonly monthlyRateLabel: string
+  readonly monthlyRateCalcHint: string
+  readonly monthlyRateFallbackHint: string
 
   readonly chargeType: string
   readonly descriptionLabel: string
@@ -180,8 +186,11 @@ export interface ExtraRentalOpsStrings {
   readonly commissionDesc: string
   readonly commissionType: string
   readonly perDayOption: string
+  readonly perMonthOption: string
   readonly flatTotalOption: string
   readonly commissionPerDayLabel: string
+  readonly commissionPerMonthLabel: string
+  readonly monthUnitShort: string
   readonly commissionTotalLabel: string
   readonly invalidNonNegError: string
   readonly payeeAgentName: string
@@ -529,6 +538,12 @@ export interface ExtraRentalOpsStrings {
   readonly closeBtn: string
   readonly editBtn: string
   readonly excessRatePerUnit: string
+  readonly reopenAgreementBtn: string
+  readonly reopenAgreementTitle: string
+  readonly reopenAgreementDesc: string
+  readonly reopenSuccessTitle: string
+  readonly reopenSuccessDesc: string
+  readonly couldNotReopenThis: string
 }
 
 export interface ExtraCalendarOverviewStrings {
@@ -774,6 +789,8 @@ export interface ExtraFleetPeopleDeepStrings {
   readonly hireConditionDesc: string
   readonly dailyRateLabel: string
   readonly dailyRateCurrencyHint: string
+  readonly monthlyRateLabel: string
+  readonly monthlyRateCurrencyHint: string
   readonly odometerLabel: string
   readonly colourPlaceholder: string
   readonly categoryHint: string
@@ -1693,6 +1710,9 @@ export interface ExtraExpensesDeepStrings {
   readonly untitledCost: string
   readonly costToAgencyLabel: string
   readonly costToAgencyCurrencyLabel: string
+  readonly pendingCommissionLabel: string
+  readonly pendingCommissionHint: string
+  readonly viewPayablesBtn: string
   readonly docKindReceipt: string
   readonly docKindInvoice: string
   readonly docKindSupporting: string

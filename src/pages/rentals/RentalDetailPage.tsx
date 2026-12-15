@@ -75,6 +75,7 @@ import {
   formatGracePeriod,
   quoteFromRows,
   RENTAL_RATE_PLAN_OPTIONS,
+  resolveMileageDefaults,
 } from '@/features/rentals/pricing'
 import {
   useAddCharge,
@@ -89,6 +90,7 @@ import {
   useRentalDrivers,
   useRentalLineItems,
   useRentalVehicleAssignments,
+  useReopenRental,
   useSetRentalCommission,
   useUpdateRentalAgreementMeta,
 } from '@/features/rentals/queries'
@@ -168,6 +170,7 @@ export function RentalDetailPage() {
 
   const confirmRental = useConfirmRental(rentalId ?? '')
   const completeRental = useCompleteRental(rentalId ?? '')
+  const reopenRental = useReopenRental(rentalId ?? '')
   const cancelRental = useCancelRental(rentalId ?? '')
   const addCharge = useAddCharge(rentalId ?? '')
   const removeCharge = useRemoveCharge()
@@ -183,6 +186,7 @@ export function RentalDetailPage() {
   const [isSubstituting, setIsSubstituting] = useState(false)
   const [isSwapping, setIsSwapping] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
+  const [isReopening, setIsReopening] = useState(false)
   const [isCompletingConfirm, setIsCompletingConfirm] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [mobileTab, setMobileTab] = useState<RentalDetailTab>('overview')
@@ -205,6 +209,7 @@ export function RentalDetailPage() {
   const when = (iso: string) => formatDateTime(new Date(iso), { locale, timeZone })
   const activeGraceMinutes =
     rental?.return_grace_minutes ?? organizationSettings?.return_grace_minutes ?? 0
+  const monthlyDays = resolveMileageDefaults(organizationSettings).monthlyDays
 
   const quote = useMemo(
     () =>
@@ -333,6 +338,19 @@ export function RentalDetailPage() {
     }
   }
 
+  const confirmReopen = async () => {
+    try {
+      await reopenRental.mutateAsync()
+      toast.success(
+        t('workspace.extra.rentalOps.reopenSuccessTitle'),
+        t('workspace.extra.rentalOps.reopenSuccessDesc'),
+      )
+      setIsReopening(false)
+    } catch (error) {
+      toast.error(t('workspace.extra.rentalOps.couldNotReopenThis'), toErrorMessage(error))
+    }
+  }
+
   const confirmDelete = async () => {
     try {
       await deleteRental.mutateAsync(rentalId)
@@ -387,6 +405,7 @@ export function RentalDetailPage() {
       : RENTAL_STATUS_DESCRIPTIONS[rental.status]
 
   const canLifecyclePrimary = Boolean(canUpdate && next && state(next).available)
+  const canReopen = Boolean(canUpdate && state('reopen').available)
   const canPayPrimary =
     !canLifecyclePrimary &&
     canRecordPayment &&
@@ -401,6 +420,7 @@ export function RentalDetailPage() {
     rental.returned_at !== null
   const showStickyMobileBar =
     canLifecyclePrimary ||
+    canReopen ||
     canPayPrimary ||
     canRefundDepositPrimary ||
     canUpdate ||
@@ -453,6 +473,13 @@ export function RentalDetailPage() {
               })
             : null}
 
+          {canReopen ? (
+            <DropdownMenuItem onSelect={() => setIsReopening(true)}>
+              <RotateCcw className="size-4" />
+              {t('workspace.extra.rentalOps.reopenAgreementBtn')}
+            </DropdownMenuItem>
+          ) : null}
+
           {canDelete ? (
             <>
               {canUpdate || canRecordPayment ? <DropdownMenuSeparator /> : null}
@@ -491,6 +518,17 @@ export function RentalDetailPage() {
                 isLoading={confirmRental.isPending || completeRental.isPending}
               >
                 {actionLabel(next)}
+              </Button>
+            ) : null}
+
+            {canReopen ? (
+              <Button
+                variant="secondary"
+                leadingIcon={<RotateCcw />}
+                onClick={() => setIsReopening(true)}
+                isLoading={reopenRental.isPending}
+              >
+                {t('workspace.extra.rentalOps.reopenAgreementBtn')}
               </Button>
             ) : null}
 
@@ -839,11 +877,14 @@ export function RentalDetailPage() {
                         onClick={() => {
                           if (!editingCommission) {
                             const amountMinor =
-                              rental.commission_mode === 'per_day'
+                              rental.commission_mode === 'per_day' ||
+                              rental.commission_mode === 'per_month'
                                 ? (rental.commission_rate_minor ?? 0)
                                 : (rental.commission_amount_minor ?? 0)
                             setCommissionDraft({
-                              mode: rental.commission_mode ?? 'per_day',
+                              mode:
+                                rental.commission_mode ??
+                                (rental.rate_plan === 'monthly' ? 'per_month' : 'per_day'),
                               amountInput:
                                 amountMinor > 0
                                   ? minorToDecimalString(amountMinor, rental.currency)
@@ -894,6 +935,21 @@ export function RentalDetailPage() {
                       <p className="text-ink-subtle text-xs">
                         {t('workspace.extra.rentalsUi.agentCommission')}
                         {rental.commission_payee_name ? ` (${rental.commission_payee_name})` : ''}
+                        {rental.commission_mode === 'per_day' &&
+                        (rental.commission_rate_minor ?? 0) > 0
+                          ? ` · ${rental.billable_days ?? 1} × ${formatMoney(
+                              rental.commission_rate_minor ?? 0,
+                              rental.currency,
+                              { locale },
+                            )}`
+                          : rental.commission_mode === 'per_month' &&
+                              (rental.commission_rate_minor ?? 0) > 0
+                            ? ` · ${formatMoney(
+                                rental.commission_rate_minor ?? 0,
+                                rental.currency,
+                                { locale },
+                              )}/${t('workspace.extra.rentalOps.monthUnitShort')}`
+                            : ''}
                       </p>
                       <p className="text-brand-700 numeric text-sm font-semibold">
                         {formatMoney(rental.commission_amount_minor ?? 0, rental.currency, {
@@ -923,6 +979,7 @@ export function RentalDetailPage() {
                         currency={rental.currency}
                         locale={locale}
                         customerTotalMinor={rental.total_minor}
+                        monthlyDays={monthlyDays}
                       />
                       <div className="flex justify-end gap-2">
                         <Button
@@ -935,6 +992,7 @@ export function RentalDetailPage() {
                               rental.billable_days ?? 1,
                               rental.currency,
                               rental.total_minor,
+                              monthlyDays,
                             )
                             if (!breakdown.isValid) {
                               toast.error(t('workspace.extra.rentalOps.invalidCommissionError'))
@@ -997,6 +1055,10 @@ export function RentalDetailPage() {
                 rentalId={rentalId}
                 locale={locale}
                 canRecord={canRecordExpense && rental.status !== 'cancelled'}
+                currency={rental.currency}
+                commissionAmountMinor={rental.commission_amount_minor ?? 0}
+                commissionPayeeName={rental.commission_payee_name}
+                hasPayables={hasPayables}
               />
             ) : null}
 
@@ -1487,6 +1549,11 @@ export function RentalDetailPage() {
           locale={locale}
           timeZone={timeZone}
           returnGraceMinutes={activeGraceMinutes}
+          currentBillableDays={rental.billable_days ?? 1}
+          monthlyDays={monthlyDays}
+          commissionMode={rental.commission_mode}
+          commissionRateMinor={rental.commission_rate_minor ?? 0}
+          commissionAmountMinor={rental.commission_amount_minor ?? 0}
         />
       ) : null}
 
@@ -1635,6 +1702,16 @@ export function RentalDetailPage() {
       </ConfirmDialog>
 
       <ConfirmDialog
+        open={isReopening}
+        onOpenChange={setIsReopening}
+        title={t('workspace.extra.rentalOps.reopenAgreementTitle')}
+        description={t('workspace.extra.rentalOps.reopenAgreementDesc')}
+        confirmLabel={t('workspace.extra.rentalOps.reopenAgreementBtn')}
+        isPending={reopenRental.isPending}
+        onConfirm={() => void confirmReopen()}
+      />
+
+      <ConfirmDialog
         open={isCompletingConfirm}
         onOpenChange={setIsCompletingConfirm}
         title={t('workspace.extra.rentalOps.completeWithUnsettledTitle')}
@@ -1691,6 +1768,16 @@ export function RentalDetailPage() {
                 onClick={() => setPayment('refund-deposit')}
               >
                 {t('workspace.extra.rentalsUi.refundDeposit')}
+              </Button>
+            ) : canReopen ? (
+              <Button
+                variant="secondary"
+                className="w-full"
+                leadingIcon={<RotateCcw />}
+                onClick={() => setIsReopening(true)}
+                isLoading={reopenRental.isPending}
+              >
+                {t('workspace.extra.rentalOps.reopenAgreementBtn')}
               </Button>
             ) : (
               <span className="text-ink-subtle text-xs">

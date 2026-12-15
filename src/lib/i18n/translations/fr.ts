@@ -790,6 +790,8 @@ export const fr: TranslationDictionary = {
       statusIssued: 'Émis',
       statusSuperseded: 'Remplacé',
       statusVoided: 'Annulé',
+      statusOpen: 'Ouvert',
+      statusClosed: 'Fermé',
       statusActive: 'Actif',
       statusReserved: 'Réservé',
       statusCompleted: 'Terminé',
