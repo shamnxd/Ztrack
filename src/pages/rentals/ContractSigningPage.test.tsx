@@ -30,9 +30,27 @@ describe('ContractSigningPage', () => {
     window.history.replaceState(null, '', '/sign-contract')
   })
 
-  it('shows invalid link error when no token is present in the URL', () => {
+  it('shows invalid link error when no token is present in the URL and recovers on hashchange', async () => {
+    vi.spyOn(rentalsApi, 'previewContractSigning').mockResolvedValueOnce({
+      state: 'expired',
+      summary: {
+        contractNumber: 'RNT-2026-00010',
+        agencyName: 'Al Arabia Rent a Car',
+        expiresAt: '2026-12-10T10:00:00Z',
+      },
+    })
+
     renderPage()
     expect(screen.getByText(/Signing link is invalid/i)).toBeInTheDocument()
+
+    window.history.replaceState(
+      null,
+      '',
+      '/sign-contract#token=hashchange_token_12345678901234567890',
+    )
+    fireEvent(window, new HashChangeEvent('hashchange'))
+
+    expect(await screen.findByText(/Signing link expired/i)).toBeInTheDocument()
   })
 
   it('shows expired notice when the Edge Function reports an expired link', async () => {

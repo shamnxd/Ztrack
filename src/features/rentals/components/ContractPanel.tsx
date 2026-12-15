@@ -166,14 +166,18 @@ export function ContractPanel({
         {contracts.length > 0 ? (
           <ul className="divide-line divide-y">
             {contracts.map((contract) => (
-              <li key={contract.id} className="flex flex-wrap items-center gap-3 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="text-ink flex flex-wrap items-center gap-2 text-[0.8125rem] font-medium">
-                    <span className="identifier whitespace-nowrap">{contract.contract_number}</span>
-                    <span className="text-ink-subtle">v{contract.version}</span>
+              <li key={contract.id} className="flex flex-col gap-2.5 py-3">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-ink flex items-center gap-1.5 text-[0.8125rem] font-medium">
+                      <span className="identifier whitespace-nowrap">
+                        {contract.contract_number}
+                      </span>
+                      <span className="text-ink-subtle">v{contract.version}</span>
+                    </p>
                     <ContractStatusBadge status={contract.status} />
-                  </p>
-                  <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
+                  </div>
+                  <p className="text-ink-subtle text-[0.75rem] leading-snug">
                     Issued {formatDateTime(new Date(contract.issued_at), { locale, timeZone })}
                     {contract.signed_at
                       ? ` · signed ${formatDateTime(new Date(contract.signed_at), { locale, timeZone })}`
@@ -188,16 +192,18 @@ export function ContractPanel({
                   {contract.status !== 'superseded' && contract.status !== 'signed' ? (
                     <>
                       <Button
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
+                        className="flex-1 justify-center whitespace-nowrap"
                         leadingIcon={<PenLine />}
                         onClick={() => setSigning(contract)}
                       >
                         {t('workspace.extra.rentalsUi.signBtn')}
                       </Button>
                       <Button
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
+                        className="flex-1 justify-center whitespace-nowrap"
                         leadingIcon={<Share2 />}
                         onClick={() => setSharing(contract)}
                       >
@@ -209,6 +215,11 @@ export function ContractPanel({
                     <Button
                       variant="secondary"
                       size="sm"
+                      className={
+                        contract.status !== 'superseded' && contract.status !== 'signed'
+                          ? 'whitespace-nowrap'
+                          : 'w-full justify-center whitespace-nowrap sm:w-auto'
+                      }
                       leadingIcon={<Download />}
                       onClick={() => void generate(contract)}
                       isLoading={generating === contract.id}

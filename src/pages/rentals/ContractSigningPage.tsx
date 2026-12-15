@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, Clock, FileCheck2, ShieldCheck } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useId, useState, useSyncExternalStore } from 'react'
 
 import { FullPageLoader } from '@/components/feedback/FullPageLoader'
 import { Alert, Badge, Button, Card, CardBody, Field, Input } from '@/components/ui'
@@ -18,21 +18,26 @@ import { formatMoney } from '@/lib/money/money'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
+function subscribeToSigningLocation(callback: () => void): () => void {
+  window.addEventListener('hashchange', callback)
+  window.addEventListener('popstate', callback)
+  return () => {
+    window.removeEventListener('hashchange', callback)
+    window.removeEventListener('popstate', callback)
+  }
+}
+
+function readContractSigningToken(): string | null {
+  if (typeof window === 'undefined') return null
+  const hash = window.location.hash.replace(/^#/, '')
+  const hashToken = new URLSearchParams(hash).get('token')?.trim()
+  if (hashToken && hashToken.length >= 20) return hashToken
+  const queryToken = new URLSearchParams(window.location.search).get('token')?.trim()
+  return queryToken && queryToken.length >= 20 ? queryToken : null
+}
+
 function useContractSigningToken(): string | null {
-  const [token] = useState(() => {
-    const hash = window.location.hash.replace(/^#/, '')
-    const hashToken = new URLSearchParams(hash).get('token')
-    if (hashToken && hashToken.length >= 20) return hashToken
-    const queryToken = new URLSearchParams(window.location.search).get('token')
-    return queryToken && queryToken.length >= 20 ? queryToken : null
-  })
-
-  useEffect(() => {
-    if (!window.location.hash && !window.location.search) return
-    window.history.replaceState(null, '', window.location.pathname)
-  }, [])
-
-  return token
+  return useSyncExternalStore(subscribeToSigningLocation, readContractSigningToken, () => null)
 }
 
 function StatusCard({
@@ -56,7 +61,7 @@ function StatusCard({
         : 'bg-critical-50 text-critical-600'
 
   return (
-    <div className="bg-surface-muted flex min-h-dvh items-center justify-center px-4 py-10">
+    <div className="bg-surface-muted flex min-h-dvh w-full items-center justify-center px-4 py-10">
       <Card className="w-full max-w-md">
         <CardBody className="space-y-4 py-8 text-center">
           <div
