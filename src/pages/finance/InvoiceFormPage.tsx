@@ -213,6 +213,7 @@ function InvoiceFormBody({
   initialRentalLineItems,
   initialRentalId,
   initialCustomerId,
+  initialDocumentType,
 }: {
   existing: InvoiceRecord | null
   existingInvoices: readonly InvoiceRecord[]
@@ -224,6 +225,7 @@ function InvoiceFormBody({
   initialRentalLineItems: readonly RentalLineItem[]
   initialRentalId?: string
   initialCustomerId?: string
+  initialDocumentType?: InvoiceDocumentType
 }) {
   const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
@@ -252,10 +254,11 @@ function InvoiceFormBody({
       addDaysInTimeZone(now, organization.time_zone, 14),
       organization.time_zone,
     )
+    const docType: InvoiceDocumentType = initialDocumentType ?? 'tax_invoice'
     const base = emptyInvoiceForm(
       today,
       defaultDue,
-      suggestNextInvoiceNumber(existingInvoices, 'tax_invoice', numberingOptions),
+      suggestNextInvoiceNumber(existingInvoices, docType, numberingOptions),
       settings,
       organization.country_code,
       organization.tax_identifier,
@@ -269,6 +272,7 @@ function InvoiceFormBody({
           : matched.total_minor
         return {
           ...base,
+          documentType: docType,
           rentalId: matched.id,
           customerId: matched.customer_id,
           placeOfSupply: organization.region ?? '',
@@ -283,7 +287,12 @@ function InvoiceFormBody({
                   initialRental.tax_label ?? settings?.tax_label,
                 )
               : base.taxLabel,
-          subtotal: netMinor > 0 ? minorToDecimalString(netMinor, matched.currency) : '',
+          subtotal:
+            docType === 'credit_note'
+              ? ''
+              : netMinor > 0
+                ? minorToDecimalString(netMinor, matched.currency)
+                : '',
           lineSummary: t('workspace.extra.financePagesDeep.prefilledRentalSummary', {
             reference: matched.reference,
             plate: matched.vehicle_plate,
@@ -294,6 +303,7 @@ function InvoiceFormBody({
     }
     return {
       ...base,
+      documentType: docType,
       rentalId: initialRentalId ?? '',
       customerId: initialCustomerId ?? '',
       placeOfSupply: organization.region ?? '',
@@ -302,7 +312,12 @@ function InvoiceFormBody({
 
   const [formLines, setFormLines] = useState<FormLineItem[]>(() => {
     if (existing) return recordLineItemsToFormLines(existing)
-    if (initialRentalId && initialRental && initialRentalLineItems.length > 0) {
+    if (
+      initialDocumentType !== 'credit_note' &&
+      initialRentalId &&
+      initialRental &&
+      initialRentalLineItems.length > 0
+    ) {
       return rentalLinesToFormLines(initialRentalLineItems, initialRental.currency, defaultSacCode)
     }
     return []
@@ -1198,6 +1213,9 @@ export function InvoiceFormPage() {
   const navigate = useNavigate()
   const initialRentalId = searchParams.get('rentalId') ?? undefined
   const initialCustomerId = searchParams.get('customerId') ?? undefined
+  const typeParam = searchParams.get('type')
+  const initialDocumentType: InvoiceDocumentType | undefined =
+    typeParam === 'credit_note' ? 'credit_note' : undefined
   const isEdit = Boolean(invoiceId)
 
   const organization = useOrganization()
@@ -1291,7 +1309,10 @@ export function InvoiceFormPage() {
       />
 
       <InvoiceFormBody
-        key={existing?.id ?? `new-${initialRentalId ?? ''}-${initialCustomerId ?? ''}`}
+        key={
+          existing?.id ??
+          `new-${initialRentalId ?? ''}-${initialCustomerId ?? ''}-${initialDocumentType ?? 'tax_invoice'}`
+        }
         existing={existing}
         existingInvoices={existingInvoices}
         numberingOptions={numberingOptions}
@@ -1302,6 +1323,7 @@ export function InvoiceFormPage() {
         initialRentalLineItems={initialRentalLinesQuery.data ?? []}
         initialRentalId={initialRentalId}
         initialCustomerId={initialCustomerId}
+        initialDocumentType={initialDocumentType}
       />
     </div>
   )

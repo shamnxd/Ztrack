@@ -3,7 +3,9 @@ import {
   CalendarClock,
   Check,
   MoreHorizontal,
+  Pencil,
   Plus,
+  ReceiptText,
   Repeat,
   RotateCcw,
   Trash2,
@@ -50,9 +52,11 @@ import {
 } from '@/features/rentals/commission'
 import { ConditionPhotos } from '@/features/rentals/components/ConditionPhotos'
 import { ContractPanel } from '@/features/rentals/components/ContractPanel'
+import { EditAgreementDialog } from '@/features/rentals/components/EditAgreementDialog'
 import { ExtendDialog } from '@/features/rentals/components/ExtendDialog'
 import { GracePeriodField } from '@/features/rentals/components/GracePeriodField'
 import { HandoverDialog } from '@/features/rentals/components/HandoverDialog'
+import { PassCreditNoteDialog } from '@/features/rentals/components/PassCreditNoteDialog'
 import { PaymentDialog } from '@/features/rentals/components/PaymentDialog'
 import { PaymentsPanel } from '@/features/rentals/components/PaymentsPanel'
 import { QuoteSummary } from '@/features/rentals/components/QuoteSummary'
@@ -157,7 +161,7 @@ export function RentalDetailPage() {
   const hasCommissionPricing = usePlanFeature('commission_pricing')
   const hasBilingualAgreement = usePlanFeature('bilingual_arabic_agreement')
 
-  const invoicesQuery = useInvoices()
+  const invoicesQuery = useInvoices(hasInvoices && canViewInvoices)
   const tollsQuery = useTollsAndFines()
 
   const rentalQuery = useRental(rentalId)
@@ -183,6 +187,8 @@ export function RentalDetailPage() {
     'charge' | 'deposit' | 'refund-deposit' | 'refund-charge' | 'retain-deposit' | null
   >(null)
   const [isExtending, setIsExtending] = useState(false)
+  const [isEditingAgreement, setIsEditingAgreement] = useState(false)
+  const [isPassingCreditNote, setIsPassingCreditNote] = useState(false)
   const [isSubstituting, setIsSubstituting] = useState(false)
   const [isSwapping, setIsSwapping] = useState(false)
   const [isCancelling, setIsCancelling] = useState(false)
@@ -406,6 +412,23 @@ export function RentalDetailPage() {
 
   const canLifecyclePrimary = Boolean(canUpdate && next && state(next).available)
   const canReopen = Boolean(canUpdate && state('reopen').available)
+  const isOpenAgreement =
+    rental.status === 'draft' || rental.status === 'reserved' || rental.status === 'active'
+  const canEditAgreement = Boolean(canUpdate && isOpenAgreement)
+  const canPassCreditNote =
+    rental.status !== 'cancelled' &&
+    rental.total_minor > 0 &&
+    ((hasInvoices && canCreateInvoices) || canUpdate)
+  const preTaxNetMinor = Math.max(
+    rental.subtotal_minor + rental.extras_minor - rental.discount_minor,
+    0,
+  )
+  const nonBaseDiscountMinor = lines
+    .filter((line) => line.amount_minor < 0)
+    .reduce((sum, line) => sum - line.amount_minor, 0)
+  const taxableExtrasNetMinor = lines
+    .filter((line) => line.kind !== 'base_rental' && line.is_taxable)
+    .reduce((sum, line) => sum + line.amount_minor, 0)
   const canPayPrimary =
     !canLifecyclePrimary &&
     canRecordPayment &&
@@ -472,6 +495,20 @@ export function RentalDetailPage() {
                 )
               })
             : null}
+
+          {canEditAgreement ? (
+            <DropdownMenuItem onSelect={() => setIsEditingAgreement(true)}>
+              <Pencil className="size-4" />
+              {t('workspace.extra.rentalOps.editAgreementMenu')}
+            </DropdownMenuItem>
+          ) : null}
+
+          {canPassCreditNote ? (
+            <DropdownMenuItem onSelect={() => setIsPassingCreditNote(true)}>
+              <ReceiptText className="size-4" />
+              {t('workspace.extra.rentalOps.passCreditNoteBtn')}
+            </DropdownMenuItem>
+          ) : null}
 
           {canReopen ? (
             <DropdownMenuItem onSelect={() => setIsReopening(true)}>
@@ -600,7 +637,21 @@ export function RentalDetailPage() {
         <div className="min-w-0 space-y-6">
           <div className={cn('space-y-6 lg:block', mobileTab !== 'overview' && 'hidden')}>
             <Card>
-              <CardHeader title={t('workspace.extra.rentalsUi.theHire')} />
+              <CardHeader
+                title={t('workspace.extra.rentalsUi.theHire')}
+                actions={
+                  canEditAgreement ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      leadingIcon={<Pencil />}
+                      onClick={() => setIsEditingAgreement(true)}
+                    >
+                      {t('workspace.extra.rentalOps.editBtn')}
+                    </Button>
+                  ) : null
+                }
+              />
               <CardBody>
                 <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
                   <Detail label={t('workspace.extra.rentalsUi.collection')}>
@@ -624,6 +675,19 @@ export function RentalDetailPage() {
                   </Detail>
                   <Detail label={t('workspace.extra.rentalsUi.daysCharged')}>
                     {rental.billable_days ?? '—'} ({ratePlanLabel(rental.rate_plan ?? 'daily')})
+                  </Detail>
+                  <Detail
+                    label={
+                      rental.rate_plan === 'monthly'
+                        ? t('workspace.extra.rentalOps.monthlyRateLabel')
+                        : t('workspace.extra.rentalOps.dailyRateLabel')
+                    }
+                  >
+                    {rental.rate_plan === 'monthly' &&
+                    rental.monthly_rate_minor !== null &&
+                    rental.monthly_rate_minor !== undefined
+                      ? `${formatMoney(rental.monthly_rate_minor, rental.currency, { locale })} / ${t('workspace.extra.rentalOps.rateMonthly').toLowerCase()}`
+                      : `${formatMoney(rental.daily_rate_minor, rental.currency, { locale })} / ${t('workspace.extra.rentalOps.daySingle')}`}
                   </Detail>
                   <Detail label={t('workspace.extra.rentalOps.gracePeriodLabel')}>
                     {activeGraceMinutes > 0
@@ -802,18 +866,32 @@ export function RentalDetailPage() {
                 title={t('workspace.extra.rentalOps.chargesTitle')}
                 description={t('workspace.extra.rentalOps.chargesDesc')}
                 actions={
-                  canUpdate && rental.status !== 'completed' && rental.status !== 'cancelled' ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      leadingIcon={<Plus />}
-                      aria-expanded={showAddCharge}
-                      onClick={() => setShowAddCharge((open) => !open)}
-                    >
-                      {showAddCharge
-                        ? t('workspace.extra.rentalOps.hideChargeForm')
-                        : t('workspace.extra.rentalOps.addCharge')}
-                    </Button>
+                  canPassCreditNote || (canUpdate && isOpenAgreement) ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canPassCreditNote ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          leadingIcon={<ReceiptText />}
+                          onClick={() => setIsPassingCreditNote(true)}
+                        >
+                          {t('workspace.extra.rentalOps.passCreditNoteBtn')}
+                        </Button>
+                      ) : null}
+                      {canUpdate && isOpenAgreement ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          leadingIcon={<Plus />}
+                          aria-expanded={showAddCharge}
+                          onClick={() => setShowAddCharge((open) => !open)}
+                        >
+                          {showAddCharge
+                            ? t('workspace.extra.rentalOps.hideChargeForm')
+                            : t('workspace.extra.rentalOps.addCharge')}
+                        </Button>
+                      ) : null}
+                    </div>
                   ) : null
                 }
               />
@@ -1082,6 +1160,18 @@ export function RentalDetailPage() {
                         >
                           {t('workspace.extra.rentalOps.createInvoice')}
                         </ButtonLink>
+                      ) : null}
+                      {hasInvoices &&
+                      canCreateInvoices &&
+                      rental.status !== 'cancelled' &&
+                      rental.total_minor > 0 ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setIsPassingCreditNote(true)}
+                        >
+                          {t('workspace.extra.rentalOps.passCreditNoteBtn')}
+                        </Button>
                       ) : null}
                       {hasTolls && canCreateTolls && rental.status !== 'cancelled' ? (
                         <ButtonLink
@@ -1535,6 +1625,56 @@ export function RentalDetailPage() {
           depositHeldMinor={rental.deposit_held_minor}
           depositAgreedMinor={rental.deposit_minor}
           intent={payment}
+        />
+      ) : null}
+
+      {isEditingAgreement ? (
+        <EditAgreementDialog
+          open
+          onOpenChange={setIsEditingAgreement}
+          rentalId={rentalId}
+          vehicleId={rental.vehicle_id}
+          customerId={rental.customer_id}
+          startsAt={rental.starts_at}
+          endsAt={rental.ends_at}
+          ratePlan={rental.rate_plan ?? 'daily'}
+          dailyRateMinor={rental.daily_rate_minor}
+          monthlyRateMinor={rental.monthly_rate_minor ?? null}
+          extrasMinor={rental.extras_minor}
+          nonBaseDiscountMinor={nonBaseDiscountMinor}
+          taxRateBps={rental.tax_rate_bps}
+          taxableExtrasNetMinor={taxableExtrasNetMinor}
+          amountPaidMinor={rental.amount_paid_minor}
+          currency={rental.currency}
+          locale={locale}
+          timeZone={timeZone}
+          returnGraceMinutes={activeGraceMinutes}
+          monthlyDays={monthlyDays}
+          commissionMode={rental.commission_mode}
+          commissionRateMinor={rental.commission_rate_minor ?? 0}
+          commissionAmountMinor={rental.commission_amount_minor ?? 0}
+        />
+      ) : null}
+
+      {isPassingCreditNote ? (
+        <PassCreditNoteDialog
+          open
+          onOpenChange={setIsPassingCreditNote}
+          rentalId={rentalId}
+          rentalReference={rental.reference}
+          customerId={rental.customer_id}
+          vehiclePlate={board?.vehicle_plate}
+          customerName={board?.customer_name}
+          currency={rental.currency}
+          locale={locale}
+          timeZone={timeZone}
+          totalMinor={rental.total_minor}
+          amountPaidMinor={rental.amount_paid_minor}
+          preTaxNetMinor={preTaxNetMinor}
+          taxRateBps={rental.tax_rate_bps}
+          taxLabel={rental.tax_label}
+          lineCount={lines.length}
+          createFormalCreditNote={hasInvoices && canCreateInvoices}
         />
       ) : null}
 

@@ -553,6 +553,41 @@ export interface ExtraRentalOpsStrings {
   readonly liveAgreementDesc: string
   readonly noLiveAgreementYet: string
   readonly noLiveAgreementHint: string
+  readonly editAgreementMenu: string
+  readonly editAgreementTitle: string
+  readonly editAgreementDesc: string
+  readonly saveAgreementChangesBtn: string
+  readonly selectCustomerPlaceholder: string
+  readonly invalidRateError: string
+  readonly discountExceedsTotalError: string
+  readonly agreementUpdatedToast: string
+  readonly agreementUpdatedDesc: string
+  readonly couldNotUpdateAgreement: string
+  readonly monthlyRateDailyEqHint: string
+  readonly updatedHireLine: string
+  readonly taxWithRateLabel: string
+  readonly updatedContractTotal: string
+  readonly alreadyPaidLabel: string
+  readonly updatedBalanceDueLabel: string
+  readonly overpaidCreditBalanceLabel: string
+  readonly passCreditNoteBtn: string
+  readonly passCreditNoteTitle: string
+  readonly passCreditNoteDesc: string
+  readonly creditNoteDefaultSummary: string
+  readonly creditAmountPositiveError: string
+  readonly creditExceedsRemainingChargesError: string
+  readonly creditNotePassedToast: string
+  readonly creditNotePassedDesc: string
+  readonly couldNotPassCreditNote: string
+  readonly creditPreTaxAmountLabel: string
+  readonly creditAmountLabel: string
+  readonly creditMaxHint: string
+  readonly creditReasonLabel: string
+  readonly creditReasonPlaceholder: string
+  readonly creditNotesPlaceholder: string
+  readonly creditNoteNumberLabel: string
+  readonly creditDiscountLabel: string
+  readonly openFullCreditNoteFormLink: string
 }
 
 export interface ExtraCalendarOverviewStrings {

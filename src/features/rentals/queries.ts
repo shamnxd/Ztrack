@@ -22,6 +22,7 @@ import {
   type SetRentalCommissionInput,
   type SignContractInput,
   type SwapVehicleInput,
+  type UpdateRentalAgreementInput,
   type UpdateRentalAgreementMetaInput,
   type UpdateRentalInput,
   addCharge,
@@ -61,6 +62,7 @@ import {
   substituteVehicle,
   swapVehicle,
   updateRental,
+  updateRentalAgreement,
   updateRentalAgreementMeta,
   voidPayment,
 } from './api'
@@ -492,6 +494,18 @@ export function useExtendRental(rentalId: string) {
   return useMutation({
     mutationFn: (input: Omit<ExtendRentalInput, 'rentalId'>) =>
       extendRental({ ...input, rentalId }),
+    onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
+  })
+}
+
+export function useUpdateRentalAgreement(rentalId: string) {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: Omit<UpdateRentalAgreementInput, 'rentalId'>) =>
+      updateRentalAgreement({ ...input, rentalId }),
     onSuccess: () => invalidateRentals(client, organization.id),
     meta: { silent: true },
   })

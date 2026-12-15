@@ -4065,6 +4065,17 @@ export interface Database {
         }
         Returns: RentalRow
       }
+      rental_update_agreement: {
+        Args: {
+          p_rental_id: string
+          p_customer_id: string
+          p_starts_at: string
+          p_ends_at: string
+          p_daily_rate_minor: number
+          p_monthly_rate_minor?: number | null
+        }
+        Returns: RentalRow
+      }
       rental_usage: {
         Args: { p_rental_id: string }
         Returns: RentalUsageRow[]

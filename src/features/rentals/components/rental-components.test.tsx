@@ -20,6 +20,7 @@ import type {
 
 import * as customerQueries from '@/features/customers/queries'
 import * as driverQueries from '@/features/drivers/queries'
+import * as financeQueries from '@/features/finance/queries'
 import * as workspaceSettingsHooks from '@/features/workspace/useOrganizationSettings'
 import * as rentalQueries from '../queries'
 import { quoteFromLines, type QuoteLine } from '../pricing'
@@ -29,8 +30,10 @@ import { ContractTermsSection } from './ContractTermsSection'
 import { CommissionFields } from './CommissionFields'
 import { emptyAgreementMetaDraft, emptyCommissionDraft } from '../commission'
 import { DriverPicker } from './DriverPicker'
+import { EditAgreementDialog } from './EditAgreementDialog'
 import { ExtendDialog } from './ExtendDialog'
 import { HandoverDialog } from './HandoverDialog'
+import { PassCreditNoteDialog } from './PassCreditNoteDialog'
 import { PaymentDialog } from './PaymentDialog'
 import { PaymentsPanel } from './PaymentsPanel'
 import { QuickCustomerDialog } from './QuickCustomerDialog'
@@ -1200,5 +1203,156 @@ describe('ContractPanel workflow modes', () => {
     expect(screen.getByText('v1')).toBeInTheDocument()
     expect(screen.getByText('Issued')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Delete/i })).toBeNull()
+  })
+})
+
+describe('EditAgreementDialog', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('lets staff edit customer, days/dates, and rate with live balance preview and saves', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({ id: 'rental-1' })
+    const onOpenChange = vi.fn()
+    vi.spyOn(rentalQueries, 'useUpdateRentalAgreement').mockReturnValue({
+      mutateAsync,
+      isPending: false,
+    } as unknown as ReturnType<typeof rentalQueries.useUpdateRentalAgreement>)
+    vi.spyOn(rentalQueries, 'usePeriodConflicts').mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof rentalQueries.usePeriodConflicts>)
+    vi.spyOn(customerQueries, 'useCustomerList').mockReturnValue({
+      data: {
+        rows: [
+          {
+            customer_id: 'cust-1',
+            display_name: 'Amira Saleh',
+          },
+          {
+            customer_id: 'cust-2',
+            display_name: 'Tariq Nasser',
+          },
+        ],
+      },
+      isPending: false,
+    } as unknown as ReturnType<typeof customerQueries.useCustomerList>)
+
+    renderWithWorkspace(
+      <EditAgreementDialog
+        open
+        onOpenChange={onOpenChange}
+        rentalId="rental-1"
+        vehicleId="vehicle-1"
+        customerId="cust-1"
+        startsAt="2028-06-01T09:00:00Z"
+        endsAt="2028-06-03T09:00:00Z"
+        ratePlan="daily"
+        dailyRateMinor={5000}
+        monthlyRateMinor={null}
+        extrasMinor={0}
+        nonBaseDiscountMinor={0}
+        taxRateBps={0}
+        taxableExtrasNetMinor={0}
+        amountPaidMinor={4000}
+        currency="OMR"
+        locale="en-OM"
+        timeZone="Asia/Muscat"
+      />,
+      { locale: 'en-OM', currency: 'OMR' },
+    )
+
+    fireEvent.change(screen.getByLabelText(/Customer/i), { target: { value: 'cust-2' } })
+    fireEvent.change(screen.getByLabelText(/^Days$/i), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText(/Daily rate/i), { target: { value: '6' } })
+
+    expect(screen.getAllByText('OMR 18.000')).toHaveLength(2)
+    expect(screen.getByText('OMR 14.000')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Save changes/i }))
+
+    await vi.waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce())
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerId: 'cust-2',
+        dailyRateMinor: 6000,
+      }),
+    )
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+})
+
+describe('PassCreditNoteDialog', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('creates a linked credit note and discount line item at the end of a contract', async () => {
+    const addChargeAsync = vi.fn().mockResolvedValue({ id: 'line-cn-1' })
+    const createInvoiceAsync = vi.fn().mockResolvedValue({ id: 'inv-cn-1' })
+    const onOpenChange = vi.fn()
+
+    vi.spyOn(rentalQueries, 'useAddCharge').mockReturnValue({
+      mutateAsync: addChargeAsync,
+      isPending: false,
+    } as unknown as ReturnType<typeof rentalQueries.useAddCharge>)
+    vi.spyOn(financeQueries, 'useInvoices').mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof financeQueries.useInvoices>)
+    vi.spyOn(financeQueries, 'useCreateInvoice').mockReturnValue({
+      mutateAsync: createInvoiceAsync,
+      isPending: false,
+    } as unknown as ReturnType<typeof financeQueries.useCreateInvoice>)
+    vi.spyOn(workspaceSettingsHooks, 'useOrganizationSettings').mockReturnValue({
+      data: null,
+    } as unknown as ReturnType<typeof workspaceSettingsHooks.useOrganizationSettings>)
+
+    renderWithWorkspace(
+      <MemoryRouter>
+        <PassCreditNoteDialog
+          open
+          onOpenChange={onOpenChange}
+          rentalId="rental-1"
+          rentalReference="RNT-2028-00010"
+          customerId="cust-1"
+          vehiclePlate="OM-100"
+          customerName="Amira Saleh"
+          currency="OMR"
+          locale="en-OM"
+          timeZone="Asia/Muscat"
+          totalMinor={18000}
+          amountPaidMinor={18000}
+          preTaxNetMinor={18000}
+          taxRateBps={0}
+          taxLabel={null}
+          lineCount={1}
+          createFormalCreditNote
+        />
+      </MemoryRouter>,
+      { locale: 'en-OM', currency: 'OMR' },
+    )
+
+    fireEvent.change(screen.getByLabelText(/Credit amount/i), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: /Pass credit note/i }))
+
+    await vi.waitFor(() => expect(createInvoiceAsync).toHaveBeenCalledOnce())
+    expect(addChargeAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'discount',
+        unitAmountMinor: -3000,
+        amountMinor: -3000,
+      }),
+    )
+    expect(createInvoiceAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rentalId: 'rental-1',
+        customerId: 'cust-1',
+        documentType: 'credit_note',
+        totalMinor: 3000,
+        rentalLineItemId: 'line-cn-1',
+      }),
+    )
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })

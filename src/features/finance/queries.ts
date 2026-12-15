@@ -258,11 +258,12 @@ function invalidateInvoices(client: QueryClient, organizationId: string): Promis
   ]).then(() => {})
 }
 
-export function useInvoices() {
+export function useInvoices(enabled = true) {
   const organization = useOrganization()
   return useQuery({
     queryKey: financeKeys.invoices(organization.id),
     queryFn: () => fetchInvoices(organization.id),
+    enabled,
     staleTime: 20_000,
   })
 }

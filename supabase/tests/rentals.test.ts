@@ -1821,4 +1821,138 @@ describe('auto-generated live agreements (default)', () => {
     )
     expect(afterDelete).toHaveLength(0)
   })
+
+  it('edits an open agreement rate, dates, and customer with automatic balance recalculation and rejects edits once closed', async () => {
+    const editOwner = await signUp(db, {
+      email: 'edit-owner@rentals.test',
+      fullName: 'Edit Owner',
+      organizationName: 'Edit Agreement Fleet',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+    })
+    const orgId = editOwner.organizationId!
+
+    const [veh] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer, status)
+       values ($1, 'Toyota', 'Yaris', 'EDIT-001', 'OMR', 5000, 1000, 'available')
+       returning id`,
+      [orgId],
+    )
+    const [cust1] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name, phone)
+       values ($1, 'individual', 'Amira', 'Saleh', '+96890001111')
+       returning id`,
+      [orgId],
+    )
+    const [cust2] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name, phone)
+       values ($1, 'individual', 'Tariq', 'Nasser', '+96890002222')
+       returning id`,
+      [orgId],
+    )
+
+    const [created] = await db.asUser(editOwner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select id from public.rental_create(
+           $1, $2, $3, $3, array[]::uuid[],
+           '2029-05-01T09:00:00Z'::timestamptz, '2029-05-03T09:00:00Z'::timestamptz,
+           null, null, 'OMR', 5000, 2, 0, 0, null, null,
+           jsonb_build_array(jsonb_build_object(
+             'kind', 'base_rental', 'description', '2 days of hire',
+             'quantity', 2, 'unit_amount_minor', 5000, 'amount_minor', 10000,
+             'is_taxable', true, 'sort_order', 0
+           )),
+           true
+         )`,
+        [orgId, veh!.id, cust1!.id],
+      ),
+    )
+
+    // Customer pays OMR 4.000 upfront (balance due starts at OMR 6.000).
+    await db.asUser(editOwner.userId, (session) =>
+      session.sql(
+        `select public.rental_record_payment($1, 4000, 'inbound', 'rental_charge', 'cash', now(), null, null)`,
+        [created!.id],
+      ),
+    )
+
+    // Edit rate (5000 -> 6000), dates (2 -> 3 days), and selected customer (cust1 -> cust2).
+    const [edited] = await db.asUser(editOwner.userId, (session) =>
+      session.sql<{
+        customer_id: string
+        billable_days: number
+        daily_rate_minor: number
+        total_minor: number
+        amount_paid_minor: number
+        balance_due_minor: number
+      }>(
+        `select customer_id, billable_days, daily_rate_minor, total_minor, amount_paid_minor, balance_due_minor
+           from public.rental_update_agreement(
+             $1, $2, '2029-05-01T09:00:00Z'::timestamptz, '2029-05-04T09:00:00Z'::timestamptz, 6000, null
+           )`,
+        [created!.id, cust2!.id],
+      ),
+    )
+
+    expect(edited?.customer_id).toBe(cust2!.id)
+    expect(edited?.billable_days).toBe(3)
+    expect(edited?.daily_rate_minor).toBe(6000)
+    expect(edited?.total_minor).toBe(18000)
+    expect(edited?.amount_paid_minor).toBe(4000)
+    expect(edited?.balance_due_minor).toBe(14000)
+
+    const [primaryDriver] = await db.sql<{ customer_id: string }>(
+      `select customer_id from public.rental_drivers where rental_id = $1 and driver_role = 'primary'`,
+      [created!.id],
+    )
+    expect(primaryDriver?.customer_id).toBe(cust2!.id)
+
+    const [liveContract] = await db.sql<{
+      snapshot: {
+        renter: { display_name: string }
+        pricing: { total_minor: number; balance_due_minor: number }
+      }
+    }>(`select snapshot from public.rental_contracts where rental_id = $1`, [created!.id])
+    expect(liveContract?.snapshot.renter.display_name).toContain('Tariq')
+    expect(liveContract?.snapshot.pricing.total_minor).toBe(18000)
+    expect(liveContract?.snapshot.pricing.balance_due_minor).toBe(14000)
+
+    // Complete the rental -> editing open agreement must now be rejected.
+    await db.asUser(editOwner.userId, async (session) => {
+      await session.sql(`select public.rental_check_out($1, 1000)`, [created!.id])
+      await session.sql(`select public.rental_check_in($1, 1200)`, [created!.id])
+      await session.sql(`select public.rental_complete($1)`, [created!.id])
+    })
+
+    await db.expectRejection(
+      () =>
+        db.asUser(editOwner.userId, (session) =>
+          session.sql(
+            `select public.rental_update_agreement($1, $2, '2029-05-01T09:00:00Z'::timestamptz, '2029-05-04T09:00:00Z'::timestamptz, 5500, null)`,
+            [created!.id, cust2!.id],
+          ),
+        ),
+      /only an open agreement/i,
+    )
+
+    // Passing a credit note discount at the end of a completed contract reduces total_minor & balance_due_minor.
+    await db.asUser(editOwner.userId, (session) =>
+      session.sql(
+        `insert into public.rental_line_items (organization_id, rental_id, kind, description, quantity, unit_amount_minor, amount_minor, is_taxable)
+         values ($1, $2, 'discount', 'Credit CN-0001: End-of-contract discount', 1, -3000, -3000, false)`,
+        [orgId, created!.id],
+      ),
+    )
+
+    const [afterCredit] = await db.sql<{
+      total_minor: number
+      discount_minor: number
+      balance_due_minor: number
+    }>(`select total_minor, discount_minor, balance_due_minor from public.rentals where id = $1`, [
+      created!.id,
+    ])
+    expect(afterCredit?.discount_minor).toBe(3000)
+    expect(afterCredit?.total_minor).toBe(15000)
+    expect(afterCredit?.balance_due_minor).toBe(11000)
+  })
 })

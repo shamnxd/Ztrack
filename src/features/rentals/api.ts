@@ -803,6 +803,28 @@ export async function extendRental(input: ExtendRentalInput): Promise<Rental> {
   return firstRow(data)
 }
 
+export interface UpdateRentalAgreementInput {
+  readonly rentalId: string
+  readonly customerId: string
+  readonly startsAt: string
+  readonly endsAt: string
+  readonly dailyRateMinor: number
+  readonly monthlyRateMinor?: number | null
+}
+
+export async function updateRentalAgreement(input: UpdateRentalAgreementInput): Promise<Rental> {
+  const { data, error } = await getSupabaseClient().rpc('rental_update_agreement', {
+    p_rental_id: input.rentalId,
+    p_customer_id: input.customerId,
+    p_starts_at: input.startsAt,
+    p_ends_at: input.endsAt,
+    p_daily_rate_minor: input.dailyRateMinor,
+    p_monthly_rate_minor: input.monthlyRateMinor ?? null,
+  })
+  if (error) throw toAppError(error)
+  return firstRow(data)
+}
+
 export async function substituteVehicle(rentalId: string, vehicleId: string): Promise<Rental> {
   const { data, error } = await getSupabaseClient().rpc('rental_substitute_vehicle', {
     p_rental_id: rentalId,
