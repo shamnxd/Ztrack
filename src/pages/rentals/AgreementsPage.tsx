@@ -1,6 +1,14 @@
-import { Download, ExternalLink, FileText, RotateCcw, Share2, Trash2 } from 'lucide-react'
+import {
+  ArrowRight,
+  Download,
+  ExternalLink,
+  FileText,
+  MoreHorizontal,
+  RotateCcw,
+  Share2,
+} from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { paths, rentalDetailPath, vehicleDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
@@ -10,6 +18,11 @@ import {
   ButtonLink,
   Card,
   ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   Field,
   ListPagination,
@@ -28,11 +41,7 @@ import {
 } from '@/features/rentals/api'
 import { ShareSigningLinkDialog } from '@/features/rentals/components/ShareSigningLinkDialog'
 import { contractFileName } from '@/features/rentals/contract-pdf'
-import {
-  useAgreementsPage,
-  useDeleteRentalContract,
-  useReopenRental,
-} from '@/features/rentals/queries'
+import { useAgreementsPage, useReopenRental } from '@/features/rentals/queries'
 import { resolveAndRenderContractPdf } from '@/features/rentals/storage'
 import {
   useComplianceOptions,
@@ -48,6 +57,7 @@ import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { downloadPdfBlob } from '@/lib/pdf/pdf-assets'
 import { toErrorMessage } from '@/lib/supabase/errors'
+import { cn } from '@/lib/utils/cn'
 import type { ContractStatus, RentalContract } from '@/types/database'
 
 const AGREEMENT_STATUS_BADGES: Record<
@@ -75,22 +85,121 @@ const VERSIONED_STATUS_BADGES: Record<
   voided: { key: 'statusVoided', tone: 'critical' },
 }
 
+interface AgreementRowActionsProps {
+  contract: AgreementContractRow
+  canSendLink: boolean
+  canReopen: boolean
+  isDownloading: boolean
+  compactOnMobile?: boolean
+  onShare: (contract: AgreementContractRow) => void
+  onReopen: (contract: AgreementContractRow) => void
+  onDownloadPdf: (contract: AgreementContractRow) => void
+  onOpenRental: (rentalId: string) => void
+}
+
+function AgreementRowActions({
+  contract,
+  canSendLink,
+  canReopen,
+  isDownloading,
+  compactOnMobile = false,
+  onShare,
+  onReopen,
+  onDownloadPdf,
+  onOpenRental,
+}: AgreementRowActionsProps) {
+  const { t } = useAppTranslation()
+
+  return (
+    <div
+      className={cn(
+        'flex items-center gap-1.5',
+        compactOnMobile ? 'w-full justify-between' : 'justify-end',
+      )}
+    >
+      {canSendLink ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          leadingIcon={<Share2 className="size-3.5" aria-hidden="true" />}
+          onClick={() => onShare(contract)}
+        >
+          {t('workspace.extra.rentalOps.sendLinkBtn')}
+        </Button>
+      ) : canReopen ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          leadingIcon={<RotateCcw className="size-3.5" aria-hidden="true" />}
+          onClick={() => onReopen(contract)}
+        >
+          {t('workspace.extra.rentalOps.reopenAgreementBtn')}
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="secondary"
+          leadingIcon={<Download className="size-3.5" aria-hidden="true" />}
+          isLoading={isDownloading}
+          onClick={() => onDownloadPdf(contract)}
+        >
+          {t('common.downloadPdf')}
+        </Button>
+      )}
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`${t('common.moreActions')} · ${contract.contract_number}`}
+            className="border-line md:border-transparent size-9 border p-0 md:size-8"
+          >
+            <MoreHorizontal className="size-4" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => onOpenRental(contract.rental_id)}>
+            <ExternalLink aria-hidden="true" />
+            {t('workspace.ui.openRental')}
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={isDownloading} onSelect={() => onDownloadPdf(contract)}>
+            <Download aria-hidden="true" />
+            {t('common.downloadPdf')}
+          </DropdownMenuItem>
+          {canSendLink || canReopen ? <DropdownMenuSeparator /> : null}
+          {canSendLink ? (
+            <DropdownMenuItem onSelect={() => onShare(contract)}>
+              <Share2 aria-hidden="true" />
+              {t('workspace.extra.rentalOps.sendLinkBtn')}
+            </DropdownMenuItem>
+          ) : null}
+          {canReopen ? (
+            <DropdownMenuItem onSelect={() => onReopen(contract)}>
+              <RotateCcw aria-hidden="true" />
+              {t('workspace.extra.rentalOps.reopenAgreementBtn')}
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
+}
+
 export function AgreementsPage() {
   const { t, locale: activeLocale } = useAppTranslation()
+  const navigate = useNavigate()
   const organization = useOrganization()
   const { timeZone } = useComplianceOptions()
   const showArabicFields = useShowArabicFields()
   const hasVersionedContracts = usePlanFeature('versioned_contracts')
   const canUpdateRental = usePermission('rentals.update')
-  const canDeleteRental = usePermission('rentals.delete')
   const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [sharingContract, setSharingContract] = useState<RentalContract | null>(null)
   const [reopeningContract, setReopeningContract] = useState<AgreementContractRow | null>(null)
-  const [deletingContract, setDeletingContract] = useState<AgreementContractRow | null>(null)
   const reopenRental = useReopenRental()
-  const deleteContract = useDeleteRentalContract()
 
   const vehicleId = searchParams.get('vehicleId') ?? ''
   const rawStatus = searchParams.get('status') ?? 'all'
@@ -197,21 +306,6 @@ export function AgreementsPage() {
     }
   }
 
-  const confirmDelete = async () => {
-    if (!deletingContract) return
-    const targetNumber = deletingContract.contract_number
-    try {
-      await deleteContract.mutateAsync(deletingContract.id)
-      toast.success(
-        t('workspace.extra.rentalOps.agreementDeletedToast'),
-        t('workspace.extra.rentalOps.agreementDeletedDesc', { number: targetNumber }),
-      )
-      setDeletingContract(null)
-    } catch (error) {
-      toast.error(t('workspace.extra.rentalOps.couldNotDeleteAgreement'), toErrorMessage(error))
-    }
-  }
-
   const rows = agreementsQuery.data?.rows ?? []
   const total = agreementsQuery.data?.total ?? 0
   const pageCount = agreementsQuery.data?.pageCount ?? 1
@@ -315,32 +409,50 @@ export function AgreementsPage() {
           />
         ) : (
           <>
-            <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full min-w-[780px] border-collapse text-start">
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[720px] border-collapse text-start">
                 <thead>
                   <tr className="border-line border-b">
                     <th
                       scope="col"
-                      className="eyebrow w-12 py-2.5 ps-5 pe-2 text-start font-semibold"
+                      className="eyebrow w-12 py-2.5 ps-5 pe-2 text-start font-semibold whitespace-nowrap"
                     >
                       #
                     </th>
-                    <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
+                    <th
+                      scope="col"
+                      className="eyebrow px-3 py-2.5 text-start font-semibold whitespace-nowrap"
+                    >
                       {t('workspace.ui.agreement')}
                     </th>
-                    <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
+                    <th
+                      scope="col"
+                      className="eyebrow px-3 py-2.5 text-start font-semibold whitespace-nowrap"
+                    >
                       {t('workspace.ui.customer')}
                     </th>
-                    <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
+                    <th
+                      scope="col"
+                      className="eyebrow px-3 py-2.5 text-start font-semibold whitespace-nowrap"
+                    >
                       {t('workspace.ui.vehicle')}
                     </th>
-                    <th scope="col" className="eyebrow px-3 py-2.5 text-start font-semibold">
+                    <th
+                      scope="col"
+                      className="eyebrow px-3 py-2.5 text-start font-semibold whitespace-nowrap"
+                    >
                       {t('workspace.ui.period')}
                     </th>
-                    <th scope="col" className="eyebrow px-3 py-2.5 text-end font-semibold">
+                    <th
+                      scope="col"
+                      className="eyebrow px-3 py-2.5 text-end font-semibold whitespace-nowrap"
+                    >
                       {t('workspace.ui.total')}
                     </th>
-                    <th scope="col" className="eyebrow px-4 py-2.5 text-end font-semibold">
+                    <th
+                      scope="col"
+                      className="eyebrow w-1 py-2.5 ps-3 pe-5 text-end font-semibold whitespace-nowrap"
+                    >
                       {t('common.actions')}
                     </th>
                   </tr>
@@ -355,11 +467,26 @@ export function AgreementsPage() {
                     const badge = hasVersionedContracts
                       ? VERSIONED_STATUS_BADGES[contract.status]
                       : AGREEMENT_STATUS_BADGES[agreementStatus]
+                    const isMutedRow = hasVersionedContracts
+                      ? contract.status === 'voided' || contract.status === 'superseded'
+                      : agreementStatus === 'cancelled'
+                    const canSendLink =
+                      canUpdateRental &&
+                      agreementStatus !== 'cancelled' &&
+                      contract.status === 'issued'
+                    const canReopen =
+                      !hasVersionedContracts && canUpdateRental && agreementStatus === 'closed'
                     return (
-                      <tr key={contract.id} className="hover:bg-surface-muted transition-colors">
+                      <tr
+                        key={contract.id}
+                        className={cn(
+                          'hover:bg-surface-muted/70 transition-colors',
+                          isMutedRow && 'opacity-65',
+                        )}
+                      >
                         <td
                           data-numeric=""
-                          className="text-ink-subtle py-3 ps-5 pe-2 text-[0.8125rem] tabular-nums"
+                          className="text-ink-subtle py-3 ps-5 pe-2 text-[0.8125rem] whitespace-nowrap tabular-nums"
                         >
                           {serialStart + index}
                         </td>
@@ -367,7 +494,7 @@ export function AgreementsPage() {
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Link
                               to={rentalDetailPath(contract.rental_id)}
-                              className="identifier text-ink hover:underline"
+                              className="identifier text-ink font-semibold whitespace-nowrap hover:underline"
                             >
                               {contract.contract_number}
                             </Link>
@@ -376,7 +503,7 @@ export function AgreementsPage() {
                             ) : null}
                             <Badge tone={badge.tone}>{t(`workspace.ui.${badge.key}`)}</Badge>
                           </div>
-                          <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
+                          <p className="text-ink-subtle mt-1 text-xs whitespace-nowrap">
                             {t('workspace.ui.statusIssued')}{' '}
                             {formatDateTime(new Date(contract.issued_at), {
                               locale: activeLocale,
@@ -384,101 +511,67 @@ export function AgreementsPage() {
                             })}
                           </p>
                         </td>
-                        <td className="max-w-[13rem] px-3 py-3">
+                        <td className="max-w-[14rem] px-3 py-3">
                           <p className="text-ink truncate text-[0.8125rem] font-medium">
                             {snap.renter.display_name}
                           </p>
                           {snap.renter.name_ar &&
                           snap.renter.name_ar !== snap.renter.display_name ? (
-                            <p dir="rtl" className="text-ink-subtle truncate text-[0.75rem]">
+                            <p dir="rtl" className="text-ink-subtle truncate text-xs">
                               {snap.renter.name_ar}
                             </p>
                           ) : null}
                         </td>
-                        <td className="max-w-[13rem] px-3 py-3">
+                        <td className="max-w-[14rem] px-3 py-3">
                           <Link
                             to={vehicleDetailPath(snap.vehicle.id)}
-                            className="text-ink block truncate text-[0.8125rem] hover:underline"
+                            className="text-ink block truncate text-[0.8125rem] font-medium hover:underline"
                           >
                             {snap.vehicle.make} {snap.vehicle.model}
                           </Link>
-                          <p className="identifier text-ink-subtle text-xs">
+                          <p className="identifier text-ink-subtle text-xs whitespace-nowrap">
                             {snap.vehicle.registration_plate}
                           </p>
                         </td>
-                        <td className="text-ink-muted px-3 py-3 text-[0.75rem] whitespace-nowrap">
-                          {formatDate(new Date(snap.rental.starts_at), {
-                            locale: activeLocale,
-                            timeZone,
-                          })}{' '}
-                          →{' '}
-                          {formatDate(new Date(snap.rental.ends_at), {
-                            locale: activeLocale,
-                            timeZone,
-                          })}
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <span className="text-ink-muted inline-flex items-center gap-1.5 text-xs">
+                            <span>
+                              {formatDate(new Date(snap.rental.starts_at), {
+                                locale: activeLocale,
+                                timeZone,
+                              })}
+                            </span>
+                            <ArrowRight
+                              className="text-ink-subtle size-3 shrink-0 rtl:rotate-180"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {formatDate(new Date(snap.rental.ends_at), {
+                                locale: activeLocale,
+                                timeZone,
+                              })}
+                            </span>
+                          </span>
                         </td>
                         <td
                           data-numeric=""
-                          className="text-ink px-3 py-3 text-end text-[0.8125rem] font-medium whitespace-nowrap"
+                          className="text-ink px-3 py-3 text-end text-[0.8125rem] font-semibold whitespace-nowrap tabular-nums"
                         >
                           {formatMoney(snap.pricing.total_minor, snap.pricing.currency, {
                             locale: activeLocale,
                           })}
                         </td>
-                        <td className="px-4 py-3 text-end whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            {canUpdateRental &&
-                            agreementStatus !== 'cancelled' &&
-                            contract.status === 'issued' ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                leadingIcon={<Share2 className="size-3.5" aria-hidden="true" />}
-                                onClick={() => setSharingContract(contract)}
-                              >
-                                {t('workspace.extra.rentalOps.sendLinkBtn')}
-                              </Button>
-                            ) : null}
-                            {!hasVersionedContracts &&
-                            canUpdateRental &&
-                            agreementStatus === 'closed' ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                leadingIcon={<RotateCcw className="size-3.5" aria-hidden="true" />}
-                                onClick={() => setReopeningContract(contract)}
-                              >
-                                {t('workspace.extra.rentalOps.reopenAgreementBtn')}
-                              </Button>
-                            ) : null}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              leadingIcon={<Download className="size-3.5" aria-hidden="true" />}
-                              isLoading={downloadingId === contract.id}
-                              onClick={() => void handleDownloadPdf(contract)}
-                            >
-                              PDF
-                            </Button>
-                            <ButtonLink
-                              size="sm"
-                              variant="ghost"
-                              to={rentalDetailPath(contract.rental_id)}
-                              leadingIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
-                            >
-                              {t('common.open')}
-                            </ButtonLink>
-                            {canDeleteRental ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                leadingIcon={<Trash2 className="size-3.5" aria-hidden="true" />}
-                                onClick={() => setDeletingContract(contract)}
-                              >
-                                {t('workspace.extra.rentalOps.deleteAgreementBtn')}
-                              </Button>
-                            ) : null}
-                          </div>
+                        <td className="py-3 ps-3 pe-5 text-end whitespace-nowrap">
+                          <AgreementRowActions
+                            contract={contract}
+                            canSendLink={canSendLink}
+                            canReopen={canReopen}
+                            isDownloading={downloadingId === contract.id}
+                            onShare={setSharingContract}
+                            onReopen={setReopeningContract}
+                            onDownloadPdf={(target) => void handleDownloadPdf(target)}
+                            onOpenRental={(rentalId) => void navigate(rentalDetailPath(rentalId))}
+                          />
                         </td>
                       </tr>
                     )
@@ -487,7 +580,7 @@ export function AgreementsPage() {
               </table>
             </div>
 
-            <ul className="divide-line divide-y lg:hidden">
+            <ul className="divide-line divide-y md:hidden">
               {rows.map((contract) => {
                 const snap = contract.snapshot
                 const agreementStatus = deriveAgreementStatus(
@@ -497,15 +590,22 @@ export function AgreementsPage() {
                 const badge = hasVersionedContracts
                   ? VERSIONED_STATUS_BADGES[contract.status]
                   : AGREEMENT_STATUS_BADGES[agreementStatus]
+                const isMutedRow = hasVersionedContracts
+                  ? contract.status === 'voided' || contract.status === 'superseded'
+                  : agreementStatus === 'cancelled'
+                const canSendLink =
+                  canUpdateRental && agreementStatus !== 'cancelled' && contract.status === 'issued'
+                const canReopen =
+                  !hasVersionedContracts && canUpdateRental && agreementStatus === 'closed'
                 return (
-                  <li key={contract.id}>
-                    <div className="space-y-3 px-4 py-4">
+                  <li key={contract.id} className={cn(isMutedRow && 'opacity-65')}>
+                    <div className="space-y-3 px-4 py-3.5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Link
                               to={rentalDetailPath(contract.rental_id)}
-                              className="identifier text-ink text-[0.875rem] font-semibold hover:underline"
+                              className="identifier text-ink text-[0.875rem] font-semibold whitespace-nowrap hover:underline"
                             >
                               {contract.contract_number}
                             </Link>
@@ -519,22 +619,30 @@ export function AgreementsPage() {
                           </p>
                           {snap.renter.name_ar &&
                           snap.renter.name_ar !== snap.renter.display_name ? (
-                            <p dir="rtl" className="text-ink-subtle truncate text-[0.75rem]">
+                            <p dir="rtl" className="text-ink-subtle truncate text-xs">
                               {snap.renter.name_ar}
                             </p>
                           ) : null}
                         </div>
-                        <span
-                          data-numeric=""
-                          className="text-ink shrink-0 text-[0.875rem] font-semibold tabular-nums"
-                        >
-                          {formatMoney(snap.pricing.total_minor, snap.pricing.currency, {
-                            locale: activeLocale,
-                          })}
-                        </span>
+                        <div className="shrink-0 text-end">
+                          <span
+                            data-numeric=""
+                            className="text-ink block text-[0.9375rem] font-semibold whitespace-nowrap tabular-nums"
+                          >
+                            {formatMoney(snap.pricing.total_minor, snap.pricing.currency, {
+                              locale: activeLocale,
+                            })}
+                          </span>
+                          <span className="text-ink-subtle mt-0.5 block text-[0.75rem] whitespace-nowrap">
+                            {formatDate(new Date(contract.issued_at), {
+                              locale: activeLocale,
+                              timeZone,
+                            })}
+                          </span>
+                        </div>
                       </div>
 
-                      <div className="text-ink-subtle space-y-1 text-xs">
+                      <div className="bg-surface-muted/70 border-line/60 text-ink-subtle space-y-1 rounded-lg border px-3 py-2 text-xs">
                         <p className="truncate">
                           <Link
                             to={vehicleDetailPath(snap.vehicle.id)}
@@ -542,78 +650,43 @@ export function AgreementsPage() {
                           >
                             {snap.vehicle.make} {snap.vehicle.model}
                           </Link>{' '}
-                          · <span className="identifier">{snap.vehicle.registration_plate}</span>
+                          ·{' '}
+                          <span className="identifier text-ink-subtle">
+                            {snap.vehicle.registration_plate}
+                          </span>
                         </p>
-                        <p>
-                          {formatDate(new Date(snap.rental.starts_at), {
-                            locale: activeLocale,
-                            timeZone,
-                          })}{' '}
-                          →{' '}
-                          {formatDate(new Date(snap.rental.ends_at), {
-                            locale: activeLocale,
-                            timeZone,
-                          })}
+                        <p className="text-ink-muted flex items-center gap-1.5">
+                          <span>
+                            {formatDate(new Date(snap.rental.starts_at), {
+                              locale: activeLocale,
+                              timeZone,
+                            })}
+                          </span>
+                          <ArrowRight
+                            className="text-ink-subtle size-3 shrink-0 rtl:rotate-180"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {formatDate(new Date(snap.rental.ends_at), {
+                              locale: activeLocale,
+                              timeZone,
+                            })}
+                          </span>
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 pt-0.5">
-                        {canUpdateRental &&
-                        agreementStatus !== 'cancelled' &&
-                        contract.status === 'issued' ? (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            className="col-span-2 min-h-10 w-full justify-center"
-                            leadingIcon={<Share2 className="size-3.5" aria-hidden="true" />}
-                            onClick={() => setSharingContract(contract)}
-                          >
-                            {t('workspace.extra.rentalOps.sendLinkBtn')}
-                          </Button>
-                        ) : null}
-                        {!hasVersionedContracts &&
-                        canUpdateRental &&
-                        agreementStatus === 'closed' ? (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            className="col-span-2 min-h-10 w-full justify-center"
-                            leadingIcon={<RotateCcw className="size-3.5" aria-hidden="true" />}
-                            onClick={() => setReopeningContract(contract)}
-                          >
-                            {t('workspace.extra.rentalOps.reopenAgreementBtn')}
-                          </Button>
-                        ) : null}
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          className="min-h-10 w-full justify-center"
-                          leadingIcon={<Download className="size-3.5" aria-hidden="true" />}
-                          isLoading={downloadingId === contract.id}
-                          onClick={() => void handleDownloadPdf(contract)}
-                        >
-                          {t('common.downloadPdf')}
-                        </Button>
-                        <ButtonLink
-                          size="sm"
-                          variant="ghost"
-                          className="border-line min-h-10 w-full justify-center border"
-                          to={rentalDetailPath(contract.rental_id)}
-                          leadingIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
-                        >
-                          {t('workspace.ui.openRental')}
-                        </ButtonLink>
-                        {canDeleteRental ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="border-line text-critical-600 col-span-2 min-h-10 w-full justify-center border"
-                            leadingIcon={<Trash2 className="size-3.5" aria-hidden="true" />}
-                            onClick={() => setDeletingContract(contract)}
-                          >
-                            {t('workspace.extra.rentalOps.deleteAgreementBtn')}
-                          </Button>
-                        ) : null}
+                      <div className="pt-0.5">
+                        <AgreementRowActions
+                          contract={contract}
+                          canSendLink={canSendLink}
+                          canReopen={canReopen}
+                          isDownloading={downloadingId === contract.id}
+                          compactOnMobile
+                          onShare={setSharingContract}
+                          onReopen={setReopeningContract}
+                          onDownloadPdf={(target) => void handleDownloadPdf(target)}
+                          onOpenRental={(rentalId) => void navigate(rentalDetailPath(rentalId))}
+                        />
                       </div>
                     </div>
                   </li>
@@ -651,21 +724,6 @@ export function AgreementsPage() {
         confirmLabel={t('workspace.extra.rentalOps.reopenAgreementBtn')}
         isPending={reopenRental.isPending}
         onConfirm={() => void confirmReopen()}
-      />
-
-      <ConfirmDialog
-        open={Boolean(deletingContract)}
-        onOpenChange={(open) => {
-          if (!open) setDeletingContract(null)
-        }}
-        title={t('workspace.extra.rentalOps.deleteAgreementTitle', {
-          number: deletingContract?.contract_number ?? '',
-        })}
-        description={t('workspace.extra.rentalOps.deleteAgreementDesc')}
-        confirmLabel={t('workspace.extra.rentalOps.deleteAgreementBtn')}
-        tone="danger"
-        isPending={deleteContract.isPending}
-        onConfirm={() => void confirmDelete()}
       />
     </div>
   )

@@ -29,64 +29,59 @@ export function AdminLoginPage() {
   const client = useQueryClient()
   const { status, user, signOut } = useAuth()
   const operator = usePlatformOperator()
-  const handled = useRef(false)
+  const submittingRef = useRef(false)
+  const latestUserIdRef = useRef<string | null>(user?.id ?? null)
   const [formError, setFormError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (status !== 'authenticated') {
-      handled.current = false
-      return
-    }
-    if (operator.isLoading) return
-    if (operator.data) {
-      handled.current = true
-      void navigate(paths.admin, { replace: true })
-      return
-    }
-    if (handled.current) return
+    latestUserIdRef.current = user?.id ?? null
+  }, [user?.id])
 
-    handled.current = true
-    let cancelled = false
-    void finishAdminSignIn()
-      .then(async (result) => {
-        if (cancelled) {
-          handled.current = false
-          return
-        }
-        if (result === 'admin') {
-          client.setQueryData(['platform', 'operator', user?.id ?? null], true)
-          void navigate(paths.admin, { replace: true })
-          return
-        }
-        if (result === 'agency') {
-          setFormError('Agency accounts sign in on the agency page.')
-          await signOut()
-          return
-        }
-        setFormError('This account does not have admin access.')
-        await signOut()
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setFormError(toErrorMessage(error))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [client, navigate, operator.data, operator.isLoading, signOut, status, user?.id])
+  useEffect(() => {
+    // Only passively forward a session that already exists or came from another
+    // tab; never call signOut() from a passive effect (it would revoke another
+    // tab's active agency login).
+    if (status !== 'authenticated' || submittingRef.current) return
+    if (operator.isLoading || operator.isError || operator.data === undefined) return
+    void navigate(operator.data ? paths.admin : paths.overview, { replace: true })
+  }, [navigate, operator.data, operator.isError, operator.isLoading, status])
 
   const signInForm = useForm<SignInInput>({
     resolver: zodResolver(signInSchema),
     defaultValues: { email: '', password: '' },
   })
 
-  const submitSignIn = signInForm.handleSubmit(async (values) => {
+  const onSubmit = async (values: SignInInput) => {
     setFormError(null)
+    submittingRef.current = true
+    let sessionStarted = false
     try {
       await signIn(values)
+      sessionStarted = true
+      const result = await finishAdminSignIn()
+      if (result === 'admin') {
+        if (latestUserIdRef.current) {
+          client.setQueryData(['platform', 'operator', latestUserIdRef.current], true)
+        } else {
+          await client.invalidateQueries({ queryKey: ['platform', 'operator'] })
+        }
+        void navigate(paths.admin, { replace: true })
+        return
+      }
+      if (result === 'agency') {
+        setFormError('Agency accounts sign in on the agency page.')
+        await signOut()
+        return
+      }
+      setFormError('This account does not have admin access.')
+      await signOut()
     } catch (error) {
+      if (sessionStarted) await signOut()
       setFormError(toErrorMessage(error))
+    } finally {
+      submittingRef.current = false
     }
-  })
+  }
 
   return (
     <AuthLayout
@@ -101,7 +96,13 @@ export function AdminLoginPage() {
     >
       {formError ? <Alert tone="critical">{formError}</Alert> : null}
 
-      <form onSubmit={(event) => void submitSignIn(event)} className="mt-4 space-y-4" noValidate>
+      <form
+        onSubmit={(event) => {
+          void signInForm.handleSubmit(onSubmit)(event)
+        }}
+        className="mt-4 space-y-4"
+        noValidate
+      >
         <Field
           label={t('auth.signIn.emailLabel')}
           error={signInForm.formState.errors.email?.message}

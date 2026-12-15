@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -179,12 +180,6 @@ describe('AgreementsPage', () => {
       isPending: false,
     } as unknown as ReturnType<typeof rentalQueries.useReopenRental>)
 
-    const mutateDelete = vi.fn().mockResolvedValue(undefined)
-    vi.spyOn(rentalQueries, 'useDeleteRentalContract').mockReturnValue({
-      mutateAsync: mutateDelete,
-      isPending: false,
-    } as unknown as ReturnType<typeof rentalQueries.useDeleteRentalContract>)
-
     renderAgreementsPage()
 
     // Open filters panel to inspect status dropdown options.
@@ -199,12 +194,13 @@ describe('AgreementsPage', () => {
     expect(screen.queryByRole('option', { name: 'Signed' })).toBeNull()
     expect(screen.queryByRole('option', { name: 'Voided' })).toBeNull()
 
-    // Table renders unified lifecycle badges without version pills.
+    // Table renders unified lifecycle badges without version pills or Delete buttons.
     expect(screen.getAllByText('Open').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Closed').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Cancelled').length).toBeGreaterThan(0)
     expect(screen.queryByText('Superseded')).toBeNull()
     expect(screen.queryByText('v1')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
 
     // Closed agreement shows Reopen agreement button which triggers confirmation + RPC mutation.
     const reopenButtons = screen.getAllByRole('button', { name: 'Reopen agreement' })
@@ -219,16 +215,16 @@ describe('AgreementsPage', () => {
       expect(mutateReopen).toHaveBeenCalledWith('rental-closed')
     })
 
-    // Delete button removes an existing agreement after confirmation.
-    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' })
-    fireEvent.click(deleteButtons[0]!)
-    expect(screen.getByText('Delete agreement RNT-2026-00001?')).toBeTruthy()
-    const confirmDeleteButtons = screen.getAllByRole('button', { name: 'Delete' })
-    fireEvent.click(confirmDeleteButtons[confirmDeleteButtons.length - 1]!)
-
-    await waitFor(() => {
-      expect(mutateDelete).toHaveBeenCalledWith('1')
+    // Actions are grouped inside the More actions menu without Delete.
+    const user = userEvent.setup()
+    const moreMenus = screen.getAllByRole('button', {
+      name: /More actions · RNT-2026-00001/i,
     })
+    await user.click(moreMenus[0]!)
+    expect(screen.getByRole('menuitem', { name: 'Open rental' })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Download PDF' })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Send link' })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull()
   })
 
   it('shows Signed, Issued, Superseded, Voided filters and versions when versioned_contracts is enabled', () => {
@@ -266,11 +262,6 @@ describe('AgreementsPage', () => {
       isPending: false,
     } as unknown as ReturnType<typeof rentalQueries.useReopenRental>)
 
-    vi.spyOn(rentalQueries, 'useDeleteRentalContract').mockReturnValue({
-      mutateAsync: vi.fn(),
-      isPending: false,
-    } as unknown as ReturnType<typeof rentalQueries.useDeleteRentalContract>)
-
     renderAgreementsPage({ versioned_contracts: true })
 
     fireEvent.click(screen.getByRole('button', { name: /filters/i }))
@@ -286,6 +277,6 @@ describe('AgreementsPage', () => {
     expect(screen.getAllByText('v2').length).toBeGreaterThan(0)
     expect(screen.getAllByText('v1').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Superseded').length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('button', { name: 'Delete' }).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
   })
 })

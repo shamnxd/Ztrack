@@ -17,6 +17,7 @@ import { SelectPlanPage } from '@/pages/onboarding/SelectPlanPage'
 import type { Organization } from '@/types/database'
 
 import { AcceptInvitePage } from './AcceptInvitePage'
+import { AdminLoginPage } from '@/pages/admin/AdminLoginPage'
 import { ConfirmEmailPage } from './ConfirmEmailPage'
 import { ForgotPasswordPage } from './ForgotPasswordPage'
 import { ResetPasswordPage } from './ResetPasswordPage'
@@ -667,5 +668,88 @@ describe('Auth & onboarding pages', () => {
     })
     expect(acceptSpy).toHaveBeenCalledWith(token)
     expect(await screen.findByText('Agency Dashboard')).toBeInTheDocument()
+  })
+
+  it('does not sign out cross-tab agency sessions arriving while /admin-login is open', async () => {
+    const platformApi = await import('@/features/platform/api')
+    vi.spyOn(platformApi, 'resolvePlatformOperator').mockResolvedValue(false)
+    const finishSpy = vi.spyOn(platformApi, 'finishAdminSignIn').mockResolvedValue('agency')
+    const signOutSpy = vi.fn().mockResolvedValue(undefined)
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <AuthContext.Provider value={{ ...authValue, signOut: signOutSpy }}>
+          <MemoryRouter initialEntries={[paths.adminLogin]}>
+            <Routes>
+              <Route path={paths.adminLogin} element={<AdminLoginPage />} />
+              <Route path={paths.overview} element={<p>Agency Dashboard</p>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('heading', { name: /Platform administration/i })).toBeInTheDocument()
+
+    // Simulate another tab signing into an agency account.
+    rerender(
+      <QueryClientProvider client={qc}>
+        <AuthContext.Provider
+          value={{
+            ...authValue,
+            status: 'authenticated',
+            user: { id: 'agency-user-1' } as NonNullable<AuthContextValue['user']>,
+            signOut: signOutSpy,
+          }}
+        >
+          <MemoryRouter initialEntries={[paths.adminLogin]}>
+            <Routes>
+              <Route path={paths.adminLogin} element={<AdminLoginPage />} />
+              <Route path={paths.overview} element={<p>Agency Dashboard</p>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Agency Dashboard')).toBeInTheDocument()
+    expect(signOutSpy).not.toHaveBeenCalled()
+    expect(finishSpy).not.toHaveBeenCalled()
+  })
+
+  it('rejects agency credentials and signs out only when submitted directly on /admin-login', async () => {
+    const authApi = await import('@/features/auth/api')
+    const platformApi = await import('@/features/platform/api')
+    const user = userEvent.setup()
+
+    vi.spyOn(authApi, 'signIn').mockResolvedValue(undefined)
+    vi.spyOn(platformApi, 'resolvePlatformOperator').mockResolvedValue(false)
+    vi.spyOn(platformApi, 'finishAdminSignIn').mockResolvedValue('agency')
+    const signOutSpy = vi.fn().mockResolvedValue(undefined)
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthContext.Provider value={{ ...authValue, signOut: signOutSpy }}>
+          <MemoryRouter initialEntries={[paths.adminLogin]}>
+            <Routes>
+              <Route path={paths.adminLogin} element={<AdminLoginPage />} />
+              <Route path={paths.overview} element={<p>Agency Dashboard</p>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>,
+    )
+
+    await user.type(screen.getByLabelText(/Email/i), 'agency@zkqy.in')
+    await user.type(screen.getByLabelText(/^Password/i), 'AgencyPass123')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(
+      await screen.findByText('Agency accounts sign in on the agency page.'),
+    ).toBeInTheDocument()
+    expect(signOutSpy).toHaveBeenCalledOnce()
+    expect(screen.queryByText('Agency Dashboard')).not.toBeInTheDocument()
   })
 })
