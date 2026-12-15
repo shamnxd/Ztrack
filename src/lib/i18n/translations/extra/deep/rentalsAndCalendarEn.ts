@@ -166,6 +166,28 @@ export const rentalOpsEn: ExtraRentalOpsStrings = {
   signingLinkErrorTitle: 'Could not create signing link',
   signingLinkExpiryNote:
     'Valid until {{date}}. Single-use link — invalidates once signed or reissued.',
+  gracePeriodCardTitle: 'Return grace period',
+  gracePeriodCardDesc:
+    'Extra buffer allowed after the scheduled return time before the next rental day is charged.',
+  gracePeriodLabel: 'Grace period',
+  gracePeriodSettingHint:
+    'For example, 4 hours lets a vehicle due at 10:00 return up to 14:00 without triggering an extra day.',
+  gracePeriodRentalHint: 'If returned past this grace window, next day rental will be charged.',
+  graceNoneOption: 'No grace period',
+  grace15MinOption: '15 minutes',
+  grace30MinOption: '30 minutes',
+  grace1HrOption: '1 hour',
+  grace2HrOption: '2 hours',
+  grace3HrOption: '3 hours',
+  grace4HrOption: '4 hours',
+  grace6HrOption: '6 hours',
+  grace8HrOption: '8 hours',
+  grace12HrOption: '12 hours',
+  graceCustomOption: 'Custom duration',
+  graceHoursUnit: 'hrs',
+  graceMinutesUnit: 'min',
+  withinGracePeriodNotice:
+    'Within the {{grace}} grace period (until {{deadline}}) — next-day rental will not be charged.',
 
   chargeType: 'Type',
   descriptionLabel: 'Description',

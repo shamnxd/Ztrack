@@ -160,6 +160,29 @@ export const rentalOpsDe: ExtraRentalOpsStrings = {
   signingLinkErrorTitle: 'Link konnte nicht erstellt werden',
   signingLinkExpiryNote:
     'Gültig bis {{date}}. Einmaliger Link — wird nach Unterschrift oder Neuausstellung ungültig.',
+  gracePeriodCardTitle: 'Kulanzzeit bei Rückgabe',
+  gracePeriodCardDesc:
+    'Zusätzliches Zeitfenster nach der vereinbarten Rückgabezeit, bevor ein weiterer Miettag berechnet wird.',
+  gracePeriodLabel: 'Kulanzzeit',
+  gracePeriodSettingHint:
+    'Beispiel: Bei 4 Stunden kann ein für 10:00 geplantes Fahrzeug bis 14:00 ohne Folgetag-Gebühr zurückgegeben werden.',
+  gracePeriodRentalHint:
+    'Wird dieses Zeitfenster bei Rückgabe überschritten, wird der nächste Miettag berechnet.',
+  graceNoneOption: 'Keine Kulanzzeit',
+  grace15MinOption: '15 Minuten',
+  grace30MinOption: '30 Minuten',
+  grace1HrOption: '1 Stunde',
+  grace2HrOption: '2 Stunden',
+  grace3HrOption: '3 Stunden',
+  grace4HrOption: '4 Stunden',
+  grace6HrOption: '6 Stunden',
+  grace8HrOption: '8 Stunden',
+  grace12HrOption: '12 Stunden',
+  graceCustomOption: 'Benutzerdefiniert',
+  graceHoursUnit: 'Std.',
+  graceMinutesUnit: 'Min.',
+  withinGracePeriodNotice:
+    'Innerhalb der Kulanzzeit von {{grace}} (bis {{deadline}}) — kein weiterer Miettag berechnet.',
 
   chargeType: 'Art',
   descriptionLabel: 'Beschreibung',

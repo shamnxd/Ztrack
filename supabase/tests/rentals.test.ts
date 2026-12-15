@@ -715,6 +715,23 @@ describe('billable days', () => {
     // 47 elapsed hours — two started days, not three.
     expect(Number(row?.days)).toBe(2)
   })
+
+  it('respects the return grace period in SQL billable days matching TypeScript', async () => {
+    const periods: Array<[string, string, number]> = [
+      ['2028-06-01T10:00:00Z', '2028-06-02T14:00:00Z', 240],
+      ['2028-06-01T10:00:00Z', '2028-06-02T14:01:00Z', 240],
+      ['2028-06-01T10:00:00Z', '2028-06-01T12:00:00Z', 240],
+      ['2028-06-01T10:00:00Z', '2028-06-03T11:30:00Z', 90],
+    ]
+
+    for (const [startsAt, endsAt, grace] of periods) {
+      const [row] = await db.sql<{ days: number }>(
+        `select public.rental_billable_days($1::timestamptz, $2::timestamptz, $3::integer) as days`,
+        [startsAt, endsAt, grace],
+      )
+      expect(Number(row?.days)).toBe(billableDays(new Date(startsAt), new Date(endsAt), grace))
+    }
+  })
 })
 
 // -----------------------------------------------------------------------------

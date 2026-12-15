@@ -10,7 +10,9 @@ import {
   calculateExcessMileage,
   describeDayRounding,
   driverChargeLine,
+  formatGracePeriod,
   formatTaxRate,
+  lateReturnBillableDays,
   parseTaxRatePercent,
   quoteFromLines,
   suggestDefaultRatePlan,
@@ -61,6 +63,24 @@ describe('billable days', () => {
     const text = describeDayRounding(at('2028-06-01T18:00:00Z'), at('2028-06-03T10:00:00Z'))
     expect(text).toContain('2 days')
     expect(text).toContain('started day')
+  })
+
+  it('applies return grace period so return within 4 hours avoids charging the next day, and exceeding it charges +1 day', () => {
+    const start = at('2028-06-01T10:00:00Z')
+    const agreedReturn = at('2028-06-02T10:00:00Z')
+    const withinGrace = at('2028-06-02T14:00:00Z')
+    const pastGrace = at('2028-06-02T14:01:00Z')
+
+    expect(billableDays(start, withinGrace, 240)).toBe(1)
+    expect(billableDays(start, pastGrace, 240)).toBe(2)
+
+    expect(lateReturnBillableDays(agreedReturn, withinGrace, 240)).toBe(0)
+    expect(lateReturnBillableDays(agreedReturn, pastGrace, 240)).toBe(1)
+    expect(lateReturnBillableDays(agreedReturn, at('2028-06-03T14:01:00Z'), 240)).toBe(2)
+
+    expect(formatGracePeriod(240)).toBe('4 hours')
+    expect(formatGracePeriod(90)).toBe('1 hr 30 min')
+    expect(describeDayRounding(start, withinGrace, 240)).toContain('4 hours grace period applied')
   })
 })
 

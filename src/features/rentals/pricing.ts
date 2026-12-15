@@ -21,6 +21,16 @@ import type {
 // -----------------------------------------------------------------------------
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
+const MS_PER_MINUTE = 60 * 1000
+export const MAX_RETURN_GRACE_MINUTES = 1440
+
+/**
+ * Clamp/normalize an optional grace period into [0, 1440] integer minutes.
+ */
+export function normalizeGraceMinutes(graceMinutes?: number | null): number {
+  if (typeof graceMinutes !== 'number' || !Number.isFinite(graceMinutes)) return 0
+  return Math.min(MAX_RETURN_GRACE_MINUTES, Math.max(0, Math.round(graceMinutes)))
+}
 
 /**
  * Chargeable days for a period.
@@ -28,24 +38,61 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000
  * Counted from elapsed time rather than calendar dates. A hire from Friday 18:00
  * to Sunday 10:00 is two days in every country; subtracting local dates would
  * make it two in one time zone and three in another, and would gain or lose a
- * day whenever the clocks changed mid-hire. Any started day is chargeable, which
- * is how rental desks price, and the minimum is one.
+ * day whenever the clocks changed mid-hire. When a return grace period is set
+ * (for example, 4 hours = 240 minutes), time within that grace window does not
+ * trigger the next day's rental charge; once exceeded, the next day is charged.
  *
  * This is the TypeScript twin of public.rental_billable_days(); the two are
  * asserted against each other in the test suite.
  */
-export function billableDays(startsAt: Date, endsAt: Date): number {
+export function billableDays(startsAt: Date, endsAt: Date, graceMinutes = 0): number {
   const elapsed = endsAt.getTime() - startsAt.getTime()
   if (!Number.isFinite(elapsed)) return 1
-  return Math.max(1, Math.ceil(elapsed / MS_PER_DAY))
+  const safeGraceMs = normalizeGraceMinutes(graceMinutes) * MS_PER_MINUTE
+  return Math.max(1, Math.ceil(Math.max(0, elapsed - safeGraceMs) / MS_PER_DAY))
+}
+
+/**
+ * Extra rental days to bill on late check-in after accounting for the grace
+ * period. Returns 0 when returned on time or within the grace window; once the
+ * grace window is exceeded, each started 24-hour block adds one extra day.
+ */
+export function lateReturnBillableDays(
+  scheduledEnd: Date,
+  actualReturn: Date,
+  graceMinutes = 0,
+): number {
+  const lateMs = actualReturn.getTime() - scheduledEnd.getTime()
+  const safeGraceMs = normalizeGraceMinutes(graceMinutes) * MS_PER_MINUTE
+  if (!Number.isFinite(lateMs) || lateMs <= safeGraceMs) return 0
+  return Math.max(1, Math.ceil((lateMs - safeGraceMs) / MS_PER_DAY))
+}
+
+/** Human-readable duration label for a grace period in minutes (e.g. "4 hours", "1 hr 30 min"). */
+export function formatGracePeriod(graceMinutes: number): string {
+  const safe = normalizeGraceMinutes(graceMinutes)
+  if (safe === 0) return '0 min'
+  const hours = Math.floor(safe / 60)
+  const minutes = safe % 60
+  if (hours > 0 && minutes === 0) {
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+  }
+  if (hours === 0) {
+    return `${minutes} min`
+  }
+  return `${hours} hr ${minutes} min`
 }
 
 /** How the day count was reached, for the sentence shown under the quote. */
-export function describeDayRounding(startsAt: Date, endsAt: Date): string {
+export function describeDayRounding(startsAt: Date, endsAt: Date, graceMinutes = 0): string {
   const hours = (endsAt.getTime() - startsAt.getTime()) / (60 * 60 * 1000)
-  const days = billableDays(startsAt, endsAt)
+  const safeGrace = normalizeGraceMinutes(graceMinutes)
+  const days = billableDays(startsAt, endsAt, safeGrace)
   const rounded = Math.round(hours * 10) / 10
   const plural = days === 1 ? 'day' : 'days'
+  if (safeGrace > 0) {
+    return `${rounded} hours counts as ${days} ${plural} (${formatGracePeriod(safeGrace)} grace period applied).`
+  }
   return `${rounded} hours counts as ${days} ${plural}. A started day is charged in full.`
 }
 

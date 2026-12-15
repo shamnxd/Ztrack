@@ -328,6 +328,7 @@ type OrganizationSettingsRow = {
   default_monthly_km_limit?: number
   default_monthly_km_days?: number
   default_excess_km_rate_minor?: number
+  return_grace_minutes?: number
   created_at: string
   updated_at: string
 }
@@ -681,6 +682,7 @@ type RentalRow = {
   rate_plan?: RentalRatePlan
   kms_allowed?: number | null
   excess_km_rate_minor?: number
+  return_grace_minutes?: number
   cdw_accepted?: boolean | null
   pai_accepted?: boolean | null
   documents_deposited?: string | null
@@ -4183,6 +4185,7 @@ export interface Database {
           p_rate_plan?: RentalRatePlan
           p_kms_allowed?: number | null
           p_excess_km_rate_minor?: number
+          p_return_grace_minutes?: number | null
         }
         Returns: RentalRow
       }

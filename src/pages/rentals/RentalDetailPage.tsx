@@ -51,6 +51,7 @@ import {
 import { ConditionPhotos } from '@/features/rentals/components/ConditionPhotos'
 import { ContractPanel } from '@/features/rentals/components/ContractPanel'
 import { ExtendDialog } from '@/features/rentals/components/ExtendDialog'
+import { GracePeriodField } from '@/features/rentals/components/GracePeriodField'
 import { HandoverDialog } from '@/features/rentals/components/HandoverDialog'
 import { PaymentDialog } from '@/features/rentals/components/PaymentDialog'
 import { PaymentsPanel } from '@/features/rentals/components/PaymentsPanel'
@@ -71,6 +72,7 @@ import {
 } from '@/features/rentals/lifecycle'
 import {
   calculateExcessMileage,
+  formatGracePeriod,
   quoteFromRows,
   RENTAL_RATE_PLAN_OPTIONS,
 } from '@/features/rentals/pricing'
@@ -92,7 +94,10 @@ import {
 } from '@/features/rentals/queries'
 import { TOLL_STATUS_LABELS, TOLL_STATUS_TONES } from '@/features/tolls/domain'
 import { useTollsAndFines } from '@/features/tolls/queries'
-import { useDistanceUnit } from '@/features/workspace/useOrganizationSettings'
+import {
+  useDistanceUnit,
+  useOrganizationSettings,
+} from '@/features/workspace/useOrganizationSettings'
 import {
   useOrganization,
   usePermission,
@@ -124,6 +129,7 @@ export function RentalDetailPage() {
   ]
   const organization = useOrganization()
   const distanceUnit = useDistanceUnit()
+  const { data: organizationSettings } = useOrganizationSettings()
   const navigate = useNavigate()
   const toast = useToast()
 
@@ -186,6 +192,7 @@ export function RentalDetailPage() {
   const [editingAgreementMeta, setEditingAgreementMeta] = useState(false)
   const [agreementMetaDraft, setAgreementMetaDraft] = useState<AgreementMetaDraft | null>(null)
   const [ratePlanDraft, setRatePlanDraft] = useState<RentalRatePlan>('daily')
+  const [graceMinutesDraft, setGraceMinutesDraft] = useState<number>(0)
 
   const rental = rentalQuery.data
   const board = boardQuery.data
@@ -196,6 +203,8 @@ export function RentalDetailPage() {
   const locale = activeLocale || organization.locale
   const timeZone = organization.time_zone
   const when = (iso: string) => formatDateTime(new Date(iso), { locale, timeZone })
+  const activeGraceMinutes =
+    rental?.return_grace_minutes ?? organizationSettings?.return_grace_minutes ?? 0
 
   const quote = useMemo(
     () =>
@@ -577,6 +586,11 @@ export function RentalDetailPage() {
                   </Detail>
                   <Detail label={t('workspace.extra.rentalsUi.daysCharged')}>
                     {rental.billable_days ?? '—'} ({ratePlanLabel(rental.rate_plan ?? 'daily')})
+                  </Detail>
+                  <Detail label={t('workspace.extra.rentalOps.gracePeriodLabel')}>
+                    {activeGraceMinutes > 0
+                      ? formatGracePeriod(activeGraceMinutes)
+                      : t('workspace.extra.rentalOps.graceNoneOption')}
                   </Detail>
                   <Detail label={t('workspace.ui.vehicle')}>
                     {board ? (
@@ -1239,6 +1253,7 @@ export function RentalDetailPage() {
                       onClick={() => {
                         if (!editingAgreementMeta) {
                           setRatePlanDraft(rental.rate_plan ?? 'daily')
+                          setGraceMinutesDraft(activeGraceMinutes)
                           setAgreementMetaDraft({
                             kmsAllowed:
                               rental.kms_allowed !== null && rental.kms_allowed !== undefined
@@ -1280,7 +1295,7 @@ export function RentalDetailPage() {
                 />
                 {editingAgreementMeta && agreementMetaDraft ? (
                   <CardBody className="space-y-3">
-                    <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                       <Field label={t('workspace.extra.rentalOps.rentalType')}>
                         <Select
                           value={ratePlanDraft}
@@ -1288,6 +1303,11 @@ export function RentalDetailPage() {
                           options={ratePlanOptions}
                         />
                       </Field>
+                      <GracePeriodField
+                        label={t('workspace.extra.rentalOps.gracePeriodLabel')}
+                        value={graceMinutesDraft}
+                        onChange={setGraceMinutesDraft}
+                      />
                       <Field label={t('workspace.extra.rentalOps.allowedKm')}>
                         <Input
                           type="number"
@@ -1354,6 +1374,7 @@ export function RentalDetailPage() {
                               ratePlan: ratePlanDraft,
                               kmsAllowed: kmsVal,
                               excessKmRateMinor: excessVal,
+                              returnGraceMinutes: graceMinutesDraft,
                               cdwAccepted:
                                 agreementMetaDraft.cdwChoice === 'unset'
                                   ? null
@@ -1421,6 +1442,7 @@ export function RentalDetailPage() {
           kmsAllowed={rental.kms_allowed ?? null}
           excessKmRateMinor={rental.excess_km_rate_minor ?? 0}
           priorSegmentsKm={priorSegmentsKm}
+          returnGraceMinutes={activeGraceMinutes}
           onAddReturnLines={async (extraLines) => {
             for (const [offset, line] of extraLines.entries()) {
               await addCharge.mutateAsync({
@@ -1464,6 +1486,7 @@ export function RentalDetailPage() {
           currency={rental.currency}
           locale={locale}
           timeZone={timeZone}
+          returnGraceMinutes={activeGraceMinutes}
         />
       ) : null}
 

@@ -21,6 +21,7 @@ export interface RescheduleDialogProps {
   targetVehicle: VehicleFleetEntry | null
   locale: string
   timeZone: string
+  returnGraceMinutes?: number
 }
 
 /**
@@ -45,6 +46,7 @@ export function RescheduleDialog({
   targetVehicle,
   locale,
   timeZone,
+  returnGraceMinutes = 0,
 }: RescheduleDialogProps) {
   const { t } = useAppTranslation()
   const toast = useToast()
@@ -71,8 +73,15 @@ export function RescheduleDialog({
   const isValid = Boolean(startsAt && endsAt && endsAt > startsAt)
   const vehicleChanged = targetVehicle !== null && targetVehicle.vehicle_id !== rental.vehicle_id
 
-  const previousDays = billableDays(new Date(rental.starts_at), new Date(rental.ends_at))
-  const nextDays = isValid && startsAt && endsAt ? billableDays(startsAt, endsAt) : previousDays
+  const previousDays = billableDays(
+    new Date(rental.starts_at),
+    new Date(rental.ends_at),
+    returnGraceMinutes,
+  )
+  const nextDays =
+    isValid && startsAt && endsAt
+      ? billableDays(startsAt, endsAt, returnGraceMinutes)
+      : previousDays
   const daysChanged = nextDays !== previousDays
 
   const when = (instant: Date) => formatDateTime(instant, { locale, timeZone })

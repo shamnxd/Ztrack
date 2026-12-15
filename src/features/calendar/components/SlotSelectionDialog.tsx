@@ -19,6 +19,7 @@ export interface SlotSelectionDialogProps {
   existingRentals: readonly RentalScheduleEntry[]
   locale: string
   timeZone: string
+  returnGraceMinutes?: number
   onConfirm: (vehicleId: string, startsAt: Date, endsAt: Date) => void
 }
 
@@ -39,6 +40,7 @@ export function SlotSelectionDialog({
   existingRentals,
   locale,
   timeZone,
+  returnGraceMinutes = 0,
   onConfirm,
 }: SlotSelectionDialogProps) {
   const { t } = useAppTranslation()
@@ -127,7 +129,7 @@ export function SlotSelectionDialog({
                 {when(startsAt)} → {when(endsAt)}
               </p>
               <p className="text-ink-muted text-[0.75rem]">
-                {describeDayRounding(startsAt, endsAt)}
+                {describeDayRounding(startsAt, endsAt, returnGraceMinutes)}
               </p>
             </div>
           ) : null}

@@ -10,6 +10,7 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
+import { formatDateTime } from '@/lib/datetime/format'
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
@@ -21,9 +22,19 @@ import {
 } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
-import { billableDays, calculateExcessMileage, type QuoteLine } from '../pricing'
+import {
+  calculateExcessMileage,
+  formatGracePeriod,
+  lateReturnBillableDays,
+  normalizeGraceMinutes,
+  type QuoteLine,
+} from '../pricing'
 import { useCheckInRental, useCheckOutRental } from '../queries'
 import { handoverSchema } from '../schemas'
+
+function isFutureReturnTimestamp(instant: Date): boolean {
+  return instant.getTime() > Date.now() + 5 * 60_000
+}
 
 export interface HandoverDialogProps {
   open: boolean
@@ -43,6 +54,8 @@ export interface HandoverDialogProps {
   excessKmRateMinor?: number
   /** Distance already covered on earlier vehicle legs (mid-rental replacement swaps). */
   priorSegmentsKm?: number
+  /** Extra minutes allowed past agreed return before next day's rental is charged. */
+  returnGraceMinutes?: number
   onAddReturnLines?: (lines: QuoteLine[]) => Promise<void>
 }
 
@@ -62,6 +75,7 @@ export function HandoverDialog({
   kmsAllowed = null,
   excessKmRateMinor = 0,
   priorSegmentsKm = 0,
+  returnGraceMinutes = 0,
   onAddReturnLines,
 }: HandoverDialogProps) {
   const { t } = useAppTranslation()
@@ -89,16 +103,25 @@ export function HandoverDialog({
     })
   }
 
+  const safeGraceMinutes = normalizeGraceMinutes(returnGraceMinutes)
   const instantPreview = fromDateTimeLocalValue(at, timeZone)
   const scheduledEnd = endsAt ? new Date(endsAt) : null
-  const lateExtraDays =
+  const isPastScheduledEnd = Boolean(
     phase === 'return' &&
     instantPreview &&
     scheduledEnd &&
     !Number.isNaN(scheduledEnd.getTime()) &&
-    instantPreview.getTime() > scheduledEnd.getTime()
-      ? Math.max(1, billableDays(scheduledEnd, instantPreview))
+    instantPreview.getTime() > scheduledEnd.getTime(),
+  )
+  const lateExtraDays =
+    phase === 'return' && instantPreview && scheduledEnd && !Number.isNaN(scheduledEnd.getTime())
+      ? lateReturnBillableDays(scheduledEnd, instantPreview, safeGraceMinutes)
       : 0
+  const isWithinGraceWindow = isPastScheduledEnd && lateExtraDays === 0 && safeGraceMinutes > 0
+  const graceDeadline =
+    scheduledEnd && safeGraceMinutes > 0
+      ? new Date(scheduledEnd.getTime() + safeGraceMinutes * 60_000)
+      : null
   const suggestedLateMinor =
     lateExtraDays > 0 && (dailyRateMinor ?? 0) > 0 ? lateExtraDays * (dailyRateMinor ?? 0) : 0
   const parsedFuelNow = fuelPercent.trim() === '' ? null : Number(fuelPercent.trim())
@@ -146,7 +169,7 @@ export function HandoverDialog({
       setErrors({ at: 'Choose a valid date and time.' })
       return
     }
-    if (phase === 'return' && instant.getTime() > Date.now() + 5 * 60_000) {
+    if (phase === 'return' && isFutureReturnTimestamp(instant)) {
       setErrors({ at: 'Return date and time cannot be in the future.' })
       return
     }
@@ -364,6 +387,15 @@ export function HandoverDialog({
                 </p>
               ) : null}
             </div>
+          ) : null}
+
+          {isWithinGraceWindow && graceDeadline ? (
+            <Alert tone="info">
+              {t('workspace.extra.rentalOps.withinGracePeriodNotice', {
+                grace: formatGracePeriod(safeGraceMinutes),
+                deadline: formatDateTime(graceDeadline, { locale: locale ?? 'en', timeZone }),
+              })}
+            </Alert>
           ) : null}
 
           {phase === 'return' &&

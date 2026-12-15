@@ -158,6 +158,28 @@ export const rentalOpsAr: ExtraRentalOpsStrings = {
   signingLinkErrorTitle: 'تعذر إنشاء رابط التوقيع',
   signingLinkExpiryNote:
     'صالح حتى {{date}}. رابط للاستخدام مرة واحدة ويلغى بعد التوقيع أو التجديد.',
+  gracePeriodCardTitle: 'فترة السماح عند الإرجاع',
+  gracePeriodCardDesc: 'مدة إضافية مسموح بها بعد وقت الإرجاع المحدد قبل احتساب إيجار يوم إضافي.',
+  gracePeriodLabel: 'فترة السماح',
+  gracePeriodSettingHint:
+    'مثال: 4 ساعات تسمح بإرجاع السيارة المقررة الساعة 10:00 حتى 14:00 دون احتساب يوم إضافي.',
+  gracePeriodRentalHint:
+    'في حال تجاوز فترة السماح هذه عند الإرجاع، سيتم احتساب إيجار اليوم التالي.',
+  graceNoneOption: 'بدون فترة سماح',
+  grace15MinOption: '15 دقيقة',
+  grace30MinOption: '30 دقيقة',
+  grace1HrOption: 'ساعة واحدة',
+  grace2HrOption: 'ساعتان',
+  grace3HrOption: '3 ساعات',
+  grace4HrOption: '4 ساعات',
+  grace6HrOption: '6 ساعات',
+  grace8HrOption: '8 ساعات',
+  grace12HrOption: '12 ساعة',
+  graceCustomOption: 'مدة مخصصة',
+  graceHoursUnit: 'ساعة',
+  graceMinutesUnit: 'دقيقة',
+  withinGracePeriodNotice:
+    'ضمن فترة السماح البالغة {{grace}} (حتى {{deadline}}) — لن يتم احتساب رسوم اليوم التالي.',
 
   chargeType: 'النوع',
   descriptionLabel: 'الوصف',

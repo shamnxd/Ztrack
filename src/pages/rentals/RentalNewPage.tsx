@@ -37,6 +37,7 @@ import {
 } from '@/features/rentals/commission'
 import { CustomerPicker } from '@/features/rentals/components/CustomerPicker'
 import { DriverPicker } from '@/features/rentals/components/DriverPicker'
+import { GracePeriodField } from '@/features/rentals/components/GracePeriodField'
 import { QuickCustomerDialog } from '@/features/rentals/components/QuickCustomerDialog'
 import { QuickDriverDialog } from '@/features/rentals/components/QuickDriverDialog'
 import { QuoteSummary } from '@/features/rentals/components/QuoteSummary'
@@ -219,6 +220,7 @@ export function RentalNewPage() {
   const [hasTouchedDeposit, setHasTouchedDeposit] = useState(false)
   const [hasTouchedTax, setHasTouchedTax] = useState(false)
   const [ratePlanDraft, setRatePlanDraft] = useState<RentalRatePlan | null>(null)
+  const [returnGraceDraft, setReturnGraceDraft] = useState<number | null>(null)
   const [kmsAllowedDraft, setKmsAllowedDraft] = useState<string | null>(null)
   const [excessKmRateDraft, setExcessKmRateDraft] = useState<string | null>(null)
   const [ackExpiredVehicle, setAckExpiredVehicle] = useState(false)
@@ -246,7 +248,9 @@ export function RentalNewPage() {
     setDailyRate(minorToDecimalString(vehicle.daily_rate_minor, currency))
   }
 
-  const days = periodIsValid && startsAt && endsAt ? billableDays(startsAt, endsAt) : 0
+  const returnGraceMinutes = returnGraceDraft ?? settings?.return_grace_minutes ?? 0
+  const days =
+    periodIsValid && startsAt && endsAt ? billableDays(startsAt, endsAt, returnGraceMinutes) : 0
   const mileageDefaults = resolveMileageDefaults(settings)
   const ratePlan: RentalRatePlan = ratePlanDraft ?? suggestDefaultRatePlan(days)
   const ratePlanLabel = (plan: RentalRatePlan) =>
@@ -513,6 +517,7 @@ export function RentalNewPage() {
         ratePlan,
         kmsAllowed: resolvedKmsAllowed,
         excessKmRateMinor: resolvedExcessKmRateMinor,
+        returnGraceMinutes,
       })
 
       if (hasCommissionPricing && commissionBreakdown.totalCommissionMinor > 0) {
@@ -758,9 +763,17 @@ export function RentalNewPage() {
 
                 {periodIsValid && startsAt && endsAt ? (
                   <p className="text-ink-muted text-[0.8125rem]">
-                    {describeDayRounding(startsAt, endsAt)}
+                    {describeDayRounding(startsAt, endsAt, returnGraceMinutes)}
                   </p>
                 ) : null}
+
+                <GracePeriodField
+                  label={t('workspace.extra.rentalOps.gracePeriodLabel')}
+                  hint={t('workspace.extra.rentalOps.gracePeriodRentalHint')}
+                  value={returnGraceMinutes}
+                  onChange={setReturnGraceDraft}
+                  className="sm:max-w-sm"
+                />
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field
@@ -805,7 +818,7 @@ export function RentalNewPage() {
                       {formatDateTime(startsAt, { locale, timeZone: zone })} →{' '}
                       {formatDateTime(endsAt, { locale, timeZone: zone })}
                     </span>{' '}
-                    · {describeDayRounding(startsAt, endsAt)}
+                    · {describeDayRounding(startsAt, endsAt, returnGraceMinutes)}
                   </p>
                 ) : null}
                 {prefillVehicleLost ? (

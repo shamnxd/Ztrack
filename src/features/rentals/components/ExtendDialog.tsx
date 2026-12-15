@@ -27,6 +27,7 @@ export interface ExtendDialogProps {
   currency: string
   locale: string
   timeZone: string
+  returnGraceMinutes?: number
 }
 
 /**
@@ -50,6 +51,7 @@ export function ExtendDialog({
   currency,
   locale,
   timeZone,
+  returnGraceMinutes = 0,
 }: ExtendDialogProps) {
   const { t } = useAppTranslation()
   const toast = useToast()
@@ -75,10 +77,10 @@ export function ExtendDialog({
   // contract extended twice never gains or loses a day to rounding.
   const additionalDays = useMemo(() => {
     if (!newEndsAt || !isLater) return 0
-    const before = billableDays(new Date(startsAt), new Date(currentEndsAt))
-    const after = billableDays(new Date(startsAt), newEndsAt)
+    const before = billableDays(new Date(startsAt), new Date(currentEndsAt), returnGraceMinutes)
+    const after = billableDays(new Date(startsAt), newEndsAt, returnGraceMinutes)
     return Math.max(0, after - before)
-  }, [newEndsAt, isLater, startsAt, currentEndsAt])
+  }, [newEndsAt, isLater, startsAt, currentEndsAt, returnGraceMinutes])
 
   const suggested = additionalDays * dailyRateMinor
   if (!hasTouchedCharge && suggested > 0 && charge !== minorToDecimalString(suggested, currency)) {

@@ -106,6 +106,8 @@ export function CalendarPage() {
   const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const compliance = useComplianceOptions()
+  const { data: settings } = useOrganizationSettings()
+  const returnGraceMinutes = settings?.return_grace_minutes ?? 0
   const settingsQuery = useOrganizationSettings()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -445,6 +447,7 @@ export function CalendarPage() {
               compliance={compliance}
               canCreate={canCreate}
               onStartRental={startRental}
+              returnGraceMinutes={returnGraceMinutes}
               initialStartsAt={toDateTimeLocalValue(selectedDay, timeZone).slice(0, 11) + '09:00'}
               initialEndsAt={
                 toDateTimeLocalValue(addDaysInTimeZone(selectedDay, timeZone, 3), timeZone).slice(
@@ -637,6 +640,7 @@ export function CalendarPage() {
           targetVehicle={proposal.vehicleChanged ? proposal.vehicle : null}
           locale={locale}
           timeZone={timeZone}
+          returnGraceMinutes={returnGraceMinutes}
         />
       ) : null}
 
@@ -650,6 +654,7 @@ export function CalendarPage() {
           existingRentals={rentalsByVehicle.get(slotProposal.vehicle.vehicle_id) ?? []}
           locale={locale}
           timeZone={timeZone}
+          returnGraceMinutes={returnGraceMinutes}
           onConfirm={startRental}
         />
       ) : null}

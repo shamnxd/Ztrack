@@ -163,6 +163,28 @@ export const rentalOpsEs: ExtraRentalOpsStrings = {
   signingLinkErrorTitle: 'No se pudo crear el enlace',
   signingLinkExpiryNote:
     'Válido hasta {{date}}. Enlace de un solo uso: caduca al firmar o reemitir.',
+  gracePeriodCardTitle: 'Período de gracia de devolución',
+  gracePeriodCardDesc:
+    'Tiempo adicional permitido tras la hora límite de devolución antes de cobrar un día extra.',
+  gracePeriodLabel: 'Período de gracia',
+  gracePeriodSettingHint:
+    'Por ejemplo, 4 horas permiten devolver un coche previsto a las 10:00 hasta las 14:00 sin cargo adicional.',
+  gracePeriodRentalHint: 'Si se supera este tiempo al devolver, se cobrará el día siguiente.',
+  graceNoneOption: 'Sin período de gracia',
+  grace15MinOption: '15 minutos',
+  grace30MinOption: '30 minutos',
+  grace1HrOption: '1 hora',
+  grace2HrOption: '2 horas',
+  grace3HrOption: '3 horas',
+  grace4HrOption: '4 horas',
+  grace6HrOption: '6 horas',
+  grace8HrOption: '8 horas',
+  grace12HrOption: '12 horas',
+  graceCustomOption: 'Duración personalizada',
+  graceHoursUnit: 'h',
+  graceMinutesUnit: 'min',
+  withinGracePeriodNotice:
+    'Dentro del período de gracia de {{grace}} (hasta {{deadline}}) — no se cobrará día adicional.',
 
   chargeType: 'Tipo',
   descriptionLabel: 'Descripción',

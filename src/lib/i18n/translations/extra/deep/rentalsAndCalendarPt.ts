@@ -158,6 +158,28 @@ export const rentalOpsPt: ExtraRentalOpsStrings = {
   signingLinkErrorTitle: 'Não foi possível gerar o link',
   signingLinkExpiryNote:
     'Válido até {{date}}. Link de uso único — invalidado após assinatura ou reemissão.',
+  gracePeriodCardTitle: 'Período de carência na devolução',
+  gracePeriodCardDesc:
+    'Tolerância concedida após o horário previsto de devolução antes de cobrar uma diária adicional.',
+  gracePeriodLabel: 'Período de carência',
+  gracePeriodSettingHint:
+    'Exemplo: 4 horas permitem devolver um veículo previsto para 10:00 até 14:00 sem cobrança de nova diária.',
+  gracePeriodRentalHint: 'Se ultrapassado na devolução, a diária seguinte será cobrada.',
+  graceNoneOption: 'Sem carência',
+  grace15MinOption: '15 minutos',
+  grace30MinOption: '30 minutos',
+  grace1HrOption: '1 hora',
+  grace2HrOption: '2 horas',
+  grace3HrOption: '3 horas',
+  grace4HrOption: '4 horas',
+  grace6HrOption: '6 horas',
+  grace8HrOption: '8 horas',
+  grace12HrOption: '12 horas',
+  graceCustomOption: 'Duração personalizada',
+  graceHoursUnit: 'h',
+  graceMinutesUnit: 'min',
+  withinGracePeriodNotice:
+    'Dentro da carência de {{grace}} (até {{deadline}}) — sem cobrança de nova diária.',
 
   chargeType: 'Tipo',
   descriptionLabel: 'Descrição',

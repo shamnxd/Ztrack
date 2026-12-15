@@ -435,6 +435,45 @@ describe('dialog inline server errors and single toast', () => {
     expect(matches).toHaveLength(2)
     expect(screen.getAllByRole('alert')).toHaveLength(1)
   })
+
+  it('waives next-day late charge within the configured grace period and suggests it once exceeded', () => {
+    vi.spyOn(rentalQueries, 'useCheckOutRental').mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn(),
+    } as unknown as ReturnType<typeof rentalQueries.useCheckOutRental>)
+    vi.spyOn(rentalQueries, 'useCheckInRental').mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn(),
+    } as unknown as ReturnType<typeof rentalQueries.useCheckInRental>)
+
+    renderWithWorkspace(
+      <HandoverDialog
+        open
+        onOpenChange={vi.fn()}
+        rentalId="rental-1"
+        phase="return"
+        timeZone="UTC"
+        distanceUnit="km"
+        currentOdometer={1000}
+        endsAt="2026-12-15T10:00:00Z"
+        dailyRateMinor={10000}
+        currency="USD"
+        returnGraceMinutes={240}
+        onAddReturnLines={vi.fn()}
+      />,
+    )
+
+    const returnedAtInput = screen.getByLabelText(/Returned at/i)
+    // 2 hours late -> inside 4-hour grace period
+    fireEvent.change(returnedAtInput, { target: { value: '2026-12-15T12:00' } })
+    expect(screen.getByText(/Within the 4 hours grace period/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Add late-return fee/i)).toBeNull()
+
+    // 4 hours 5 minutes late -> exceeds 4-hour grace period -> suggests 1 day charge
+    fireEvent.change(returnedAtInput, { target: { value: '2026-12-15T14:05' } })
+    expect(screen.queryByText(/Within the 4 hours grace period/i)).toBeNull()
+    expect(screen.getByText(/Add late-return fee/i)).toBeInTheDocument()
+  })
 })
 
 describe('driver picker and inline customer/driver creation', () => {

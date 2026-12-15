@@ -22,6 +22,7 @@ export interface AvailabilitySearchProps {
   onStartRental: (vehicleId: string, startsAt: Date, endsAt: Date) => void
   initialStartsAt: string
   initialEndsAt: string
+  returnGraceMinutes?: number
 }
 
 /**
@@ -45,6 +46,7 @@ export function AvailabilitySearch({
   onStartRental,
   initialStartsAt,
   initialEndsAt,
+  returnGraceMinutes = 0,
 }: AvailabilitySearchProps) {
   const { t } = useAppTranslation()
   const [startsAtLocal, setStartsAtLocal] = useState(initialStartsAt)
@@ -71,7 +73,8 @@ export function AvailabilitySearch({
     [vehicles, availableIds],
   )
 
-  const days = isValid && startsAt && endsAt ? billableDays(startsAt, endsAt) : 0
+  const days =
+    isValid && startsAt && endsAt ? billableDays(startsAt, endsAt, returnGraceMinutes) : 0
 
   return (
     <div className="space-y-3">

@@ -160,6 +160,29 @@ export const rentalOpsHi: ExtraRentalOpsStrings = {
   signingLinkErrorTitle: 'हस्ताक्षर लिंक नहीं बन सका',
   signingLinkExpiryNote:
     '{{date}} तक मान्य। एक-बार उपयोग लिंक — हस्ताक्षर या पुनः जारी होने पर अमान्य हो जाएगा।',
+  gracePeriodCardTitle: 'वापसी ग्रेस पीरियड',
+  gracePeriodCardDesc:
+    'निर्धारित वापसी समय के बाद अतिरिक्त दिन का किराया लगने से पहले दिया जाने वाला अतिरिक्त समय।',
+  gracePeriodLabel: 'ग्रेस पीरियड',
+  gracePeriodSettingHint:
+    'उदाहरण: 4 घंटे का अर्थ है कि 10:00 बजे लौटाने वाला वाहन 14:00 तक बिना अतिरिक्त दिन के शुल्क के आ सकता है।',
+  gracePeriodRentalHint:
+    'यदि वापसी पर यह ग्रेस समय पार हो जाता है, तो अगले दिन का किराया लागू होगा।',
+  graceNoneOption: 'कोई ग्रेस नहीं',
+  grace15MinOption: '15 मिनट',
+  grace30MinOption: '30 मिनट',
+  grace1HrOption: '1 घंटा',
+  grace2HrOption: '2 घंटे',
+  grace3HrOption: '3 घंटे',
+  grace4HrOption: '4 घंटे',
+  grace6HrOption: '6 घंटे',
+  grace8HrOption: '8 घंटे',
+  grace12HrOption: '12 घंटे',
+  graceCustomOption: 'कस्टम समय',
+  graceHoursUnit: 'घंटे',
+  graceMinutesUnit: 'मिनट',
+  withinGracePeriodNotice:
+    '{{grace}} के ग्रेस पीरियड के भीतर ({{deadline}} तक) — अगले दिन का शुल्क नहीं जोड़ा जाएगा।',
 
   chargeType: 'प्रकार',
   descriptionLabel: 'विवरण',

@@ -31,6 +31,7 @@ import { queryKeys } from '@/lib/query/keys'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 import { formatTaxRate, parseTaxRatePercent } from '../pricing'
+import { GracePeriodField } from './GracePeriodField'
 
 export interface ContractTermsSectionProps {
   canEdit: boolean
@@ -67,6 +68,7 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
   const [monthlyKmDraft, setMonthlyKmDraft] = useState<string | null>(null)
   const [monthlyDaysDraft, setMonthlyDaysDraft] = useState<string | null>(null)
   const [excessKmRateDraft, setExcessKmRateDraft] = useState<string | null>(null)
+  const [graceMinutesDraft, setGraceMinutesDraft] = useState<number | null>(null)
   const [taxPercent, setTaxPercent] = useState<string | null>(null)
   const [taxEnabledDraft, setTaxEnabledDraft] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -95,9 +97,11 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
   const savedMonthlyKm = settings?.default_monthly_km_limit ?? 4000
   const savedMonthlyDays = settings?.default_monthly_km_days ?? 30
   const savedExcessKmRateMinor = settings?.default_excess_km_rate_minor ?? 0
+  const savedGraceMinutes = settings?.return_grace_minutes ?? 0
   const dailyKmInput = dailyKmDraft ?? String(savedDailyKm)
   const monthlyKmInput = monthlyKmDraft ?? String(savedMonthlyKm)
   const monthlyDaysInput = monthlyDaysDraft ?? String(savedMonthlyDays)
+  const graceMinutesInput = graceMinutesDraft ?? savedGraceMinutes
   const excessKmRateInput =
     excessKmRateDraft ??
     (savedExcessKmRateMinor > 0
@@ -189,6 +193,7 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
         default_monthly_km_limit: parsedMonthlyKm,
         default_monthly_km_days: parsedMonthlyDays,
         default_excess_km_rate_minor: resolvedExcessKmRateMinor,
+        return_grace_minutes: graceMinutesInput,
         fuel_policy: values.fuel_policy?.trim() || null,
         mileage_policy: values.mileage_policy?.trim() || null,
         late_return_policy: values.late_return_policy?.trim() || null,
@@ -207,6 +212,7 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
       setMonthlyKmDraft(null)
       setMonthlyDaysDraft(null)
       setExcessKmRateDraft(null)
+      setGraceMinutesDraft(null)
       setTaxPercent(null)
       setTaxEnabledDraft(null)
       setError(null)
@@ -244,6 +250,7 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
     monthlyKmDraft !== null ||
     monthlyDaysDraft !== null ||
     excessKmRateDraft !== null ||
+    graceMinutesDraft !== null ||
     taxPercent !== null ||
     taxEnabledDraft !== null
 
@@ -399,6 +406,22 @@ export function ContractTermsSection({ canEdit, onDirtyChange }: ContractTermsSe
               onChange={(event) => setExcessKmRateDraft(event.target.value)}
             />
           </Field>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title={t('workspace.extra.rentalOps.gracePeriodCardTitle')}
+          description={t('workspace.extra.rentalOps.gracePeriodCardDesc')}
+        />
+        <CardBody className="max-w-md">
+          <GracePeriodField
+            label={t('workspace.extra.rentalOps.gracePeriodLabel')}
+            hint={t('workspace.extra.rentalOps.gracePeriodSettingHint')}
+            disabled={!canEdit}
+            value={graceMinutesInput}
+            onChange={setGraceMinutesDraft}
+          />
         </CardBody>
       </Card>
 

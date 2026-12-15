@@ -145,6 +145,25 @@ export interface ExtraRentalOpsStrings {
   readonly regenerateSigningLink: string
   readonly signingLinkErrorTitle: string
   readonly signingLinkExpiryNote: string
+  readonly gracePeriodCardTitle: string
+  readonly gracePeriodCardDesc: string
+  readonly gracePeriodLabel: string
+  readonly gracePeriodSettingHint: string
+  readonly gracePeriodRentalHint: string
+  readonly graceNoneOption: string
+  readonly grace15MinOption: string
+  readonly grace30MinOption: string
+  readonly grace1HrOption: string
+  readonly grace2HrOption: string
+  readonly grace3HrOption: string
+  readonly grace4HrOption: string
+  readonly grace6HrOption: string
+  readonly grace8HrOption: string
+  readonly grace12HrOption: string
+  readonly graceCustomOption: string
+  readonly graceHoursUnit: string
+  readonly graceMinutesUnit: string
+  readonly withinGracePeriodNotice: string
 
   readonly chargeType: string
   readonly descriptionLabel: string

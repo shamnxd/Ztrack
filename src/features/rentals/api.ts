@@ -549,6 +549,7 @@ export interface CreateRentalInput {
   readonly ratePlan?: RentalRatePlan
   readonly kmsAllowed?: number | null
   readonly excessKmRateMinor?: number
+  readonly returnGraceMinutes?: number | null
 }
 
 /**
@@ -591,6 +592,9 @@ export async function createRental(input: CreateRentalInput): Promise<Rental> {
     p_rate_plan: input.ratePlan ?? 'daily',
     p_kms_allowed: input.kmsAllowed ?? null,
     p_excess_km_rate_minor: input.excessKmRateMinor ?? 0,
+    ...(input.returnGraceMinutes !== undefined && input.returnGraceMinutes !== null
+      ? { p_return_grace_minutes: input.returnGraceMinutes }
+      : {}),
   })
 
   if (error) throw toAppError(error)
@@ -655,6 +659,7 @@ export interface UpdateRentalAgreementMetaInput {
   readonly ratePlan?: RentalRatePlan
   readonly kmsAllowed: number | null
   readonly excessKmRateMinor: number
+  readonly returnGraceMinutes?: number
   readonly cdwAccepted: boolean | null
   readonly paiAccepted: boolean | null
   readonly documentsDeposited: string | null
@@ -672,6 +677,9 @@ export async function updateRentalAgreementMeta(
       ...(input.ratePlan !== undefined ? { rate_plan: input.ratePlan } : {}),
       kms_allowed: input.kmsAllowed,
       excess_km_rate_minor: input.excessKmRateMinor,
+      ...(input.returnGraceMinutes !== undefined
+        ? { return_grace_minutes: input.returnGraceMinutes }
+        : {}),
       cdw_accepted: input.cdwAccepted,
       pai_accepted: input.paiAccepted,
       documents_deposited: input.documentsDeposited,

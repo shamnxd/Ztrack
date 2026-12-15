@@ -161,6 +161,28 @@ export const rentalOpsFr: ExtraRentalOpsStrings = {
   signingLinkErrorTitle: 'Impossible de créer le lien',
   signingLinkExpiryNote:
     'Valide jusqu’au {{date}}. Lien à usage unique — invalidé après signature ou réémission.',
+  gracePeriodCardTitle: 'Délai de grâce au retour',
+  gracePeriodCardDesc:
+    'Marge accordée après l’heure de retour prévue avant qu’une journée supplémentaire ne soit facturée.',
+  gracePeriodLabel: 'Délai de grâce',
+  gracePeriodSettingHint:
+    'Exemple : 4 heures permettent de restituer un véhicule prévu à 10h00 jusqu’à 14h00 sans jour supplémentaire.',
+  gracePeriodRentalHint: 'Au-delà de ce délai au retour, la journée suivante sera facturée.',
+  graceNoneOption: 'Aucun délai de grâce',
+  grace15MinOption: '15 minutes',
+  grace30MinOption: '30 minutes',
+  grace1HrOption: '1 heure',
+  grace2HrOption: '2 heures',
+  grace3HrOption: '3 heures',
+  grace4HrOption: '4 heures',
+  grace6HrOption: '6 heures',
+  grace8HrOption: '8 heures',
+  grace12HrOption: '12 heures',
+  graceCustomOption: 'Durée personnalisée',
+  graceHoursUnit: 'h',
+  graceMinutesUnit: 'min',
+  withinGracePeriodNotice:
+    'Dans le délai de grâce de {{grace}} (jusqu’à {{deadline}}) — aucune journée supplémentaire facturée.',
 
   chargeType: 'Type',
   descriptionLabel: 'Description',
