@@ -42,28 +42,28 @@ function valueFontFamily(value: string): string {
 
 const styles = StyleSheet.create({
   page: {
-    paddingTop: 12,
-    paddingBottom: 12,
-    paddingHorizontal: 15,
+    paddingTop: 18,
+    paddingBottom: 16,
+    paddingHorizontal: 22,
     fontFamily: PDF_MIXED_FONT as unknown as string,
-    fontSize: 8.0,
+    fontSize: 8.5,
     color: INK,
-    lineHeight: 1.3,
+    lineHeight: 1.32,
     backgroundColor: '#FFFFFF',
   },
   masthead: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1.2,
     borderBottomColor: BORDER,
     paddingBottom: 5,
     marginBottom: 4,
-    gap: 8,
+    gap: 10,
   },
   mastheadLeft: {
     width: '34%',
-    gap: 1.5,
+    gap: 2,
   },
   mastheadCenter: {
     width: '32%',
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     width: '34%',
     alignItems: 'flex-end',
     textAlign: 'right',
-    gap: 2,
+    gap: 2.5,
   },
   mastheadArCrRow: {
     flexDirection: 'row',
@@ -84,35 +84,49 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   logo: {
-    maxWidth: 102,
-    maxHeight: 30,
+    maxWidth: 128,
+    maxHeight: 38,
     objectFit: 'contain',
-    marginBottom: 2,
+    marginBottom: 3,
   },
   agencyEnTitle: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 10.0,
+    fontSize: 11.0,
     lineHeight: 1.25,
-    color: INK,
-    marginBottom: 1.5,
+    color: '#000000',
+    marginBottom: 2.5,
   },
   agencyArTitle: {
     fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
-    fontSize: 10.6,
+    fontSize: 11.6,
     lineHeight: 1.42,
-    marginBottom: 3,
+    marginBottom: 4,
     paddingHorizontal: 1.5,
-    color: INK,
+    color: '#000000',
+    textAlign: 'right',
+  },
+  mastheadDetailEn: {
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
+    fontSize: 8.6,
+    lineHeight: 1.28,
+    color: '#000000',
+  },
+  mastheadDetailAr: {
+    fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
+    fontSize: 9.0,
+    lineHeight: 1.4,
+    paddingHorizontal: 1.5,
+    color: '#000000',
     textAlign: 'right',
   },
   smallText: {
-    fontSize: 7.4,
-    lineHeight: 1.25,
+    fontSize: 7.8,
+    lineHeight: 1.28,
     color: MUTED,
   },
   smallArText: {
     fontFamily: PDF_ARABIC_MEDIUM_FONT as unknown as string,
-    fontSize: 7.8,
+    fontSize: 8.2,
     lineHeight: 1.4,
     paddingHorizontal: 1.5,
     color: MUTED,
@@ -120,13 +134,13 @@ const styles = StyleSheet.create({
   },
   agreementHeading: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 9.6,
+    fontSize: 10.2,
     lineHeight: 1.25,
     color: INK,
   },
   agreementHeadingAr: {
     fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
-    fontSize: 10.2,
+    fontSize: 10.8,
     lineHeight: 1.4,
     paddingHorizontal: 1.5,
     color: INK,
@@ -136,12 +150,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 3,
+    marginBottom: 4,
     paddingHorizontal: 2,
   },
   agreementNoText: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 8.8,
+    fontSize: 9.2,
   },
   mainGrid: {
     flexDirection: 'row',
@@ -152,15 +166,17 @@ const styles = StyleSheet.create({
     width: '50.5%',
     borderRightWidth: 1,
     borderRightColor: BORDER,
+    justifyContent: 'space-between',
   },
   rightCol: {
     width: '49.5%',
+    justifyContent: 'space-between',
   },
   box: {
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
+    paddingHorizontal: 5,
+    paddingVertical: 3.2,
   },
   splitRow: {
     flexDirection: 'row',
@@ -171,29 +187,29 @@ const styles = StyleSheet.create({
     width: '50%',
     borderRightWidth: 0.7,
     borderRightColor: BORDER,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
+    paddingHorizontal: 5,
+    paddingVertical: 3.2,
   },
   halfCellRight: {
     width: '50%',
-    paddingHorizontal: 4,
-    paddingVertical: 2,
+    paddingHorizontal: 5,
+    paddingVertical: 3.2,
   },
   bilingualLabelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 4,
-    marginBottom: 0.5,
+    marginBottom: 1,
   },
   enLabel: {
-    fontSize: 7.0,
+    fontSize: 7.4,
     lineHeight: 1.25,
     color: MUTED,
   },
   arLabel: {
     fontFamily: PDF_ARABIC_MEDIUM_FONT as unknown as string,
-    fontSize: 7.4,
+    fontSize: 7.8,
     lineHeight: 1.4,
     paddingHorizontal: 1.5,
     color: MUTED,
@@ -201,8 +217,8 @@ const styles = StyleSheet.create({
   },
   valueStrong: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 8.3,
-    lineHeight: 1.32,
+    fontSize: 8.8,
+    lineHeight: 1.34,
     color: INK,
   },
   bilingualNameRow: {
@@ -213,45 +229,45 @@ const styles = StyleSheet.create({
   },
   nameValueLeft: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 8.3,
-    lineHeight: 1.32,
+    fontSize: 8.8,
+    lineHeight: 1.34,
     color: INK,
     textAlign: 'left',
     flexShrink: 1,
   },
   nameValueRight: {
     fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
-    fontSize: 8.5,
-    lineHeight: 1.4,
+    fontSize: 9.0,
+    lineHeight: 1.42,
     paddingHorizontal: 1.5,
     color: INK,
     textAlign: 'right',
     flexShrink: 1,
   },
   valueNormal: {
-    fontSize: 8.0,
-    lineHeight: 1.3,
+    fontSize: 8.5,
+    lineHeight: 1.32,
     color: INK,
   },
   bandHeader: {
     backgroundColor: WASH,
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
-    paddingHorizontal: 4,
-    paddingVertical: 1.8,
+    paddingHorizontal: 5,
+    paddingVertical: 2.6,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
   bandHeaderText: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 7.5,
+    fontSize: 8.0,
     lineHeight: 1.25,
     color: INK,
   },
   bandHeaderArText: {
     fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
-    fontSize: 8.0,
+    fontSize: 8.5,
     lineHeight: 1.4,
     paddingHorizontal: 1.5,
     color: INK,
@@ -260,91 +276,91 @@ const styles = StyleSheet.create({
   excessBox: {
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
-    paddingHorizontal: 4,
-    paddingVertical: 2.5,
-    gap: 1.5,
+    paddingHorizontal: 5,
+    paddingVertical: 4,
+    gap: 2,
   },
   excessAr: {
     fontFamily: PDF_ARABIC_MEDIUM_FONT as unknown as string,
-    fontSize: 7.2,
+    fontSize: 7.6,
     textAlign: 'right',
-    lineHeight: 1.38,
+    lineHeight: 1.4,
     paddingHorizontal: 1.5,
     color: INK,
   },
   excessEn: {
-    fontSize: 7.0,
-    lineHeight: 1.26,
+    fontSize: 7.4,
+    lineHeight: 1.28,
     color: INK,
   },
   inspectionWrap: {
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
-    paddingHorizontal: 4,
-    paddingVertical: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 4.5,
   },
   diagramGrid: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 4,
-    marginTop: 2,
+    gap: 5,
+    marginTop: 3,
   },
   diagramBox: {
     width: '41%',
     borderWidth: 0.6,
     borderColor: RULE,
-    padding: 2,
+    padding: 3,
     alignItems: 'center',
   },
   diagramBadge: {
     alignSelf: 'flex-start',
     borderWidth: 0.7,
     borderColor: BORDER,
-    paddingHorizontal: 3,
-    paddingVertical: 0.5,
-    fontSize: 6.8,
+    paddingHorizontal: 3.5,
+    paddingVertical: 0.8,
+    fontSize: 7.2,
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    marginBottom: 1,
+    marginBottom: 1.5,
   },
   checklistCenter: {
     width: '14%',
     alignItems: 'center',
-    gap: 3,
+    gap: 4.5,
   },
   tickSquare: {
-    width: 8,
-    height: 8,
+    width: 9,
+    height: 9,
     borderWidth: 0.7,
     borderColor: BORDER,
   },
   legendBox: {
-    marginTop: 2.5,
+    marginTop: 3.5,
     borderWidth: 0.8,
     borderColor: BORDER,
     flexDirection: 'row',
     justifyContent: 'space-around',
-    paddingVertical: 1.8,
+    paddingVertical: 2.4,
   },
   legendItem: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 7.0,
+    fontSize: 7.4,
   },
   remarksBox: {
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
-    paddingHorizontal: 4,
-    paddingVertical: 2.5,
-    minHeight: 28,
+    paddingHorizontal: 5,
+    paddingVertical: 3.5,
+    minHeight: 38,
   },
   signaturesBox: {
     flexDirection: 'row',
-    paddingHorizontal: 6,
-    paddingTop: 4,
-    paddingBottom: 3,
+    paddingHorizontal: 7,
+    paddingTop: 7,
+    paddingBottom: 6,
     justifyContent: 'space-between',
     alignItems: 'flex-end',
-    gap: 12,
+    gap: 14,
   },
   sigSlot: {
     width: '48%',
@@ -353,27 +369,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'flex-start',
-    gap: 6,
-    minHeight: 30,
+    gap: 7,
+    minHeight: 38,
     paddingBottom: 2,
   },
   sigSpacer: {
-    height: 10,
+    height: 20,
   },
   sigImage: {
-    maxHeight: 28,
-    maxWidth: 82,
+    maxHeight: 36,
+    maxWidth: 96,
     objectFit: 'contain',
   },
   sealImage: {
-    height: 30,
-    width: 30,
+    height: 40,
+    width: 40,
     objectFit: 'contain',
   },
   sigCol: {
     borderTopWidth: 0.6,
     borderTopColor: RULE,
-    paddingTop: 2,
+    paddingTop: 3,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -387,19 +403,19 @@ const styles = StyleSheet.create({
     width: '33.33%',
     borderRightWidth: 0.7,
     borderRightColor: BORDER,
-    paddingHorizontal: 3.5,
-    paddingVertical: 1.8,
+    paddingHorizontal: 4,
+    paddingVertical: 2.6,
   },
   table3CellLast: {
     width: '33.34%',
-    paddingHorizontal: 3.5,
-    paddingVertical: 1.8,
+    paddingHorizontal: 4,
+    paddingVertical: 2.6,
   },
   fuelNoteRow: {
     borderBottomWidth: 0.7,
     borderBottomColor: BORDER,
-    paddingHorizontal: 4,
-    paddingVertical: 1.8,
+    paddingHorizontal: 5,
+    paddingVertical: 2.6,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -415,10 +431,10 @@ const styles = StyleSheet.create({
     width: '22%',
     borderRightWidth: 0.7,
     borderRightColor: BORDER,
-    paddingHorizontal: 3.5,
-    paddingVertical: 1.8,
+    paddingHorizontal: 4,
+    paddingVertical: 2.6,
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 7.3,
+    fontSize: 7.7,
   },
   fuelQuarter: {
     width: '10.5%',
@@ -426,8 +442,8 @@ const styles = StyleSheet.create({
     borderRightColor: BORDER,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 1.8,
-    fontSize: 7.3,
+    paddingVertical: 2.6,
+    fontSize: 7.7,
   },
   fuelQuarterActive: {
     backgroundColor: '#E5E7EB',
@@ -435,8 +451,8 @@ const styles = StyleSheet.create({
   },
   excessKmsCell: {
     width: '36%',
-    paddingHorizontal: 3.5,
-    paddingVertical: 1.8,
+    paddingHorizontal: 4,
+    paddingVertical: 2.6,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -451,8 +467,8 @@ const styles = StyleSheet.create({
     width: '67%',
     borderRightWidth: 0.7,
     borderRightColor: BORDER,
-    paddingHorizontal: 3.5,
-    paddingVertical: 1.8,
+    paddingHorizontal: 4,
+    paddingVertical: 2.5,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -460,19 +476,19 @@ const styles = StyleSheet.create({
   },
   chargeAmt: {
     width: '33%',
-    paddingHorizontal: 4,
-    paddingVertical: 1.8,
+    paddingHorizontal: 5,
+    paddingVertical: 2.5,
     textAlign: 'right',
-    fontSize: 7.8,
+    fontSize: 8.4,
   },
   chargeDescTitle: {
-    fontSize: 7.2,
-    lineHeight: 1.25,
+    fontSize: 7.6,
+    lineHeight: 1.28,
     color: INK,
   },
   chargeDescAr: {
     fontFamily: PDF_ARABIC_MEDIUM_FONT as unknown as string,
-    fontSize: 7.5,
+    fontSize: 7.9,
     lineHeight: 1.4,
     paddingHorizontal: 1.5,
     color: MUTED,
@@ -481,9 +497,9 @@ const styles = StyleSheet.create({
   hireTypeBadge: {
     borderWidth: 0.6,
     borderColor: BORDER,
-    paddingHorizontal: 3,
-    paddingVertical: 0.5,
-    fontSize: 7.0,
+    paddingHorizontal: 3.5,
+    paddingVertical: 0.8,
+    fontSize: 7.4,
     marginLeft: 2,
   },
   hireTypeActive: {
@@ -497,32 +513,30 @@ const styles = StyleSheet.create({
     borderBottomColor: BORDER,
   },
   declBox: {
-    paddingHorizontal: 4,
-    paddingVertical: 2.2,
-    borderBottomWidth: 0.7,
-    borderBottomColor: BORDER,
-    gap: 1.2,
+    paddingHorizontal: 5,
+    paddingVertical: 4,
+    gap: 2.2,
   },
   declAr: {
     fontFamily: PDF_ARABIC_MEDIUM_FONT as unknown as string,
-    fontSize: 7.0,
+    fontSize: 7.4,
     textAlign: 'right',
-    lineHeight: 1.38,
+    lineHeight: 1.4,
     paddingHorizontal: 1.5,
   },
   declEn: {
-    fontSize: 6.9,
-    lineHeight: 1.24,
+    fontSize: 7.3,
+    lineHeight: 1.28,
   },
   // Page 2 - Bilingual Terms
   termsPage: {
-    paddingTop: 18,
-    paddingBottom: 18,
-    paddingHorizontal: 22,
+    paddingTop: 22,
+    paddingBottom: 20,
+    paddingHorizontal: 24,
     fontFamily: PDF_MIXED_FONT as unknown as string,
-    fontSize: 8.2,
+    fontSize: 8.6,
     color: INK,
-    lineHeight: 1.34,
+    lineHeight: 1.36,
     backgroundColor: '#FFFFFF',
   },
   termsHeader: {
@@ -531,36 +545,37 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
-    paddingBottom: 5,
-    marginBottom: 7,
+    paddingBottom: 10,
+    marginBottom: 11,
   },
   termsHeaderTitle: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 11.8,
+    fontSize: 12.4,
   },
   termsHeaderTitleAr: {
     fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
-    fontSize: 12.2,
-    lineHeight: 1.4,
+    fontSize: 12.8,
+    lineHeight: 1.45,
     paddingHorizontal: 2,
+    paddingBottom: 3,
   },
   clauseRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 12,
-    marginBottom: 4,
+    gap: 14,
+    marginBottom: 5.5,
   },
   clauseEn: {
     width: '49%',
-    fontSize: 7.7,
-    lineHeight: 1.28,
+    fontSize: 8.1,
+    lineHeight: 1.32,
     textAlign: 'left',
   },
   clauseAr: {
     fontFamily: PDF_ARABIC_FONT as unknown as string,
     width: '49%',
-    fontSize: 8.1,
-    lineHeight: 1.38,
+    fontSize: 8.5,
+    lineHeight: 1.42,
     paddingHorizontal: 1.5,
     paddingBottom: 1.5,
     textAlign: 'right',
@@ -568,10 +583,10 @@ const styles = StyleSheet.create({
   termsFooterSig: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 10,
+    marginTop: 14,
     borderTopWidth: 0.7,
     borderTopColor: RULE,
-    paddingTop: 6,
+    paddingTop: 8,
   },
   termsFooterPair: {
     flexDirection: 'row',
@@ -591,7 +606,7 @@ function BilingualLabel({ en, ar }: { en: string; ar: string }) {
 
 function CarCheckDiagramSvg() {
   return (
-    <Svg width={72} height={94} viewBox="0 0 100 136">
+    <Svg width={76} height={96} viewBox="0 0 100 136">
       {/* Top & bottom labels */}
       {/* Car body outer silhouette */}
       <Rect
@@ -814,12 +829,14 @@ export function BilingualContractDocument({
           <View style={styles.mastheadLeft}>
             <Text style={styles.agencyEnTitle}>{agency.legal_name || agency.name}</Text>
             {agency.commercial_registration_no ? (
-              <Text style={styles.smallText}>C.R. No.: {agency.commercial_registration_no}</Text>
+              <Text style={styles.mastheadDetailEn}>
+                C.R. No.: {agency.commercial_registration_no}
+              </Text>
             ) : null}
-            {agencyAddress ? <Text style={styles.smallText}>{agencyAddress}</Text> : null}
-            {agency.phone ? <Text style={styles.smallText}>{agency.phone}</Text> : null}
+            {agencyAddress ? <Text style={styles.mastheadDetailEn}>{agencyAddress}</Text> : null}
+            {agency.phone ? <Text style={styles.mastheadDetailEn}>{agency.phone}</Text> : null}
             {agency.email || agency.website ? (
-              <Text style={styles.smallText}>
+              <Text style={styles.mastheadDetailEn}>
                 {[agency.email, agency.website].filter(Boolean).join(' · ')}
               </Text>
             ) : null}
@@ -837,12 +854,14 @@ export function BilingualContractDocument({
             ) : null}
             {agency.commercial_registration_no ? (
               <View style={styles.mastheadArCrRow}>
-                <Text style={styles.smallText}>{agency.commercial_registration_no}</Text>
-                <Text style={styles.smallArText}>س.ت:</Text>
+                <Text style={styles.mastheadDetailEn}>{agency.commercial_registration_no}</Text>
+                <Text style={styles.mastheadDetailAr}>س.ت:</Text>
               </View>
             ) : null}
-            {agency.address_ar ? <Text style={styles.smallArText}>{agency.address_ar}</Text> : null}
-            {agency.phone ? <Text style={styles.smallText}>{agency.phone}</Text> : null}
+            {agency.address_ar ? (
+              <Text style={styles.mastheadDetailAr}>{agency.address_ar}</Text>
+            ) : null}
+            {agency.phone ? <Text style={styles.mastheadDetailEn}>{agency.phone}</Text> : null}
           </View>
         </View>
 
@@ -1168,10 +1187,10 @@ export function BilingualContractDocument({
             </View>
 
             <View style={styles.fuelNoteRow}>
-              <Text style={styles.smallText}>
+              <Text style={[styles.smallText, { fontSize: 7.0, flexShrink: 1 }]}>
                 Rates do not include fuel. Return fuel level as received.
               </Text>
-              <Text style={styles.smallArText}>أجرة لا تشمل قيمة الوقود</Text>
+              <Text style={[styles.smallArText, { fontSize: 7.5 }]}>أجرة لا تشمل قيمة الوقود</Text>
             </View>
 
             {(['Out', 'In'] as const).map((phase) => {
