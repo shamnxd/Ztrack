@@ -1151,15 +1151,9 @@ describe('ContractPanel workflow modes', () => {
       mutateAsync: vi.fn(),
       isPending: false,
     } as unknown as ReturnType<typeof rentalQueries.useSignContract>)
-    const mutateDelete = vi.fn().mockResolvedValue(undefined)
-    vi.spyOn(rentalQueries, 'useDeleteRentalContract').mockReturnValue({
-      mutateAsync: mutateDelete,
-      isPending: false,
-    } as unknown as ReturnType<typeof rentalQueries.useDeleteRentalContract>)
-    return { mutateDelete }
   }
 
-  it('hides Issue/Reissue and shows Closed status, Reopen agreement, and Delete in default auto-generated mode', () => {
+  it('hides Issue/Reissue and shows Closed status and Reopen agreement in default auto-generated mode', () => {
     stubContractPanelQueries()
     const onReopen = vi.fn()
 
@@ -1172,7 +1166,6 @@ describe('ContractPanel workflow modes', () => {
         locale="en"
         timeZone="UTC"
         rentalStatus="completed"
-        canDelete
         onReopen={onReopen}
       />,
       { planLimits: {} },
@@ -1184,10 +1177,10 @@ describe('ContractPanel workflow modes', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Reopen agreement/i }))
     expect(onReopen).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: /Delete/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Delete/i })).toBeNull()
   })
 
-  it('shows Issue/Reissue, version number, Issued status, and Delete when versioned_contracts is enabled', () => {
+  it('shows Issue/Reissue, version number, and Issued status when versioned_contracts is enabled', () => {
     stubContractPanelQueries()
 
     renderWithWorkspace(
@@ -1199,7 +1192,6 @@ describe('ContractPanel workflow modes', () => {
         locale="en"
         timeZone="UTC"
         rentalStatus="active"
-        canDelete
       />,
       { planLimits: { versioned_contracts: true } },
     )
@@ -1207,6 +1199,6 @@ describe('ContractPanel workflow modes', () => {
     expect(screen.getByRole('button', { name: /Reissue/i })).toBeInTheDocument()
     expect(screen.getByText('v1')).toBeInTheDocument()
     expect(screen.getByText('Issued')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Delete/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Delete/i })).toBeNull()
   })
 })

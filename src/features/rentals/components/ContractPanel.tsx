@@ -1,12 +1,4 @@
-import {
-  Download,
-  FileSignature,
-  PenLine,
-  RefreshCw,
-  RotateCcw,
-  Share2,
-  Trash2,
-} from 'lucide-react'
+import { Download, FileSignature, PenLine, RefreshCw, RotateCcw, Share2 } from 'lucide-react'
 import { useState } from 'react'
 
 import {
@@ -16,7 +8,6 @@ import {
   Card,
   CardBody,
   CardHeader,
-  ConfirmDialog,
   Dialog,
   DialogContent,
   EmptyState,
@@ -33,12 +24,7 @@ import type { RentalContract, RentalStatus } from '@/types/database'
 
 import { deriveAgreementStatus, saveReusableCustomerSignature } from '../api'
 import { contractFileName } from '../contract-pdf'
-import {
-  useDeleteRentalContract,
-  useIssueContract,
-  useRentalContracts,
-  useSignContract,
-} from '../queries'
+import { useIssueContract, useRentalContracts, useSignContract } from '../queries'
 import {
   resolveAndRenderContractPdf,
   storeContractPdf,
@@ -56,7 +42,6 @@ export interface ContractPanelProps {
   locale: string
   timeZone: string
   rentalStatus?: RentalStatus
-  canDelete?: boolean
   onReopen?: () => void
 }
 
@@ -80,7 +65,6 @@ export function ContractPanel({
   locale,
   timeZone,
   rentalStatus = 'active',
-  canDelete = false,
   onReopen,
 }: ContractPanelProps) {
   const { t } = useAppTranslation()
@@ -91,12 +75,10 @@ export function ContractPanel({
   const contractsQuery = useRentalContracts(rentalId)
   const issueContract = useIssueContract(rentalId)
   const signContract = useSignContract()
-  const deleteContract = useDeleteRentalContract()
 
   const [generating, setGenerating] = useState<string | null>(null)
   const [signing, setSigning] = useState<RentalContract | null>(null)
   const [sharing, setSharing] = useState<RentalContract | null>(null)
-  const [deleting, setDeleting] = useState<RentalContract | null>(null)
 
   const allContracts = contractsQuery.data ?? []
   const contracts = hasVersionedContracts
@@ -149,21 +131,6 @@ export function ContractPanel({
       }
     } catch (error) {
       toast.error('Could not issue the contract', toErrorMessage(error))
-    }
-  }
-
-  const confirmDelete = async () => {
-    if (!deleting) return
-    const targetNumber = deleting.contract_number
-    try {
-      await deleteContract.mutateAsync(deleting.id)
-      toast.success(
-        t('workspace.extra.rentalOps.agreementDeletedToast'),
-        t('workspace.extra.rentalOps.agreementDeletedDesc', { number: targetNumber }),
-      )
-      setDeleting(null)
-    } catch (error) {
-      toast.error(t('workspace.extra.rentalOps.couldNotDeleteAgreement'), toErrorMessage(error))
     }
   }
 
@@ -308,17 +275,6 @@ export function ContractPanel({
                         PDF
                       </Button>
                     ) : null}
-                    {canDelete ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-critical-600 whitespace-nowrap"
-                        leadingIcon={<Trash2 className="size-3.5" aria-hidden="true" />}
-                        onClick={() => setDeleting(contract)}
-                      >
-                        {t('workspace.extra.rentalOps.deleteAgreementBtn')}
-                      </Button>
-                    ) : null}
                   </div>
                 </li>
               )
@@ -357,21 +313,6 @@ export function ContractPanel({
           onClose={() => setSharing(null)}
         />
       ) : null}
-
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null)
-        }}
-        title={t('workspace.extra.rentalOps.deleteAgreementTitle', {
-          number: deleting?.contract_number ?? '',
-        })}
-        description={t('workspace.extra.rentalOps.deleteAgreementDesc')}
-        confirmLabel={t('workspace.extra.rentalOps.deleteAgreementBtn')}
-        tone="danger"
-        isPending={deleteContract.isPending}
-        onConfirm={() => void confirmDelete()}
-      />
     </Card>
   )
 }

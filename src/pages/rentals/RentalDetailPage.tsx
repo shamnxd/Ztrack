@@ -1481,7 +1481,6 @@ export function RentalDetailPage() {
               locale={locale}
               timeZone={timeZone}
               rentalStatus={rental.status}
-              canDelete={canDelete}
               onReopen={canReopen ? () => setIsReopening(true) : undefined}
             />
           </div>
