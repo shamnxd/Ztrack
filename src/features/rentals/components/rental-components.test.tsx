@@ -36,7 +36,7 @@ import { QuickDriverDialog } from './QuickDriverDialog'
 import { QuoteSummary } from './QuoteSummary'
 import { RentalCardList } from './RentalCardList'
 import { RentalTable } from './RentalTable'
-import { SignatureImageUploader } from './SignaturePad'
+import { RenterSignaturePad, SignatureImageUploader } from './SignaturePad'
 
 function makeRental(overrides: Partial<RentalBoardEntry> = {}): RentalBoardEntry {
   return {
@@ -873,5 +873,72 @@ describe('SignatureImageUploader', () => {
     fireEvent.change(fileInput, { target: { files: [file] } })
 
     expect(onChange).toHaveBeenCalledWith({ mode: 'upload', file })
+  })
+})
+
+describe('RenterSignaturePad', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('captures pointer strokes on a touch-none canvas and clears back to null', () => {
+    const ctxStub = {
+      setTransform: vi.fn(),
+      beginPath: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+      moveTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+      drawImage: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      clearRect: vi.fn(),
+      lineCap: 'round',
+      lineJoin: 'round',
+      lineWidth: 1,
+      strokeStyle: '',
+      fillStyle: '',
+    }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      ctxStub as unknown as CanvasRenderingContext2D,
+    )
+    const pngBlob = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' })
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
+      callback(pngBlob)
+    })
+
+    const onChange = vi.fn()
+    const { rerender } = renderWithWorkspace(
+      <RenterSignaturePad
+        label="Renter signature"
+        clearLabel="Clear"
+        hasSignature={false}
+        onChange={onChange}
+      />,
+    )
+
+    const canvas = screen.getByLabelText('Renter signature')
+    expect(canvas.className).toContain('touch-none')
+
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 20, clientY: 30 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 60, clientY: 55 })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 90, clientY: 40 })
+
+    expect(onChange).toHaveBeenCalledWith(pngBlob)
+
+    rerender(
+      <RenterSignaturePad
+        label="Renter signature"
+        clearLabel="Clear"
+        hasSignature
+        onChange={onChange}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Clear/i }))
+    expect(onChange).toHaveBeenLastCalledWith(null)
   })
 })

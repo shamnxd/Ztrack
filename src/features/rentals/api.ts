@@ -1,6 +1,6 @@
 import { matchesArabicSearch, normalizeArabicSearch } from '@/lib/i18n/arabic'
 import { getSupabaseClient } from '@/lib/supabase/client'
-import { toAppError } from '@/lib/supabase/errors'
+import { AppError, toAppError } from '@/lib/supabase/errors'
 import {
   type PagedResult,
   buildPagedResult,
@@ -1117,4 +1117,197 @@ export async function fetchAgreementsPage(
       : allRows
 
   return buildPagedResult(filtered.slice(from, to + 1), filtered.length, page, pageSize)
+}
+
+// -----------------------------------------------------------------------------
+// Remote customer contract signing
+// -----------------------------------------------------------------------------
+
+const CONTRACT_SIGNING_FUNCTION = 'contract-signing'
+
+export interface ContractSigningLinkResult {
+  readonly linkId: string
+  readonly url: string
+  readonly expiresAt: string
+}
+
+export interface ContractSigningAgreement {
+  readonly contractNumber: string
+  readonly version: number
+  readonly expiresAt: string
+  readonly bilingualArabicEnabled: boolean
+  readonly locale: string
+  readonly timeZone: string
+  readonly agency: {
+    readonly name: string
+    readonly legalName: string | null
+    readonly nameAr: string | null
+    readonly commercialRegistrationNo: string | null
+    readonly phone: string | null
+    readonly email: string | null
+    readonly addressLine: string | null
+    readonly addressAr: string | null
+    readonly logoUrl: string | null
+  }
+  readonly renter: {
+    readonly displayName: string
+    readonly nameAr: string | null
+  }
+  readonly vehicle: {
+    readonly make: string
+    readonly model: string
+    readonly modelAr: string | null
+    readonly plate: string
+    readonly color: string | null
+    readonly colorAr: string | null
+    readonly odometerOut: number | null
+    readonly fuelOutPercent: number | null
+  }
+  readonly rental: {
+    readonly startsAt: string | null
+    readonly endsAt: string | null
+    readonly pickupLocation: string | null
+    readonly returnLocation: string | null
+    readonly allowedKmTotal: number | null
+    readonly notes: string | null
+  }
+  readonly pricing: {
+    readonly currency: string
+    readonly subtotalMinor: number
+    readonly discountMinor: number
+    readonly taxMinor: number
+    readonly totalMinor: number
+    readonly depositMinor: number
+    readonly amountPaidMinor: number
+    readonly balanceDueMinor: number
+    readonly lineItems: ReadonlyArray<{
+      readonly description: string
+      readonly quantity: number
+      readonly amountMinor: number
+    }>
+  }
+  readonly terms: {
+    readonly fuelPolicy: string | null
+    readonly mileagePolicy: string | null
+    readonly lateReturnPolicy: string | null
+    readonly damagePolicy: string | null
+    readonly depositPolicy: string | null
+    readonly contractTerms: string | null
+    readonly contractTermsAr: string | null
+    readonly accidentExcessMinor: number | null
+    readonly footer: string | null
+  }
+}
+
+export type ContractSigningPreviewResult =
+  | { readonly state: 'pending'; readonly agreement: ContractSigningAgreement }
+  | {
+      readonly state: 'already_signed' | 'expired' | 'revoked'
+      readonly summary: {
+        readonly contractNumber: string
+        readonly version?: number
+        readonly agencyName: string
+        readonly agencyNameAr?: string | null
+        readonly signedAt?: string | null
+        readonly signerName?: string | null
+        readonly expiresAt?: string | null
+      }
+    }
+
+async function unwrapSigningError(error: unknown): Promise<never> {
+  const context = (error as { context?: Response })?.context
+  if (context && typeof context.json === 'function') {
+    try {
+      const body = (await context.clone().json()) as {
+        error?: { category?: string; message?: string }
+      }
+      if (body?.error?.message) {
+        throw new AppError(
+          body.error.category === 'permission_denied' ? 'permission' : 'validation',
+          body.error.message,
+        )
+      }
+    } catch (parsed) {
+      if (parsed instanceof AppError) throw parsed
+    }
+  }
+  throw toAppError(error)
+}
+
+async function invokeSigningFunction<T>(
+  body: Record<string, unknown>,
+  fallback: string,
+): Promise<T> {
+  const result = await getSupabaseClient().functions.invoke<T>(CONTRACT_SIGNING_FUNCTION, { body })
+  if (result.error) await unwrapSigningError(result.error)
+  if (!result.data) throw new AppError('validation', fallback)
+  return result.data
+}
+
+export async function createContractSigningLink(
+  contractId: string,
+): Promise<ContractSigningLinkResult> {
+  const { data, error } = await getSupabaseClient().rpc('create_contract_signing_link', {
+    p_contract_id: contractId,
+  })
+
+  if (error) throw toAppError(error)
+  const row = data?.[0]
+  if (!row) {
+    throw new AppError('validation', 'Could not create a contract signing link.')
+  }
+
+  const url = new URL('/sign-contract', window.location.origin)
+  url.hash = `token=${encodeURIComponent(row.token)}`
+
+  return {
+    linkId: row.link_id,
+    url: url.toString(),
+    expiresAt: row.expires_at,
+  }
+}
+
+export function blobToPngDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result)
+      else reject(new Error('Could not encode signature image.'))
+    }
+    reader.onerror = () => reject(new Error('Could not encode signature image.'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+export async function previewContractSigning(token: string): Promise<ContractSigningPreviewResult> {
+  return invokeSigningFunction<ContractSigningPreviewResult>(
+    { action: 'preview', token },
+    'Could not load this rental agreement link.',
+  )
+}
+
+export async function submitRemoteContractSignature(input: {
+  readonly token: string
+  readonly signerName: string
+  readonly signatureDataUrl: string
+  readonly acceptedTerms: boolean
+}): Promise<{
+  readonly signedAt: string
+  readonly contractNumber: string
+  readonly signerName: string
+}> {
+  return invokeSigningFunction<{
+    signedAt: string
+    contractNumber: string
+    signerName: string
+  }>(
+    {
+      action: 'submit',
+      token: input.token,
+      signerName: input.signerName,
+      signatureDataUrl: input.signatureDataUrl,
+      acceptedTerms: input.acceptedTerms,
+    },
+    'Could not submit your signature.',
+  )
 }

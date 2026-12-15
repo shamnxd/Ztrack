@@ -6,6 +6,7 @@ import type { ContractSnapshot } from '@/types/database'
 
 export interface ContractPdfAssets {
   readonly logoUrl?: string | null
+  readonly renterSignatureUrl?: string | null
 }
 
 function normalizeAssets(logoUrlOrAssets?: string | ContractPdfAssets | null): ContractPdfAssets {
@@ -33,6 +34,7 @@ export async function contractElement(
   return createElement(ContractDocument, {
     snapshot,
     logoUrl: assets.logoUrl ?? null,
+    renterSignatureUrl: assets.renterSignatureUrl ?? null,
   }) as unknown as ReactElement<DocumentProps>
 }
 
@@ -41,12 +43,16 @@ export async function renderContractPdf(
   logoUrlOrAssets?: string | ContractPdfAssets | null,
 ): Promise<Blob> {
   const raw = normalizeAssets(logoUrlOrAssets)
-  const logoUrl = await resolveSafeImageForPdf(raw.logoUrl)
+  const [logoUrl, renterSignatureUrl] = await Promise.all([
+    resolveSafeImageForPdf(raw.logoUrl),
+    resolveSafeImageForPdf(raw.renterSignatureUrl),
+  ])
 
   const [{ pdf }, element] = await Promise.all([
     import('@react-pdf/renderer'),
     contractElement(snapshot, {
       logoUrl,
+      renterSignatureUrl,
     }),
   ])
   return pdf(element).toBlob()

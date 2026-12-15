@@ -138,6 +138,26 @@ export const rentalOpsAr: ExtraRentalOpsStrings = {
   noSealImage: 'بدون',
   savedSealBadge: 'ختم محفوظ',
   saveSealAsAgencyDefault: 'حفظ الختم كافتراضي للوكالة في العقود القادمة',
+  sendLinkBtn: 'إرسال رابط',
+  drawSignatureOptionalHint:
+    'اختياري: سلّم الهاتف للمستأجر للتوقيع بالإصبع، أو اتركه فارغاً للتأكيد على النسخة الورقية.',
+  clearSignatureBtn: 'مسح',
+  drawSignaturePlaceholder: 'وقّع هنا بالإصبع أو الماوس',
+  signatureCapturedBadge: 'تم التقاط التوقيع',
+  shareSigningLinkTitle: 'إرسال رابط التوقيع للعميل',
+  shareSigningLinkDesc:
+    'شارك هذا الرابط الخاص لمرة واحدة ليتمكن العميل من مراجعة عقد الإيجار وتوقيعه من هاتفه.',
+  signingLinkLabel: 'رابط توقيع العميل',
+  copyLinkBtn: 'نسخ الرابط',
+  copiedBtn: 'تم النسخ',
+  signingLinkCopied: 'تم نسخ رابط التوقيع',
+  signingLinkCopyFailed: 'تعذر النسخ التلقائي، يرجى تحديد الرابط ونسخه يدوياً.',
+  sendViaWhatsApp: 'إرسال عبر واتساب',
+  sendViaEmail: 'إرسال عبر البريد',
+  regenerateSigningLink: 'إنشاء رابط جديد',
+  signingLinkErrorTitle: 'تعذر إنشاء رابط التوقيع',
+  signingLinkExpiryNote:
+    'صالح حتى {{date}}. رابط للاستخدام مرة واحدة ويلغى بعد التوقيع أو التجديد.',
 
   chargeType: 'النوع',
   descriptionLabel: 'الوصف',

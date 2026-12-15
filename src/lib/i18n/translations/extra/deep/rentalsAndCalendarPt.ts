@@ -138,6 +138,26 @@ export const rentalOpsPt: ExtraRentalOpsStrings = {
   noSealImage: 'Nenhum',
   savedSealBadge: 'Carimbo salvo',
   saveSealAsAgencyDefault: 'Salvar carimbo como padrão para próximos contratos',
+  sendLinkBtn: 'Enviar link',
+  drawSignatureOptionalHint:
+    'Opcional: entregue o celular ao cliente para assinar com o dedo ou deixe em branco para assinatura em papel.',
+  clearSignatureBtn: 'Limpar',
+  drawSignaturePlaceholder: 'Assine aqui com o dedo ou mouse',
+  signatureCapturedBadge: 'Assinatura capturada',
+  shareSigningLinkTitle: 'Enviar link de assinatura ao cliente',
+  shareSigningLinkDesc:
+    'Compartilhe este link privado de uso único para o cliente revisar e assinar o contrato pelo celular.',
+  signingLinkLabel: 'Link de assinatura do cliente',
+  copyLinkBtn: 'Copiar link',
+  copiedBtn: 'Copiado',
+  signingLinkCopied: 'Link copiado',
+  signingLinkCopyFailed: 'Não foi possível copiar automaticamente. Selecione e copie manualmente.',
+  sendViaWhatsApp: 'Enviar por WhatsApp',
+  sendViaEmail: 'Enviar por E-mail',
+  regenerateSigningLink: 'Gerar novo link',
+  signingLinkErrorTitle: 'Não foi possível gerar o link',
+  signingLinkExpiryNote:
+    'Válido até {{date}}. Link de uso único — invalidado após assinatura ou reemissão.',
 
   chargeType: 'Tipo',
   descriptionLabel: 'Descrição',

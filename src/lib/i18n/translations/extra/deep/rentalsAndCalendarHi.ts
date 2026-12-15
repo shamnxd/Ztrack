@@ -140,6 +140,26 @@ export const rentalOpsHi: ExtraRentalOpsStrings = {
   noSealImage: 'कोई नहीं',
   savedSealBadge: 'सहेजी गई मुहर',
   saveSealAsAgencyDefault: 'भविष्य के अनुबंधों के लिए मुहर को डिफ़ॉल्ट सहेजें',
+  sendLinkBtn: 'लिंक भेजें',
+  drawSignatureOptionalHint:
+    'वैकल्पिक: मोबाइल पर उंगली से हस्ताक्षर लेने के लिए ग्राहक को दें, या कागज़ पर हस्ताक्षर हेतु खाली छोड़ें।',
+  clearSignatureBtn: 'साफ़ करें',
+  drawSignaturePlaceholder: 'यहाँ उंगली या माउस से हस्ताक्षर करें',
+  signatureCapturedBadge: 'हस्ताक्षर लिया गया',
+  shareSigningLinkTitle: 'ग्राहक को हस्ताक्षर लिंक भेजें',
+  shareSigningLinkDesc:
+    'यह निजी एक-बार का लिंक साझा करें ताकि ग्राहक अपने मोबाइल पर अनुबंध पढ़कर दूर से हस्ताक्षर कर सके।',
+  signingLinkLabel: 'ग्राहक हस्ताक्षर लिंक',
+  copyLinkBtn: 'लिंक कॉपी करें',
+  copiedBtn: 'कॉपी हो गया',
+  signingLinkCopied: 'हस्ताक्षर लिंक कॉपी किया गया',
+  signingLinkCopyFailed: 'स्वतः कॉपी नहीं हो सका। कृपया लिंक चुनकर मैन्युअल कॉपी करें।',
+  sendViaWhatsApp: 'WhatsApp पर भेजें',
+  sendViaEmail: 'ईमेल से भेजें',
+  regenerateSigningLink: 'नया लिंक बनाएँ',
+  signingLinkErrorTitle: 'हस्ताक्षर लिंक नहीं बन सका',
+  signingLinkExpiryNote:
+    '{{date}} तक मान्य। एक-बार उपयोग लिंक — हस्ताक्षर या पुनः जारी होने पर अमान्य हो जाएगा।',
 
   chargeType: 'प्रकार',
   descriptionLabel: 'विवरण',

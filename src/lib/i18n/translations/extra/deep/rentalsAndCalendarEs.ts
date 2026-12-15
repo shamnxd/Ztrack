@@ -143,6 +143,26 @@ export const rentalOpsEs: ExtraRentalOpsStrings = {
   noSealImage: 'Ninguno',
   savedSealBadge: 'Sello guardado',
   saveSealAsAgencyDefault: 'Guardar sello como predeterminado para futuros contratos',
+  sendLinkBtn: 'Enviar enlace',
+  drawSignatureOptionalHint:
+    'Opcional: entrega el móvil al cliente para firmar con el dedo o déjalo en blanco si firma en papel.',
+  clearSignatureBtn: 'Borrar',
+  drawSignaturePlaceholder: 'Firma aquí con el dedo o ratón',
+  signatureCapturedBadge: 'Firma capturada',
+  shareSigningLinkTitle: 'Enviar enlace de firma al cliente',
+  shareSigningLinkDesc:
+    'Comparte este enlace privado de un solo uso para que el cliente revise y firme el contrato desde su móvil.',
+  signingLinkLabel: 'Enlace de firma del cliente',
+  copyLinkBtn: 'Copiar enlace',
+  copiedBtn: 'Copiado',
+  signingLinkCopied: 'Enlace copiado',
+  signingLinkCopyFailed: 'No se pudo copiar automáticamente. Selecciónalo y cópialo manualmente.',
+  sendViaWhatsApp: 'Enviar por WhatsApp',
+  sendViaEmail: 'Enviar por correo',
+  regenerateSigningLink: 'Generar nuevo enlace',
+  signingLinkErrorTitle: 'No se pudo crear el enlace',
+  signingLinkExpiryNote:
+    'Válido hasta {{date}}. Enlace de un solo uso: caduca al firmar o reemitir.',
 
   chargeType: 'Tipo',
   descriptionLabel: 'Descripción',

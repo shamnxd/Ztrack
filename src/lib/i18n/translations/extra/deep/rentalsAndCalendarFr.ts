@@ -141,6 +141,26 @@ export const rentalOpsFr: ExtraRentalOpsStrings = {
   noSealImage: 'Aucun',
   savedSealBadge: 'Cachet enregistré',
   saveSealAsAgencyDefault: 'Définir le cachet par défaut pour les prochains contrats',
+  sendLinkBtn: 'Envoyer le lien',
+  drawSignatureOptionalHint:
+    'Facultatif : confiez l’appareil au client pour signer au doigt ou laissez vide pour un contrat papier.',
+  clearSignatureBtn: 'Effacer',
+  drawSignaturePlaceholder: 'Signez ici au doigt ou à la souris',
+  signatureCapturedBadge: 'Signature capturée',
+  shareSigningLinkTitle: 'Envoyer le lien de signature',
+  shareSigningLinkDesc:
+    'Partagez ce lien privé à usage unique pour permettre au client de consulter et signer le contrat sur son mobile.',
+  signingLinkLabel: 'Lien de signature client',
+  copyLinkBtn: 'Copier le lien',
+  copiedBtn: 'Copié',
+  signingLinkCopied: 'Lien copié',
+  signingLinkCopyFailed: 'Impossible de copier automatiquement. Sélectionnez et copiez le lien.',
+  sendViaWhatsApp: 'Envoyer par WhatsApp',
+  sendViaEmail: 'Envoyer par e-mail',
+  regenerateSigningLink: 'Générer un nouveau lien',
+  signingLinkErrorTitle: 'Impossible de créer le lien',
+  signingLinkExpiryNote:
+    'Valide jusqu’au {{date}}. Lien à usage unique — invalidé après signature ou réémission.',
 
   chargeType: 'Type',
   descriptionLabel: 'Description',

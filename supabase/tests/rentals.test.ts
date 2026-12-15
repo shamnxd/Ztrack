@@ -1046,6 +1046,50 @@ describe('contracts', () => {
     expect(row?.pdf_path).toContain(organizationId)
     expect(row!.snapshot.agency).toBeDefined()
   })
+
+  it('creates single-use hashed signing links for issued contracts and revokes previous open links', async () => {
+    const { contractId } = await issuedContract()
+
+    const firstRows = await db.asUser(staffId, (session) =>
+      session.sql<{ link_id: string; token: string; expires_at: string }>(
+        `select * from public.create_contract_signing_link($1)`,
+        [contractId],
+      ),
+    )
+    const first = firstRows[0]
+    expect(first?.token).toBeTruthy()
+    expect(first!.token.length).toBeGreaterThanOrEqual(40)
+
+    const secondRows = await db.asUser(staffId, (session) =>
+      session.sql<{ link_id: string; token: string; expires_at: string }>(
+        `select * from public.create_contract_signing_link($1)`,
+        [contractId],
+      ),
+    )
+    const second = secondRows[0]
+    expect(second?.token).not.toBe(first?.token)
+
+    const linkStates = await db.sql<{ id: string; revoked_at: string | null }>(
+      `select id, revoked_at from public.rental_contract_signing_links where contract_id = $1 order by created_at asc`,
+      [contractId],
+    )
+    expect(linkStates).toHaveLength(2)
+    expect(linkStates[0]?.revoked_at).not.toBeNull()
+    expect(linkStates[1]?.revoked_at).toBeNull()
+
+    await db.sql(
+      `update public.rental_contracts set status = 'signed', signed_at = now(), renter_signature_name = 'Signed'
+        where id = $1`,
+      [contractId],
+    )
+    await db.expectRejection(
+      () =>
+        db.asUser(staffId, (session) =>
+          session.sql(`select * from public.create_contract_signing_link($1)`, [contractId]),
+        ),
+      /unsigned issued contract/i,
+    )
+  })
 })
 
 describe('agency terms', () => {

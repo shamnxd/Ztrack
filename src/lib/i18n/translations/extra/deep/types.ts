@@ -128,6 +128,23 @@ export interface ExtraRentalOpsStrings {
   readonly noSealImage: string
   readonly savedSealBadge: string
   readonly saveSealAsAgencyDefault: string
+  readonly sendLinkBtn: string
+  readonly drawSignatureOptionalHint: string
+  readonly clearSignatureBtn: string
+  readonly drawSignaturePlaceholder: string
+  readonly signatureCapturedBadge: string
+  readonly shareSigningLinkTitle: string
+  readonly shareSigningLinkDesc: string
+  readonly signingLinkLabel: string
+  readonly copyLinkBtn: string
+  readonly copiedBtn: string
+  readonly signingLinkCopied: string
+  readonly signingLinkCopyFailed: string
+  readonly sendViaWhatsApp: string
+  readonly sendViaEmail: string
+  readonly regenerateSigningLink: string
+  readonly signingLinkErrorTitle: string
+  readonly signingLinkExpiryNote: string
 
   readonly chargeType: string
   readonly descriptionLabel: string

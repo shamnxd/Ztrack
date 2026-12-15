@@ -674,11 +674,13 @@ function fuelBucket(percent: number | null | undefined): 'E' | '1/4' | '1/2' | '
 export interface BilingualContractDocumentProps {
   readonly snapshot: ContractSnapshot
   readonly logoUrl?: string | null
+  readonly renterSignatureUrl?: string | null
 }
 
 export function BilingualContractDocument({
   snapshot,
   logoUrl = null,
+  renterSignatureUrl = null,
 }: BilingualContractDocumentProps) {
   const {
     agency,
@@ -1048,7 +1050,13 @@ export function BilingualContractDocument({
                 </View>
               </View>
               <View style={styles.sigSlot}>
-                <View style={styles.sigSpacer} />
+                {renterSignatureUrl ? (
+                  <View style={styles.sigMediaRow}>
+                    <Image src={renterSignatureUrl} style={styles.sigImage} />
+                  </View>
+                ) : (
+                  <View style={styles.sigSpacer} />
+                )}
                 <View style={styles.sigCol}>
                   <Text style={styles.enLabel}>Sig. Of Renter</Text>
                   <Text style={styles.arLabel}>توقيع المستأجر</Text>

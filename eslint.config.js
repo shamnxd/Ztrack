@@ -21,6 +21,7 @@ export default tseslint.config(
       'supabase/functions/gps-provider/**',
       'supabase/functions/team-invitations/**',
       'supabase/functions/auth-signup/**',
+      'supabase/functions/contract-signing/**',
       'supabase/functions/agency-subscription/**',
       'supabase/functions/platform-admins/**',
       'supabase/functions/razorpay-webhook/**',

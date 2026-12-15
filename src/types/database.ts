@@ -4202,6 +4202,10 @@ export interface Database {
         Args: { p_rental_id: string; p_reason?: string | null }
         Returns: RentalContractRow
       }
+      create_contract_signing_link: {
+        Args: { p_contract_id: string }
+        Returns: Array<{ link_id: string; token: string; expires_at: string }>
+      }
       vehicles_available_between: {
         Args: {
           p_organization_id: string

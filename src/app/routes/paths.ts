@@ -96,6 +96,8 @@ export const paths = {
   confirmEmail: '/confirm-email',
   /** Carries its token in the URL fragment, never the query string. */
   acceptInvite: '/accept-invite',
+  /** Public customer agreement signing page; carries a single-use token in `#token=`. */
+  signContract: '/sign-contract',
   createAgency: '/welcome',
   selectPlan: '/select-plan',
 } as const

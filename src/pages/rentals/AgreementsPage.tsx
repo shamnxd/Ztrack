@@ -1,4 +1,4 @@
-import { Download, ExternalLink, FileText } from 'lucide-react'
+import { Download, ExternalLink, FileText, Share2 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
@@ -19,6 +19,7 @@ import {
   useToast,
 } from '@/components/ui'
 import { useVehicleOptions } from '@/features/expenses/queries'
+import { ShareSigningLinkDialog } from '@/features/rentals/components/ShareSigningLinkDialog'
 import { contractFileName } from '@/features/rentals/contract-pdf'
 import { useAgreementsPage } from '@/features/rentals/queries'
 import { resolveAndRenderContractPdf } from '@/features/rentals/storage'
@@ -26,7 +27,7 @@ import {
   useComplianceOptions,
   useShowArabicFields,
 } from '@/features/workspace/useOrganizationSettings'
-import { useOrganization } from '@/features/workspace/workspace-context'
+import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { formatDate, formatDateTime } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
@@ -52,9 +53,11 @@ export function AgreementsPage() {
   const organization = useOrganization()
   const { timeZone } = useComplianceOptions()
   const showArabicFields = useShowArabicFields()
+  const canUpdateRental = usePermission('rentals.update')
   const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [sharingContract, setSharingContract] = useState<RentalContract | null>(null)
 
   const vehicleId = searchParams.get('vehicleId') ?? ''
   const rawStatus = searchParams.get('status') ?? 'all'
@@ -347,6 +350,16 @@ export function AgreementsPage() {
                         </td>
                         <td className="px-4 py-3 text-end whitespace-nowrap">
                           <div className="inline-flex items-center justify-end gap-1.5">
+                            {canUpdateRental && contract.status === 'issued' ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                leadingIcon={<Share2 className="size-3.5" aria-hidden="true" />}
+                                onClick={() => setSharingContract(contract)}
+                              >
+                                {t('workspace.extra.rentalOps.sendLinkBtn')}
+                              </Button>
+                            ) : null}
                             <Button
                               size="sm"
                               variant="ghost"
@@ -436,6 +449,17 @@ export function AgreementsPage() {
                       </div>
 
                       <div className="grid grid-cols-2 gap-2 pt-0.5">
+                        {canUpdateRental && contract.status === 'issued' ? (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            className="col-span-2 min-h-10 w-full justify-center"
+                            leadingIcon={<Share2 className="size-3.5" aria-hidden="true" />}
+                            onClick={() => setSharingContract(contract)}
+                          >
+                            {t('workspace.extra.rentalOps.sendLinkBtn')}
+                          </Button>
+                        ) : null}
                         <Button
                           size="sm"
                           variant="secondary"
@@ -472,6 +496,15 @@ export function AgreementsPage() {
           onPageChange={(next) => updateParam('page', String(next), false)}
         />
       </Card>
+
+      {sharingContract ? (
+        <ShareSigningLinkDialog
+          contract={sharingContract}
+          locale={activeLocale}
+          timeZone={timeZone}
+          onClose={() => setSharingContract(null)}
+        />
+      ) : null}
     </div>
   )
 }

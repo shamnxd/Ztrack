@@ -300,6 +300,11 @@ const AcceptInvitePage = lazyWithRetry(() =>
     default: module.AcceptInvitePage,
   })),
 )
+const ContractSigningPage = lazyWithRetry(() =>
+  import('@/pages/rentals/ContractSigningPage').then((module) => ({
+    default: module.ContractSigningPage,
+  })),
+)
 const CreateAgencyPage = lazyWithRetry(() =>
   import('@/pages/onboarding/CreateAgencyPage').then((module) => ({
     default: module.CreateAgencyPage,
@@ -371,6 +376,7 @@ export function AppRouter() {
            * nothing until the database has checked it.
            */}
           <Route path={paths.acceptInvite} element={<AcceptInvitePage />} />
+          <Route path={paths.signContract} element={<ContractSigningPage />} />
           <Route path={paths.adminLogin} element={<AdminLoginPage />} />
           <Route path={paths.pricing} element={<PricingPage />} />
 

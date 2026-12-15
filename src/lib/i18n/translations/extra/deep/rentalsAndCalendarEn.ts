@@ -146,6 +146,26 @@ export const rentalOpsEn: ExtraRentalOpsStrings = {
   noSealImage: 'None',
   savedSealBadge: 'Saved seal',
   saveSealAsAgencyDefault: 'Save seal as agency default for future contracts',
+  sendLinkBtn: 'Send link',
+  drawSignatureOptionalHint:
+    'Optional: hand the phone to the renter to sign with a finger, or leave blank to mark signed for a paper copy.',
+  clearSignatureBtn: 'Clear',
+  drawSignaturePlaceholder: 'Sign here with finger or mouse',
+  signatureCapturedBadge: 'Signature captured',
+  shareSigningLinkTitle: 'Send customer signing link',
+  shareSigningLinkDesc:
+    'Share this private one-time link so the customer can review the rental agreement on their phone and sign remotely.',
+  signingLinkLabel: 'Customer signing link',
+  copyLinkBtn: 'Copy link',
+  copiedBtn: 'Copied',
+  signingLinkCopied: 'Signing link copied',
+  signingLinkCopyFailed: 'Could not copy link automatically. Select and copy it manually.',
+  sendViaWhatsApp: 'Send via WhatsApp',
+  sendViaEmail: 'Send via Email',
+  regenerateSigningLink: 'Generate new link',
+  signingLinkErrorTitle: 'Could not create signing link',
+  signingLinkExpiryNote:
+    'Valid until {{date}}. Single-use link — invalidates once signed or reissued.',
 
   chargeType: 'Type',
   descriptionLabel: 'Description',

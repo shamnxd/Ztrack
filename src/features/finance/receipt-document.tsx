@@ -290,11 +290,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    gap: 32,
+    gap: 20,
     marginTop: 22,
   },
-  sigSlot: {
-    flex: 1,
+  sigSlotAgency: {
+    width: '58%',
+  },
+  sigSlotCustomer: {
+    width: '38%',
   },
   sigBlock: {
     borderTopWidth: 0.8,
@@ -312,13 +315,13 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   sigImage: {
-    maxHeight: 57,
-    maxWidth: 158,
+    width: 180,
+    height: 84,
     objectFit: 'contain',
   },
   sealImage: {
-    height: 69,
-    width: 69,
+    height: 104,
+    width: 104,
     objectFit: 'contain',
   },
   footer: {
@@ -557,7 +560,7 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
         ) : null}
 
         <View style={styles.signatures}>
-          <View style={styles.sigSlot}>
+          <View style={styles.sigSlotAgency}>
             <View style={styles.sigBlock}>
               <Text style={styles.muted}>Received By</Text>
               {showArabic ? <Text style={styles.mutedAr}>توقيع المستلم</Text> : null}
@@ -572,7 +575,7 @@ export function PaymentReceiptDocument({ data }: { readonly data: PaymentReceipt
             ) : null}
           </View>
 
-          <View style={styles.sigSlot}>
+          <View style={styles.sigSlotCustomer}>
             <View style={styles.sigBlock}>
               <Text style={styles.muted}>Customer Signature</Text>
               {showArabic ? <Text style={styles.mutedAr}>توقيع العميل</Text> : null}

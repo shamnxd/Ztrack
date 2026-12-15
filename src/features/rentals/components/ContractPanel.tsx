@@ -1,4 +1,4 @@
-import { Download, FileSignature, PenLine, RefreshCw } from 'lucide-react'
+import { Download, FileSignature, PenLine, RefreshCw, Share2 } from 'lucide-react'
 import { useState } from 'react'
 
 import {
@@ -21,10 +21,17 @@ import { downloadPdfBlob } from '@/lib/pdf/pdf-assets'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalContract } from '@/types/database'
 
+import { saveReusableCustomerSignature } from '../api'
 import { contractFileName } from '../contract-pdf'
 import { useIssueContract, useRentalContracts, useSignContract } from '../queries'
-import { resolveAndRenderContractPdf, storeContractPdf } from '../storage'
+import {
+  resolveAndRenderContractPdf,
+  storeContractPdf,
+  storeContractSignatureAsset,
+} from '../storage'
 import { ContractStatusBadge } from './RentalBadges'
+import { ShareSigningLinkDialog } from './ShareSigningLinkDialog'
+import { RenterSignaturePad } from './SignaturePad'
 
 export interface ContractPanelProps {
   rentalId: string
@@ -65,6 +72,7 @@ export function ContractPanel({
 
   const [generating, setGenerating] = useState<string | null>(null)
   const [signing, setSigning] = useState<RentalContract | null>(null)
+  const [sharing, setSharing] = useState<RentalContract | null>(null)
 
   const contracts = contractsQuery.data ?? []
   const current = contracts[0]
@@ -176,16 +184,26 @@ export function ContractPanel({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {contract.status !== 'superseded' && contract.status !== 'signed' ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      leadingIcon={<PenLine />}
-                      onClick={() => setSigning(contract)}
-                    >
-                      {t('workspace.extra.rentalsUi.signBtn')}
-                    </Button>
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        leadingIcon={<PenLine />}
+                        onClick={() => setSigning(contract)}
+                      >
+                        {t('workspace.extra.rentalsUi.signBtn')}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        leadingIcon={<Share2 />}
+                        onClick={() => setSharing(contract)}
+                      >
+                        {t('workspace.extra.rentalOps.sendLinkBtn')}
+                      </Button>
+                    </>
                   ) : null}
                   {hasPdfContracts ? (
                     <Button
@@ -212,6 +230,8 @@ export function ContractPanel({
       {signing ? (
         <SignContractDialog
           contract={signing}
+          organizationId={organizationId}
+          rentalId={rentalId}
           onClose={() => setSigning(null)}
           onSign={async (input) => {
             await signContract.mutateAsync(input)
@@ -224,17 +244,30 @@ export function ContractPanel({
           isPending={signContract.isPending}
         />
       ) : null}
+
+      {sharing ? (
+        <ShareSigningLinkDialog
+          contract={sharing}
+          locale={locale}
+          timeZone={timeZone}
+          onClose={() => setSharing(null)}
+        />
+      ) : null}
     </Card>
   )
 }
 
 function SignContractDialog({
   contract,
+  organizationId,
+  rentalId,
   onClose,
   onSign,
   isPending,
 }: {
   contract: RentalContract
+  organizationId: string
+  rentalId: string
   onClose: () => void
   onSign: (input: {
     contractId: string
@@ -247,21 +280,46 @@ function SignContractDialog({
   isPending: boolean
 }) {
   const { t } = useAppTranslation()
+  const toast = useToast()
 
   const [renterName, setRenterName] = useState(contract.snapshot.renter.display_name)
   const [agencyName, setAgencyName] = useState('')
+  const [drawnSignature, setDrawnSignature] = useState<Blob | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
 
   const submit = async () => {
     if (renterName.trim() === '') return
 
-    await onSign({
-      contractId: contract.id,
-      renterSignatureName: renterName.trim(),
-      renterSignaturePath: null,
-      agencySignatureName: agencyName.trim() || null,
-      agencySignaturePath: null,
-      agencySealPath: null,
-    })
+    setIsUploading(true)
+    try {
+      let renterSignaturePath: string | null = null
+      if (drawnSignature) {
+        renterSignaturePath = await storeContractSignatureAsset(
+          organizationId,
+          rentalId,
+          'renter-signature',
+          drawnSignature,
+        )
+        try {
+          await saveReusableCustomerSignature(contract.snapshot.renter.id, renterSignaturePath)
+        } catch {
+          /* ignore permission limits for customer profile updates */
+        }
+      }
+
+      await onSign({
+        contractId: contract.id,
+        renterSignatureName: renterName.trim(),
+        renterSignaturePath,
+        agencySignatureName: agencyName.trim() || null,
+        agencySignaturePath: null,
+        agencySealPath: null,
+      })
+    } catch (error) {
+      toast.error(t('workspace.extra.rentalOps.couldNotSaveSignature'), toErrorMessage(error))
+    } finally {
+      setIsUploading(false)
+    }
   }
 
   return (
@@ -269,16 +327,16 @@ function SignContractDialog({
       <DialogContent
         title={t('workspace.extra.rentalsUi.signDialogTitle')}
         description={`${contract.contract_number}, v${contract.version}.`}
-        size="md"
+        size="lg"
         footer={
           <>
-            <Button variant="ghost" onClick={onClose} disabled={isPending}>
+            <Button variant="ghost" onClick={onClose} disabled={isPending || isUploading}>
               {t('common.cancel')}
             </Button>
             <Button
               variant="primary"
               onClick={() => void submit()}
-              isLoading={isPending}
+              isLoading={isPending || isUploading}
               disabled={renterName.trim() === ''}
             >
               {t('workspace.extra.rentalsUi.recordSignature')}
@@ -298,6 +356,16 @@ function SignContractDialog({
               maxLength={160}
             />
           </Field>
+
+          <RenterSignaturePad
+            label={t('workspace.extra.rentalOps.renterSignatureOptional')}
+            hint={t('workspace.extra.rentalOps.drawSignatureOptionalHint')}
+            clearLabel={t('workspace.extra.rentalOps.clearSignatureBtn')}
+            placeholderLabel={t('workspace.extra.rentalOps.drawSignaturePlaceholder')}
+            signedBadgeLabel={t('workspace.extra.rentalOps.signatureCapturedBadge')}
+            hasSignature={Boolean(drawnSignature)}
+            onChange={setDrawnSignature}
+          />
 
           <Field
             label={t('workspace.extra.rentalsUi.countersignedBy')}

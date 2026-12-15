@@ -270,9 +270,11 @@ const classicStyles = StyleSheet.create({
 export function ClassicCorporateContractDocument({
   snapshot,
   logoUrl = null,
+  renterSignatureUrl = null,
 }: {
   snapshot: ContractSnapshot
   logoUrl?: string | null
+  renterSignatureUrl?: string | null
 }) {
   const {
     agency,
@@ -555,6 +557,11 @@ export function ClassicCorporateContractDocument({
 
         <View style={classicStyles.sigGrid} break={false}>
           <View style={classicStyles.sigCard}>
+            {renterSignatureUrl ? (
+              <View style={classicStyles.sigMediaRow}>
+                <Image src={renterSignatureUrl} style={classicStyles.sigImage} />
+              </View>
+            ) : null}
             <Text style={classicStyles.sigLine}>
               Renter signature ({renter.display_name}) · Date
             </Text>
@@ -725,9 +732,11 @@ const compactStyles = StyleSheet.create({
 export function CompactDeskContractDocument({
   snapshot,
   logoUrl = null,
+  renterSignatureUrl = null,
 }: {
   snapshot: ContractSnapshot
   logoUrl?: string | null
+  renterSignatureUrl?: string | null
 }) {
   const {
     agency,
@@ -936,6 +945,11 @@ export function CompactDeskContractDocument({
 
         <View style={compactStyles.sigRow} break={false}>
           <View style={compactStyles.sigSlot}>
+            {renterSignatureUrl ? (
+              <View style={classicStyles.sigMediaRow}>
+                <Image src={renterSignatureUrl} style={classicStyles.sigImage} />
+              </View>
+            ) : null}
             <View style={compactStyles.sigBox}>
               <Text>Renter: {renter.display_name}</Text>
             </View>

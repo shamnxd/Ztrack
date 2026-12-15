@@ -182,18 +182,25 @@ async function trySignContractImage(path: string | null | undefined): Promise<st
 }
 
 /**
- * Resolves a signed URL for the agency logo and renders the contract PDF Blob.
+ * Resolves signed URLs for the agency logo and the renter's captured signature
+ * (if drawn at handover or via remote signing link) and renders the PDF Blob.
  * Uploaded agency signature and seal are reserved for invoices and receipts.
  */
 export async function resolveAndRenderContractPdf(
-  contract: Pick<RentalContract, 'snapshot'>,
+  contract: Pick<RentalContract, 'snapshot' | 'renter_signature_path'>,
   organization?: Pick<Organization, 'logo_path'> | null,
 ): Promise<Blob> {
   const logoPath = organization?.logo_path ?? contract.snapshot.agency.logo_path ?? null
-  const logoUrl = await trySignContractImage(logoPath)
+  const renterSignaturePath = contract.renter_signature_path ?? null
+
+  const [logoUrl, renterSignatureUrl] = await Promise.all([
+    trySignContractImage(logoPath),
+    trySignContractImage(renterSignaturePath),
+  ])
 
   return renderContractPdf(contract.snapshot, {
     logoUrl,
+    renterSignatureUrl,
   })
 }
 

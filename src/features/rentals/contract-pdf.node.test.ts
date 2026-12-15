@@ -613,9 +613,11 @@ describe('the contract PDF', () => {
     expect(pageMatches).toHaveLength(2)
   }, 30_000)
 
-  it('omits uploaded signature and seal images on bilingual and standard contracts while allowing agency logo', async () => {
+  it('embeds renter signature and agency logo on rental contracts while omitting agency sign and seal', async () => {
     const logoPng =
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
+    const renterPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaGAAAAEEAIFw9selAAAAAElFTkSuQmCC'
     const base = snapshot()
     const bilingual = snapshot({
       agency: {
@@ -627,12 +629,17 @@ describe('the contract PDF', () => {
       },
     })
 
-    const bilingualPdf = await render(bilingual, { logoUrl: logoPng })
+    const bilingualPdf = await render(bilingual, {
+      logoUrl: logoPng,
+      renterSignatureUrl: renterPng,
+    })
     const bilingualRaw = bilingualPdf.toString('latin1')
     expect(bilingualRaw.match(/\/Type\s*\/Page\b/g)).toHaveLength(2)
-    expect((bilingualRaw.match(/\/Subtype\s*\/Image\b/g) ?? []).length).toBe(1)
+    expect((bilingualRaw.match(/\/Subtype\s*\/Image\b/g) ?? []).length).toBe(2)
 
-    const standardPdf = await render(base)
-    expect((standardPdf.toString('latin1').match(/\/Subtype\s*\/Image\b/g) ?? []).length).toBe(0)
+    const standardPdf = await render(base, {
+      renterSignatureUrl: renterPng,
+    })
+    expect((standardPdf.toString('latin1').match(/\/Subtype\s*\/Image\b/g) ?? []).length).toBe(1)
   }, 30_000)
 })

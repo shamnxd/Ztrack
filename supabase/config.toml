@@ -471,3 +471,10 @@ verify_jwt = false
 [functions.auth-signup]
 verify_jwt = false
 
+# Public customer contract signing endpoint.
+# Runs unauthenticated at the gateway because renters open links sent over WhatsApp
+# or email without a workspace account; every request is verified against a 256-bit
+# SHA-256 hashed single-use token inside `rental_contract_signing_links`.
+[functions.contract-signing]
+verify_jwt = false
+

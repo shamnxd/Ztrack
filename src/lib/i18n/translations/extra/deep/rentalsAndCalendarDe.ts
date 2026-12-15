@@ -140,6 +140,26 @@ export const rentalOpsDe: ExtraRentalOpsStrings = {
   noSealImage: 'Keiner',
   savedSealBadge: 'Gespeicherter Stempel',
   saveSealAsAgencyDefault: 'Stempel als Standard für zukünftige Verträge speichern',
+  sendLinkBtn: 'Link senden',
+  drawSignatureOptionalHint:
+    'Optional: Mobilgerät zur Finger-Unterschrift übergeben oder für Papiervertrag leer lassen.',
+  clearSignatureBtn: 'Löschen',
+  drawSignaturePlaceholder: 'Hier mit Finger oder Maus unterschreiben',
+  signatureCapturedBadge: 'Unterschrift erfasst',
+  shareSigningLinkTitle: 'Unterschrifts-Link an Kunden senden',
+  shareSigningLinkDesc:
+    'Teilen Sie diesen einmaligen Link, damit der Kunde den Mietvertrag mobil prüfen und unterschreiben kann.',
+  signingLinkLabel: 'Kunden-Unterschriftslink',
+  copyLinkBtn: 'Link kopieren',
+  copiedBtn: 'Kopiert',
+  signingLinkCopied: 'Link kopiert',
+  signingLinkCopyFailed: 'Konnte nicht automatisch kopiert werden. Bitte manuell kopieren.',
+  sendViaWhatsApp: 'Per WhatsApp senden',
+  sendViaEmail: 'Per E-Mail senden',
+  regenerateSigningLink: 'Neuen Link erstellen',
+  signingLinkErrorTitle: 'Link konnte nicht erstellt werden',
+  signingLinkExpiryNote:
+    'Gültig bis {{date}}. Einmaliger Link — wird nach Unterschrift oder Neuausstellung ungültig.',
 
   chargeType: 'Art',
   descriptionLabel: 'Beschreibung',
