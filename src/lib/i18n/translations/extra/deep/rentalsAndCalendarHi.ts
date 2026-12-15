@@ -575,6 +575,16 @@ export const rentalOpsHi: ExtraRentalOpsStrings = {
   reopenSuccessTitle: 'समझौता फिर से खुल गया',
   reopenSuccessDesc: 'समझौता अब खुला है। वापसी या शुल्क अपडेट करें, फिर दोबारा बंद करें।',
   couldNotReopenThis: 'समझौता फिर से नहीं खुल सका',
+  deleteAgreementBtn: 'हटाएं',
+  deleteAgreementTitle: 'समझौता {{number}} हटाएं?',
+  deleteAgreementDesc:
+    'यह समझौता रिकॉर्ड और इसके साइनिंग लिंक इतिहास को स्थायी रूप से हटा देगा। बुकिंग सुरक्षित रहेगी।',
+  agreementDeletedToast: 'समझौता हटाया गया',
+  agreementDeletedDesc: '{{number}} स्थायी रूप से हटा दिया गया।',
+  couldNotDeleteAgreement: 'यह समझौता हटाया नहीं जा सका',
+  liveAgreementDesc: 'किराया बनने पर स्वतः बनता है और कोई भी बदलाव करने पर स्वतः अपडेट होता है।',
+  noLiveAgreementYet: 'अभी कोई समझौता दर्ज नहीं है',
+  noLiveAgreementHint: 'नए किराये बनने पर स्वतः एक खुला समझौता बन जाता है।',
 }
 
 export const calendarOverviewHi: ExtraCalendarOverviewStrings = {

@@ -569,6 +569,16 @@ export const rentalOpsAr: ExtraRentalOpsStrings = {
   reopenSuccessTitle: 'تمت إعادة فتح العقد',
   reopenSuccessDesc: 'أصبح العقد مفتوحاً الآن. حدّث تفاصيل الإرجاع أو الرسوم ثم أغلقه مرة أخرى.',
   couldNotReopenThis: 'تعذّر إعادة فتح العقد',
+  deleteAgreementBtn: 'حذف',
+  deleteAgreementTitle: 'حذف العقد {{number}}؟',
+  deleteAgreementDesc:
+    'سيتم حذف سجل هذا العقد وسجل روابط التوقيع نهائياً. سيبقى الحجز نفسه كما هو دون تغيير.',
+  agreementDeletedToast: 'تم حذف العقد',
+  agreementDeletedDesc: 'تمت إزالة {{number}} نهائياً.',
+  couldNotDeleteAgreement: 'تعذّر حذف هذا العقد',
+  liveAgreementDesc: 'يُنشأ تلقائياً عند إنشاء الإيجار ويُحدّث تلقائياً عند تعديل أي تفاصيل.',
+  noLiveAgreementYet: 'لا يوجد عقد مسجل بعد',
+  noLiveAgreementHint: 'تُنشئ الحجوزات الجديدة عقداً مفتوحاً تلقائياً عند الإنشاء.',
 }
 
 export const calendarOverviewAr: ExtraCalendarOverviewStrings = {

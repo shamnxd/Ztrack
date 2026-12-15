@@ -135,6 +135,14 @@ beforeAll(async () => {
   ownerId = owner.userId
   organizationId = owner.organizationId
 
+  await db.sql(
+    `insert into public.organization_feature_overrides (organization_id, overrides)
+     values ($1, '{"versioned_contracts": true}'::jsonb)
+     on conflict (organization_id) do update
+       set overrides = coalesce(public.organization_feature_overrides.overrides, '{}'::jsonb) || '{"versioned_contracts": true}'::jsonb`,
+    [organizationId],
+  )
+
   const staff = await signUp(db, { email: 'staff@rentals.test', fullName: 'Desk Staff' })
   staffId = staff.userId
   await addMember(db, organizationId, staffId, 'staff')
@@ -1684,5 +1692,133 @@ describe('permissions and isolation', () => {
       () => db.sql(`select public.rental_reopen($1)`, [id]),
       /active rental/i,
     )
+  })
+})
+
+describe('auto-generated live agreements (default)', () => {
+  it('auto-creates an open agreement on rental_create, updates it live on edits, supports reopen, and lets managers delete agreements', async () => {
+    const liveOwner = await signUp(db, {
+      email: 'live-owner@rentals.test',
+      fullName: 'Live Owner',
+      organizationName: 'Live Auto Agreements Co',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+    })
+    const orgId = liveOwner.organizationId!
+    const liveStaff = await signUp(db, {
+      email: 'live-staff@rentals.test',
+      fullName: 'Live Staff',
+    })
+    await addMember(db, orgId, liveStaff.userId, 'staff')
+
+    const [veh] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+       values ($1, 'Toyota', 'Yaris', 'LIVE-001', 'OMR', 5000, 1000) returning id`,
+      [orgId],
+    )
+    const [cust] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, first_name, last_name, phone)
+       values ($1, 'Salim', 'Harthy', '+96890001111') returning id`,
+      [orgId],
+    )
+
+    // Default agency has versioned_contracts = false -> rental_create generates an agreement immediately.
+    const [created] = await db.asUser(liveOwner.userId, (session) =>
+      session.sql<{ id: string; status: string }>(
+        `select id, status::text from public.rental_create(
+           $1, $2, $3, $3, array[]::uuid[],
+           '2029-05-01T09:00:00Z'::timestamptz,
+           '2029-05-03T09:00:00Z'::timestamptz,
+           'Muscat', 'Muscat', 'OMR', 5000, 2, 0, 0, null, null,
+           '[{"kind":"base_rental","description":"2 days","quantity":2,"unit_amount_minor":5000,"amount_minor":10000,"is_taxable":true,"sort_order":0}]'::jsonb,
+           false
+         )`,
+        [orgId, veh!.id, cust!.id],
+      ),
+    )
+    expect(created?.status).toBe('draft')
+
+    const initialContracts = await db.sql<{
+      id: string
+      version: number
+      status: string
+      snapshot: {
+        renter: { display_name: string }
+        vehicle: { registration_plate: string }
+        pricing: { total_minor: number }
+      }
+    }>(
+      `select id, version, status::text, snapshot from public.rental_contracts where rental_id = $1`,
+      [created!.id],
+    )
+    expect(initialContracts).toHaveLength(1)
+    expect(initialContracts[0]?.version).toBe(1)
+    expect(initialContracts[0]?.status).toBe('issued')
+    expect(initialContracts[0]?.snapshot.renter.display_name).toContain('Salim')
+    expect(initialContracts[0]?.snapshot.vehicle.registration_plate).toBe('LIVE-001')
+    expect(initialContracts[0]?.snapshot.pricing.total_minor).toBe(10000)
+
+    // Editing customer, vehicle, and adding charges automatically syncs the single agreement in place.
+    await db.sql(`update public.customers set last_name = 'Al-Harthy' where id = $1`, [cust!.id])
+    await db.sql(`update public.vehicles set registration_plate = 'LIVE-999' where id = $1`, [
+      veh!.id,
+    ])
+    await db.asUser(liveOwner.userId, (session) =>
+      session.sql(
+        `insert into public.rental_line_items (organization_id, rental_id, kind, description, quantity, unit_amount_minor, amount_minor, is_taxable)
+         values ($1, $2, 'delivery', 'Airport drop', 1, 2000, 2000, true)`,
+        [orgId, created!.id],
+      ),
+    )
+
+    const syncedContracts = await db.sql<{
+      id: string
+      version: number
+      snapshot: {
+        renter: { display_name: string }
+        vehicle: { registration_plate: string }
+        pricing: { total_minor: number }
+      }
+    }>(`select id, version, snapshot from public.rental_contracts where rental_id = $1`, [
+      created!.id,
+    ])
+    expect(syncedContracts).toHaveLength(1)
+    expect(syncedContracts[0]?.id).toBe(initialContracts[0]?.id)
+    expect(syncedContracts[0]?.snapshot.renter.display_name).toContain('Al-Harthy')
+    expect(syncedContracts[0]?.snapshot.vehicle.registration_plate).toBe('LIVE-999')
+    expect(syncedContracts[0]?.snapshot.pricing.total_minor).toBe(12000)
+
+    // Confirm -> Check out -> Return -> Complete -> Reopen moves rental cleanly back to active.
+    await db.asUser(liveOwner.userId, async (session) => {
+      await session.sql(`select public.rental_confirm($1)`, [created!.id])
+      await session.sql(`select public.rental_check_out($1, 1000)`, [created!.id])
+      await session.sql(`select public.rental_check_in($1, 1100)`, [created!.id])
+      await session.sql(`select public.rental_complete($1)`, [created!.id])
+      await session.sql(`select public.rental_reopen($1)`, [created!.id])
+    })
+
+    const [reopened] = await db.sql<{ status: string }>(
+      `select status::text from public.rentals where id = $1`,
+      [created!.id],
+    )
+    expect(reopened?.status).toBe('active')
+
+    // Staff cannot delete agreements; owner/manager (`rentals.delete`) can remove old agreements.
+    await db.expectRejection(
+      () =>
+        db.asUser(liveStaff.userId, (session) =>
+          session.sql(`select public.rental_delete_contract($1)`, [syncedContracts[0]!.id]),
+        ),
+      /permission/i,
+    )
+
+    await db.asUser(liveOwner.userId, (session) =>
+      session.sql(`select public.rental_delete_contract($1)`, [syncedContracts[0]!.id]),
+    )
+    const afterDelete = await db.sql<{ id: string }>(
+      `select id from public.rental_contracts where id = $1`,
+      [syncedContracts[0]!.id],
+    )
+    expect(afterDelete).toHaveLength(0)
   })
 })

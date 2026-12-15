@@ -1,4 +1,4 @@
-import { Download, ExternalLink, FileText, RotateCcw, Share2 } from 'lucide-react'
+import { Download, ExternalLink, FileText, RotateCcw, Share2, Trash2 } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
@@ -28,19 +28,27 @@ import {
 } from '@/features/rentals/api'
 import { ShareSigningLinkDialog } from '@/features/rentals/components/ShareSigningLinkDialog'
 import { contractFileName } from '@/features/rentals/contract-pdf'
-import { useAgreementsPage, useReopenRental } from '@/features/rentals/queries'
+import {
+  useAgreementsPage,
+  useDeleteRentalContract,
+  useReopenRental,
+} from '@/features/rentals/queries'
 import { resolveAndRenderContractPdf } from '@/features/rentals/storage'
 import {
   useComplianceOptions,
   useShowArabicFields,
 } from '@/features/workspace/useOrganizationSettings'
-import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
+import {
+  useOrganization,
+  usePermission,
+  usePlanFeature,
+} from '@/features/workspace/workspace-context'
 import { formatDate, formatDateTime } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { downloadPdfBlob } from '@/lib/pdf/pdf-assets'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import type { RentalContract } from '@/types/database'
+import type { ContractStatus, RentalContract } from '@/types/database'
 
 const AGREEMENT_STATUS_BADGES: Record<
   AgreementLifecycleStatus,
@@ -54,30 +62,52 @@ const AGREEMENT_STATUS_BADGES: Record<
   cancelled: { key: 'statusCancelled', tone: 'critical' },
 }
 
+const VERSIONED_STATUS_BADGES: Record<
+  ContractStatus,
+  {
+    key: 'statusSigned' | 'statusIssued' | 'statusSuperseded' | 'statusVoided'
+    tone: 'positive' | 'info' | 'neutral' | 'critical'
+  }
+> = {
+  signed: { key: 'statusSigned', tone: 'positive' },
+  issued: { key: 'statusIssued', tone: 'info' },
+  superseded: { key: 'statusSuperseded', tone: 'neutral' },
+  voided: { key: 'statusVoided', tone: 'critical' },
+}
+
 export function AgreementsPage() {
   const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const { timeZone } = useComplianceOptions()
   const showArabicFields = useShowArabicFields()
+  const hasVersionedContracts = usePlanFeature('versioned_contracts')
   const canUpdateRental = usePermission('rentals.update')
+  const canDeleteRental = usePermission('rentals.delete')
   const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [sharingContract, setSharingContract] = useState<RentalContract | null>(null)
   const [reopeningContract, setReopeningContract] = useState<AgreementContractRow | null>(null)
+  const [deletingContract, setDeletingContract] = useState<AgreementContractRow | null>(null)
   const reopenRental = useReopenRental()
+  const deleteContract = useDeleteRentalContract()
 
   const vehicleId = searchParams.get('vehicleId') ?? ''
   const rawStatus = searchParams.get('status') ?? 'all'
-  const status: AgreementStatusFilter = ['all', 'open', 'closed', 'cancelled'].includes(rawStatus)
-    ? (rawStatus as AgreementStatusFilter)
-    : 'all'
+  const status: AgreementStatusFilter | ContractStatus = hasVersionedContracts
+    ? ['all', 'signed', 'issued', 'superseded', 'voided'].includes(rawStatus)
+      ? (rawStatus as ContractStatus | 'all')
+      : 'all'
+    : ['all', 'open', 'closed', 'cancelled'].includes(rawStatus)
+      ? (rawStatus as AgreementStatusFilter)
+      : 'all'
   const search = searchParams.get('q') ?? ''
   const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
 
   const vehiclesQuery = useVehicleOptions()
   const agreementsQuery = useAgreementsPage({
     vehicleId: vehicleId || undefined,
+    mode: hasVersionedContracts ? 'versioned' : 'live',
     status,
     search,
     page,
@@ -95,13 +125,22 @@ export function AgreementsPage() {
   )
 
   const statusOptions = useMemo(
-    () => [
-      { value: 'all', label: t('workspace.ui.allStatuses') },
-      { value: 'open', label: t('workspace.ui.statusOpen') },
-      { value: 'closed', label: t('workspace.ui.statusClosed') },
-      { value: 'cancelled', label: t('workspace.ui.statusCancelled') },
-    ],
-    [t],
+    () =>
+      hasVersionedContracts
+        ? [
+            { value: 'all', label: t('workspace.ui.allStatuses') },
+            { value: 'signed', label: t('workspace.ui.statusSigned') },
+            { value: 'issued', label: t('workspace.ui.statusIssued') },
+            { value: 'superseded', label: t('workspace.ui.statusSuperseded') },
+            { value: 'voided', label: t('workspace.ui.statusVoided') },
+          ]
+        : [
+            { value: 'all', label: t('workspace.ui.allStatuses') },
+            { value: 'open', label: t('workspace.ui.statusOpen') },
+            { value: 'closed', label: t('workspace.ui.statusClosed') },
+            { value: 'cancelled', label: t('workspace.ui.statusCancelled') },
+          ],
+    [hasVersionedContracts, t],
   )
 
   const selectedVehicle = useMemo(
@@ -155,6 +194,21 @@ export function AgreementsPage() {
       setReopeningContract(null)
     } catch (error) {
       toast.error(t('workspace.extra.rentalOps.couldNotReopenThis'), toErrorMessage(error))
+    }
+  }
+
+  const confirmDelete = async () => {
+    if (!deletingContract) return
+    const targetNumber = deletingContract.contract_number
+    try {
+      await deleteContract.mutateAsync(deletingContract.id)
+      toast.success(
+        t('workspace.extra.rentalOps.agreementDeletedToast'),
+        t('workspace.extra.rentalOps.agreementDeletedDesc', { number: targetNumber }),
+      )
+      setDeletingContract(null)
+    } catch (error) {
+      toast.error(t('workspace.extra.rentalOps.couldNotDeleteAgreement'), toErrorMessage(error))
     }
   }
 
@@ -298,7 +352,9 @@ export function AgreementsPage() {
                       contract.status,
                       contract.rental_status,
                     )
-                    const badge = AGREEMENT_STATUS_BADGES[agreementStatus]
+                    const badge = hasVersionedContracts
+                      ? VERSIONED_STATUS_BADGES[contract.status]
+                      : AGREEMENT_STATUS_BADGES[agreementStatus]
                     return (
                       <tr key={contract.id} className="hover:bg-surface-muted transition-colors">
                         <td
@@ -315,7 +371,9 @@ export function AgreementsPage() {
                             >
                               {contract.contract_number}
                             </Link>
-                            <Badge tone="neutral">v{contract.version}</Badge>
+                            {hasVersionedContracts ? (
+                              <Badge tone="neutral">v{contract.version}</Badge>
+                            ) : null}
                             <Badge tone={badge.tone}>{t(`workspace.ui.${badge.key}`)}</Badge>
                           </div>
                           <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
@@ -381,7 +439,9 @@ export function AgreementsPage() {
                                 {t('workspace.extra.rentalOps.sendLinkBtn')}
                               </Button>
                             ) : null}
-                            {canUpdateRental && agreementStatus === 'closed' ? (
+                            {!hasVersionedContracts &&
+                            canUpdateRental &&
+                            agreementStatus === 'closed' ? (
                               <Button
                                 size="sm"
                                 variant="ghost"
@@ -408,6 +468,16 @@ export function AgreementsPage() {
                             >
                               {t('common.open')}
                             </ButtonLink>
+                            {canDeleteRental ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                leadingIcon={<Trash2 className="size-3.5" aria-hidden="true" />}
+                                onClick={() => setDeletingContract(contract)}
+                              >
+                                {t('workspace.extra.rentalOps.deleteAgreementBtn')}
+                              </Button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -424,7 +494,9 @@ export function AgreementsPage() {
                   contract.status,
                   contract.rental_status,
                 )
-                const badge = AGREEMENT_STATUS_BADGES[agreementStatus]
+                const badge = hasVersionedContracts
+                  ? VERSIONED_STATUS_BADGES[contract.status]
+                  : AGREEMENT_STATUS_BADGES[agreementStatus]
                 return (
                   <li key={contract.id}>
                     <div className="space-y-3 px-4 py-4">
@@ -437,7 +509,9 @@ export function AgreementsPage() {
                             >
                               {contract.contract_number}
                             </Link>
-                            <Badge tone="neutral">v{contract.version}</Badge>
+                            {hasVersionedContracts ? (
+                              <Badge tone="neutral">v{contract.version}</Badge>
+                            ) : null}
                             <Badge tone={badge.tone}>{t(`workspace.ui.${badge.key}`)}</Badge>
                           </div>
                           <p className="text-ink truncate text-[0.875rem] font-medium">
@@ -497,7 +571,9 @@ export function AgreementsPage() {
                             {t('workspace.extra.rentalOps.sendLinkBtn')}
                           </Button>
                         ) : null}
-                        {canUpdateRental && agreementStatus === 'closed' ? (
+                        {!hasVersionedContracts &&
+                        canUpdateRental &&
+                        agreementStatus === 'closed' ? (
                           <Button
                             size="sm"
                             variant="secondary"
@@ -527,6 +603,17 @@ export function AgreementsPage() {
                         >
                           {t('workspace.ui.openRental')}
                         </ButtonLink>
+                        {canDeleteRental ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="border-line text-critical-600 col-span-2 min-h-10 w-full justify-center border"
+                            leadingIcon={<Trash2 className="size-3.5" aria-hidden="true" />}
+                            onClick={() => setDeletingContract(contract)}
+                          >
+                            {t('workspace.extra.rentalOps.deleteAgreementBtn')}
+                          </Button>
+                        ) : null}
                       </div>
                     </div>
                   </li>
@@ -564,6 +651,21 @@ export function AgreementsPage() {
         confirmLabel={t('workspace.extra.rentalOps.reopenAgreementBtn')}
         isPending={reopenRental.isPending}
         onConfirm={() => void confirmReopen()}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingContract)}
+        onOpenChange={(open) => {
+          if (!open) setDeletingContract(null)
+        }}
+        title={t('workspace.extra.rentalOps.deleteAgreementTitle', {
+          number: deletingContract?.contract_number ?? '',
+        })}
+        description={t('workspace.extra.rentalOps.deleteAgreementDesc')}
+        confirmLabel={t('workspace.extra.rentalOps.deleteAgreementBtn')}
+        tone="danger"
+        isPending={deleteContract.isPending}
+        onConfirm={() => void confirmDelete()}
       />
     </div>
   )

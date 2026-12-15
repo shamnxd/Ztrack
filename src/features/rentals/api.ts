@@ -960,6 +960,13 @@ export async function issueContract(
   return firstRow(data)
 }
 
+export async function deleteRentalContract(contractId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('rental_delete_contract', {
+    p_contract_id: contractId,
+  })
+  if (error) throw toAppError(error)
+}
+
 export interface SignContractInput {
   readonly contractId: string
   readonly renterSignatureName: string
@@ -1072,7 +1079,8 @@ export function deriveAgreementStatus(
 export interface AgreementsQuery {
   readonly organizationId: string
   readonly vehicleId?: string
-  readonly status?: AgreementStatusFilter
+  readonly mode?: 'live' | 'versioned'
+  readonly status?: AgreementStatusFilter | ContractStatus
   readonly search?: string
   readonly page?: number
   readonly pageSize?: number
@@ -1083,6 +1091,7 @@ export async function fetchAgreementsPage(
 ): Promise<PagedResult<AgreementContractRow>> {
   const supabase = getSupabaseClient()
   const { page, pageSize, from, to } = resolvePaginationRange(query.page, query.pageSize)
+  const mode = query.mode ?? 'live'
 
   let rentalIdsFilter: string[] | null = null
   if (query.vehicleId) {
@@ -1120,7 +1129,10 @@ export async function fetchAgreementsPage(
     .from('rental_contracts')
     .select('*, rentals!inner(status)')
     .eq('organization_id', query.organizationId)
-    .neq('status', 'superseded')
+
+  if (mode === 'live') {
+    request = request.neq('status', 'superseded')
+  }
 
   if (rentalIdsFilter) {
     request = request.in('rental_id', rentalIdsFilter)
@@ -1146,9 +1158,10 @@ export async function fetchAgreementsPage(
 
   const statusFiltered =
     query.status && query.status !== 'all'
-      ? allRows.filter(
-          (contract) =>
-            deriveAgreementStatus(contract.status, contract.rental_status) === query.status,
+      ? allRows.filter((contract) =>
+          mode === 'versioned'
+            ? contract.status === query.status
+            : deriveAgreementStatus(contract.status, contract.rental_status) === query.status,
         )
       : allRows
 

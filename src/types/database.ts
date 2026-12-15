@@ -2035,6 +2035,7 @@ export type PlanLimits = {
   bilingual_arabic_agreement?: boolean
   non_revenue_movements?: boolean
   finance_receipts?: boolean
+  versioned_contracts?: boolean
 }
 
 type OrganizationFeatureOverridesRow = {
@@ -4212,6 +4213,10 @@ export interface Database {
       rental_issue_contract: {
         Args: { p_rental_id: string; p_reason?: string | null }
         Returns: RentalContractRow
+      }
+      rental_delete_contract: {
+        Args: { p_contract_id: string }
+        Returns: undefined
       }
       create_contract_signing_link: {
         Args: { p_contract_id: string }

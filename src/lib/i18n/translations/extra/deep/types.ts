@@ -544,6 +544,15 @@ export interface ExtraRentalOpsStrings {
   readonly reopenSuccessTitle: string
   readonly reopenSuccessDesc: string
   readonly couldNotReopenThis: string
+  readonly deleteAgreementBtn: string
+  readonly deleteAgreementTitle: string
+  readonly deleteAgreementDesc: string
+  readonly agreementDeletedToast: string
+  readonly agreementDeletedDesc: string
+  readonly couldNotDeleteAgreement: string
+  readonly liveAgreementDesc: string
+  readonly noLiveAgreementYet: string
+  readonly noLiveAgreementHint: string
 }
 
 export interface ExtraCalendarOverviewStrings {

@@ -571,6 +571,17 @@ export const rentalOpsPt: ExtraRentalOpsStrings = {
   reopenSuccessDesc:
     'O contrato está aberto novamente. Atualize devolução ou cobranças e feche-o de novo.',
   couldNotReopenThis: 'Não foi possível reabrir este contrato',
+  deleteAgreementBtn: 'Excluir',
+  deleteAgreementTitle: 'Excluir contrato {{number}}?',
+  deleteAgreementDesc:
+    'Remove permanentemente este registro de contrato e seu histórico de links de assinatura. A locação permanece intacta.',
+  agreementDeletedToast: 'Contrato excluído',
+  agreementDeletedDesc: '{{number}} foi removido permanentemente.',
+  couldNotDeleteAgreement: 'Não foi possível excluir este contrato',
+  liveAgreementDesc:
+    'Gerado automaticamente na criação da locação e atualizado automaticamente quando há alterações.',
+  noLiveAgreementYet: 'Nenhum contrato registrado ainda',
+  noLiveAgreementHint: 'Novas locações geram automaticamente um contrato Aberto ao serem criadas.',
 }
 
 export const calendarOverviewPt: ExtraCalendarOverviewStrings = {

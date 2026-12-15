@@ -24,6 +24,7 @@ import * as workspaceSettingsHooks from '@/features/workspace/useOrganizationSet
 import * as rentalQueries from '../queries'
 import { quoteFromLines, type QuoteLine } from '../pricing'
 import { AgreementMetaFields } from './AgreementMetaFields'
+import { ContractPanel } from './ContractPanel'
 import { ContractTermsSection } from './ContractTermsSection'
 import { CommissionFields } from './CommissionFields'
 import { emptyAgreementMetaDraft, emptyCommissionDraft } from '../commission'
@@ -1091,5 +1092,121 @@ describe('ExtendDialog commission recalculation preview', () => {
         /Agent commission \(OMR 10\.000\/month\) updates automatically from OMR 10\.000 to OMR 15\.000\./i,
       ),
     ).toBeInTheDocument()
+  })
+})
+
+describe('ContractPanel workflow modes', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  const mockContract = {
+    id: 'contract-1',
+    organization_id: 'org-1',
+    rental_id: 'rental-1',
+    version: 1,
+    contract_number: 'RNT-2028-00007',
+    status: 'issued' as const,
+    issued_at: '2028-06-01T09:00:00Z',
+    issued_by: null,
+    terms_version: 1,
+    signed_at: null,
+    renter_signature_name: null,
+    renter_signature_path: null,
+    agency_signature_name: null,
+    agency_signature_path: null,
+    agency_seal_path: null,
+    pdf_path: null,
+    pdf_generated_at: null,
+    pdf_byte_size: null,
+    pdf_sha256: null,
+    superseded_at: null,
+    supersede_reason: null,
+    created_at: '2028-06-01T09:00:00Z',
+    updated_at: '2028-06-01T09:00:00Z',
+    snapshot: {
+      contract_number: 'RNT-2028-00007',
+      version: 1,
+      issued_at: '2028-06-01T09:00:00Z',
+      agency: { name: 'Test Agency' },
+      renter: { id: 'cust-1', display_name: 'Amina Tazi' },
+      vehicle: { id: 'veh-1', make: 'Peugeot', model: '208', registration_plate: 'RNT-001' },
+      rental: { starts_at: '2028-06-01T09:00:00Z', ends_at: '2028-06-05T09:00:00Z' },
+      pricing: { currency: 'EUR', total_minor: 24000 },
+      lines: [],
+    },
+  }
+
+  function stubContractPanelQueries() {
+    vi.spyOn(rentalQueries, 'useRentalContracts').mockReturnValue({
+      data: [mockContract],
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof rentalQueries.useRentalContracts>)
+    vi.spyOn(rentalQueries, 'useIssueContract').mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof rentalQueries.useIssueContract>)
+    vi.spyOn(rentalQueries, 'useSignContract').mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof rentalQueries.useSignContract>)
+    const mutateDelete = vi.fn().mockResolvedValue(undefined)
+    vi.spyOn(rentalQueries, 'useDeleteRentalContract').mockReturnValue({
+      mutateAsync: mutateDelete,
+      isPending: false,
+    } as unknown as ReturnType<typeof rentalQueries.useDeleteRentalContract>)
+    return { mutateDelete }
+  }
+
+  it('hides Issue/Reissue and shows Closed status, Reopen agreement, and Delete in default auto-generated mode', () => {
+    stubContractPanelQueries()
+    const onReopen = vi.fn()
+
+    renderWithWorkspace(
+      <ContractPanel
+        rentalId="rental-1"
+        organizationId="org-1"
+        canIssue
+        canIssueReason=""
+        locale="en"
+        timeZone="UTC"
+        rentalStatus="completed"
+        canDelete
+        onReopen={onReopen}
+      />,
+      { planLimits: {} },
+    )
+
+    expect(screen.queryByRole('button', { name: /Issue contract|Reissue/i })).toBeNull()
+    expect(screen.getByText('Closed')).toBeInTheDocument()
+    expect(screen.queryByText('v1')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Reopen agreement/i }))
+    expect(onReopen).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: /Delete/i })).toBeInTheDocument()
+  })
+
+  it('shows Issue/Reissue, version number, Issued status, and Delete when versioned_contracts is enabled', () => {
+    stubContractPanelQueries()
+
+    renderWithWorkspace(
+      <ContractPanel
+        rentalId="rental-1"
+        organizationId="org-1"
+        canIssue
+        canIssueReason=""
+        locale="en"
+        timeZone="UTC"
+        rentalStatus="active"
+        canDelete
+      />,
+      { planLimits: { versioned_contracts: true } },
+    )
+
+    expect(screen.getByRole('button', { name: /Reissue/i })).toBeInTheDocument()
+    expect(screen.getByText('v1')).toBeInTheDocument()
+    expect(screen.getByText('Issued')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Delete/i })).toBeInTheDocument()
   })
 })

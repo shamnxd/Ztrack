@@ -22,6 +22,7 @@ export type PlanFeatureKey =
   | 'bilingual_arabic_agreement'
   | 'non_revenue_movements'
   | 'finance_receipts'
+  | 'versioned_contracts'
 
 export interface PlanFeatureDefinition {
   readonly key: PlanFeatureKey
@@ -198,6 +199,15 @@ export const CUSTOM_AGENCY_FEATURES: readonly PlanFeatureDefinition[] = [
       'Create payment receipts under Finance and download printable payment receipt voucher PDFs.',
     bulletText: 'Payment receipts & voucher PDFs',
     defaultEnabled: true,
+  },
+  {
+    key: 'versioned_contracts',
+    label: 'Versioned rental contracts',
+    category: 'addon',
+    description:
+      'Require manual Issue / Reissue with frozen document versions (Issued, Signed, Superseded, Voided) instead of live auto-generated agreements (Open, Closed, Cancelled).',
+    bulletText: 'Versioned contracts with Issued, Signed, Superseded, and Voided tracking',
+    defaultEnabled: false,
   },
 ] as const
 

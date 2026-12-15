@@ -1480,6 +1480,9 @@ export function RentalDetailPage() {
               canIssueReason={state('issue-contract').reason}
               locale={locale}
               timeZone={timeZone}
+              rentalStatus={rental.status}
+              canDelete={canDelete}
+              onReopen={canReopen ? () => setIsReopening(true) : undefined}
             />
           </div>
         </aside>

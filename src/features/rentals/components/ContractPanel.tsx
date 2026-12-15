@@ -1,12 +1,22 @@
-import { Download, FileSignature, PenLine, RefreshCw, Share2 } from 'lucide-react'
+import {
+  Download,
+  FileSignature,
+  PenLine,
+  RefreshCw,
+  RotateCcw,
+  Share2,
+  Trash2,
+} from 'lucide-react'
 import { useState } from 'react'
 
 import {
   Alert,
+  Badge,
   Button,
   Card,
   CardBody,
   CardHeader,
+  ConfirmDialog,
   Dialog,
   DialogContent,
   EmptyState,
@@ -19,11 +29,16 @@ import { formatDateTime } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { downloadPdfBlob } from '@/lib/pdf/pdf-assets'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import type { RentalContract } from '@/types/database'
+import type { RentalContract, RentalStatus } from '@/types/database'
 
-import { saveReusableCustomerSignature } from '../api'
+import { deriveAgreementStatus, saveReusableCustomerSignature } from '../api'
 import { contractFileName } from '../contract-pdf'
-import { useIssueContract, useRentalContracts, useSignContract } from '../queries'
+import {
+  useDeleteRentalContract,
+  useIssueContract,
+  useRentalContracts,
+  useSignContract,
+} from '../queries'
 import {
   resolveAndRenderContractPdf,
   storeContractPdf,
@@ -40,6 +55,9 @@ export interface ContractPanelProps {
   canIssueReason: string
   locale: string
   timeZone: string
+  rentalStatus?: RentalStatus
+  canDelete?: boolean
+  onReopen?: () => void
 }
 
 /**
@@ -61,20 +79,29 @@ export function ContractPanel({
   canIssueReason,
   locale,
   timeZone,
+  rentalStatus = 'active',
+  canDelete = false,
+  onReopen,
 }: ContractPanelProps) {
   const { t } = useAppTranslation()
   const toast = useToast()
   const organization = useOrganization()
   const hasPdfContracts = usePlanFeature('pdf_contracts')
+  const hasVersionedContracts = usePlanFeature('versioned_contracts')
   const contractsQuery = useRentalContracts(rentalId)
   const issueContract = useIssueContract(rentalId)
   const signContract = useSignContract()
+  const deleteContract = useDeleteRentalContract()
 
   const [generating, setGenerating] = useState<string | null>(null)
   const [signing, setSigning] = useState<RentalContract | null>(null)
   const [sharing, setSharing] = useState<RentalContract | null>(null)
+  const [deleting, setDeleting] = useState<RentalContract | null>(null)
 
-  const contracts = contractsQuery.data ?? []
+  const allContracts = contractsQuery.data ?? []
+  const contracts = hasVersionedContracts
+    ? allContracts
+    : allContracts.filter((contract) => contract.status !== 'superseded')
   const current = contracts[0]
 
   /**
@@ -125,38 +152,71 @@ export function ContractPanel({
     }
   }
 
+  const confirmDelete = async () => {
+    if (!deleting) return
+    const targetNumber = deleting.contract_number
+    try {
+      await deleteContract.mutateAsync(deleting.id)
+      toast.success(
+        t('workspace.extra.rentalOps.agreementDeletedToast'),
+        t('workspace.extra.rentalOps.agreementDeletedDesc', { number: targetNumber }),
+      )
+      setDeleting(null)
+    } catch (error) {
+      toast.error(t('workspace.extra.rentalOps.couldNotDeleteAgreement'), toErrorMessage(error))
+    }
+  }
+
   return (
     <Card>
       <CardHeader
         title={t('workspace.extra.rentalsUi.contractTitle')}
-        description={t('workspace.extra.rentalsUi.contractDesc')}
+        description={
+          hasVersionedContracts
+            ? t('workspace.extra.rentalsUi.contractDesc')
+            : t('workspace.extra.rentalOps.liveAgreementDesc')
+        }
         actions={
-          canIssue ? (
-            <Button
-              variant={current ? 'secondary' : 'primary'}
-              size="sm"
-              leadingIcon={current ? <RefreshCw /> : <FileSignature />}
-              onClick={() => void issue(current ? 'Reissued after a change' : null)}
-              isLoading={issueContract.isPending}
-            >
-              {current
-                ? t('workspace.extra.rentalsUi.reissue')
-                : t('workspace.extra.rentalsUi.issueContract')}
+          hasVersionedContracts ? (
+            canIssue ? (
+              <Button
+                variant={current ? 'secondary' : 'primary'}
+                size="sm"
+                leadingIcon={current ? <RefreshCw /> : <FileSignature />}
+                onClick={() => void issue(current ? 'Reissued after a change' : null)}
+                isLoading={issueContract.isPending}
+              >
+                {current
+                  ? t('workspace.extra.rentalsUi.reissue')
+                  : t('workspace.extra.rentalsUi.issueContract')}
+              </Button>
+            ) : null
+          ) : rentalStatus === 'completed' && onReopen ? (
+            <Button variant="secondary" size="sm" leadingIcon={<RotateCcw />} onClick={onReopen}>
+              {t('workspace.extra.rentalOps.reopenAgreementBtn')}
             </Button>
           ) : null
         }
       />
 
       <CardBody className="space-y-3">
-        {!canIssue && !current ? (
+        {!current && (!hasVersionedContracts || !canIssue) ? (
           <EmptyState
             icon={FileSignature}
-            title={t('workspace.extra.rentalsUi.noContractYet')}
-            description={canIssueReason || 'Confirm the reservation to issue a contract.'}
+            title={
+              hasVersionedContracts
+                ? t('workspace.extra.rentalsUi.noContractYet')
+                : t('workspace.extra.rentalOps.noLiveAgreementYet')
+            }
+            description={
+              hasVersionedContracts
+                ? canIssueReason || 'Confirm the reservation to issue a contract.'
+                : t('workspace.extra.rentalOps.noLiveAgreementHint')
+            }
           />
         ) : null}
 
-        {current && current.snapshot.pricing.total_minor === 0 ? (
+        {hasVersionedContracts && current && current.snapshot.pricing.total_minor === 0 ? (
           <Alert tone="caution" title="This contract charges nothing">
             It was issued with no priced lines. Add the charges and reissue before the customer
             signs.
@@ -165,71 +225,104 @@ export function ContractPanel({
 
         {contracts.length > 0 ? (
           <ul className="divide-line divide-y">
-            {contracts.map((contract) => (
-              <li key={contract.id} className="flex flex-col gap-2.5 py-3">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-ink flex items-center gap-1.5 text-[0.8125rem] font-medium">
-                      <span className="identifier whitespace-nowrap">
-                        {contract.contract_number}
-                      </span>
-                      <span className="text-ink-subtle">v{contract.version}</span>
-                    </p>
-                    <ContractStatusBadge status={contract.status} />
-                  </div>
-                  <p className="text-ink-subtle text-[0.75rem] leading-snug">
-                    Issued {formatDateTime(new Date(contract.issued_at), { locale, timeZone })}
-                    {contract.signed_at
-                      ? ` · signed ${formatDateTime(new Date(contract.signed_at), { locale, timeZone })}`
-                      : ''}
-                    {contract.pdf_byte_size
-                      ? ` · ${Math.round(contract.pdf_byte_size / 1024)} kB`
-                      : ''}
-                  </p>
-                </div>
+            {contracts.map((contract) => {
+              const liveStatus = deriveAgreementStatus(contract.status, rentalStatus)
+              const liveBadge =
+                liveStatus === 'closed'
+                  ? { label: t('workspace.ui.statusClosed'), tone: 'positive' as const }
+                  : liveStatus === 'cancelled'
+                    ? { label: t('workspace.ui.statusCancelled'), tone: 'critical' as const }
+                    : { label: t('workspace.ui.statusOpen'), tone: 'info' as const }
+              const canSignOrShare =
+                contract.status !== 'superseded' &&
+                contract.status !== 'signed' &&
+                contract.status !== 'voided' &&
+                rentalStatus !== 'cancelled'
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {contract.status !== 'superseded' && contract.status !== 'signed' ? (
-                    <>
+              return (
+                <li key={contract.id} className="flex flex-col gap-2.5 py-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-ink flex items-center gap-1.5 text-[0.8125rem] font-medium">
+                        <span className="identifier whitespace-nowrap">
+                          {contract.contract_number}
+                        </span>
+                        {hasVersionedContracts ? (
+                          <span className="text-ink-subtle">v{contract.version}</span>
+                        ) : null}
+                      </p>
+                      {hasVersionedContracts ? (
+                        <ContractStatusBadge status={contract.status} />
+                      ) : (
+                        <Badge tone={liveBadge.tone}>{liveBadge.label}</Badge>
+                      )}
+                    </div>
+                    <p className="text-ink-subtle text-[0.75rem] leading-snug">
+                      {hasVersionedContracts ? 'Issued ' : 'Created '}
+                      {formatDateTime(new Date(contract.issued_at), { locale, timeZone })}
+                      {contract.signed_at
+                        ? ` · signed ${formatDateTime(new Date(contract.signed_at), { locale, timeZone })}`
+                        : ''}
+                      {contract.pdf_byte_size
+                        ? ` · ${Math.round(contract.pdf_byte_size / 1024)} kB`
+                        : ''}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canSignOrShare ? (
+                      <>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="flex-1 justify-center whitespace-nowrap"
+                          leadingIcon={<PenLine />}
+                          onClick={() => setSigning(contract)}
+                        >
+                          {t('workspace.extra.rentalsUi.signBtn')}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="flex-1 justify-center whitespace-nowrap"
+                          leadingIcon={<Share2 />}
+                          onClick={() => setSharing(contract)}
+                        >
+                          {t('workspace.extra.rentalOps.sendLinkBtn')}
+                        </Button>
+                      </>
+                    ) : null}
+                    {hasPdfContracts ? (
                       <Button
                         variant="secondary"
                         size="sm"
-                        className="flex-1 justify-center whitespace-nowrap"
-                        leadingIcon={<PenLine />}
-                        onClick={() => setSigning(contract)}
+                        className={
+                          canSignOrShare
+                            ? 'whitespace-nowrap'
+                            : 'w-full justify-center whitespace-nowrap sm:w-auto'
+                        }
+                        leadingIcon={<Download />}
+                        onClick={() => void generate(contract)}
+                        isLoading={generating === contract.id}
                       >
-                        {t('workspace.extra.rentalsUi.signBtn')}
+                        PDF
                       </Button>
+                    ) : null}
+                    {canDelete ? (
                       <Button
-                        variant="secondary"
+                        variant="ghost"
                         size="sm"
-                        className="flex-1 justify-center whitespace-nowrap"
-                        leadingIcon={<Share2 />}
-                        onClick={() => setSharing(contract)}
+                        className="text-critical-600 whitespace-nowrap"
+                        leadingIcon={<Trash2 className="size-3.5" aria-hidden="true" />}
+                        onClick={() => setDeleting(contract)}
                       >
-                        {t('workspace.extra.rentalOps.sendLinkBtn')}
+                        {t('workspace.extra.rentalOps.deleteAgreementBtn')}
                       </Button>
-                    </>
-                  ) : null}
-                  {hasPdfContracts ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className={
-                        contract.status !== 'superseded' && contract.status !== 'signed'
-                          ? 'whitespace-nowrap'
-                          : 'w-full justify-center whitespace-nowrap sm:w-auto'
-                      }
-                      leadingIcon={<Download />}
-                      onClick={() => void generate(contract)}
-                      isLoading={generating === contract.id}
-                    >
-                      PDF
-                    </Button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
+                    ) : null}
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         ) : null}
 
@@ -264,6 +357,21 @@ export function ContractPanel({
           onClose={() => setSharing(null)}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null)
+        }}
+        title={t('workspace.extra.rentalOps.deleteAgreementTitle', {
+          number: deleting?.contract_number ?? '',
+        })}
+        description={t('workspace.extra.rentalOps.deleteAgreementDesc')}
+        confirmLabel={t('workspace.extra.rentalOps.deleteAgreementBtn')}
+        tone="danger"
+        isPending={deleteContract.isPending}
+        onConfirm={() => void confirmDelete()}
+      />
     </Card>
   )
 }

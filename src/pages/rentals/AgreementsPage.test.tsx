@@ -11,7 +11,7 @@ import {
   WorkspaceContext,
   type WorkspaceContextValue,
 } from '@/features/workspace/workspace-context'
-import type { Organization, OrganizationMember } from '@/types/database'
+import type { Organization, OrganizationMember, PlanLimits } from '@/types/database'
 
 import { AgreementsPage } from './AgreementsPage'
 
@@ -95,7 +95,7 @@ function buildContractRow(
   }
 }
 
-function renderAgreementsPage() {
+function renderAgreementsPage(planLimits: PlanLimits = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -113,7 +113,7 @@ function renderAgreementsPage() {
     membership: { role: 'owner' } as unknown as OrganizationMember,
     role: 'owner',
     planSelected: true,
-    planLimits: {},
+    planLimits,
     error: null,
     switchOrganization: vi.fn(),
     refresh: () => Promise.resolve(),
@@ -179,6 +179,12 @@ describe('AgreementsPage', () => {
       isPending: false,
     } as unknown as ReturnType<typeof rentalQueries.useReopenRental>)
 
+    const mutateDelete = vi.fn().mockResolvedValue(undefined)
+    vi.spyOn(rentalQueries, 'useDeleteRentalContract').mockReturnValue({
+      mutateAsync: mutateDelete,
+      isPending: false,
+    } as unknown as ReturnType<typeof rentalQueries.useDeleteRentalContract>)
+
     renderAgreementsPage()
 
     // Open filters panel to inspect status dropdown options.
@@ -193,11 +199,12 @@ describe('AgreementsPage', () => {
     expect(screen.queryByRole('option', { name: 'Signed' })).toBeNull()
     expect(screen.queryByRole('option', { name: 'Voided' })).toBeNull()
 
-    // Table renders unified lifecycle badges.
+    // Table renders unified lifecycle badges without version pills.
     expect(screen.getAllByText('Open').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Closed').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Cancelled').length).toBeGreaterThan(0)
     expect(screen.queryByText('Superseded')).toBeNull()
+    expect(screen.queryByText('v1')).toBeNull()
 
     // Closed agreement shows Reopen agreement button which triggers confirmation + RPC mutation.
     const reopenButtons = screen.getAllByRole('button', { name: 'Reopen agreement' })
@@ -211,5 +218,74 @@ describe('AgreementsPage', () => {
     await waitFor(() => {
       expect(mutateReopen).toHaveBeenCalledWith('rental-closed')
     })
+
+    // Delete button removes an existing agreement after confirmation.
+    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' })
+    fireEvent.click(deleteButtons[0]!)
+    expect(screen.getByText('Delete agreement RNT-2026-00001?')).toBeTruthy()
+    const confirmDeleteButtons = screen.getAllByRole('button', { name: 'Delete' })
+    fireEvent.click(confirmDeleteButtons[confirmDeleteButtons.length - 1]!)
+
+    await waitFor(() => {
+      expect(mutateDelete).toHaveBeenCalledWith('1')
+    })
+  })
+
+  it('shows Signed, Issued, Superseded, Voided filters and versions when versioned_contracts is enabled', () => {
+    const rows: AgreementContractRow[] = [
+      buildContractRow({
+        id: '10',
+        rental_id: 'rental-10',
+        contract_number: 'RNT-2026-00010',
+        version: 2,
+        status: 'signed',
+        rental_status: 'active',
+      }),
+      buildContractRow({
+        id: '9',
+        rental_id: 'rental-10',
+        contract_number: 'RNT-2026-00010',
+        version: 1,
+        status: 'superseded',
+        rental_status: 'active',
+      }),
+    ]
+
+    vi.spyOn(expenseQueries, 'useVehicleOptions').mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof expenseQueries.useVehicleOptions>)
+
+    vi.spyOn(rentalQueries, 'useAgreementsPage').mockReturnValue({
+      data: { rows, total: rows.length, page: 1, pageSize: 25, pageCount: 1 },
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof rentalQueries.useAgreementsPage>)
+
+    vi.spyOn(rentalQueries, 'useReopenRental').mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof rentalQueries.useReopenRental>)
+
+    vi.spyOn(rentalQueries, 'useDeleteRentalContract').mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof rentalQueries.useDeleteRentalContract>)
+
+    renderAgreementsPage({ versioned_contracts: true })
+
+    fireEvent.click(screen.getByRole('button', { name: /filters/i }))
+    fireEvent.click(screen.getByRole('combobox', { name: /status/i }))
+
+    expect(screen.getByRole('option', { name: 'Signed' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Issued' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Superseded' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Voided' })).toBeTruthy()
+    expect(screen.queryByRole('option', { name: 'Open' })).toBeNull()
+    expect(screen.queryByRole('option', { name: 'Closed' })).toBeNull()
+
+    expect(screen.getAllByText('v2').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('v1').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Superseded').length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: 'Delete' }).length).toBeGreaterThan(0)
   })
 })

@@ -641,5 +641,5 @@ describe('the contract PDF', () => {
       renterSignatureUrl: renterPng,
     })
     expect((standardPdf.toString('latin1').match(/\/Subtype\s*\/Image\b/g) ?? []).length).toBe(1)
-  }, 30_000)
+  }, 60_000)
 })

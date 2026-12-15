@@ -585,7 +585,7 @@ function CustomFeaturesCard({ agency }: { agency: PlatformAgencyDetailRow }) {
           <>
             <FeatureOverrideList
               title="Custom add-ons"
-              features={CUSTOM_AGENCY_FEATURES}
+              features={CUSTOM_AGENCY_FEATURES.filter((f) => f.key !== 'versioned_contracts')}
               overrides={overridesQuery.data ?? {}}
               baseLimits={basePlan?.limits}
               savingKey={savingKey}
@@ -616,6 +616,116 @@ function CustomFeaturesCard({ agency }: { agency: PlatformAgencyDetailRow }) {
               onReset={(key) => void saveOverrides(key, null, 'Module reverted to plan default')}
             />
           </>
+        )}
+      </CardBody>
+    </Card>
+  )
+}
+
+function AgreementModeCard({ agency }: { agency: PlatformAgencyDetailRow }) {
+  const client = useQueryClient()
+  const toast = useToast()
+  const overridesQuery = useAgencyFeatureOverrides(agency.organization_id)
+  const plansQuery = usePlatformPlans()
+  const [savingMode, setSavingMode] = useState<'live' | 'versioned' | null>(null)
+
+  const basePlan = (plansQuery.data ?? []).find((p) => p.id === agency.plan_id)
+  const overrides = overridesQuery.data ?? {}
+  const isVersioned =
+    typeof overrides.versioned_contracts === 'boolean'
+      ? overrides.versioned_contracts
+      : isPlanFeatureEnabled(basePlan?.limits, 'versioned_contracts')
+
+  const selectMode = async (mode: 'live' | 'versioned') => {
+    setSavingMode(mode)
+    try {
+      const next: AgencyFeatureOverridesMap = {
+        ...overrides,
+        versioned_contracts: mode === 'versioned',
+      }
+      await setAgencyFeatureOverrides(agency.organization_id, next)
+      await client.invalidateQueries({
+        queryKey: ['platform', 'agency-features', agency.organization_id],
+      })
+      toast.success(
+        mode === 'versioned'
+          ? 'Versioned contracts enabled for this agency'
+          : 'Auto-generated agreements enabled for this agency',
+      )
+    } catch (error) {
+      toast.error('Could not update agreement workflow', toErrorMessage(error))
+    } finally {
+      setSavingMode(null)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Rental agreement workflow"
+        description="Choose one agreement mode for this agency. Only the selected workflow and statuses are shown in their workspace."
+      />
+      <CardBody>
+        {overridesQuery.isError ? (
+          <ErrorState error={overridesQuery.error} onRetry={() => void overridesQuery.refetch()} />
+        ) : overridesQuery.isLoading ? (
+          <Skeleton className="h-32 w-full" />
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {(
+              [
+                {
+                  id: 'live' as const,
+                  title: 'Auto-generated agreements',
+                  badge: 'Default',
+                  description:
+                    'Automatically generates an Open agreement when a rental is created and keeps it updated on edits. Moves to Closed on return/completion or Cancelled when cancelled, with Reopen for closed rentals.',
+                  active: !isVersioned,
+                },
+                {
+                  id: 'versioned' as const,
+                  title: 'Versioned contracts',
+                  badge: 'Legacy versioning',
+                  description:
+                    'Manual Issue / Reissue with frozen snapshot versions (v1, v2) and Signed, Issued, Superseded, and Voided statuses and filters.',
+                  active: isVersioned,
+                },
+              ] as const
+            ).map((option) => (
+              <div
+                key={option.id}
+                className={`flex flex-col justify-between gap-3 rounded-lg border p-4 ${
+                  option.active ? 'border-brand-500 bg-brand-50/40' : 'border-line bg-surface'
+                }`}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-ink text-[0.875rem] font-semibold">{option.title}</p>
+                    <Badge tone={option.active ? 'positive' : 'neutral'}>{option.badge}</Badge>
+                    {option.active ? (
+                      <Badge tone="brand">
+                        <Check className="me-1 inline size-3" aria-hidden="true" />
+                        Active
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-ink-subtle text-[0.8125rem]">{option.description}</p>
+                </div>
+                <div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={option.active ? 'secondary' : 'primary'}
+                    disabled={option.active || savingMode !== null}
+                    isLoading={savingMode === option.id}
+                    onClick={() => void selectMode(option.id)}
+                  >
+                    {option.active ? 'Currently active' : `Use ${option.title.toLowerCase()}`}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </CardBody>
     </Card>
@@ -1125,6 +1235,8 @@ export function AdminAgencyDetailPage() {
       <CustomQuotasCard agency={row} />
 
       <CustomFeaturesCard agency={row} />
+
+      <AgreementModeCard agency={row} />
 
       <PrivateContractTemplateCard agency={row} />
 

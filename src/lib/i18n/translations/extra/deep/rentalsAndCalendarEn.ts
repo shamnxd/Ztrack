@@ -593,6 +593,17 @@ export const rentalOpsEn: ExtraRentalOpsStrings = {
   reopenSuccessDesc:
     'The agreement is back to Open. Update return details or charges, then close it again.',
   couldNotReopenThis: 'Could not reopen this agreement',
+  deleteAgreementBtn: 'Delete',
+  deleteAgreementTitle: 'Delete agreement {{number}}?',
+  deleteAgreementDesc:
+    'This permanently removes this agreement record and its signing link history. The rental booking itself stays untouched.',
+  agreementDeletedToast: 'Agreement deleted',
+  agreementDeletedDesc: '{{number}} was permanently removed.',
+  couldNotDeleteAgreement: 'Could not delete this agreement',
+  liveAgreementDesc:
+    'Generated automatically when the rental is created and updated automatically whenever rental details change.',
+  noLiveAgreementYet: 'No agreement recorded yet',
+  noLiveAgreementHint: 'New rentals generate an Open agreement automatically when created.',
 }
 
 export const calendarOverviewEn: ExtraCalendarOverviewStrings = {

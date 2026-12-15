@@ -574,6 +574,17 @@ export const rentalOpsDe: ExtraRentalOpsStrings = {
   reopenSuccessDesc:
     'Der Vertrag ist wieder offen. Aktualisieren Sie Rückgabe oder Gebühren und schließen Sie ihn erneut.',
   couldNotReopenThis: 'Vertrag konnte nicht wieder geöffnet werden',
+  deleteAgreementBtn: 'Löschen',
+  deleteAgreementTitle: 'Vertrag {{number}} löschen?',
+  deleteAgreementDesc:
+    'Entfernt diesen Vertragsdatensatz und seine Signatur-Links dauerhaft. Die Buchung selbst bleibt erhalten.',
+  agreementDeletedToast: 'Vertrag gelöscht',
+  agreementDeletedDesc: '{{number}} wurde dauerhaft entfernt.',
+  couldNotDeleteAgreement: 'Vertrag konnte nicht gelöscht werden',
+  liveAgreementDesc:
+    'Wird bei der Buchungserstellung automatisch erzeugt und bei Änderungen automatisch aktualisiert.',
+  noLiveAgreementYet: 'Noch kein Vertrag vorhanden',
+  noLiveAgreementHint: 'Neue Mieten erzeugen automatisch einen offenen Vertrag bei der Erstellung.',
 }
 
 export const calendarOverviewDe: ExtraCalendarOverviewStrings = {

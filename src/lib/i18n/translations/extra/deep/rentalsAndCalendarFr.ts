@@ -578,6 +578,18 @@ export const rentalOpsFr: ExtraRentalOpsStrings = {
   reopenSuccessDesc:
     'Le contrat est de nouveau ouvert. Mettez à jour le retour ou les frais, puis fermez-le à nouveau.',
   couldNotReopenThis: 'Impossible de rouvrir ce contrat',
+  deleteAgreementBtn: 'Supprimer',
+  deleteAgreementTitle: 'Supprimer le contrat {{number}} ?',
+  deleteAgreementDesc:
+    'Supprime définitivement ce contrat et son historique de liens de signature. La location reste intacte.',
+  agreementDeletedToast: 'Contrat supprimé',
+  agreementDeletedDesc: '{{number}} a été supprimé définitivement.',
+  couldNotDeleteAgreement: 'Impossible de supprimer ce contrat',
+  liveAgreementDesc:
+    'Généré automatiquement à la création de la location et mis à jour automatiquement à chaque modification.',
+  noLiveAgreementYet: 'Aucun contrat enregistré pour le moment',
+  noLiveAgreementHint:
+    'Les nouvelles locations génèrent automatiquement un contrat Ouvert dès leur création.',
 }
 
 export const calendarOverviewFr: ExtraCalendarOverviewStrings = {

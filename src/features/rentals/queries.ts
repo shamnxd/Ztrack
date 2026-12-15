@@ -32,6 +32,7 @@ import {
   confirmRental,
   createRental,
   deleteRental,
+  deleteRentalContract,
   extendRental,
   fetchAgreementsPage,
   fetchAvailableVehicleIds,
@@ -581,6 +582,17 @@ export function useIssueContract(rentalId: string) {
 
   return useMutation({
     mutationFn: (reason: string | null) => issueContract(rentalId, reason),
+    onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
+  })
+}
+
+export function useDeleteRentalContract() {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (contractId: string) => deleteRentalContract(contractId),
     onSuccess: () => invalidateRentals(client, organization.id),
     meta: { silent: true },
   })
