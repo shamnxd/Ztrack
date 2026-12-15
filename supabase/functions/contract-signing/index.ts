@@ -134,8 +134,9 @@ function asNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-serveWithCors(async (request) => {
-  if (request.method !== 'POST') {
+Deno.serve(
+  serveWithCors(async (request) => {
+    if (request.method !== 'POST') {
     return failure('method_not_allowed', 'Only POST requests are supported.', 405)
   }
 
@@ -432,10 +433,11 @@ serveWithCors(async (request) => {
       .eq('organization_id', contract.organization_id)
   }
 
-  return json({
-    ok: true,
-    signedAt,
-    contractNumber: contract.contract_number,
-    signerName,
-  })
-})
+    return json({
+      ok: true,
+      signedAt,
+      contractNumber: contract.contract_number,
+      signerName,
+    })
+  }),
+)
