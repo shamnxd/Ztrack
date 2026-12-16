@@ -94,3 +94,95 @@ export function openPdfBlobForPrint(blob: Blob, fallbackFileName: string): void 
   }
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
+
+/**
+ * Opens a PDF Blob in a new browser tab for inline viewing without triggering
+ * a file download. Returns `false` if the browser blocked the pop-up.
+ */
+export function openPdfBlobInTab(blob: Blob): boolean {
+  const url = URL.createObjectURL(blob)
+  const win = window.open(url, '_blank', 'noopener,noreferrer')
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  return Boolean(win)
+}
+
+export type SharePdfResult = 'shared' | 'cancelled' | 'unsupported'
+
+export interface PdfShareTarget {
+  readonly blob: Blob
+  readonly fileName: string
+  readonly title: string
+  readonly description?: string
+  readonly shareText: string
+  readonly recipientPhone?: string | null
+  readonly recipientEmail?: string | null
+  readonly onView?: () => void
+}
+
+function createPdfFile(blob: Blob, fileName: string): File | null {
+  if (typeof File !== 'function') return null
+  return new File([blob], fileName, { type: 'application/pdf' })
+}
+
+/**
+ * Returns true when the current browser reports support for sharing PDF files
+ * via the Web Share API (`navigator.share({ files })`).
+ */
+export function canNativeSharePdfFile(fileName = 'document.pdf'): boolean {
+  if (
+    typeof navigator === 'undefined' ||
+    typeof navigator.share !== 'function' ||
+    typeof navigator.canShare !== 'function' ||
+    typeof File !== 'function'
+  ) {
+    return false
+  }
+  try {
+    const probe = new File([''], fileName, { type: 'application/pdf' })
+    return navigator.canShare({ files: [probe] })
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Shares a generated PDF Blob using the OS native share sheet (Web Share API)
+ * without downloading the file to disk first.
+ */
+export async function sharePdfBlob(
+  blob: Blob,
+  fileName: string,
+  options?: { title?: string; text?: string },
+): Promise<SharePdfResult> {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+    return 'unsupported'
+  }
+
+  const file = createPdfFile(blob, fileName)
+  if (!file) {
+    return 'unsupported'
+  }
+
+  const canShareFiles =
+    typeof navigator.canShare === 'function' ? navigator.canShare({ files: [file] }) : false
+  if (!canShareFiles) {
+    return 'unsupported'
+  }
+
+  try {
+    await navigator.share({
+      files: [file],
+      title: options?.title,
+      text: options?.text,
+    })
+    return 'shared'
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return 'cancelled'
+    }
+    if (error instanceof DOMException && error.name === 'NotAllowedError') {
+      return 'unsupported'
+    }
+    throw error
+  }
+}

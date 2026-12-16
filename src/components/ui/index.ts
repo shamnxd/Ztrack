@@ -23,6 +23,7 @@ export { Input, type InputProps } from './Input'
 export { ListPagination, type ListPaginationProps } from './ListPagination'
 export { ListToolbar, type ListToolbarProps } from './ListToolbar'
 export { PageHeader, type PageHeaderProps } from './PageHeader'
+export { PdfShareDialog, type PdfShareDialogProps, type PdfShareTarget } from './PdfShareDialog'
 export { SaveBar, type SaveBarProps } from './SaveBar'
 export {
   SegmentedKpiStrip,

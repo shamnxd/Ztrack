@@ -5,6 +5,8 @@ const ROUTE_PREFETCHERS: Partial<Record<string, () => Promise<unknown>>> = {
   [paths.rentals]: () => import('@/pages/rentals/RentalsPage'),
   [paths.rentalNew]: () => import('@/pages/rentals/RentalNewPage'),
   [paths.agreements]: () => import('@/pages/rentals/AgreementsPage'),
+  [paths.quotations]: () => import('@/pages/quotations/QuotationsPage'),
+  [paths.quotationNew]: () => import('@/pages/quotations/QuotationFormPage'),
   [paths.calendar]: () => import('@/pages/calendar/CalendarPage'),
   [paths.customers]: () => import('@/pages/customers/CustomersPage'),
   [paths.drivers]: () => import('@/pages/drivers/DriversPage'),

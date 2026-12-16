@@ -974,4 +974,76 @@ describe('client customizations, commission AP sync, movements & receipts', () =
     expect(Number(monthlyAfterExtend?.billable_days)).toBe(45)
     expect(Number(monthlyAfterExtend?.commission_amount_minor)).toBe(15000)
   }, 60_000)
+
+  it('persists bilingual vehicle_check_report markings & checkboxes and syncs them to contract snapshots', async () => {
+    const owner = await signUp(db, {
+      email: 'vcr-owner@custom.test',
+      fullName: 'Check Owner',
+      organizationName: 'Check Report Fleet',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const orgId = owner.organizationId!
+
+    const [veh] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor)
+       values ($1, 'Toyota', 'Land Cruiser', '5511 OM', 'OMR', 25000) returning id`,
+      [orgId],
+    )
+    const [cust] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name)
+       values ($1, 'individual', 'Salim', 'Al-Busaidi') returning id`,
+      [orgId],
+    )
+
+    const [rental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select id from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          '2027-08-01T09:00:00Z'::timestamptz,
+          '2027-08-04T09:00:00Z'::timestamptz,
+          'Muscat', 'Muscat', 'OMR', 25000, 3, 0, 0, null, null,
+          '[{"kind":"base_rental","description":"3 days of hire","quantity":3,"unit_amount_minor":25000,"amount_minor":75000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true
+        )`,
+        [orgId, veh!.id, cust!.id],
+      ),
+    )
+
+    const report = {
+      out_marks: [{ kind: 'dent', x: 40, y: 50 }],
+      in_marks: [],
+      checklist: [true, false, true, false, false],
+    }
+
+    await db.asUser(owner.userId, (session) =>
+      session.sql(`update public.rentals set vehicle_check_report = $2::jsonb where id = $1`, [
+        rental!.id,
+        JSON.stringify(report),
+      ]),
+    )
+
+    const [contract] = await db.sql<{
+      snapshot: {
+        handover: {
+          vehicle_check_report: {
+            out_marks: Array<{ kind: string; x: number; y: number }>
+            checklist: boolean[]
+          }
+        }
+      }
+    }>(`select snapshot from public.rental_contracts where rental_id = $1 limit 1`, [rental!.id])
+
+    expect(contract?.snapshot.handover.vehicle_check_report.out_marks).toEqual([
+      { kind: 'dent', x: 40, y: 50 },
+    ])
+    expect(contract?.snapshot.handover.vehicle_check_report.checklist).toEqual([
+      true,
+      false,
+      true,
+      false,
+      false,
+    ])
+  }, 60_000)
 })

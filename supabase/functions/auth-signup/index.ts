@@ -47,7 +47,10 @@ function rateLimitAllowed(key: string, now: number): boolean {
     for (const [existing, entry] of signupHits) {
       if (entry.resetAt <= now) signupHits.delete(existing)
     }
-    if (signupHits.size >= MAX_KEYS) return false
+    if (signupHits.size >= MAX_KEYS) {
+      const oldestKey = signupHits.keys().next().value
+      if (oldestKey !== undefined) signupHits.delete(oldestKey)
+    }
   }
   const entry = signupHits.get(key)
   if (!entry || entry.resetAt <= now) {

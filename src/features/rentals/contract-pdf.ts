@@ -1,8 +1,8 @@
 import type { DocumentProps } from '@react-pdf/renderer'
 import { createElement, type ReactElement } from 'react'
 
-import { resolveSafeImageForPdf } from '@/lib/pdf/pdf-assets'
-import type { ContractSnapshot } from '@/types/database'
+import { type PdfShareTarget, resolveSafeImageForPdf, sharePdfBlob } from '@/lib/pdf/pdf-assets'
+import type { ContractSnapshot, RentalContract } from '@/types/database'
 
 export interface ContractPdfAssets {
   readonly logoUrl?: string | null
@@ -63,4 +63,42 @@ export function contractFileName(snapshot: ContractSnapshot): string {
   const safeNumber = snapshot.contract_number.replace(/[^A-Za-z0-9-]/g, '')
   const suffix = snapshot.version > 1 ? `-v${snapshot.version}` : ''
   return `${safeNumber}${suffix}.pdf`
+}
+
+/**
+ * Shares an already-rendered contract PDF Blob without downloading. Returns a
+ * `PdfShareTarget` when native file sharing is unavailable so the UI can show
+ * a fallback share dialog.
+ */
+export async function shareContractPdfBlob(
+  contract: Pick<RentalContract, 'contract_number' | 'snapshot'>,
+  blob: Blob,
+  options?: { readonly onView?: () => void },
+): Promise<PdfShareTarget | null> {
+  const fileName = contractFileName(contract.snapshot)
+  const vehicleLabel = [
+    contract.snapshot.vehicle.make,
+    contract.snapshot.vehicle.model,
+    contract.snapshot.vehicle.registration_plate,
+  ]
+    .filter(Boolean)
+    .join(' ')
+  const shareText = `Rental agreement ${contract.contract_number} · ${contract.snapshot.renter.display_name}${vehicleLabel ? ` · ${vehicleLabel}` : ''}`
+  const result = await sharePdfBlob(blob, fileName, {
+    title: `Contract ${contract.contract_number}`,
+    text: shareText,
+  })
+  if (result === 'unsupported') {
+    return {
+      blob,
+      fileName,
+      title: `Contract ${contract.contract_number}`,
+      description: `${contract.snapshot.renter.display_name}${vehicleLabel ? ` · ${vehicleLabel}` : ''}`,
+      shareText,
+      recipientPhone: contract.snapshot.renter.phone,
+      recipientEmail: contract.snapshot.renter.email,
+      onView: options?.onView,
+    }
+  }
+  return null
 }

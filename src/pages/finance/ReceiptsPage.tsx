@@ -1,4 +1,4 @@
-import { Ban, Download, Plus, Printer, Receipt } from 'lucide-react'
+import { Ban, Download, Eye, Plus, Printer, Receipt, Share2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
@@ -18,14 +18,18 @@ import {
   ListPagination,
   ListToolbar,
   PageHeader,
+  PdfShareDialog,
+  type PdfShareTarget,
   Select,
   SkeletonTable,
   useToast,
 } from '@/components/ui'
+import { ReceiptPreviewDialog } from '@/features/finance/components/ReceiptPreviewDialog'
 import {
   buildPaymentReceiptPdfData,
   downloadPaymentReceiptPdf,
   openPaymentReceiptPdfForPrint,
+  sharePaymentReceiptPdf,
 } from '@/features/finance/receipt-pdf'
 import { type ReceiptListRow, useReceiptsPage } from '@/features/finance/receipts'
 import { RENTAL_STATUS_LABELS } from '@/features/rentals/lifecycle'
@@ -80,6 +84,9 @@ export function ReceiptsPage() {
   const [voidTarget, setVoidTarget] = useState<ReceiptListRow | null>(null)
   const [voidReason, setVoidReason] = useState('')
   const [busyReceiptId, setBusyReceiptId] = useState<string | null>(null)
+  const [sharingReceiptId, setSharingReceiptId] = useState<string | null>(null)
+  const [previewingRow, setPreviewingRow] = useState<ReceiptListRow | null>(null)
+  const [shareTarget, setShareTarget] = useState<PdfShareTarget | null>(null)
 
   const receiptsQuery = useReceiptsPage({
     search,
@@ -131,6 +138,23 @@ export function ReceiptsPage() {
       toast.error(t('workspace.extra.receipts.pdfFailedToast'), toErrorMessage(error))
     } finally {
       setBusyReceiptId(null)
+    }
+  }
+
+  const handleShareReceipt = async (row: ReceiptListRow) => {
+    setSharingReceiptId(row.id)
+    try {
+      const fallbackTarget = await sharePaymentReceiptPdf(buildPdfData(row), {
+        amountLabel: formatMoney(row.amount_minor, row.currency, { locale }),
+        onView: () => setPreviewingRow(row),
+      })
+      if (fallbackTarget) {
+        setShareTarget(fallbackTarget)
+      }
+    } catch (error) {
+      toast.error(t('workspace.extra.receipts.pdfFailedToast'), toErrorMessage(error))
+    } finally {
+      setSharingReceiptId(null)
     }
   }
 
@@ -366,6 +390,19 @@ export function ReceiptsPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <Button size="sm" variant="secondary" onClick={() => setPreviewingRow(row)}>
+                      <Eye className="size-3.5" aria-hidden="true" />
+                      {t('common.view')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      isLoading={sharingReceiptId === row.id}
+                      onClick={() => void handleShareReceipt(row)}
+                    >
+                      <Share2 className="size-3.5" aria-hidden="true" />
+                      {t('common.share')}
+                    </Button>
                     <Button
                       size="sm"
                       variant="secondary"
@@ -498,6 +535,25 @@ export function ReceiptsPage() {
                           <Button
                             size="sm"
                             variant="ghost"
+                            aria-label={t('common.view')}
+                            onClick={() => setPreviewingRow(row)}
+                            title={t('common.view')}
+                          >
+                            <Eye className="size-3.5" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={t('common.share')}
+                            isLoading={sharingReceiptId === row.id}
+                            onClick={() => void handleShareReceipt(row)}
+                            title={t('common.share')}
+                          >
+                            <Share2 className="size-3.5" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
                             aria-label={t('common.downloadPdf')}
                             isLoading={busyReceiptId === row.id}
                             onClick={() => void handlePdf(row, 'download')}
@@ -584,6 +640,15 @@ export function ReceiptsPage() {
           />
         </Field>
       </ConfirmDialog>
+
+      <ReceiptPreviewDialog
+        data={previewingRow ? buildPdfData(previewingRow) : null}
+        onClose={() => setPreviewingRow(null)}
+        onShare={previewingRow ? () => void handleShareReceipt(previewingRow) : undefined}
+        isSharing={previewingRow ? sharingReceiptId === previewingRow.id : false}
+      />
+
+      <PdfShareDialog target={shareTarget} onClose={() => setShareTarget(null)} />
     </div>
   )
 }

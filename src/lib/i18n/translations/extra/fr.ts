@@ -5,9 +5,11 @@ import { opsFinancingDeepFr } from './deep/opsFinancingDeepFr'
 import { calendarOverviewFr, rentalOpsFr } from './deep/rentalsAndCalendarFr'
 import { reportsDeepFr } from './deep/reportsDeepFr'
 import { workspaceOpsDeepFr } from './deep/workspaceOpsDeepFr'
+import { quotationsFr } from './quotations'
 import type { ExtraWorkspaceTranslations } from './types'
 
 export const extraFr: ExtraWorkspaceTranslations = {
+  quotations: quotationsFr,
   receipts: {
     backToRental: 'Retour à {{reference}}',
     backToReceipts: 'Reçus de paiement',

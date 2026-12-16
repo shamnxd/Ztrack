@@ -1,7 +1,13 @@
 import type { DocumentProps } from '@react-pdf/renderer'
 import { createElement, type ReactElement } from 'react'
 
-import { downloadPdfBlob, openPdfBlobForPrint, resolveSafeImageForPdf } from '@/lib/pdf/pdf-assets'
+import {
+  downloadPdfBlob,
+  openPdfBlobForPrint,
+  type PdfShareTarget,
+  resolveSafeImageForPdf,
+  sharePdfBlob,
+} from '@/lib/pdf/pdf-assets'
 import type {
   Organization,
   OrganizationSettings,
@@ -134,4 +140,42 @@ export async function downloadPaymentReceiptPdf(data: PaymentReceiptPdfData): Pr
 export async function openPaymentReceiptPdfForPrint(data: PaymentReceiptPdfData): Promise<void> {
   const blob = await renderPaymentReceiptPdf(data)
   openPdfBlobForPrint(blob, receiptFileName(data.receiptNumber))
+}
+
+/**
+ * Renders the receipt PDF and invokes the OS share sheet without downloading.
+ * Returns a `PdfShareTarget` when direct file sharing is unavailable so the UI
+ * can show a fallback share sheet instead of silently downloading.
+ */
+export async function sharePaymentReceiptPdf(
+  data: PaymentReceiptPdfData,
+  options: { readonly amountLabel: string; readonly onView?: () => void },
+): Promise<PdfShareTarget | null> {
+  const blob = await renderPaymentReceiptPdf(data)
+  const fileName = receiptFileName(data.receiptNumber)
+  const shareText = [
+    `Receipt ${data.receiptNumber}`,
+    options.amountLabel,
+    data.customerName,
+    data.rentalReference ? `Contract ${data.rentalReference}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const result = await sharePdfBlob(blob, fileName, {
+    title: `Receipt ${data.receiptNumber}`,
+    text: shareText,
+  })
+  if (result === 'unsupported') {
+    return {
+      blob,
+      fileName,
+      title: `Receipt ${data.receiptNumber}`,
+      description: `${options.amountLabel} · ${data.customerName}`,
+      shareText,
+      recipientPhone: data.customerPhone,
+      recipientEmail: data.customerEmail,
+      onView: options.onView,
+    }
+  }
+  return null
 }

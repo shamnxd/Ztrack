@@ -642,4 +642,54 @@ describe('the contract PDF', () => {
     })
     expect((standardPdf.toString('latin1').match(/\/Subtype\s*\/Image\b/g) ?? []).length).toBe(1)
   }, 60_000)
+
+  it('renders Vehicle Check Report markings and checked boxes on the bilingual contract PDF', async () => {
+    const base = snapshot()
+    const marked = snapshot({
+      agency: {
+        ...base.agency,
+        country_code: 'OM',
+        time_zone: 'Asia/Muscat',
+        agreement_template: 'bilingual_om',
+        bilingual_agreement_enabled: true,
+      },
+      handover: {
+        ...base.handover,
+        vehicle_check_report: {
+          out_marks: [
+            { kind: 'dent', x: 35, y: 40 },
+            {
+              kind: 'scratch',
+              points: [
+                { x: 25, y: 65 },
+                { x: 42, y: 78 },
+              ],
+            },
+          ],
+          in_marks: [{ kind: 'missing', x: 80, y: 48 }],
+          checklist: [true, false, true, false, true],
+        },
+      },
+    })
+
+    const pdf = await render(marked)
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-')
+    const text = extractText(pdf)
+    expect(text).toContain('Vehicle Check Report')
+    expect(text).toContain('X = DENT')
+
+    // Marked + checked PDF should emit more drawing operations than a blank one.
+    const unmarkedPdf = await render(
+      snapshot({
+        agency: {
+          ...base.agency,
+          country_code: 'OM',
+          time_zone: 'Asia/Muscat',
+          agreement_template: 'bilingual_om',
+          bilingual_agreement_enabled: true,
+        },
+      }),
+    )
+    expect(pdf.length).toBeGreaterThan(unmarkedPdf.length)
+  }, 30_000)
 })

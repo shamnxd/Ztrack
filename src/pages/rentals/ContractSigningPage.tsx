@@ -12,7 +12,12 @@ import {
   submitRemoteContractSignature,
 } from '@/features/rentals/api'
 import { RenterSignaturePad } from '@/features/rentals/components/SignaturePad'
+import { VehicleCheckReportEditor } from '@/features/rentals/components/VehicleCheckReportEditor'
 import { DEFAULT_BILINGUAL_CLAUSES } from '@/features/rentals/bilingual-terms'
+import {
+  hasVehicleCheckReportData,
+  normalizeVehicleCheckReport,
+} from '@/features/rentals/vehicle-check-report'
 import { formatDateTime } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
@@ -338,6 +343,28 @@ function AgreementSigningForm({
             </div>
           </CardBody>
         </Card>
+
+        {/* Vehicle Check Report (bilingual agreements when marked) */}
+        {isBilingual &&
+        agreement.vehicle.vehicleCheckReport &&
+        hasVehicleCheckReportData(
+          normalizeVehicleCheckReport(agreement.vehicle.vehicleCheckReport),
+        ) ? (
+          <Card>
+            <CardBody className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-ink text-sm font-semibold">Vehicle Check Report</h2>
+                <span dir="rtl" className="text-ink text-sm font-semibold">
+                  تقرير تفتيش للمركبة
+                </span>
+              </div>
+              <VehicleCheckReportEditor
+                value={normalizeVehicleCheckReport(agreement.vehicle.vehicleCheckReport)}
+                mode="readonly"
+              />
+            </CardBody>
+          </Card>
+        ) : null}
 
         {/* Policies & Terms */}
         {visiblePolicies.length > 0 || agreement.terms.contractTerms || isBilingual ? (

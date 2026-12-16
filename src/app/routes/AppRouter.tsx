@@ -130,6 +130,8 @@ const RentalDetailPage = lazyWithRetry(() =>
     default: module.RentalDetailPage,
   })),
 )
+const QuotationsPage = lazyWithRetry(() => import('@/pages/quotations/QuotationsPage'))
+const QuotationFormPage = lazyWithRetry(() => import('@/pages/quotations/QuotationFormPage'))
 
 const CalendarPage = lazyWithRetry(() =>
   import('@/pages/calendar/CalendarPage').then((module) => ({ default: module.CalendarPage })),
@@ -466,6 +468,15 @@ export function AppRouter() {
                         way into it. */}
                     <Route element={<RequirePlanFeature feature="calendar" />}>
                       <Route path={paths.calendar} element={<CalendarPage />} />
+                    </Route>
+                    <Route element={<RequirePlanFeature feature="quotations" />}>
+                      <Route path={paths.quotations} element={<QuotationsPage />} />
+                      <Route element={<RequirePermission permission="rentals.create" />}>
+                        <Route path={paths.quotationNew} element={<QuotationFormPage />} />
+                      </Route>
+                      <Route element={<RequirePermission permission="rentals.update" />}>
+                        <Route path={paths.quotationEdit} element={<QuotationFormPage />} />
+                      </Route>
                     </Route>
                   </Route>
 

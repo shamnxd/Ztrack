@@ -457,7 +457,74 @@ export interface ExtraPeopleAndSettingsUiStrings {
   readonly operatingResult: string
 }
 
+export interface ExtraQuotationsStrings {
+  readonly title: string
+  readonly subtitle: string
+  readonly newQuotation: string
+  readonly editTitle: string
+  readonly searchPlaceholder: string
+  readonly noMatchesTitle: string
+  readonly noMatchesDesc: string
+  readonly emptyTitle: string
+  readonly emptyDesc: string
+  readonly createRental: string
+  readonly viewRental: string
+  readonly viewAction: string
+  readonly share: string
+  readonly downloadPdf: string
+  readonly previewTitle: string
+  readonly deleteTitle: string
+  readonly deleteDesc: string
+  readonly deleteConfirm: string
+  readonly deletedToast: string
+  readonly notFoundDesc: string
+  readonly backToList: string
+  readonly detailsHeading: string
+  readonly numberLabel: string
+  readonly numberAutoHint: string
+  readonly numberRequired: string
+  readonly dateLabel: string
+  readonly currencyLabel: string
+  readonly recipientHeading: string
+  readonly pickCustomer: string
+  readonly unlinkCustomer: string
+  readonly recipientNameLabel: string
+  readonly recipientPlaceholder: string
+  readonly recipientArabicLabel: string
+  readonly recipientArabicPlaceholder: string
+  readonly itemsHeading: string
+  readonly addItem: string
+  readonly itemLabel: string
+  readonly customVehicleOption: string
+  readonly fleetVehicleLabel: string
+  readonly vehicleModelLabel: string
+  readonly unitLabel: string
+  readonly priceLabel: string
+  readonly invalidPrice: string
+  readonly termsHeading: string
+  readonly termsFieldLabel: string
+  readonly termsFieldHint: string
+  readonly notesLabel: string
+  readonly notesPlaceholder: string
+  readonly createSubmit: string
+  readonly createdToast: string
+  readonly updatedToast: string
+  readonly settingsTitle: string
+  readonly settingsDescription: string
+  readonly settingsSaved: string
+  readonly prefixLabel: string
+  readonly prefixHint: string
+  readonly nextNumberLabel: string
+  readonly nextNumberHint: string
+  readonly defaultTermsLabel: string
+  readonly defaultTermsHint: string
+  readonly prefillBannerTitle: string
+  readonly prefillBannerDesc: string
+  readonly anyVehicle: string
+}
+
 export interface ExtraWorkspaceTranslations {
+  readonly quotations: ExtraQuotationsStrings
   readonly receipts: ExtraReceiptsStrings
   readonly financeUi: ExtraFinanceUiStrings
   readonly rentalsUi: ExtraRentalsUiStrings

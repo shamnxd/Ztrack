@@ -27,6 +27,7 @@ import type {
   RentalSwapReason,
   RentalUsageRow,
   RentalVehicleAssignment,
+  VehicleCheckReport,
 } from '@/types/database'
 
 import type { QuoteLine } from './pricing'
@@ -698,6 +699,20 @@ export async function updateRentalAgreementMeta(
   return data
 }
 
+export async function updateRentalVehicleCheckReport(
+  rentalId: string,
+  report: VehicleCheckReport | null,
+): Promise<Rental> {
+  const { data, error } = await getSupabaseClient()
+    .from('rentals')
+    .update({ vehicle_check_report: report })
+    .eq('id', rentalId)
+    .select()
+    .single()
+  if (error) throw toAppError(error)
+  return data
+}
+
 export async function deleteRental(rentalId: string): Promise<void> {
   const { error } = await getSupabaseClient().rpc('rental_delete_record', {
     p_rental_id: rentalId,
@@ -1249,6 +1264,7 @@ export interface ContractSigningAgreement {
     readonly colorAr: string | null
     readonly odometerOut: number | null
     readonly fuelOutPercent: number | null
+    readonly vehicleCheckReport?: VehicleCheckReport | null
   }
   readonly rental: {
     readonly startsAt: string | null

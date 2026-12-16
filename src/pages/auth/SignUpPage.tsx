@@ -59,7 +59,10 @@ export function SignUpPage() {
         rememberPendingConfirmEmail(result.email)
         void navigate(`${paths.confirmEmail}?email=${encodeURIComponent(result.email)}`, {
           replace: true,
-          state: { email: result.email },
+          state: {
+            email: result.email,
+            verificationMethod: result.emailVerificationMethod,
+          },
         })
       }
     } catch (error) {

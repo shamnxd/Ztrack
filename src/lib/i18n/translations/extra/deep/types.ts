@@ -214,6 +214,21 @@ export interface ExtraRentalOpsStrings {
   readonly deliveredBy: string
   readonly collectedBy: string
   readonly staffNamePlaceholder: string
+  readonly vehicleCheckReportTitle: string
+  readonly vehicleCheckReportDesc: string
+  readonly markScratch: string
+  readonly markDent: string
+  readonly markMissing: string
+  readonly markDrawHint: string
+  readonly undoMark: string
+  readonly clearMarks: string
+  readonly outDiagramAria: string
+  readonly inDiagramAria: string
+  readonly vehicleChecklistAria: string
+  readonly vehicleCheckBoxAria: string
+  readonly saveCheckReportBtn: string
+  readonly checkReportSavedToast: string
+  readonly couldNotSaveCheckReport: string
 
   readonly collectingToday: string
   readonly dueBackToday: string

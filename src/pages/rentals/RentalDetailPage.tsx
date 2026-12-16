@@ -67,6 +67,12 @@ import {
 } from '@/features/rentals/components/RentalBadges'
 import { ReplaceVehicleDialog } from '@/features/rentals/components/ReplaceVehicleDialog'
 import { SubstituteVehicleDialog } from '@/features/rentals/components/SubstituteVehicleDialog'
+import { VehicleCheckReportEditor } from '@/features/rentals/components/VehicleCheckReportEditor'
+import {
+  hasVehicleCheckReportData,
+  normalizeVehicleCheckReport,
+  type VehicleCheckReport,
+} from '@/features/rentals/vehicle-check-report'
 import {
   ACTION_LABELS,
   RENTAL_STATUS_DESCRIPTIONS,
@@ -97,6 +103,7 @@ import {
   useReopenRental,
   useSetRentalCommission,
   useUpdateRentalAgreementMeta,
+  useUpdateVehicleCheckReport,
 } from '@/features/rentals/queries'
 import { TOLL_STATUS_LABELS, TOLL_STATUS_TONES } from '@/features/tolls/domain'
 import { useTollsAndFines } from '@/features/tolls/queries'
@@ -181,6 +188,7 @@ export function RentalDetailPage() {
   const deleteRental = useDeleteRental()
   const saveCommission = useSetRentalCommission(rentalId ?? '')
   const saveAgreementMeta = useUpdateRentalAgreementMeta(rentalId ?? '')
+  const saveVehicleCheckReport = useUpdateVehicleCheckReport(rentalId ?? '')
 
   const [handover, setHandover] = useState<'pickup' | 'return' | null>(null)
   const [payment, setPayment] = useState<
@@ -201,6 +209,8 @@ export function RentalDetailPage() {
   const [commissionDraft, setCommissionDraft] = useState<CommissionDraftState | null>(null)
   const [editingAgreementMeta, setEditingAgreementMeta] = useState(false)
   const [agreementMetaDraft, setAgreementMetaDraft] = useState<AgreementMetaDraft | null>(null)
+  const [editingCheckReport, setEditingCheckReport] = useState(false)
+  const [checkReportDraft, setCheckReportDraft] = useState<VehicleCheckReport | null>(null)
   const [ratePlanDraft, setRatePlanDraft] = useState<RentalRatePlan>('daily')
   const [graceMinutesDraft, setGraceMinutesDraft] = useState<number>(0)
 
@@ -1563,6 +1573,71 @@ export function RentalDetailPage() {
               </Card>
             ) : null}
 
+            {hasBilingualAgreement ? (
+              <Card>
+                <CardHeader
+                  title={t('workspace.extra.rentalOps.vehicleCheckReportTitle')}
+                  description={t('workspace.extra.rentalOps.vehicleCheckReportDesc')}
+                  actions={
+                    canUpdate && rental.status !== 'cancelled' ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          if (!editingCheckReport) {
+                            setCheckReportDraft(
+                              normalizeVehicleCheckReport(rental.vehicle_check_report),
+                            )
+                          }
+                          setEditingCheckReport((prev) => !prev)
+                        }}
+                      >
+                        {editingCheckReport
+                          ? t('workspace.extra.rentalOps.closeBtn')
+                          : t('workspace.extra.rentalOps.editBtn')}
+                      </Button>
+                    ) : null
+                  }
+                />
+                <CardBody className="space-y-3">
+                  <VehicleCheckReportEditor
+                    value={
+                      editingCheckReport && checkReportDraft
+                        ? checkReportDraft
+                        : normalizeVehicleCheckReport(rental.vehicle_check_report)
+                    }
+                    onChange={editingCheckReport ? setCheckReportDraft : undefined}
+                    mode={editingCheckReport ? 'full' : 'readonly'}
+                  />
+                  {editingCheckReport && checkReportDraft ? (
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        isLoading={saveVehicleCheckReport.isPending}
+                        onClick={async () => {
+                          try {
+                            await saveVehicleCheckReport.mutateAsync(
+                              hasVehicleCheckReportData(checkReportDraft) ? checkReportDraft : null,
+                            )
+                            setEditingCheckReport(false)
+                            toast.success(t('workspace.extra.rentalOps.checkReportSavedToast'))
+                          } catch (err) {
+                            toast.error(
+                              t('workspace.extra.rentalOps.couldNotSaveCheckReport'),
+                              toErrorMessage(err),
+                            )
+                          }
+                        }}
+                      >
+                        {t('workspace.extra.rentalOps.saveCheckReportBtn')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </CardBody>
+              </Card>
+            ) : null}
+
             <ContractPanel
               rentalId={rentalId}
               organizationId={organization.id}
@@ -1597,6 +1672,8 @@ export function RentalDetailPage() {
           excessKmRateMinor={rental.excess_km_rate_minor ?? 0}
           priorSegmentsKm={priorSegmentsKm}
           returnGraceMinutes={activeGraceMinutes}
+          showVehicleCheckReport={hasBilingualAgreement}
+          initialVehicleCheckReport={rental.vehicle_check_report ?? null}
           onAddReturnLines={async (extraLines) => {
             for (const [offset, line] of extraLines.entries()) {
               await addCharge.mutateAsync({

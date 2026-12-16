@@ -18,6 +18,35 @@
 
 export type Json = string | number | boolean | null | { [key: string]: Json } | Json[]
 
+export type VehicleCheckPoint = {
+  readonly x: number
+  readonly y: number
+}
+
+export type VehicleCheckMark =
+  | {
+      readonly kind: 'dent'
+      readonly x: number
+      readonly y: number
+    }
+  | {
+      readonly kind: 'missing'
+      readonly x: number
+      readonly y: number
+    }
+  | {
+      readonly kind: 'scratch'
+      readonly points: ReadonlyArray<VehicleCheckPoint>
+    }
+
+export type VehicleCheckChecklist = readonly [boolean, boolean, boolean, boolean, boolean]
+
+export type VehicleCheckReport = {
+  readonly out_marks: ReadonlyArray<VehicleCheckMark>
+  readonly in_marks: ReadonlyArray<VehicleCheckMark>
+  readonly checklist: VehicleCheckChecklist
+}
+
 export type OrgRole = 'owner' | 'admin' | 'manager' | 'staff'
 export type MemberStatus = 'active' | 'suspended'
 /**
@@ -329,6 +358,34 @@ type OrganizationSettingsRow = {
   default_monthly_km_days?: number
   default_excess_km_rate_minor?: number
   return_grace_minutes?: number
+  quotation_prefix?: string
+  quotation_next_number?: number
+  quotation_terms?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type QuotationItem = {
+  vehicle_id: string | null
+  vehicle_model: string
+  unit: string
+  price_minor: number
+}
+
+type QuotationRow = {
+  id: string
+  organization_id: string
+  quotation_number: string
+  quote_date: string
+  customer_id: string | null
+  recipient_name: string
+  recipient_name_ar: string | null
+  currency: string
+  items: QuotationItem[]
+  terms: string | null
+  notes: string | null
+  converted_rental_id: string | null
+  created_by: string | null
   created_at: string
   updated_at: string
 }
@@ -692,6 +749,7 @@ type RentalRow = {
   documents_deposited_expiry?: string | null
   delivered_by?: string | null
   collected_by?: string | null
+  vehicle_check_report?: VehicleCheckReport | null
   created_by: string | null
   created_at: string
   updated_at: string
@@ -848,6 +906,7 @@ export type ContractSnapshot = {
     return_fuel_percent: number | null
     return_condition_notes: string | null
     total_driven_km?: number | null
+    vehicle_check_report?: VehicleCheckReport | null
   }
   terms: {
     version: number
@@ -2036,6 +2095,7 @@ export type PlanLimits = {
   non_revenue_movements?: boolean
   finance_receipts?: boolean
   versioned_contracts?: boolean
+  quotations?: boolean
 }
 
 type OrganizationFeatureOverridesRow = {
@@ -2249,12 +2309,15 @@ export type PlatformPaymentRow = {
   created_at: string
 }
 
+export type EmailVerificationMethod = 'link' | 'otp'
+
 export type PlatformSettingsRow = {
   company_name: string | null
   support_email: string | null
   last_webhook_at: string | null
   last_webhook_event: string | null
   require_email_verification: boolean
+  email_verification_method?: EmailVerificationMethod
 }
 
 export type PlatformOperatorRow = {
@@ -2847,6 +2910,16 @@ export interface Database {
         Row: OrganizationSettingsRow
         Insert: Insertable<OrganizationSettingsRow, 'organization_id', ManagedColumns>
         Update: Updatable<OrganizationSettingsRow, 'organization_id' | ManagedColumns>
+        Relationships: []
+      }
+      quotations: {
+        Row: QuotationRow
+        Insert: Insertable<
+          QuotationRow,
+          'organization_id' | 'recipient_name' | 'currency' | 'items',
+          'id' | 'created_by' | ManagedColumns
+        >
+        Update: Updatable<QuotationRow, 'id' | 'organization_id' | 'created_by' | ManagedColumns>
         Relationships: []
       }
       vehicles: {
@@ -3741,12 +3814,16 @@ export interface Database {
           p_company_name: string | null
           p_support_email: string | null
           p_require_email_verification?: boolean | null
+          p_email_verification_method?: EmailVerificationMethod | null
         }
         Returns: undefined
       }
       auth_signup_policy: {
         Args: Record<string, never>
-        Returns: { require_email_verification: boolean }[]
+        Returns: {
+          require_email_verification: boolean
+          email_verification_method: EmailVerificationMethod
+        }[]
       }
       complete_my_email_verification: {
         Args: Record<string, never>
@@ -4274,6 +4351,15 @@ export interface Database {
         }
         Returns: RentalRow
       }
+      quotation_update_settings: {
+        Args: {
+          p_organization_id: string
+          p_prefix: string
+          p_next_number: number
+          p_terms?: string | null
+        }
+        Returns: OrganizationSettingsRow
+      }
     }
     Enums: {
       org_role: OrgRole
@@ -4400,3 +4486,4 @@ export type OverviewTaxSummaryRow = {
 export type InvoiceRecord = Tables<'invoices'>
 export type VehicleMovement = Tables<'vehicle_movements'>
 export type OrganizationFeatureOverride = Tables<'organization_feature_overrides'>
+export type Quotation = Tables<'quotations'>

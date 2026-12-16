@@ -1,4 +1,4 @@
-import { Download, FileSignature, PenLine, RefreshCw, RotateCcw, Share2 } from 'lucide-react'
+import { Download, Eye, FileSignature, PenLine, RefreshCw, RotateCcw, Share2 } from 'lucide-react'
 import { useState } from 'react'
 
 import {
@@ -13,6 +13,8 @@ import {
   EmptyState,
   Field,
   Input,
+  PdfShareDialog,
+  type PdfShareTarget,
   useToast,
 } from '@/components/ui'
 import { useOrganization, usePlanFeature } from '@/features/workspace/workspace-context'
@@ -23,13 +25,14 @@ import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalContract, RentalStatus } from '@/types/database'
 
 import { deriveAgreementStatus, saveReusableCustomerSignature } from '../api'
-import { contractFileName } from '../contract-pdf'
+import { contractFileName, shareContractPdfBlob } from '../contract-pdf'
 import { useIssueContract, useRentalContracts, useSignContract } from '../queries'
 import {
   resolveAndRenderContractPdf,
   storeContractPdf,
   storeContractSignatureAsset,
 } from '../storage'
+import { ContractPreviewDialog } from './ContractPreviewDialog'
 import { ContractStatusBadge } from './RentalBadges'
 import { ShareSigningLinkDialog } from './ShareSigningLinkDialog'
 import { RenterSignaturePad } from './SignaturePad'
@@ -77,14 +80,34 @@ export function ContractPanel({
   const signContract = useSignContract()
 
   const [generating, setGenerating] = useState<string | null>(null)
+  const [sharingPdfId, setSharingPdfId] = useState<string | null>(null)
   const [signing, setSigning] = useState<RentalContract | null>(null)
   const [sharing, setSharing] = useState<RentalContract | null>(null)
+  const [viewing, setViewing] = useState<RentalContract | null>(null)
+  const [shareTarget, setShareTarget] = useState<PdfShareTarget | null>(null)
 
   const allContracts = contractsQuery.data ?? []
   const contracts = hasVersionedContracts
     ? allContracts
     : allContracts.filter((contract) => contract.status !== 'superseded')
   const current = contracts[0]
+
+  const ensureContractPdfBlob = async (contract: RentalContract): Promise<Blob> => {
+    const blob = await resolveAndRenderContractPdf(contract, organization)
+
+    if (!contract.pdf_path) {
+      await storeContractPdf({
+        organizationId,
+        rentalId,
+        contractId: contract.id,
+        version: contract.version,
+        bytes: blob,
+      })
+      await contractsQuery.refetch()
+    }
+
+    return blob
+  }
 
   /**
    * Renders the PDF, stores it privately and records its size and checksum.
@@ -96,18 +119,7 @@ export function ContractPanel({
   const generate = async (contract: RentalContract, { download = true } = {}) => {
     setGenerating(contract.id)
     try {
-      const blob = await resolveAndRenderContractPdf(contract, organization)
-
-      if (!contract.pdf_path) {
-        await storeContractPdf({
-          organizationId,
-          rentalId,
-          contractId: contract.id,
-          version: contract.version,
-          bytes: blob,
-        })
-        await contractsQuery.refetch()
-      }
+      const blob = await ensureContractPdfBlob(contract)
 
       if (download) {
         downloadPdfBlob(blob, contractFileName(contract.snapshot))
@@ -116,6 +128,23 @@ export function ContractPanel({
       toast.error('Could not produce the contract', toErrorMessage(error))
     } finally {
       setGenerating(null)
+    }
+  }
+
+  const handleSharePdf = async (contract: RentalContract) => {
+    setSharingPdfId(contract.id)
+    try {
+      const blob = await ensureContractPdfBlob(contract)
+      const fallbackTarget = await shareContractPdfBlob(contract, blob, {
+        onView: () => setViewing(contract),
+      })
+      if (fallbackTarget) {
+        setShareTarget(fallbackTarget)
+      }
+    } catch (error) {
+      toast.error('Could not produce the contract', toErrorMessage(error))
+    } finally {
+      setSharingPdfId(null)
     }
   }
 
@@ -259,21 +288,46 @@ export function ContractPanel({
                         </Button>
                       </>
                     ) : null}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className={
+                        canSignOrShare
+                          ? 'whitespace-nowrap'
+                          : 'flex-1 justify-center whitespace-nowrap sm:flex-none'
+                      }
+                      leadingIcon={<Eye />}
+                      onClick={() => setViewing(contract)}
+                    >
+                      {t('common.view')}
+                    </Button>
                     {hasPdfContracts ? (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className={
-                          canSignOrShare
-                            ? 'whitespace-nowrap'
-                            : 'w-full justify-center whitespace-nowrap sm:w-auto'
-                        }
-                        leadingIcon={<Download />}
-                        onClick={() => void generate(contract)}
-                        isLoading={generating === contract.id}
-                      >
-                        PDF
-                      </Button>
+                      <>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className={
+                            canSignOrShare
+                              ? 'whitespace-nowrap'
+                              : 'flex-1 justify-center whitespace-nowrap sm:flex-none'
+                          }
+                          leadingIcon={<Share2 />}
+                          onClick={() => void handleSharePdf(contract)}
+                          isLoading={sharingPdfId === contract.id}
+                        >
+                          {t('common.sharePdf')}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="whitespace-nowrap"
+                          leadingIcon={<Download />}
+                          onClick={() => void generate(contract)}
+                          isLoading={generating === contract.id}
+                        >
+                          PDF
+                        </Button>
+                      </>
                     ) : null}
                   </div>
                 </li>
@@ -313,6 +367,18 @@ export function ContractPanel({
           onClose={() => setSharing(null)}
         />
       ) : null}
+
+      <ContractPreviewDialog
+        contract={viewing}
+        hasPdfContracts={hasPdfContracts}
+        onClose={() => setViewing(null)}
+        onSharePdf={(contract) => void handleSharePdf(contract)}
+        isSharingPdf={viewing ? sharingPdfId === viewing.id : false}
+        onDownloadPdf={(contract) => void generate(contract)}
+        isDownloadingPdf={viewing ? generating === viewing.id : false}
+      />
+
+      <PdfShareDialog target={shareTarget} onClose={() => setShareTarget(null)} />
     </Card>
   )
 }

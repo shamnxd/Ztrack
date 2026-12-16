@@ -70,5 +70,15 @@ describe('AdminSettingsPage', () => {
       supportEmail: 'support@ztrack.test',
       requireEmailVerification: false,
     })
+
+    const linkButton = screen.getByRole('button', { name: 'Email link' })
+    await user.click(linkButton)
+
+    expect(updateSpy).toHaveBeenCalledWith({
+      companyName: 'Ztrack Cloud',
+      supportEmail: 'support@ztrack.test',
+      requireEmailVerification: true,
+      emailVerificationMethod: 'link',
+    })
   })
 })

@@ -92,9 +92,10 @@ function previewAllowed(key: string, now: number): boolean {
     for (const [existing, entry] of previewHits) {
       if (entry.resetAt <= now) previewHits.delete(existing)
     }
-    // Still full: every bucket is live, so refuse rather than grow without
-    // bound. A legitimate visitor retries in under a minute.
-    if (previewHits.size >= PREVIEW_MAX_KEYS) return false
+    if (previewHits.size >= PREVIEW_MAX_KEYS) {
+      const oldestKey = previewHits.keys().next().value
+      if (oldestKey !== undefined) previewHits.delete(oldestKey)
+    }
   }
 
   const entry = previewHits.get(key)

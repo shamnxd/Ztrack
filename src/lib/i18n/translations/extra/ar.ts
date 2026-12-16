@@ -5,9 +5,11 @@ import { opsFinancingDeepAr } from './deep/opsFinancingDeepAr'
 import { calendarOverviewAr, rentalOpsAr } from './deep/rentalsAndCalendarAr'
 import { reportsDeepAr } from './deep/reportsDeepAr'
 import { workspaceOpsDeepAr } from './deep/workspaceOpsDeepAr'
+import { quotationsAr } from './quotations'
 import type { ExtraWorkspaceTranslations } from './types'
 
 export const extraAr: ExtraWorkspaceTranslations = {
+  quotations: quotationsAr,
   receipts: {
     backToRental: 'العودة إلى {{reference}}',
     backToReceipts: 'سندات القبض والدفعات',

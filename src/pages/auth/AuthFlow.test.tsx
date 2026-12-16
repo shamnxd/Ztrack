@@ -752,4 +752,40 @@ describe('Auth & onboarding pages', () => {
     expect(signOutSpy).toHaveBeenCalledOnce()
     expect(screen.queryByText('Agency Dashboard')).not.toBeInTheDocument()
   })
+
+  it('verifies a 6-digit OTP code on ConfirmEmailPage when OTP verification mode is active', async () => {
+    const authApi = await import('@/features/auth/api')
+    const user = userEvent.setup()
+
+    const verifySpy = vi.spyOn(authApi, 'verifySignupEmailCode').mockResolvedValue(true)
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={qc}>
+        <ToastProvider>
+          <AuthContext.Provider value={authValue}>
+            <MemoryRouter
+              initialEntries={[
+                {
+                  pathname: paths.confirmEmail,
+                  state: { email: 'otp@agency.example', verificationMethod: 'otp' },
+                },
+              ]}
+            >
+              <Routes>
+                <Route path={paths.confirmEmail} element={<ConfirmEmailPage />} />
+                <Route path={paths.overview} element={<p>Workspace overview</p>} />
+              </Routes>
+            </MemoryRouter>
+          </AuthContext.Provider>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+
+    await user.type(screen.getByLabelText(/Verification code/i), '654321')
+    await user.click(screen.getByRole('button', { name: /Verify email/i }))
+
+    expect(verifySpy).toHaveBeenCalledWith('otp@agency.example', '654321')
+    expect(await screen.findByText('Workspace overview')).toBeInTheDocument()
+  })
 })

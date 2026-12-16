@@ -78,6 +78,13 @@ export interface TranslationDictionary {
     readonly all: string
     readonly open: string
     readonly view: string
+    readonly share: string
+    readonly sharePdf: string
+    readonly viewPdf: string
+    readonly openPdf: string
+    readonly sharePdfReadyDesc: string
+    readonly sharePdfUnsupportedDesc: string
+    readonly popupBlockedOpenPdf: string
     readonly downloadPdf: string
     readonly print: string
     readonly restoringSession: string
@@ -110,6 +117,7 @@ export interface TranslationDictionary {
       readonly reports: string
       readonly rentals: string
       readonly agreements: string
+      readonly quotations: string
       readonly calendar: string
       readonly tollsFines: string
       readonly vehicleMovements: string
@@ -418,10 +426,19 @@ export interface TranslationDictionary {
       readonly title: string
       readonly sentPrefix: string
       readonly sentSuffix: string
+      readonly sentOtpPrefix: string
+      readonly sentOtpSuffix: string
       readonly fallbackDesc: string
       readonly autoAdvance: string
       readonly spamHint: string
       readonly workEmailLabel: string
+      readonly otpCodeLabel: string
+      readonly otpPlaceholder: string
+      readonly otpRequiredError: string
+      readonly verifyCodeButton: string
+      readonly verifiedToastTitle: string
+      readonly verifiedToastBody: string
+      readonly verifiedSignInHint: string
       readonly sendLink: string
       readonly resendIn: string
       readonly resendLink: string

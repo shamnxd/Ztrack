@@ -23,7 +23,7 @@ import { updatePlatformSettings } from '@/features/platform/api'
 import { usePlatformSettings, useRazorpayStatus } from '@/features/platform/queries'
 import { formatDateTime } from '@/lib/datetime/format'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import type { PlatformSettingsRow } from '@/types/database'
+import type { EmailVerificationMethod, PlatformSettingsRow } from '@/types/database'
 
 function CompanyForm({ settings }: { settings: PlatformSettingsRow }) {
   const client = useQueryClient()
@@ -179,6 +179,8 @@ function SignupVerificationCard({ settings }: { settings: PlatformSettingsRow })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const requireVerification = settings.require_email_verification
+  const verificationMethod: EmailVerificationMethod =
+    settings.email_verification_method === 'link' ? 'link' : 'otp'
 
   const handleToggle = async (nextRequired: boolean) => {
     setSaving(true)
@@ -197,6 +199,30 @@ function SignupVerificationCard({ settings }: { settings: PlatformSettingsRow })
       )
     } catch (toggleError) {
       setError(toErrorMessage(toggleError))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleMethodChange = async (nextMethod: EmailVerificationMethod) => {
+    if (nextMethod === verificationMethod || saving) return
+    setSaving(true)
+    setError(null)
+    try {
+      await updatePlatformSettings({
+        companyName: settings.company_name,
+        supportEmail: settings.support_email,
+        requireEmailVerification: requireVerification,
+        emailVerificationMethod: nextMethod,
+      })
+      await client.invalidateQueries({ queryKey: ['platform', 'settings'] })
+      toast.success(
+        nextMethod === 'otp'
+          ? 'Email verification set to 6-digit OTP code'
+          : 'Email verification set to confirmation link',
+      )
+    } catch (methodError) {
+      setError(toErrorMessage(methodError))
     } finally {
       setSaving(false)
     }
@@ -234,6 +260,53 @@ function SignupVerificationCard({ settings }: { settings: PlatformSettingsRow })
             onChange={(event) => void handleToggle(event.target.checked)}
           />
         </div>
+
+        {requireVerification ? (
+          <div className="border-line flex flex-wrap items-start justify-between gap-4 border-t pt-4">
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="text-ink text-[0.875rem] font-medium">Verification method</p>
+              <p className="text-ink-muted text-[0.8125rem] leading-5">
+                Choose whether new sign-ups enter an email OTP code or click a confirmation link.
+                Make sure your Supabase Confirm Signup email template includes{' '}
+                <code className="text-ink font-mono text-[0.75rem]">{'{{ .Token }}'}</code> for OTP
+                codes.
+              </p>
+            </div>
+            <div
+              role="group"
+              aria-label="Verification method"
+              className="border-line bg-surface-inset inline-flex shrink-0 rounded-md border p-0.5"
+            >
+              <button
+                type="button"
+                disabled={saving}
+                aria-pressed={verificationMethod === 'otp'}
+                onClick={() => void handleMethodChange('otp')}
+                className={
+                  verificationMethod === 'otp'
+                    ? 'bg-surface text-ink shadow-raised rounded px-3 py-1.5 text-[0.8125rem] font-medium'
+                    : 'text-ink-muted hover:text-ink rounded px-3 py-1.5 text-[0.8125rem] font-medium'
+                }
+              >
+                OTP code
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                aria-pressed={verificationMethod === 'link'}
+                onClick={() => void handleMethodChange('link')}
+                className={
+                  verificationMethod === 'link'
+                    ? 'bg-surface text-ink shadow-raised rounded px-3 py-1.5 text-[0.8125rem] font-medium'
+                    : 'text-ink-muted hover:text-ink rounded px-3 py-1.5 text-[0.8125rem] font-medium'
+                }
+              >
+                Email link
+              </button>
+            </div>
+          </div>
+        ) : null}
+
         {error ? <p className="text-critical-700 text-[0.8125rem]">{error}</p> : null}
       </CardBody>
     </Card>

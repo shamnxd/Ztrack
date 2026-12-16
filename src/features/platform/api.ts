@@ -274,26 +274,35 @@ export async function setAgencyPlan(
 export async function fetchPlatformSettings(): Promise<PlatformSettingsRow> {
   const { data, error } = await getSupabaseClient().rpc('platform_get_settings')
   if (error) throw toAppError(error)
-  return (
-    (data ?? [])[0] ?? {
-      company_name: null,
-      support_email: null,
-      last_webhook_at: null,
-      last_webhook_event: null,
-      require_email_verification: true,
-    }
-  )
+  const row = (data ?? [])[0]
+  return row
+    ? {
+        ...row,
+        email_verification_method: row.email_verification_method === 'link' ? 'link' : 'otp',
+      }
+    : {
+        company_name: null,
+        support_email: null,
+        last_webhook_at: null,
+        last_webhook_event: null,
+        require_email_verification: true,
+        email_verification_method: 'otp',
+      }
 }
 
 export async function updatePlatformSettings(input: {
   companyName: string | null
   supportEmail: string | null
   requireEmailVerification?: boolean | null
+  emailVerificationMethod?: 'link' | 'otp' | null
 }): Promise<void> {
   const { error } = await getSupabaseClient().rpc('platform_update_settings', {
     p_company_name: input.companyName,
     p_support_email: input.supportEmail,
     p_require_email_verification: input.requireEmailVerification ?? null,
+    ...(input.emailVerificationMethod !== undefined
+      ? { p_email_verification_method: input.emailVerificationMethod }
+      : {}),
   })
   if (error) throw toAppError(error)
 }

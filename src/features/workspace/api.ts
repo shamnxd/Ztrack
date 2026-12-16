@@ -1,7 +1,7 @@
 import { normalizePlanLimits } from '@/features/platform/api'
 import { getSupabaseClient } from '@/lib/supabase/client'
 import { AppError, toAppError } from '@/lib/supabase/errors'
-import { detectImageType } from '@/lib/supabase/storage'
+import { SENSITIVE_FILE_CACHE_CONTROL, detectImageType } from '@/lib/supabase/storage'
 import type {
   Organization,
   OrganizationSettings,
@@ -167,7 +167,11 @@ export async function uploadOrganizationAsset(
 
   const { error } = await getSupabaseClient()
     .storage.from(LOGO_BUCKET)
-    .upload(path, file, { cacheControl: '3600', upsert: false, contentType })
+    .upload(path, file, {
+      cacheControl: kind === 'logo' ? '3600' : SENSITIVE_FILE_CACHE_CONTROL,
+      upsert: false,
+      contentType,
+    })
 
   if (error) throw toAppError(error)
   return path

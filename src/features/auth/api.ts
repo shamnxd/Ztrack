@@ -2,6 +2,8 @@ import { getSupabaseClient } from '@/lib/supabase/client'
 import { AppError, toAppError } from '@/lib/supabase/errors'
 import { invokeEdgeFunction } from '@/lib/supabase/invoke-function'
 
+import type { EmailVerificationMethod } from '@/types/database'
+
 import type { CreateOrganizationInput, SignInInput, SignUpInput } from './schemas'
 
 /** Absolute URL Supabase should send the user back to after an email link. */
@@ -11,6 +13,7 @@ function redirectUrl(path: string): string {
 
 export interface SignupPolicy {
   readonly requireEmailVerification: boolean
+  readonly emailVerificationMethod: EmailVerificationMethod
 }
 
 export interface EmailVerificationStatus {
@@ -19,19 +22,24 @@ export interface EmailVerificationStatus {
   readonly isVerified: boolean
 }
 
-/** Reads whether sign-ups currently require email confirmation. Defaults safely to true. */
+/** Reads whether sign-ups currently require email confirmation. Defaults safely to true / otp. */
 export async function getSignupPolicy(): Promise<SignupPolicy> {
   try {
     const supabase = getSupabaseClient()
-    if (typeof supabase.rpc !== 'function') return { requireEmailVerification: true }
+    if (typeof supabase.rpc !== 'function') {
+      return { requireEmailVerification: true, emailVerificationMethod: 'otp' }
+    }
     const { data, error } = await supabase.rpc('auth_signup_policy')
-    if (error) return { requireEmailVerification: true }
+    if (error) {
+      return { requireEmailVerification: true, emailVerificationMethod: 'otp' }
+    }
     const row = Array.isArray(data) ? data[0] : data
     return {
       requireEmailVerification: row?.require_email_verification ?? true,
+      emailVerificationMethod: row?.email_verification_method === 'link' ? 'link' : 'otp',
     }
   } catch {
-    return { requireEmailVerification: true }
+    return { requireEmailVerification: true, emailVerificationMethod: 'otp' }
   }
 }
 
@@ -39,6 +47,7 @@ export interface SignUpResult {
   /** False when the deployment requires email confirmation before first sign-in. */
   readonly hasSession: boolean
   readonly email: string
+  readonly emailVerificationMethod?: EmailVerificationMethod
 }
 
 /**
@@ -76,7 +85,11 @@ export async function signUp(
     })
     if (signInError) throw toAppError(signInError)
 
-    return { hasSession: sessionData.session !== null, email: input.email }
+    return {
+      hasSession: sessionData.session !== null,
+      email: input.email,
+      emailVerificationMethod: policy.emailVerificationMethod,
+    }
   }
 
   const { data, error } = await supabase.auth.signUp({
@@ -107,7 +120,11 @@ export async function signUp(
     })
   }
 
-  return { hasSession: data.session !== null, email: input.email }
+  return {
+    hasSession: data.session !== null,
+    email: input.email,
+    emailVerificationMethod: policy.emailVerificationMethod,
+  }
 }
 
 export async function signIn(input: SignInInput): Promise<void> {
@@ -143,6 +160,17 @@ export async function resendConfirmationEmail(email: string): Promise<void> {
   })
 
   if (error) throw toAppError(error)
+}
+
+export async function verifySignupEmailCode(email: string, token: string): Promise<boolean> {
+  const { data, error } = await getSupabaseClient().auth.verifyOtp({
+    email: email.trim(),
+    token: token.trim(),
+    type: 'signup',
+  })
+
+  if (error) throw toAppError(error)
+  return data.session !== null
 }
 
 export async function fetchMyEmailVerificationStatus(

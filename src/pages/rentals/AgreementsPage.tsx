@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Download,
   ExternalLink,
+  Eye,
   FileText,
   MoreHorizontal,
   RotateCcw,
@@ -28,6 +29,8 @@ import {
   ListPagination,
   ListToolbar,
   PageHeader,
+  PdfShareDialog,
+  type PdfShareTarget,
   Select,
   Skeleton,
   useToast,
@@ -39,8 +42,9 @@ import {
   type AgreementLifecycleStatus,
   type AgreementStatusFilter,
 } from '@/features/rentals/api'
+import { ContractPreviewDialog } from '@/features/rentals/components/ContractPreviewDialog'
 import { ShareSigningLinkDialog } from '@/features/rentals/components/ShareSigningLinkDialog'
-import { contractFileName } from '@/features/rentals/contract-pdf'
+import { contractFileName, shareContractPdfBlob } from '@/features/rentals/contract-pdf'
 import { useAgreementsPage, useReopenRental } from '@/features/rentals/queries'
 import { resolveAndRenderContractPdf } from '@/features/rentals/storage'
 import {
@@ -89,9 +93,13 @@ interface AgreementRowActionsProps {
   contract: AgreementContractRow
   canSendLink: boolean
   canReopen: boolean
+  hasPdfContracts: boolean
   isDownloading: boolean
+  isSharingPdf: boolean
   compactOnMobile?: boolean
+  onView: (contract: AgreementContractRow) => void
   onShare: (contract: AgreementContractRow) => void
+  onSharePdf: (contract: AgreementContractRow) => void
   onReopen: (contract: AgreementContractRow) => void
   onDownloadPdf: (contract: AgreementContractRow) => void
   onOpenRental: (rentalId: string) => void
@@ -101,9 +109,13 @@ function AgreementRowActions({
   contract,
   canSendLink,
   canReopen,
+  hasPdfContracts,
   isDownloading,
+  isSharingPdf,
   compactOnMobile = false,
+  onView,
   onShare,
+  onSharePdf,
   onReopen,
   onDownloadPdf,
   onOpenRental,
@@ -139,11 +151,10 @@ function AgreementRowActions({
         <Button
           size="sm"
           variant="secondary"
-          leadingIcon={<Download className="size-3.5" aria-hidden="true" />}
-          isLoading={isDownloading}
-          onClick={() => onDownloadPdf(contract)}
+          leadingIcon={<Eye className="size-3.5" aria-hidden="true" />}
+          onClick={() => onView(contract)}
         >
-          {t('common.downloadPdf')}
+          {t('common.view')}
         </Button>
       )}
 
@@ -159,14 +170,26 @@ function AgreementRowActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => onView(contract)}>
+            <Eye aria-hidden="true" />
+            {t('common.view')}
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => onOpenRental(contract.rental_id)}>
             <ExternalLink aria-hidden="true" />
             {t('workspace.ui.openRental')}
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={isDownloading} onSelect={() => onDownloadPdf(contract)}>
-            <Download aria-hidden="true" />
-            {t('common.downloadPdf')}
-          </DropdownMenuItem>
+          {hasPdfContracts ? (
+            <>
+              <DropdownMenuItem disabled={isSharingPdf} onSelect={() => onSharePdf(contract)}>
+                <Share2 aria-hidden="true" />
+                {t('common.sharePdf')}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={isDownloading} onSelect={() => onDownloadPdf(contract)}>
+                <Download aria-hidden="true" />
+                {t('common.downloadPdf')}
+              </DropdownMenuItem>
+            </>
+          ) : null}
           {canSendLink || canReopen ? <DropdownMenuSeparator /> : null}
           {canSendLink ? (
             <DropdownMenuItem onSelect={() => onShare(contract)}>
@@ -193,11 +216,15 @@ export function AgreementsPage() {
   const { timeZone } = useComplianceOptions()
   const showArabicFields = useShowArabicFields()
   const hasVersionedContracts = usePlanFeature('versioned_contracts')
+  const hasPdfContracts = usePlanFeature('pdf_contracts')
   const canUpdateRental = usePermission('rentals.update')
   const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [sharingPdfId, setSharingPdfId] = useState<string | null>(null)
+  const [viewingContract, setViewingContract] = useState<RentalContract | null>(null)
   const [sharingContract, setSharingContract] = useState<RentalContract | null>(null)
+  const [shareTarget, setShareTarget] = useState<PdfShareTarget | null>(null)
   const [reopeningContract, setReopeningContract] = useState<AgreementContractRow | null>(null)
   const reopenRental = useReopenRental()
 
@@ -289,6 +316,23 @@ export function AgreementsPage() {
       toast.error('Could not generate agreement PDF', toErrorMessage(error))
     } finally {
       setDownloadingId(null)
+    }
+  }
+
+  const handleSharePdf = async (contract: RentalContract) => {
+    setSharingPdfId(contract.id)
+    try {
+      const blob = await resolveAndRenderContractPdf(contract, organization)
+      const fallbackTarget = await shareContractPdfBlob(contract, blob, {
+        onView: () => setViewingContract(contract),
+      })
+      if (fallbackTarget) {
+        setShareTarget(fallbackTarget)
+      }
+    } catch (error) {
+      toast.error('Could not generate agreement PDF', toErrorMessage(error))
+    } finally {
+      setSharingPdfId(null)
     }
   }
 
@@ -566,8 +610,12 @@ export function AgreementsPage() {
                             contract={contract}
                             canSendLink={canSendLink}
                             canReopen={canReopen}
+                            hasPdfContracts={hasPdfContracts}
                             isDownloading={downloadingId === contract.id}
+                            isSharingPdf={sharingPdfId === contract.id}
+                            onView={setViewingContract}
                             onShare={setSharingContract}
+                            onSharePdf={(target) => void handleSharePdf(target)}
                             onReopen={setReopeningContract}
                             onDownloadPdf={(target) => void handleDownloadPdf(target)}
                             onOpenRental={(rentalId) => void navigate(rentalDetailPath(rentalId))}
@@ -680,9 +728,13 @@ export function AgreementsPage() {
                           contract={contract}
                           canSendLink={canSendLink}
                           canReopen={canReopen}
+                          hasPdfContracts={hasPdfContracts}
                           isDownloading={downloadingId === contract.id}
+                          isSharingPdf={sharingPdfId === contract.id}
                           compactOnMobile
+                          onView={setViewingContract}
                           onShare={setSharingContract}
+                          onSharePdf={(target) => void handleSharePdf(target)}
                           onReopen={setReopeningContract}
                           onDownloadPdf={(target) => void handleDownloadPdf(target)}
                           onOpenRental={(rentalId) => void navigate(rentalDetailPath(rentalId))}
@@ -713,6 +765,18 @@ export function AgreementsPage() {
           onClose={() => setSharingContract(null)}
         />
       ) : null}
+
+      <ContractPreviewDialog
+        contract={viewingContract}
+        hasPdfContracts={hasPdfContracts}
+        onClose={() => setViewingContract(null)}
+        onSharePdf={(contract) => void handleSharePdf(contract)}
+        isSharingPdf={viewingContract ? sharingPdfId === viewingContract.id : false}
+        onDownloadPdf={(contract) => void handleDownloadPdf(contract)}
+        isDownloadingPdf={viewingContract ? downloadingId === viewingContract.id : false}
+      />
+
+      <PdfShareDialog target={shareTarget} onClose={() => setShareTarget(null)} />
 
       <ConfirmDialog
         open={Boolean(reopeningContract)}

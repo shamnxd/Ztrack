@@ -221,7 +221,9 @@ describe('AgreementsPage', () => {
       name: /More actions · RNT-2026-00001/i,
     })
     await user.click(moreMenus[0]!)
+    expect(screen.getByRole('menuitem', { name: 'View' })).toBeTruthy()
     expect(screen.getByRole('menuitem', { name: 'Open rental' })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Share PDF' })).toBeTruthy()
     expect(screen.getByRole('menuitem', { name: 'Download PDF' })).toBeTruthy()
     expect(screen.getByRole('menuitem', { name: 'Send link' })).toBeTruthy()
     expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull()

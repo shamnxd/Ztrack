@@ -5,9 +5,11 @@ import { opsFinancingDeepHi } from './deep/opsFinancingDeepHi'
 import { calendarOverviewHi, rentalOpsHi } from './deep/rentalsAndCalendarHi'
 import { reportsDeepHi } from './deep/reportsDeepHi'
 import { workspaceOpsDeepHi } from './deep/workspaceOpsDeepHi'
+import { quotationsHi } from './quotations'
 import type { ExtraWorkspaceTranslations } from './types'
 
 export const extraHi: ExtraWorkspaceTranslations = {
+  quotations: quotationsHi,
   receipts: {
     backToRental: '{{reference}} पर वापस जाएं',
     backToReceipts: 'भुगतान रसीदें',

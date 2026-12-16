@@ -65,6 +65,10 @@ import {
   usePeriodConflicts,
 } from '@/features/rentals/queries'
 import { PAYMENT_METHOD_OPTIONS } from '@/features/rentals/schemas'
+import { useCustomer } from '@/features/customers/queries'
+import { markQuotationConverted } from '@/features/quotations/api'
+import { quotationKeys, useQuotation } from '@/features/quotations/queries'
+import { inferRentalPrefillFromQuotation } from '@/features/quotations/schemas'
 import { useVehicle } from '@/features/vehicles/queries'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
 import { useComplianceOptions } from '@/features/workspace/useOrganizationSettings'
@@ -114,6 +118,7 @@ interface Prefill {
   readonly vehicleId: string | null
   readonly startsAt: Date | null
   readonly endsAt: Date | null
+  readonly quotationId: string | null
 }
 
 /**
@@ -140,6 +145,7 @@ function readPrefill(params: URLSearchParams): Prefill {
     vehicleId: params.get('vehicle'),
     startsAt: isValidPeriod ? startsAt : null,
     endsAt: isValidPeriod ? endsAt : null,
+    quotationId: params.get('quotationId'),
   }
 }
 
@@ -226,6 +232,17 @@ export function RentalNewPage() {
   const [excessKmRateDraft, setExcessKmRateDraft] = useState<string | null>(null)
   const [ackExpiredVehicle, setAckExpiredVehicle] = useState(false)
   const [prefillResolved, setPrefillResolved] = useState(prefill.vehicleId === null)
+  const [quotationApplied, setQuotationApplied] = useState(prefill.quotationId === null)
+  const [quotationVehicleResolved, setQuotationVehicleResolved] = useState(false)
+  const hasQuotationsFeature = usePlanFeature('quotations')
+  const prefillQuotation = useQuotation(
+    hasQuotationsFeature && prefill.quotationId ? prefill.quotationId : undefined,
+  )
+  const quotePrefill = useMemo(
+    () => (prefillQuotation.data ? inferRentalPrefillFromQuotation(prefillQuotation.data) : null),
+    [prefillQuotation.data],
+  )
+  const prefillCustomer = useCustomer(quotePrefill?.customerId ?? undefined)
 
   const startsAt = useMemo(() => fromDateTimeLocalValue(startsAtLocal, zone), [startsAtLocal, zone])
   const endsAt = useMemo(() => fromDateTimeLocalValue(endsAtLocal, zone), [endsAtLocal, zone])
@@ -400,14 +417,15 @@ export function RentalNewPage() {
    * somebody else in the meantime is not silently pre-selected. Applied once;
    * afterwards the desk's own choice stands.
    */
+  const effectivePrefillVehicleId = prefill.vehicleId ?? quotePrefill?.vehicleId ?? null
   const prefillAvailability = useAvailableVehicles(
-    prefill.vehicleId && periodIsValid && startsAt ? startsAt.toISOString() : null,
-    prefill.vehicleId && periodIsValid && endsAt ? endsAt.toISOString() : null,
+    effectivePrefillVehicleId && periodIsValid && startsAt ? startsAt.toISOString() : null,
+    effectivePrefillVehicleId && periodIsValid && endsAt ? endsAt.toISOString() : null,
   )
   // Fetched by id rather than looked for in a page of the fleet: an agency with
   // more than a hundred vehicles would otherwise be told a perfectly free car
   // was no longer available, purely because it was not on the first page.
-  const prefillVehicle = useVehicle(prefill.vehicleId ?? undefined)
+  const prefillVehicle = useVehicle(effectivePrefillVehicleId ?? undefined)
 
   if (
     !prefillResolved &&
@@ -418,6 +436,51 @@ export function RentalNewPage() {
     setPrefillResolved(true)
     if (prefillAvailability.data.includes(prefill.vehicleId) && prefillVehicle.data) {
       setVehicle(prefillVehicle.data)
+    }
+  }
+
+  if (
+    !quotationVehicleResolved &&
+    !prefill.vehicleId &&
+    quotePrefill?.vehicleId &&
+    prefillAvailability.data !== undefined &&
+    (prefillVehicle.data !== undefined || prefillVehicle.isError)
+  ) {
+    setQuotationVehicleResolved(true)
+    if (prefillAvailability.data.includes(quotePrefill.vehicleId) && prefillVehicle.data) {
+      setVehicle(prefillVehicle.data)
+    }
+  }
+
+  if (
+    !quotationApplied &&
+    quotePrefill &&
+    (!quotePrefill.customerId || prefillCustomer.data !== undefined || prefillCustomer.isError)
+  ) {
+    setQuotationApplied(true)
+    if (prefillCustomer.data) {
+      setRenter(prefillCustomer.data)
+    }
+    setRatePlanDraft(quotePrefill.ratePlan)
+    if (quotePrefill.ratePlan === 'monthly' && !prefill.endsAt && startsAt) {
+      setEndsAtLocal(toDateTimeLocalValue(addDaysInTimeZone(startsAt, zone, 30), zone))
+    } else if (quotePrefill.ratePlan === 'weekly' && !prefill.endsAt && startsAt) {
+      setEndsAtLocal(toDateTimeLocalValue(addDaysInTimeZone(startsAt, zone, 7), zone))
+    }
+    if (quotePrefill.rateMinor !== null && quotePrefill.rateMinor > 0) {
+      if (quotePrefill.ratePlan === 'monthly') {
+        setMonthlyRate(minorToDecimalString(quotePrefill.rateMinor, currency))
+        setHasTouchedMonthlyRate(true)
+      } else if (quotePrefill.ratePlan === 'weekly') {
+        setDailyRate(minorToDecimalString(Math.round(quotePrefill.rateMinor / 7), currency))
+        setHasTouchedRate(true)
+      } else {
+        setDailyRate(minorToDecimalString(quotePrefill.rateMinor, currency))
+        setHasTouchedRate(true)
+      }
+    }
+    if (quotePrefill.notes) {
+      setNotes(quotePrefill.notes)
     }
   }
 
@@ -553,6 +616,15 @@ export function RentalNewPage() {
         returnGraceMinutes,
       })
 
+      if (hasQuotationsFeature && prefill.quotationId) {
+        try {
+          await markQuotationConverted(prefill.quotationId, rental.id)
+          await queryClient.invalidateQueries({ queryKey: quotationKeys.all(organization.id) })
+        } catch {
+          // Non-blocking: rental is already created even if quote link update fails.
+        }
+      }
+
       if (hasCommissionPricing && commissionBreakdown.totalCommissionMinor > 0) {
         try {
           await setRentalCommission({
@@ -682,6 +754,21 @@ export function RentalNewPage() {
           <span className="hidden sm:inline">{t('common.cancel')}</span>
         </ButtonLink>
       </div>
+
+      {/* Quotation conversion context banner */}
+      {quotePrefill ? (
+        <Alert
+          tone="info"
+          title={t('workspace.extra.quotations.prefillBannerTitle', {
+            number: quotePrefill.quotationNumber,
+          })}
+        >
+          {t('workspace.extra.quotations.prefillBannerDesc', {
+            recipient: quotePrefill.recipientName,
+            vehicle: quotePrefill.vehicleModel ?? t('workspace.extra.quotations.anyVehicle'),
+          })}
+        </Alert>
+      ) : null}
 
       {/* Compact mobile progress header */}
       <div

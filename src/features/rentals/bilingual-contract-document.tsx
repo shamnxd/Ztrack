@@ -1,6 +1,7 @@
 import {
   Circle,
   Document,
+  G,
   Image,
   Line,
   Page,
@@ -27,6 +28,11 @@ import {
 import type { ContractSnapshot } from '@/types/database'
 
 import { resolveBilingualClauses } from './bilingual-terms'
+import {
+  type VehicleCheckMark,
+  normalizeVehicleCheckReport,
+  vehicleCheckPointsToSvgPath,
+} from './vehicle-check-report'
 
 ensureArabicPdfFontsRegistered()
 
@@ -333,6 +339,8 @@ const styles = StyleSheet.create({
     height: 9,
     borderWidth: 0.7,
     borderColor: BORDER,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   legendBox: {
     marginTop: 3.5,
@@ -604,7 +612,9 @@ function BilingualLabel({ en, ar }: { en: string; ar: string }) {
   )
 }
 
-function CarCheckDiagramSvg() {
+const CHECK_MARK_COLOR = '#DC2626'
+
+function CarCheckDiagramSvg({ marks = [] }: { readonly marks?: ReadonlyArray<VehicleCheckMark> }) {
   return (
     <Svg width={76} height={96} viewBox="0 0 100 136">
       {/* Top & bottom labels */}
@@ -659,6 +669,60 @@ function CarCheckDiagramSvg() {
       <Circle cx={80} cy={32} r={4.2} stroke={BORDER} strokeWidth={0.8} fill="#FFFFFF" />
       <Circle cx={20} cy={104} r={4.2} stroke={BORDER} strokeWidth={0.8} fill="#FFFFFF" />
       <Circle cx={80} cy={104} r={4.2} stroke={BORDER} strokeWidth={0.8} fill="#FFFFFF" />
+
+      {marks.map((mark, index) => {
+        if (mark.kind === 'dent') {
+          return (
+            <G key={`mark-${index}`}>
+              <Line
+                x1={mark.x - 3.4}
+                y1={mark.y - 3.4}
+                x2={mark.x + 3.4}
+                y2={mark.y + 3.4}
+                stroke={CHECK_MARK_COLOR}
+                strokeWidth={1.6}
+                strokeLinecap="round"
+              />
+              <Line
+                x1={mark.x + 3.4}
+                y1={mark.y - 3.4}
+                x2={mark.x - 3.4}
+                y2={mark.y + 3.4}
+                stroke={CHECK_MARK_COLOR}
+                strokeWidth={1.6}
+                strokeLinecap="round"
+              />
+            </G>
+          )
+        }
+        if (mark.kind === 'missing') {
+          return (
+            <Circle
+              key={`mark-${index}`}
+              cx={mark.x}
+              cy={mark.y}
+              r={3.8}
+              stroke={CHECK_MARK_COLOR}
+              strokeWidth={1.6}
+              fill="none"
+            />
+          )
+        }
+        if (mark.kind === 'scratch') {
+          return (
+            <Path
+              key={`mark-${index}`}
+              d={vehicleCheckPointsToSvgPath(mark.points)}
+              stroke={CHECK_MARK_COLOR}
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          )
+        }
+        return null
+      })}
     </Svg>
   )
 }
@@ -705,6 +769,7 @@ export function BilingualContractDocument({
   const licenceSource = primaryDriver
   const identityDoc = renter.identity_documents[0] ?? null
 
+  const checkReport = normalizeVehicleCheckReport(handover.vehicle_check_report)
   const outFuel = fuelBucket(handover.pickup_fuel_percent)
   const inFuel = fuelBucket(handover.return_fuel_percent)
 
@@ -1001,18 +1066,31 @@ export function BilingualContractDocument({
               <View style={styles.diagramGrid}>
                 <View style={styles.diagramBox}>
                   <Text style={styles.diagramBadge}>OUT</Text>
-                  <CarCheckDiagramSvg />
+                  <CarCheckDiagramSvg marks={checkReport.out_marks} />
                 </View>
 
                 <View style={styles.checklistCenter}>
                   {[0, 1, 2, 3, 4].map((idx) => (
-                    <View key={idx} style={styles.tickSquare} />
+                    <View key={idx} style={styles.tickSquare}>
+                      {checkReport.checklist[idx] ? (
+                        <Svg width={7} height={7} viewBox="0 0 10 10">
+                          <Path
+                            d="M 1.8 5.2 L 4.2 7.6 L 8.4 2.4"
+                            stroke={INK}
+                            strokeWidth={1.6}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            fill="none"
+                          />
+                        </Svg>
+                      ) : null}
+                    </View>
                   ))}
                 </View>
 
                 <View style={styles.diagramBox}>
                   <Text style={styles.diagramBadge}>IN</Text>
-                  <CarCheckDiagramSvg />
+                  <CarCheckDiagramSvg marks={checkReport.in_marks} />
                 </View>
               </View>
 

@@ -10,6 +10,10 @@ export const paths = {
 
   rentals: '/rentals',
   agreements: '/agreements',
+  quotations: '/quotations',
+  quotationNew: '/quotations/new',
+  /** Edit route; build with `quotationEditPath(id)`. */
+  quotationEdit: '/quotations/:quotationId/edit',
   rentalNew: '/rentals/new',
   /** Detail route; build with `rentalDetailPath(id)`. */
   rentalDetail: '/rentals/:rentalId',
@@ -110,6 +114,10 @@ export function vehicleDetailPath(vehicleId: string): string {
 
 export function vehicleEditPath(vehicleId: string): string {
   return `/vehicles/${vehicleId}/edit`
+}
+
+export function quotationEditPath(quotationId: string): string {
+  return `/quotations/${quotationId}/edit`
 }
 
 export function customerDetailPath(customerId: string): string {

@@ -29,8 +29,14 @@ import {
   normalizeGraceMinutes,
   type QuoteLine,
 } from '../pricing'
-import { useCheckInRental, useCheckOutRental } from '../queries'
+import { useCheckInRental, useCheckOutRental, useUpdateVehicleCheckReport } from '../queries'
 import { handoverSchema } from '../schemas'
+import {
+  type VehicleCheckReport,
+  hasVehicleCheckReportData,
+  normalizeVehicleCheckReport,
+} from '../vehicle-check-report'
+import { VehicleCheckReportEditor } from './VehicleCheckReportEditor'
 
 function isFutureReturnTimestamp(instant: Date): boolean {
   return instant.getTime() > Date.now() + 5 * 60_000
@@ -56,6 +62,9 @@ export interface HandoverDialogProps {
   priorSegmentsKm?: number
   /** Extra minutes allowed past agreed return before next day's rental is charged. */
   returnGraceMinutes?: number
+  /** Only enabled for bilingual agreement agencies. */
+  showVehicleCheckReport?: boolean
+  initialVehicleCheckReport?: VehicleCheckReport | null
   onAddReturnLines?: (lines: QuoteLine[]) => Promise<void>
 }
 
@@ -76,12 +85,15 @@ export function HandoverDialog({
   excessKmRateMinor = 0,
   priorSegmentsKm = 0,
   returnGraceMinutes = 0,
+  showVehicleCheckReport = false,
+  initialVehicleCheckReport = null,
   onAddReturnLines,
 }: HandoverDialogProps) {
   const { t } = useAppTranslation()
   const toast = useToast()
   const checkOut = useCheckOutRental(rentalId)
   const checkIn = useCheckInRental(rentalId)
+  const saveCheckReport = useUpdateVehicleCheckReport(rentalId)
   const mutation = phase === 'pickup' ? checkOut : checkIn
 
   const [odometer, setOdometer] = useState(currentOdometer === null ? '' : String(currentOdometer))
@@ -91,6 +103,9 @@ export function HandoverDialog({
   const [addLateFee, setAddLateFee] = useState(true)
   const [addExcessKmFee, setAddExcessKmFee] = useState(true)
   const [fuelFeeInput, setFuelFeeInput] = useState('')
+  const [checkReport, setCheckReport] = useState<VehicleCheckReport>(() =>
+    normalizeVehicleCheckReport(initialVehicleCheckReport),
+  )
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
 
@@ -223,6 +238,14 @@ export function HandoverDialog({
         notes: parsed.data.notes,
         at: instant.toISOString(),
       })
+      if (
+        showVehicleCheckReport &&
+        (hasVehicleCheckReportData(checkReport) || initialVehicleCheckReport !== null)
+      ) {
+        await saveCheckReport.mutateAsync(
+          hasVehicleCheckReportData(checkReport) ? checkReport : null,
+        )
+      }
       if (extraReturnLines.length > 0 && onAddReturnLines) {
         await onAddReturnLines(extraReturnLines)
       }
@@ -265,17 +288,21 @@ export function HandoverDialog({
             ? t('workspace.extra.rentalOps.checkOutDesc')
             : t('workspace.extra.rentalOps.recordReturnDesc')
         }
-        size="md"
+        size={showVehicleCheckReport ? 'lg' : 'md'}
         footer={
           <>
             <Button
               variant="ghost"
               onClick={() => onOpenChange(false)}
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || saveCheckReport.isPending}
             >
               {t('common.cancel')}
             </Button>
-            <Button variant="primary" onClick={() => void submit()} isLoading={mutation.isPending}>
+            <Button
+              variant="primary"
+              onClick={() => void submit()}
+              isLoading={mutation.isPending || saveCheckReport.isPending}
+            >
               {phase === 'pickup'
                 ? t('workspace.extra.rentalOps.handOverBtn')
                 : t('workspace.extra.rentalOps.recordReturnBtn')}
@@ -484,6 +511,24 @@ export function HandoverDialog({
               onChange={(event) => setNotes(event.target.value)}
             />
           </Field>
+
+          {showVehicleCheckReport ? (
+            <div className="border-line space-y-2 rounded-lg border p-3">
+              <div>
+                <p className="text-ink text-[0.8125rem] font-semibold">
+                  {t('workspace.extra.rentalOps.vehicleCheckReportTitle')}
+                </p>
+                <p className="text-ink-subtle text-[0.75rem]">
+                  {t('workspace.extra.rentalOps.vehicleCheckReportDesc')}
+                </p>
+              </div>
+              <VehicleCheckReportEditor
+                value={checkReport}
+                onChange={setCheckReport}
+                mode={phase}
+              />
+            </div>
+          ) : null}
 
           {phase === 'pickup' ? (
             <Alert tone="info" title={t('workspace.extra.rentalOps.mileageMovesTitle')}>

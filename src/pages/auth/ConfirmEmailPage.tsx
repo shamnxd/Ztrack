@@ -1,28 +1,34 @@
+import { MailCheck } from 'lucide-react'
+import { type FormEvent, useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+
 import { paths } from '@/app/routes/paths'
 import { FullPageLoader } from '@/components/feedback/FullPageLoader'
 import { Alert, Button, Field, Input, useToast } from '@/components/ui'
-import { resendConfirmationEmail } from '@/features/auth/api'
+import {
+  getSignupPolicy,
+  resendConfirmationEmail,
+  verifySignupEmailCode,
+} from '@/features/auth/api'
 import { useAuth } from '@/features/auth/auth-context'
+import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import {
   clearPendingConfirmEmail,
   readPendingConfirmEmail,
   rememberPendingConfirmEmail,
 } from '@/features/auth/confirm-email'
-import { AuthLayout } from '@/features/auth/components/AuthLayout'
 import { useResendCooldown } from '@/features/auth/use-resend-cooldown'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { useDocumentSeo } from '@/lib/seo/useDocumentSeo'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import { MailCheck } from 'lucide-react'
-import { type FormEvent, useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import type { EmailVerificationMethod } from '@/types/database'
 
 /**
  * Shown after sign-up when the deployment requires email confirmation.
  *
- * Persists the target address across reloads, lets the user adjust or resend
- * the link if needed, and automatically advances once confirmation establishes
- * a session (even when completed in another browser tab).
+ * Supports both OTP code verification (`email_verification_method = 'otp'`)
+ * and confirmation link flow (`'link'`), while persisting the target email
+ * across reloads and auto-advancing once confirmation establishes a session.
  */
 export function ConfirmEmailPage() {
   const { t } = useAppTranslation()
@@ -33,13 +39,21 @@ export function ConfirmEmailPage() {
   const navigate = useNavigate()
   const toast = useToast()
 
-  const state = location.state as { email?: string } | null
+  const state = location.state as {
+    email?: string
+    verificationMethod?: EmailVerificationMethod
+  } | null
   const initialEmail =
     state?.email?.trim() || searchParams.get('email')?.trim() || readPendingConfirmEmail() || ''
 
+  const [verificationMethod, setVerificationMethod] = useState<EmailVerificationMethod>(
+    state?.verificationMethod === 'link' ? 'link' : 'otp',
+  )
   const [emailInput, setEmailInput] = useState(initialEmail)
   const [confirmedTargetEmail, setConfirmedTargetEmail] = useState(initialEmail)
   const [isEditingEmail, setIsEditingEmail] = useState(!initialEmail)
+  const [otpCode, setOtpCode] = useState('')
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false)
   const [isResending, setIsResending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { secondsRemaining, isCoolingDown, startCooldown } = useResendCooldown(60)
@@ -49,6 +63,19 @@ export function ConfirmEmailPage() {
       rememberPendingConfirmEmail(initialEmail)
     }
   }, [initialEmail])
+
+  useEffect(() => {
+    if (state?.verificationMethod) return
+    let active = true
+    void getSignupPolicy().then((policy) => {
+      if (active) {
+        setVerificationMethod(policy.emailVerificationMethod)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [state?.verificationMethod])
 
   useEffect(() => {
     if (status === 'authenticated') {
@@ -91,10 +118,52 @@ export function ConfirmEmailPage() {
     }
   }
 
+  const handleOtpSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    const target = confirmedTargetEmail.trim()
+    if (!target) {
+      setError(t('auth.confirmEmail.enterEmailError'))
+      setIsEditingEmail(true)
+      return
+    }
+    const trimmedCode = otpCode.trim()
+    if (trimmedCode.length < 6) {
+      setError(t('auth.confirmEmail.otpRequiredError'))
+      return
+    }
+    if (isVerifyingOtp) return
+    setIsVerifyingOtp(true)
+    setError(null)
+
+    try {
+      const hasSession = await verifySignupEmailCode(target, trimmedCode)
+      clearPendingConfirmEmail()
+      if (hasSession) {
+        toast.success(
+          t('auth.confirmEmail.verifiedToastTitle'),
+          t('auth.confirmEmail.verifiedToastBody'),
+        )
+        void navigate(paths.overview, { replace: true })
+      } else {
+        toast.success(
+          t('auth.confirmEmail.verifiedToastTitle'),
+          t('auth.confirmEmail.verifiedSignInHint'),
+        )
+        void navigate(paths.signIn, { replace: true })
+      }
+    } catch (cause) {
+      setError(toErrorMessage(cause))
+    } finally {
+      setIsVerifyingOtp(false)
+    }
+  }
+
   const handleFormSubmit = (event: FormEvent) => {
     event.preventDefault()
     void submitResend(emailInput)
   }
+
+  const isOtpMode = verificationMethod === 'otp'
 
   return (
     <AuthLayout
@@ -103,9 +172,9 @@ export function ConfirmEmailPage() {
       description={
         confirmedTargetEmail ? (
           <>
-            {t('auth.confirmEmail.sentPrefix')}{' '}
+            {isOtpMode ? t('auth.confirmEmail.sentOtpPrefix') : t('auth.confirmEmail.sentPrefix')}{' '}
             <span className="text-ink font-medium">{confirmedTargetEmail}</span>.{' '}
-            {t('auth.confirmEmail.sentSuffix')}
+            {isOtpMode ? t('auth.confirmEmail.sentOtpSuffix') : t('auth.confirmEmail.sentSuffix')}
           </>
         ) : (
           t('auth.confirmEmail.fallbackDesc')
@@ -131,14 +200,6 @@ export function ConfirmEmailPage() {
     >
       <div className="space-y-4">
         {error ? <Alert tone="critical">{error}</Alert> : null}
-
-        <div className="border-line bg-surface-inset/70 flex items-start gap-3 rounded-xl border p-4">
-          <MailCheck className="text-brand-600 mt-0.5 size-5 shrink-0" aria-hidden="true" />
-          <div className="text-ink-muted space-y-1.5 text-[0.8125rem] leading-5">
-            <p>{t('auth.confirmEmail.autoAdvance')}</p>
-            <p>{t('auth.confirmEmail.spamHint')}</p>
-          </div>
-        </div>
 
         {isEditingEmail ? (
           <form onSubmit={handleFormSubmit} className="space-y-3" noValidate>
@@ -181,28 +242,70 @@ export function ConfirmEmailPage() {
             </div>
           </form>
         ) : (
-          <div className="space-y-2.5">
-            <Button
-              variant="secondary"
-              size="lg"
-              fullWidth
-              isLoading={isResending}
-              disabled={isCoolingDown}
-              onClick={() => void submitResend(confirmedTargetEmail)}
-              className="rounded-full font-semibold"
-            >
-              {isCoolingDown
-                ? t('auth.confirmEmail.resendIn', { seconds: secondsRemaining })
-                : t('auth.confirmEmail.resendLink')}
-            </Button>
-            <button
-              type="button"
-              onClick={() => setIsEditingEmail(true)}
-              className="text-ink-muted hover:text-ink block w-full text-center text-[0.75rem] underline-offset-2 hover:underline"
-            >
-              {t('auth.confirmEmail.changeEmail')}
-            </button>
-          </div>
+          <>
+            {isOtpMode ? (
+              <form
+                onSubmit={(event) => void handleOtpSubmit(event)}
+                className="space-y-3"
+                noValidate
+              >
+                <Field label={t('auth.confirmEmail.otpCodeLabel')} required>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={8}
+                    dir="ltr"
+                    className="text-center font-mono text-base tracking-widest"
+                    placeholder={t('auth.confirmEmail.otpPlaceholder')}
+                    value={otpCode}
+                    onChange={(event) => setOtpCode(event.target.value)}
+                  />
+                </Field>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  isLoading={isVerifyingOtp}
+                  className="rounded-full font-semibold"
+                >
+                  {t('auth.confirmEmail.verifyCodeButton')}
+                </Button>
+              </form>
+            ) : null}
+
+            <div className="border-line bg-surface-inset/70 flex items-start gap-3 rounded-xl border p-4">
+              <MailCheck className="text-brand-600 mt-0.5 size-5 shrink-0" aria-hidden="true" />
+              <div className="text-ink-muted space-y-1.5 text-[0.8125rem] leading-5">
+                {!isOtpMode ? <p>{t('auth.confirmEmail.autoAdvance')}</p> : null}
+                <p>{t('auth.confirmEmail.spamHint')}</p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <Button
+                variant="secondary"
+                size="lg"
+                fullWidth
+                isLoading={isResending}
+                disabled={isCoolingDown}
+                onClick={() => void submitResend(confirmedTargetEmail)}
+                className="rounded-full font-semibold"
+              >
+                {isCoolingDown
+                  ? t('auth.confirmEmail.resendIn', { seconds: secondsRemaining })
+                  : t('auth.confirmEmail.resendLink')}
+              </Button>
+              <button
+                type="button"
+                onClick={() => setIsEditingEmail(true)}
+                className="text-ink-muted hover:text-ink block w-full text-center text-[0.75rem] underline-offset-2 hover:underline"
+              >
+                {t('auth.confirmEmail.changeEmail')}
+              </button>
+            </div>
+          </>
         )}
       </div>
     </AuthLayout>

@@ -1,4 +1,14 @@
-import { Ban, Download, MoreHorizontal, Plus, Receipt, ShieldCheck, Undo2 } from 'lucide-react'
+import {
+  Ban,
+  Download,
+  Eye,
+  MoreHorizontal,
+  Plus,
+  Receipt,
+  Share2,
+  ShieldCheck,
+  Undo2,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useInRouterContext } from 'react-router-dom'
 
@@ -14,15 +24,20 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   EmptyState,
   Field,
   Input,
+  PdfShareDialog,
+  type PdfShareTarget,
   useToast,
 } from '@/components/ui'
+import { ReceiptPreviewDialog } from '@/features/finance/components/ReceiptPreviewDialog'
 import {
   buildPaymentReceiptPdfData,
   downloadPaymentReceiptPdf,
+  sharePaymentReceiptPdf,
 } from '@/features/finance/receipt-pdf'
 import { useOrganizationBrandingMedia } from '@/features/workspace/useOrganizationLogo'
 import { useOrganizationSettings } from '@/features/workspace/useOrganizationSettings'
@@ -108,36 +123,57 @@ export function PaymentsPanel({
   const [voiding, setVoiding] = useState<Payment | null>(null)
   const [reason, setReason] = useState('')
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [sharingId, setSharingId] = useState<string | null>(null)
+  const [previewingPayment, setPreviewingPayment] = useState<Payment | null>(null)
+  const [shareTarget, setShareTarget] = useState<PdfShareTarget | null>(null)
+
+  const buildReceiptData = (payment: Payment) =>
+    buildPaymentReceiptPdfData({
+      id: payment.id,
+      receiptNumber: payment.receipt_number,
+      reference: payment.reference,
+      paidAt: payment.paid_at,
+      amountMinor: payment.amount_minor,
+      currency: payment.currency,
+      method: payment.method,
+      purpose: payment.purpose,
+      notes: payment.notes,
+      rentalReference: rentalReference ?? null,
+      customerName: customerName ?? 'Customer',
+      customerNameAr: customerNameAr ?? null,
+      organization,
+      settings: organizationSettings,
+      bilingualArabicEnabled: hasBilingualAgreement,
+      logoUrl,
+      signatureUrl,
+      sealUrl,
+    })
 
   const handleDownloadReceipt = async (payment: Payment) => {
     setDownloadingId(payment.id)
     try {
-      await downloadPaymentReceiptPdf(
-        buildPaymentReceiptPdfData({
-          id: payment.id,
-          receiptNumber: payment.receipt_number,
-          reference: payment.reference,
-          paidAt: payment.paid_at,
-          amountMinor: payment.amount_minor,
-          currency: payment.currency,
-          method: payment.method,
-          purpose: payment.purpose,
-          notes: payment.notes,
-          rentalReference: rentalReference ?? null,
-          customerName: customerName ?? 'Customer',
-          customerNameAr: customerNameAr ?? null,
-          organization,
-          settings: organizationSettings,
-          bilingualArabicEnabled: hasBilingualAgreement,
-          logoUrl,
-          signatureUrl,
-          sealUrl,
-        }),
-      )
+      await downloadPaymentReceiptPdf(buildReceiptData(payment))
     } catch (error) {
       toast.error('Could not produce receipt PDF', toErrorMessage(error))
     } finally {
       setDownloadingId(null)
+    }
+  }
+
+  const handleShareReceipt = async (payment: Payment) => {
+    setSharingId(payment.id)
+    try {
+      const fallbackTarget = await sharePaymentReceiptPdf(buildReceiptData(payment), {
+        amountLabel: formatMoney(payment.amount_minor, payment.currency, { locale }),
+        onView: () => setPreviewingPayment(payment),
+      })
+      if (fallbackTarget) {
+        setShareTarget(fallbackTarget)
+      }
+    } catch (error) {
+      toast.error('Could not produce receipt PDF', toErrorMessage(error))
+    } finally {
+      setSharingId(null)
     }
   }
 
@@ -338,7 +374,7 @@ export function PaymentsPanel({
                     </Button>
                   ) : null}
 
-                  {canVoid && !isVoided ? (
+                  {!isVoided && (!isOut || canVoid) ? (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
@@ -351,10 +387,28 @@ export function PaymentsPanel({
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem tone="critical" onSelect={() => setVoiding(payment)}>
-                          <Ban aria-hidden="true" />
-                          {t('workspace.extra.rentalsUi.voidPayment')}
-                        </DropdownMenuItem>
+                        {!isOut ? (
+                          <>
+                            <DropdownMenuItem
+                              disabled={sharingId === payment.id}
+                              onSelect={() => void handleShareReceipt(payment)}
+                            >
+                              <Share2 aria-hidden="true" />
+                              {t('common.share')}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setPreviewingPayment(payment)}>
+                              <Eye aria-hidden="true" />
+                              {t('common.view')}
+                            </DropdownMenuItem>
+                          </>
+                        ) : null}
+                        {!isOut && canVoid ? <DropdownMenuSeparator /> : null}
+                        {canVoid ? (
+                          <DropdownMenuItem tone="critical" onSelect={() => setVoiding(payment)}>
+                            <Ban aria-hidden="true" />
+                            {t('workspace.extra.rentalsUi.voidPayment')}
+                          </DropdownMenuItem>
+                        ) : null}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   ) : null}
@@ -388,6 +442,15 @@ export function PaymentsPanel({
           />
         </Field>
       </ConfirmDialog>
+
+      <ReceiptPreviewDialog
+        data={previewingPayment ? buildReceiptData(previewingPayment) : null}
+        onClose={() => setPreviewingPayment(null)}
+        onShare={previewingPayment ? () => void handleShareReceipt(previewingPayment) : undefined}
+        isSharing={previewingPayment ? sharingId === previewingPayment.id : false}
+      />
+
+      <PdfShareDialog target={shareTarget} onClose={() => setShareTarget(null)} />
     </Card>
   )
 }

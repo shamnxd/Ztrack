@@ -23,6 +23,7 @@ export type PlanFeatureKey =
   | 'non_revenue_movements'
   | 'finance_receipts'
   | 'versioned_contracts'
+  | 'quotations'
 
 export interface PlanFeatureDefinition {
   readonly key: PlanFeatureKey
@@ -207,6 +208,15 @@ export const CUSTOM_AGENCY_FEATURES: readonly PlanFeatureDefinition[] = [
     description:
       'Require manual Issue / Reissue with frozen document versions (Issued, Signed, Superseded, Voided) instead of live auto-generated agreements (Open, Closed, Cancelled).',
     bulletText: 'Versioned contracts with Issued, Signed, Superseded, and Voided tracking',
+    defaultEnabled: false,
+  },
+  {
+    key: 'quotations',
+    label: 'Sales quotations',
+    category: 'addon',
+    description:
+      'Create, print, and share branded vehicle rental sales quotations and convert them into new rentals.',
+    bulletText: 'Sales quotations with shareable PDFs and one-click rental conversion',
     defaultEnabled: false,
   },
 ] as const

@@ -47,7 +47,10 @@ function rateAllowed(key: string, now: number): boolean {
     for (const [k, v] of rateHits) {
       if (v.resetAt <= now) rateHits.delete(k)
     }
-    if (rateHits.size >= MAX_KEYS) return false
+    if (rateHits.size >= MAX_KEYS) {
+      const oldestKey = rateHits.keys().next().value
+      if (oldestKey !== undefined) rateHits.delete(oldestKey)
+    }
   }
 
   const existing = rateHits.get(key)
@@ -324,6 +327,10 @@ Deno.serve(
           colorAr: asString(snapVehicle.color_ar),
           odometerOut: asNumber(snapHandover.pickup_odometer),
           fuelOutPercent: asNumber(snapHandover.pickup_fuel_percent),
+          vehicleCheckReport:
+            snapHandover.vehicle_check_report && typeof snapHandover.vehicle_check_report === 'object'
+              ? snapHandover.vehicle_check_report
+              : null,
         },
         rental: {
           startsAt: asString(snapRental.starts_at),
@@ -380,7 +387,7 @@ Deno.serve(
     .from('rental-documents')
     .upload(storagePath, pngBytes, {
       contentType: 'image/png',
-      cacheControl: '3600',
+      cacheControl: '0',
       upsert: false,
     })
 

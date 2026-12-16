@@ -64,9 +64,11 @@ import {
   updateRental,
   updateRentalAgreement,
   updateRentalAgreementMeta,
+  updateRentalVehicleCheckReport,
   voidPayment,
 } from './api'
 import { deleteConditionPhoto, signRentalUrls, uploadConditionPhoto } from './storage'
+import type { VehicleCheckReport } from './vehicle-check-report'
 
 /**
  * Query keys for rentals.
@@ -678,6 +680,18 @@ export function useUpdateRentalAgreementMeta(rentalId: string) {
   return useMutation({
     mutationFn: (input: Omit<UpdateRentalAgreementMetaInput, 'rentalId'>) =>
       updateRentalAgreementMeta({ ...input, rentalId }),
+    onSuccess: () => invalidateRentals(client, organization.id),
+    meta: { silent: true },
+  })
+}
+
+export function useUpdateVehicleCheckReport(rentalId: string) {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (report: VehicleCheckReport | null) =>
+      updateRentalVehicleCheckReport(rentalId, report),
     onSuccess: () => invalidateRentals(client, organization.id),
     meta: { silent: true },
   })

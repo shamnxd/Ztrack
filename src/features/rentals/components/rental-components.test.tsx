@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -21,8 +21,11 @@ import type {
 import * as customerQueries from '@/features/customers/queries'
 import * as driverQueries from '@/features/drivers/queries'
 import * as financeQueries from '@/features/finance/queries'
+import * as receiptPdf from '@/features/finance/receipt-pdf'
 import * as workspaceSettingsHooks from '@/features/workspace/useOrganizationSettings'
+import * as pdfAssets from '@/lib/pdf/pdf-assets'
 import * as rentalQueries from '../queries'
+import * as contractStorage from '../storage'
 import { quoteFromLines, type QuoteLine } from '../pricing'
 import { AgreementMetaFields } from './AgreementMetaFields'
 import { ContractPanel } from './ContractPanel'
@@ -42,6 +45,8 @@ import { QuoteSummary } from './QuoteSummary'
 import { RentalCardList } from './RentalCardList'
 import { RentalTable } from './RentalTable'
 import { RenterSignaturePad, SignatureImageUploader } from './SignaturePad'
+import { VehicleCheckReportEditor } from './VehicleCheckReportEditor'
+import { emptyVehicleCheckReport } from '../vehicle-check-report'
 
 function makeRental(overrides: Partial<RentalBoardEntry> = {}): RentalBoardEntry {
   return {
@@ -397,6 +402,77 @@ describe('the payment dialog advance selection', () => {
     expect(screen.getByText(/250\.00/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Refund overpayment' }))
     expect(onRefundCharge).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers Share and View in the More actions menu for inbound receipts without downloading', async () => {
+    vi.spyOn(rentalQueries, 'useRentalPayments').mockReturnValue({
+      data: [
+        {
+          id: 'pay-rcp-1',
+          amount_minor: 7000,
+          currency: 'OMR',
+          direction: 'inbound',
+          purpose: 'rental_charge',
+          method: 'bank_transfer',
+          paid_at: '2026-12-16T14:28:00Z',
+          receipt_number: 'RCP-0011',
+          reference: null,
+          notes: null,
+          voided_at: null,
+          void_reason: null,
+        },
+      ],
+    } as unknown as ReturnType<typeof rentalQueries.useRentalPayments>)
+
+    const fakeBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' })
+    const downloadSpy = vi.spyOn(pdfAssets, 'downloadPdfBlob')
+    const shareSpy = vi.spyOn(receiptPdf, 'sharePaymentReceiptPdf').mockResolvedValue(null)
+    vi.spyOn(pdfAssets, 'sharePdfBlob').mockResolvedValue('shared')
+
+    renderWithWorkspace(
+      <PaymentsPanel
+        rentalId="rental-1"
+        currency="OMR"
+        locale="en"
+        timeZone="Asia/Muscat"
+        canRecord={false}
+        canVoid={false}
+        onRecordCharge={vi.fn()}
+        onTakeDeposit={vi.fn()}
+        onRefundDeposit={vi.fn()}
+        depositHeldMinor={0}
+        depositAgreedMinor={0}
+        balanceDueMinor={0}
+        rentalReference="RNT-2026-00011"
+        customerName="Amina Tazi"
+      />,
+    )
+
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(screen.getByRole('menuitem', { name: 'Share' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'View' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Void payment' })).toBeNull()
+
+    await user.click(screen.getByRole('menuitem', { name: 'Share' }))
+    await waitFor(() => {
+      expect(shareSpy).toHaveBeenCalledTimes(1)
+    })
+    const [sharedData, sharedOptions] = shareSpy.mock.calls[0]!
+    expect(sharedData).toMatchObject({
+      receiptNumber: 'RCP-0011',
+      customerName: 'Amina Tazi',
+      rentalReference: 'RNT-2026-00011',
+    })
+    expect(sharedOptions.amountLabel).toContain('7.000')
+    expect(typeof sharedOptions.onView).toBe('function')
+    expect(downloadSpy).not.toHaveBeenCalled()
+    expect(fakeBlob.size).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }))
+    await user.click(screen.getByRole('menuitem', { name: 'View' }))
+    expect(screen.getByText('Payment Receipt')).toBeInTheDocument()
+    expect(screen.getAllByText('RCP-0011').length).toBeGreaterThan(0)
   })
 })
 
@@ -1204,6 +1280,49 @@ describe('ContractPanel workflow modes', () => {
     expect(screen.getByText('Issued')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Delete/i })).toBeNull()
   })
+
+  it('lets staff view an issued contract and share its PDF without downloading', async () => {
+    stubContractPanelQueries()
+    const fakeBlob = new Blob(['%PDF-1.4'], { type: 'application/pdf' })
+    const renderSpy = vi
+      .spyOn(contractStorage, 'resolveAndRenderContractPdf')
+      .mockResolvedValue(fakeBlob)
+    vi.spyOn(contractStorage, 'storeContractPdf').mockResolvedValue('org-1/rental-1/c.pdf')
+    const downloadSpy = vi.spyOn(pdfAssets, 'downloadPdfBlob')
+    const shareSpy = vi.spyOn(pdfAssets, 'sharePdfBlob').mockResolvedValue('shared')
+
+    renderWithWorkspace(
+      <ContractPanel
+        rentalId="rental-1"
+        organizationId="org-1"
+        canIssue
+        canIssueReason=""
+        locale="en"
+        timeZone="UTC"
+        rentalStatus="active"
+      />,
+      { planLimits: { pdf_contracts: true } },
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'View' }))
+    expect(screen.getByText(/Rental Agreement/i)).toBeInTheDocument()
+    expect(screen.getAllByText('Amina Tazi').length).toBeGreaterThan(0)
+    expect(downloadSpy).not.toHaveBeenCalled()
+
+    const closeButtons = screen.getAllByRole('button', { name: 'Close' })
+    fireEvent.click(closeButtons[closeButtons.length - 1]!)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share PDF' }))
+    await waitFor(() => {
+      expect(renderSpy).toHaveBeenCalledTimes(1)
+      expect(shareSpy).toHaveBeenCalledWith(
+        fakeBlob,
+        'RNT-2028-00007.pdf',
+        expect.objectContaining({ title: 'Contract RNT-2028-00007' }),
+      )
+    })
+    expect(downloadSpy).not.toHaveBeenCalled()
+  })
 })
 
 describe('EditAgreementDialog', () => {
@@ -1354,5 +1473,126 @@ describe('PassCreditNoteDialog', () => {
       }),
     )
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+})
+
+describe('VehicleCheckReportEditor and bilingual handover gating', () => {
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('lets bilingual users mark scratches, dents, missing items, undo/clear, and toggle the 5 checkboxes', () => {
+    let latest = emptyVehicleCheckReport()
+
+    function Harness() {
+      const [report, setReport] = useState(emptyVehicleCheckReport())
+      return (
+        <VehicleCheckReportEditor
+          value={report}
+          onChange={(next) => {
+            latest = next
+            setReport(next)
+          }}
+          mode="full"
+        />
+      )
+    }
+
+    renderWithWorkspace(<Harness />)
+
+    const outSvg = screen.getByRole('img', { name: 'OUT vehicle inspection diagram' })
+    vi.spyOn(outSvg, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 136,
+      right: 100,
+      bottom: 136,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    })
+
+    // Draw a scratch stroke on OUT diagram
+    fireEvent.pointerDown(outSvg, { clientX: 25, clientY: 30, pointerId: 1 })
+    fireEvent.pointerMove(outSvg, { clientX: 45, clientY: 50, pointerId: 1 })
+    fireEvent.pointerUp(outSvg, { clientX: 45, clientY: 50, pointerId: 1 })
+    expect(latest.out_marks).toHaveLength(1)
+    expect(latest.out_marks[0]).toEqual({
+      kind: 'scratch',
+      points: [
+        { x: 25, y: 30 },
+        { x: 45, y: 50 },
+      ],
+    })
+
+    // Switch to Dent (X) and tap OUT diagram
+    fireEvent.click(screen.getByRole('button', { name: 'Dent (X)' }))
+    fireEvent.pointerDown(outSvg, { clientX: 60, clientY: 70, pointerId: 2 })
+    expect(latest.out_marks).toHaveLength(2)
+    expect(latest.out_marks[1]).toEqual({ kind: 'dent', x: 60, y: 70 })
+
+    // Switch to Missing (0) and tap OUT diagram
+    fireEvent.click(screen.getByRole('button', { name: 'Missing (0)' }))
+    fireEvent.pointerDown(outSvg, { clientX: 80, clientY: 40, pointerId: 3 })
+    expect(latest.out_marks).toHaveLength(3)
+    expect(latest.out_marks[2]).toEqual({ kind: 'missing', x: 80, y: 40 })
+
+    // Toggle check box 2
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Check box 2' }))
+    expect(latest.checklist).toEqual([false, true, false, false, false])
+
+    // Undo removes the missing mark, leaving scratch + dent
+    fireEvent.click(screen.getByRole('button', { name: 'Undo OUT' }))
+    expect(latest.out_marks).toHaveLength(2)
+
+    // Clear removes all OUT marks
+    fireEvent.click(screen.getByRole('button', { name: 'Clear OUT' }))
+    expect(latest.out_marks).toHaveLength(0)
+  })
+
+  it('shows vehicle check report checkboxes inside HandoverDialog only for bilingual contract users', () => {
+    vi.spyOn(rentalQueries, 'useCheckOutRental').mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn(),
+    } as unknown as ReturnType<typeof rentalQueries.useCheckOutRental>)
+    vi.spyOn(rentalQueries, 'useCheckInRental').mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn(),
+    } as unknown as ReturnType<typeof rentalQueries.useCheckInRental>)
+
+    renderWithWorkspace(
+      <HandoverDialog
+        open
+        onOpenChange={vi.fn()}
+        rentalId="rental-1"
+        phase="pickup"
+        timeZone="Asia/Muscat"
+        distanceUnit="km"
+        currentOdometer={1200}
+        showVehicleCheckReport={false}
+      />,
+    )
+
+    expect(screen.queryByRole('group', { name: 'Vehicle check report boxes' })).toBeNull()
+    cleanup()
+
+    renderWithWorkspace(
+      <HandoverDialog
+        open
+        onOpenChange={vi.fn()}
+        rentalId="rental-1"
+        phase="pickup"
+        timeZone="Asia/Muscat"
+        distanceUnit="km"
+        currentOdometer={1200}
+        showVehicleCheckReport
+      />,
+    )
+
+    const checklistGroup = screen.getByRole('group', { name: 'Vehicle check report boxes' })
+    expect(within(checklistGroup).getAllByRole('checkbox')).toHaveLength(5)
+    expect(screen.getByRole('img', { name: 'OUT vehicle inspection diagram' })).toBeInTheDocument()
   })
 })

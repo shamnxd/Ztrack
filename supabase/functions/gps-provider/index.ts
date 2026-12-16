@@ -94,7 +94,8 @@ function throttleNewTest(userId: string, nowMs: number): Response | null {
       if (lastAt <= cutoff) newTestHits.delete(key)
     }
     if (newTestHits.size >= NEW_TEST_MAX_KEYS) {
-      return failure('rate_limited', 'The tracking service is busy. Try again in a moment.', 429)
+      const oldestKey = newTestHits.keys().next().value
+      if (oldestKey !== undefined) newTestHits.delete(oldestKey)
     }
   }
   const previous = newTestHits.get(userId)
@@ -113,18 +114,25 @@ async function assertSafeProviderUrl(rawUrl: string): Promise<string> {
   const normalized = validateProviderBaseUrl(rawUrl)
   const hostname = new URL(normalized).hostname
   if (typeof Deno !== 'undefined' && typeof Deno.resolveDns === 'function') {
+    let resolvedCount = 0
     for (const recordType of ['A', 'AAAA'] as const) {
       try {
         const records = await Deno.resolveDns(hostname, recordType)
         for (const ip of records) {
+          resolvedCount += 1
           if (isPrivateOrReservedIp(ip)) {
             throw new GpsProviderError('malformed_config', 'That provider address is not allowed.')
           }
         }
       } catch (err) {
         if (err instanceof GpsProviderError) throw err
-        // Ignore missing AAAA/A records; fetch will fail normally if unresolvable.
       }
+    }
+    if (resolvedCount === 0) {
+      throw new GpsProviderError(
+        'malformed_config',
+        'The provider address could not be resolved to a public host.',
+      )
     }
   }
   return normalized
