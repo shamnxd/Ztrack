@@ -220,12 +220,46 @@ export interface ExtraRentalOpsStrings {
   readonly markDent: string
   readonly markMissing: string
   readonly markDrawHint: string
+  readonly markToolGroupAria: string
   readonly undoMark: string
   readonly clearMarks: string
   readonly outDiagramAria: string
   readonly inDiagramAria: string
   readonly vehicleChecklistAria: string
+  readonly vehicleChecklistHeading: string
   readonly vehicleCheckBoxAria: string
+  readonly inspectionPhaseTabAria: string
+  readonly phaseOutTab: string
+  readonly phaseInTab: string
+  readonly phaseOutSubtitle: string
+  readonly phaseInSubtitle: string
+  readonly outCleanSummary: string
+  readonly outMarksCountSummary: string
+  readonly copyOutToIn: string
+  readonly vehicleFrontLabel: string
+  readonly vehicleRearLabel: string
+  readonly tapZonePrompt: string
+  readonly clearZoneAction: string
+  readonly noVehicleMarks: string
+  readonly customMarkLabel: string
+  readonly removeMarkAria: string
+  readonly zoneFrontBumper: string
+  readonly zoneHood: string
+  readonly zoneWindshield: string
+  readonly zoneRoof: string
+  readonly zoneRearGlass: string
+  readonly zoneTrunk: string
+  readonly zoneRearBumper: string
+  readonly zoneLeftFront: string
+  readonly zoneLeftRear: string
+  readonly zoneRightFront: string
+  readonly zoneRightRear: string
+  readonly zoneLeftMirror: string
+  readonly zoneRightMirror: string
+  readonly zoneWheelFrontLeft: string
+  readonly zoneWheelFrontRight: string
+  readonly zoneWheelRearLeft: string
+  readonly zoneWheelRearRight: string
   readonly saveCheckReportBtn: string
   readonly checkReportSavedToast: string
   readonly couldNotSaveCheckReport: string

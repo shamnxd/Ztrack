@@ -24,6 +24,7 @@ export default tseslint.config(
       'supabase/functions/contract-signing/**',
       'supabase/functions/agency-subscription/**',
       'supabase/functions/platform-admins/**',
+      'supabase/functions/platform-demos/**',
       'supabase/functions/razorpay-webhook/**',
       'supabase/functions/billing/**',
       'supabase/functions/billing-webhook/**',

@@ -10,6 +10,7 @@ import {
   createQuotation,
   deleteQuotation,
   fetchQuotation,
+  fetchQuotationVehicleOptions,
   fetchQuotations,
   markQuotationConverted,
   updateQuotation,
@@ -22,6 +23,17 @@ export const quotationKeys = {
     ['organization', organizationId, 'quotations', 'list', search ?? ''] as const,
   detail: (organizationId: string, id: string) =>
     ['organization', organizationId, 'quotations', 'detail', id] as const,
+  vehicles: (organizationId: string) =>
+    ['organization', organizationId, 'quotations', 'vehicles'] as const,
+}
+
+export function useQuotationVehicleOptions() {
+  const organization = useOrganization()
+  return useQuery({
+    queryKey: quotationKeys.vehicles(organization.id),
+    queryFn: () => fetchQuotationVehicleOptions(organization.id),
+    staleTime: 60_000,
+  })
 }
 
 export function useQuotations(search?: string) {

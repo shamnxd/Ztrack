@@ -131,7 +131,7 @@ describe('QuotationsPage', () => {
     expect(screen.getByText('QTN-0001')).toBeTruthy()
     expect(screen.getByText('Global Travel LLC')).toBeTruthy()
     expect(screen.getByText('Nissan Sunny (1 Month)')).toBeTruthy()
-    expect(screen.getByText('OMR 140.000')).toBeTruthy()
+    expect(screen.getAllByText('OMR 140.000').length).toBeGreaterThan(0)
 
     const createRentalLink = screen.getByRole('link', { name: /create rental/i })
     expect(createRentalLink.getAttribute('href')).toBe('/rentals/new?quotationId=qtn-1')

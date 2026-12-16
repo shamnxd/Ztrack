@@ -85,6 +85,7 @@ services:
       - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/contract-signing:/home/deno/functions/contract-signing:ro,Z
       - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/gps-provider:/home/deno/functions/gps-provider:ro,Z
       - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/platform-admins:/home/deno/functions/platform-admins:ro,Z
+      - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/platform-demos:/home/deno/functions/platform-demos:ro,Z
       - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/razorpay-webhook:/home/deno/functions/razorpay-webhook:ro,Z
       - ${ZTRACK_REPO_PATH:-/opt/ztrack}/supabase/functions/team-invitations:/home/deno/functions/team-invitations:ro,Z
     environment:

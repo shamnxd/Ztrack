@@ -2311,6 +2311,22 @@ export type PlatformPaymentRow = {
 
 export type EmailVerificationMethod = 'link' | 'otp'
 
+export type PlatformDemoAccountRow = {
+  id: string
+  organization_id: string | null
+  user_id: string
+  demo_email: string
+  demo_label: string
+  features_snapshot: Record<string, boolean>
+  limits_snapshot: {
+    max_vehicles?: number | null
+    max_team_members?: number | null
+    max_drivers?: number | null
+  }
+  expires_at: string
+  created_at: string
+}
+
 export type PlatformSettingsRow = {
   company_name: string | null
   support_email: string | null
@@ -3804,6 +3820,14 @@ export interface Database {
       platform_list_payments: {
         Args: { p_status?: string | null; p_limit?: number; p_organization_id?: string | null }
         Returns: PlatformPaymentRow[]
+      }
+      platform_demo_list: {
+        Args: Record<string, never>
+        Returns: PlatformDemoAccountRow[]
+      }
+      platform_cleanup_expired_demos: {
+        Args: Record<string, never>
+        Returns: number
       }
       platform_get_settings: {
         Args: Record<string, never>

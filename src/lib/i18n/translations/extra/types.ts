@@ -500,6 +500,8 @@ export interface ExtraQuotationsStrings {
   readonly vehicleModelLabel: string
   readonly unitLabel: string
   readonly priceLabel: string
+  readonly autoRateHint: string
+  readonly totalLabel: string
   readonly invalidPrice: string
   readonly termsHeading: string
   readonly termsFieldLabel: string

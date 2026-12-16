@@ -56,3 +56,18 @@ export function resolveContractTemplate(snapshot: ContractSnapshot): AgreementTe
   }
   return snapshot.agency.bilingual_agreement_enabled ? 'bilingual_om' : 'standard'
 }
+
+/**
+ * Whether the agency's assigned contract template is the Bilingual Arabic & English (`bilingual_om`) layout.
+ * Requires the resolved template setting to match `bilingual_om` when loaded, falling back to `hasBilingualFeature`
+ * only while settings have not yet resolved.
+ */
+export function isBilingualContractTemplateActive(
+  agreementTemplate: AgreementTemplateId | null | undefined,
+  hasBilingualFeature: boolean,
+): boolean {
+  if (agreementTemplate) {
+    return agreementTemplate === 'bilingual_om'
+  }
+  return hasBilingualFeature
+}

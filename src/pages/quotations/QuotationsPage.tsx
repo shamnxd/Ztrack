@@ -210,54 +210,61 @@ export default function QuotationsPage() {
                   className="flex flex-col gap-3 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewQuotation(quotation)}
-                        className="text-brand hover:underline text-sm font-semibold tracking-tight"
-                      >
-                        {quotation.quotation_number}
-                      </button>
-                      <span className="text-ink text-sm font-medium">
-                        {quotation.recipient_name}
+                    <div className="flex items-start justify-between gap-2 lg:justify-start lg:gap-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewQuotation(quotation)}
+                          className="text-brand hover:underline text-sm font-semibold tracking-tight"
+                        >
+                          {quotation.quotation_number}
+                        </button>
+                        <span className="text-ink-subtle text-xs">
+                          {formatQuotationDate(quotation.quote_date)}
+                        </span>
+                        {quotation.converted_rental_id ? (
+                          <Link
+                            to={rentalDetailPath(quotation.converted_rental_id)}
+                            className="text-brand hover:underline inline-flex items-center gap-1 text-xs font-medium"
+                          >
+                            {t('workspace.extra.quotations.viewRental')}
+                            <ArrowRight className="size-3" />
+                          </Link>
+                        ) : null}
+                      </div>
+                      <span className="text-ink shrink-0 text-sm font-semibold tabular-nums lg:hidden">
+                        {`${quotation.currency} ${formatQuotationPrice(totalMinor, quotation.currency)}`}
                       </span>
+                    </div>
+
+                    <p className="text-ink truncate text-sm font-medium">
+                      {quotation.recipient_name}
                       {quotation.recipient_name_ar ? (
-                        <span dir="rtl" className="text-ink-muted text-xs">
+                        <span dir="rtl" className="text-ink-muted ms-2 text-xs font-normal">
                           {quotation.recipient_name_ar}
                         </span>
                       ) : null}
-                      <span className="text-ink-subtle text-xs">
-                        {formatQuotationDate(quotation.quote_date)}
-                      </span>
-                      {quotation.converted_rental_id ? (
-                        <Link
-                          to={rentalDetailPath(quotation.converted_rental_id)}
-                          className="text-brand hover:underline inline-flex items-center gap-1 text-xs font-medium"
-                        >
-                          {t('workspace.extra.quotations.viewRental')}
-                          <ArrowRight className="size-3" />
-                        </Link>
-                      ) : null}
-                    </div>
+                    </p>
 
                     <div className="text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
                       {primaryItem ? (
-                        <span>
+                        <span className="truncate">
                           {items.map((item) => `${item.vehicle_model} (${item.unit})`).join(' · ')}
                         </span>
                       ) : null}
-                      <span className="text-ink font-semibold tabular-nums">
+                      <span className="text-ink hidden font-semibold tabular-nums lg:inline">
                         {`${quotation.currency} ${formatQuotationPrice(totalMinor, quotation.currency)}`}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 pt-0.5 lg:pt-0">
                     {canCreate ? (
                       <ButtonLink
                         to={`${paths.rentalNew}?quotationId=${quotation.id}`}
                         variant="secondary"
                         size="sm"
+                        className="flex-1 lg:flex-initial"
                       >
                         {t('workspace.extra.quotations.createRental')}
                         <ArrowRight className="size-3.5" />
@@ -298,40 +305,43 @@ export default function QuotationsPage() {
                       onClick={() => void handleDownloadPdf(quotation)}
                       aria-label={t('workspace.extra.quotations.downloadPdf')}
                       title={t('workspace.extra.quotations.downloadPdf')}
+                      className="hidden sm:inline-flex"
                     >
                       <Download className="size-4" />
-                      <span className="hidden sm:inline">PDF</span>
+                      <span>PDF</span>
                     </Button>
 
-                    {canUpdate || canDelete ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" aria-label={t('common.actions')}>
-                            <MoreHorizontal className="size-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {canUpdate ? (
-                            <DropdownMenuItem
-                              onSelect={() => navigate(quotationEditPath(quotation.id))}
-                            >
-                              <Pencil className="size-4" />
-                              {t('common.edit')}
-                            </DropdownMenuItem>
-                          ) : null}
-                          {canUpdate && canDelete ? <DropdownMenuSeparator /> : null}
-                          {canDelete ? (
-                            <DropdownMenuItem
-                              onSelect={() => setDeleteTarget(quotation)}
-                              className="text-danger focus:text-danger"
-                            >
-                              <Trash2 className="size-4" />
-                              {t('common.delete')}
-                            </DropdownMenuItem>
-                          ) : null}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    ) : null}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm" aria-label={t('common.actions')}>
+                          <MoreHorizontal className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => void handleDownloadPdf(quotation)}>
+                          <Download className="size-4" />
+                          {t('workspace.extra.quotations.downloadPdf')}
+                        </DropdownMenuItem>
+                        {canUpdate ? (
+                          <DropdownMenuItem
+                            onSelect={() => navigate(quotationEditPath(quotation.id))}
+                          >
+                            <Pencil className="size-4" />
+                            {t('common.edit')}
+                          </DropdownMenuItem>
+                        ) : null}
+                        {canUpdate && canDelete ? <DropdownMenuSeparator /> : null}
+                        {canDelete ? (
+                          <DropdownMenuItem
+                            onSelect={() => setDeleteTarget(quotation)}
+                            className="text-danger focus:text-danger"
+                          >
+                            <Trash2 className="size-4" />
+                            {t('common.delete')}
+                          </DropdownMenuItem>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </div>
               )

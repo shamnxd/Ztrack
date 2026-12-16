@@ -9,6 +9,7 @@ import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalContract } from '@/types/database'
 
 import { createContractSigningLink } from '../api'
+import { resolveContractTemplate } from '../contract-templates'
 
 export interface ShareSigningLinkDialogProps {
   readonly contract: RentalContract
@@ -55,7 +56,7 @@ export function ShareSigningLinkDialog({
   const renterEmail = contract.snapshot.renter.email
 
   const shareMessage = link
-    ? contract.snapshot.agency.bilingual_agreement_enabled
+    ? resolveContractTemplate(contract.snapshot) === 'bilingual_om'
       ? `Hello ${renterName}, please review and sign your rental agreement (${contract.contract_number}) with ${agencyName}:\n${link.url}\n\nمرحباً ${renterName}، يرجى مراجعة وتوقيع عقد الإيجار (${contract.contract_number}) عبر الرابط أعلاه.`
       : `Hello ${renterName}, please review and sign your rental agreement (${contract.contract_number}) with ${agencyName}:\n${link.url}`
     : ''

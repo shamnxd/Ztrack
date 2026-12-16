@@ -67,6 +67,7 @@ import {
 } from '@/features/rentals/components/RentalBadges'
 import { ReplaceVehicleDialog } from '@/features/rentals/components/ReplaceVehicleDialog'
 import { SubstituteVehicleDialog } from '@/features/rentals/components/SubstituteVehicleDialog'
+import { isBilingualContractTemplateActive } from '@/features/rentals/contract-templates'
 import { VehicleCheckReportEditor } from '@/features/rentals/components/VehicleCheckReportEditor'
 import {
   hasVehicleCheckReportData,
@@ -166,7 +167,11 @@ export function RentalDetailPage() {
   const hasAr = usePlanFeature('accounts_receivable')
   const hasPayables = usePlanFeature('accounts_payable')
   const hasCommissionPricing = usePlanFeature('commission_pricing')
-  const hasBilingualAgreement = usePlanFeature('bilingual_arabic_agreement')
+  const hasBilingualFeature = usePlanFeature('bilingual_arabic_agreement')
+  const hasBilingualAgreement = isBilingualContractTemplateActive(
+    organizationSettings?.agreement_template,
+    hasBilingualFeature,
+  )
 
   const invoicesQuery = useInvoices(hasInvoices && canViewInvoices)
   const tollsQuery = useTollsAndFines()

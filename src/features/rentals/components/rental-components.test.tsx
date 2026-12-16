@@ -46,6 +46,7 @@ import { RentalCardList } from './RentalCardList'
 import { RentalTable } from './RentalTable'
 import { RenterSignaturePad, SignatureImageUploader } from './SignaturePad'
 import { VehicleCheckReportEditor } from './VehicleCheckReportEditor'
+import { isBilingualContractTemplateActive } from '../contract-templates'
 import { emptyVehicleCheckReport } from '../vehicle-check-report'
 
 function makeRental(overrides: Partial<RentalBoardEntry> = {}): RentalBoardEntry {
@@ -1482,7 +1483,7 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
     vi.restoreAllMocks()
   })
 
-  it('lets bilingual users mark scratches, dents, missing items, undo/clear, and toggle the 5 checkboxes', () => {
+  it('lets bilingual users mark scratches, dents, missing items by tapping zones, copy OUT to IN, clear, and toggle the 5 boxes', () => {
     let latest = emptyVehicleCheckReport()
 
     function Harness() {
@@ -1501,58 +1502,60 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
 
     renderWithWorkspace(<Harness />)
 
-    const outSvg = screen.getByRole('img', { name: 'OUT vehicle inspection diagram' })
-    vi.spyOn(outSvg, 'getBoundingClientRect').mockReturnValue({
-      left: 0,
-      top: 0,
-      width: 100,
-      height: 136,
-      right: 100,
-      bottom: 136,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    })
+    // In full mode, starts on OUT tab and only shows the OUT diagram
+    expect(screen.getByRole('img', { name: 'OUT vehicle inspection diagram' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'IN vehicle inspection diagram' })).toBeNull()
 
-    // Draw a scratch stroke on OUT diagram
-    fireEvent.pointerDown(outSvg, { clientX: 25, clientY: 30, pointerId: 1 })
-    fireEvent.pointerMove(outSvg, { clientX: 45, clientY: 50, pointerId: 1 })
-    fireEvent.pointerUp(outSvg, { clientX: 45, clientY: 50, pointerId: 1 })
+    // Tap Front bumper with default Scratch tool
+    fireEvent.click(screen.getByRole('button', { name: 'Front bumper' }))
     expect(latest.out_marks).toHaveLength(1)
     expect(latest.out_marks[0]).toEqual({
       kind: 'scratch',
       points: [
-        { x: 25, y: 30 },
-        { x: 45, y: 50 },
+        { x: 36, y: 19 },
+        { x: 64, y: 19 },
       ],
     })
 
-    // Switch to Dent (X) and tap OUT diagram
+    // Switch to Dent (X) and tap Left front door
     fireEvent.click(screen.getByRole('button', { name: 'Dent (X)' }))
-    fireEvent.pointerDown(outSvg, { clientX: 60, clientY: 70, pointerId: 2 })
+    fireEvent.click(screen.getByRole('button', { name: 'Left front door' }))
     expect(latest.out_marks).toHaveLength(2)
-    expect(latest.out_marks[1]).toEqual({ kind: 'dent', x: 60, y: 70 })
+    expect(latest.out_marks[1]).toEqual({ kind: 'dent', x: 25, y: 56 })
 
-    // Switch to Missing (0) and tap OUT diagram
+    // Switch to Missing (0) and tap Rear-left wheel
     fireEvent.click(screen.getByRole('button', { name: 'Missing (0)' }))
-    fireEvent.pointerDown(outSvg, { clientX: 80, clientY: 40, pointerId: 3 })
+    fireEvent.click(screen.getByRole('button', { name: 'Rear-left wheel' }))
     expect(latest.out_marks).toHaveLength(3)
-    expect(latest.out_marks[2]).toEqual({ kind: 'missing', x: 80, y: 40 })
+    expect(latest.out_marks[2]).toEqual({ kind: 'missing', x: 20, y: 104 })
+
+    // Remove the missing mark via chip button
+    fireEvent.click(screen.getByRole('button', { name: 'Remove mark on Rear-left wheel' }))
+    expect(latest.out_marks).toHaveLength(2)
+
+    // Switch to IN tab and copy OUT marks in one tap
+    fireEvent.click(screen.getByRole('tab', { name: /IN \(Check-in\)/i }))
+    expect(screen.getByRole('img', { name: 'IN vehicle inspection diagram' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Same as OUT' }))
+    expect(latest.in_marks).toHaveLength(2)
 
     // Toggle check box 2
     fireEvent.click(screen.getByRole('checkbox', { name: 'Check box 2' }))
     expect(latest.checklist).toEqual([false, true, false, false, false])
 
-    // Undo removes the missing mark, leaving scratch + dent
-    fireEvent.click(screen.getByRole('button', { name: 'Undo OUT' }))
-    expect(latest.out_marks).toHaveLength(2)
-
-    // Clear removes all OUT marks
+    // Switch back to OUT and clear all OUT marks
+    fireEvent.click(screen.getByRole('tab', { name: /OUT \(Check-out\)/i }))
     fireEvent.click(screen.getByRole('button', { name: 'Clear OUT' }))
     expect(latest.out_marks).toHaveLength(0)
   })
 
-  it('shows vehicle check report checkboxes inside HandoverDialog only for bilingual contract users', () => {
+  it('shows only phase-relevant inspection diagrams inside HandoverDialog and enforces bilingual_om template gating', () => {
+    expect(isBilingualContractTemplateActive('bilingual_om', true)).toBe(true)
+    expect(isBilingualContractTemplateActive('standard', true)).toBe(false)
+    expect(isBilingualContractTemplateActive('classic_corporate', true)).toBe(false)
+    expect(isBilingualContractTemplateActive('compact_desk', true)).toBe(false)
+    expect(isBilingualContractTemplateActive(undefined, false)).toBe(false)
+
     vi.spyOn(rentalQueries, 'useCheckOutRental').mockReturnValue({
       isPending: false,
       mutateAsync: vi.fn(),
@@ -1594,5 +1597,30 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
     const checklistGroup = screen.getByRole('group', { name: 'Vehicle check report boxes' })
     expect(within(checklistGroup).getAllByRole('checkbox')).toHaveLength(5)
     expect(screen.getByRole('img', { name: 'OUT vehicle inspection diagram' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'IN vehicle inspection diagram' })).toBeNull()
+    cleanup()
+
+    renderWithWorkspace(
+      <HandoverDialog
+        open
+        onOpenChange={vi.fn()}
+        rentalId="rental-1"
+        phase="return"
+        timeZone="Asia/Muscat"
+        distanceUnit="km"
+        currentOdometer={1200}
+        showVehicleCheckReport
+        initialVehicleCheckReport={{
+          out_marks: [{ kind: 'dent', x: 50, y: 19 }],
+          in_marks: [],
+          checklist: [false, false, false, false, false],
+        }}
+      />,
+    )
+
+    expect(screen.getByRole('img', { name: 'IN vehicle inspection diagram' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'OUT vehicle inspection diagram' })).toBeNull()
+    expect(screen.getByText(/1 area\(s\) marked at check-out/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Same as OUT' })).toBeInTheDocument()
   })
 })

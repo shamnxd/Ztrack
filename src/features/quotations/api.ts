@@ -44,6 +44,41 @@ function normalizeQuotationRow(row: Quotation): Quotation {
   }
 }
 
+export interface QuotationVehicleOption {
+  readonly id: string
+  readonly make: string
+  readonly model: string
+  readonly registration_plate: string
+  readonly daily_rate_minor: number
+  readonly monthly_rate_minor: number | null
+  readonly currency: string
+}
+
+export async function fetchQuotationVehicleOptions(
+  organizationId: string,
+): Promise<QuotationVehicleOption[]> {
+  const supabase = getSupabaseClient()
+  const { data, error } = await supabase
+    .from('vehicles')
+    .select('id, make, model, registration_plate, daily_rate_minor, monthly_rate_minor, currency')
+    .eq('organization_id', organizationId)
+    .is('archived_at', null)
+    .order('make', { ascending: true })
+    .order('model', { ascending: true })
+    .limit(500)
+
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    make: row.make,
+    model: row.model,
+    registration_plate: row.registration_plate,
+    daily_rate_minor: row.daily_rate_minor,
+    monthly_rate_minor: row.monthly_rate_minor ?? null,
+    currency: row.currency,
+  }))
+}
+
 export async function fetchQuotations(
   organizationId: string,
   search?: string,

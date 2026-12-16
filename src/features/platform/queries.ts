@@ -10,6 +10,7 @@ import {
   fetchPlatformAdmins,
   fetchPlatformAgency,
   fetchPlatformDashboard,
+  fetchPlatformDemoAccounts,
   fetchPlatformDemoRequests,
   fetchPlatformDirectory,
   fetchPlatformPayments,
@@ -161,6 +162,17 @@ export function useAgencyContractTemplate(organizationId: string) {
 }
 
 export { type AgencyFeatureOverridesMap, setAgencyContractTemplate, setAgencyFeatureOverrides }
+
+export function usePlatformDemoAccounts() {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: ['platform', 'demo-accounts', user?.id ?? null],
+    queryFn: fetchPlatformDemoAccounts,
+    enabled: Boolean(user),
+    refetchInterval: 30_000,
+    retry: false,
+  })
+}
 
 export function usePlatformDemoRequests(filter: {
   status?: DemoRequestStatus | null

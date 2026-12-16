@@ -3,6 +3,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  FileSignature,
   FileText,
   MoreHorizontal,
   RotateCcw,
@@ -133,7 +134,7 @@ function AgreementRowActions({
         <Button
           size="sm"
           variant="secondary"
-          leadingIcon={<Share2 className="size-3.5" aria-hidden="true" />}
+          leadingIcon={<FileSignature className="size-3.5" aria-hidden="true" />}
           onClick={() => onShare(contract)}
         >
           {t('workspace.extra.rentalOps.sendLinkBtn')}
@@ -193,7 +194,7 @@ function AgreementRowActions({
           {canSendLink || canReopen ? <DropdownMenuSeparator /> : null}
           {canSendLink ? (
             <DropdownMenuItem onSelect={() => onShare(contract)}>
-              <Share2 aria-hidden="true" />
+              <FileSignature aria-hidden="true" />
               {t('workspace.extra.rentalOps.sendLinkBtn')}
             </DropdownMenuItem>
           ) : null}

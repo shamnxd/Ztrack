@@ -225,7 +225,7 @@ describe('AgreementsPage', () => {
     expect(screen.getByRole('menuitem', { name: 'Open rental' })).toBeTruthy()
     expect(screen.getByRole('menuitem', { name: 'Share PDF' })).toBeTruthy()
     expect(screen.getByRole('menuitem', { name: 'Download PDF' })).toBeTruthy()
-    expect(screen.getByRole('menuitem', { name: 'Send link' })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Send sign link' })).toBeTruthy()
     expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull()
   })
 

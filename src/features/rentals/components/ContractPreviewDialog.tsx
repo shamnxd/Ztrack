@@ -13,6 +13,7 @@ import { openPdfBlobInTab } from '@/lib/pdf/pdf-assets'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalContract } from '@/types/database'
 
+import { resolveContractTemplate } from '../contract-templates'
 import { CHARGE_KIND_LABELS, RENTAL_RATE_PLAN_LABELS } from '../pricing'
 import { resolveAndRenderContractPdf, signContractImageUrl } from '../storage'
 import { normalizeVehicleCheckReport } from '../vehicle-check-report'
@@ -88,7 +89,7 @@ export function ContractPreviewDialog({
 
   const locale = agency.locale || 'en'
   const timeZone = agency.time_zone || 'UTC'
-  const isBilingual = Boolean(agency.bilingual_agreement_enabled)
+  const isBilingual = resolveContractTemplate(snapshot) === 'bilingual_om'
   const distanceUnit = units?.distance ?? 'km'
   const cash = (minor: number) => formatMoney(minor, pricing.currency, { locale })
   const fmtDateTime = (iso: string) => formatDateTime(new Date(iso), { locale, timeZone })

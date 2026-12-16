@@ -294,7 +294,10 @@ Deno.serve(
         contractNumber: contract.contract_number,
         version: contract.version,
         expiresAt: link.expires_at,
-        bilingualArabicEnabled: Boolean(snapAgency.bilingual_agreement_enabled),
+        bilingualArabicEnabled:
+          (asString(snapAgency.agreement_template) ??
+            (snapAgency.bilingual_agreement_enabled ? 'bilingual_om' : 'standard')) ===
+          'bilingual_om',
         locale: asString(snapAgency.locale) ?? 'en',
         timeZone: asString(snapAgency.time_zone) ?? 'UTC',
         agency: {

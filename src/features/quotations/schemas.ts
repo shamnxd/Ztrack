@@ -129,6 +129,43 @@ export function splitQuotationTermsLines(terms: string | null | undefined): stri
     .filter((line) => line.length > 0)
 }
 
+export interface QuotationRateSource {
+  readonly daily_rate_minor: number
+  readonly monthly_rate_minor?: number | null
+}
+
+/**
+ * Calculates a suggested quotation price (in minor units) from a vehicle's
+ * daily/monthly rate and the quoted `unit` text (e.g. `1 Day`, `2 Weeks`, `1 Month`).
+ */
+export function calculateQuotationVehicleRateMinor(
+  vehicle: QuotationRateSource,
+  unit: string,
+  monthlyDays = 30,
+): number {
+  const trimmed = unit.trim().toLowerCase()
+  const match = /^(\d+(?:\.\d+)?)/.exec(trimmed)
+  const rawQty = match ? Number(match[1]) : 1
+  const qty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 1
+
+  const safeMonthlyDays = Math.max(1, Math.trunc(monthlyDays))
+  if (trimmed.includes('month')) {
+    const monthlyBase =
+      vehicle.monthly_rate_minor !== null &&
+      vehicle.monthly_rate_minor !== undefined &&
+      vehicle.monthly_rate_minor > 0
+        ? vehicle.monthly_rate_minor
+        : vehicle.daily_rate_minor * safeMonthlyDays
+    return Math.max(0, Math.round(monthlyBase * qty))
+  }
+
+  if (trimmed.includes('week')) {
+    return Math.max(0, Math.round(vehicle.daily_rate_minor * 7 * qty))
+  }
+
+  return Math.max(0, Math.round(vehicle.daily_rate_minor * qty))
+}
+
 export interface QuotationRentalPrefill {
   readonly quotationId: string
   readonly quotationNumber: string

@@ -13,6 +13,7 @@ import type {
   PlatformAgencyRow,
   PlatformAgencyWipeSummary,
   PlatformDashboardRow,
+  PlatformDemoAccountRow,
   PlatformDemoRequestRow,
   PlatformPaymentRow,
   PlatformPaymentStatus,
@@ -534,4 +535,56 @@ export async function wipeAgencyData(organizationId: string): Promise<PlatformAg
   })
   if (error) throw toAppError(error)
   return normalizeWipeSummary(organizationId, data)
+}
+
+export interface CreatePlatformDemoAccountInput {
+  readonly label?: string
+  readonly features: Partial<Record<PlanFeatureKey, boolean>>
+  readonly limits: {
+    readonly max_vehicles: number | null
+    readonly max_team_members: number | null
+    readonly max_drivers: number | null
+  }
+}
+
+export interface CreatedPlatformDemoAccount {
+  readonly demo: PlatformDemoAccountRow
+  readonly credentials: {
+    readonly email: string
+    readonly password: string
+  }
+}
+
+export async function fetchPlatformDemoAccounts(): Promise<PlatformDemoAccountRow[]> {
+  const response = await invokeEdgeFunction<{ ok: boolean; demos?: PlatformDemoAccountRow[] }>(
+    'platform-demos',
+    { action: 'list' },
+  )
+  return response?.demos ?? []
+}
+
+export async function createPlatformDemoAccount(
+  input: CreatePlatformDemoAccountInput,
+): Promise<CreatedPlatformDemoAccount> {
+  const response = await invokeEdgeFunction<{
+    ok: boolean
+    demo: PlatformDemoAccountRow
+    credentials: { email: string; password: string }
+  }>('platform-demos', {
+    action: 'create',
+    label: input.label?.trim() || undefined,
+    features: input.features,
+    limits: input.limits,
+  })
+  return {
+    demo: response.demo,
+    credentials: response.credentials,
+  }
+}
+
+export async function deletePlatformDemoAccount(demoId: string): Promise<void> {
+  await invokeEdgeFunction<{ ok: boolean }>('platform-demos', {
+    action: 'delete',
+    demo_id: demoId,
+  })
 }

@@ -64,6 +64,7 @@ import {
   useCreateRental,
   usePeriodConflicts,
 } from '@/features/rentals/queries'
+import { isBilingualContractTemplateActive } from '@/features/rentals/contract-templates'
 import { PAYMENT_METHOD_OPTIONS } from '@/features/rentals/schemas'
 import { useCustomer } from '@/features/customers/queries'
 import { markQuotationConverted } from '@/features/quotations/api'
@@ -251,7 +252,11 @@ export function RentalNewPage() {
   const settings = settingsQuery.data
   const taxEnabled = isAgencyTaxEnabled(settings)
   const hasCommissionPricing = usePlanFeature('commission_pricing')
-  const hasBilingualAgreement = usePlanFeature('bilingual_arabic_agreement')
+  const hasBilingualFeature = usePlanFeature('bilingual_arabic_agreement')
+  const hasBilingualAgreement = isBilingualContractTemplateActive(
+    settings?.agreement_template,
+    hasBilingualFeature,
+  )
 
   // Agency defaults fill the fields until somebody types over them. Following
   // the source afterwards would overwrite a deliberate figure.

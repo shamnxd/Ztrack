@@ -258,13 +258,13 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   sealImage: {
-    maxWidth: 112,
-    maxHeight: 74,
+    maxWidth: 168,
+    maxHeight: 111,
     objectFit: 'contain',
   },
   signatureImage: {
-    maxWidth: 120,
-    maxHeight: 58,
+    maxWidth: 180,
+    maxHeight: 87,
     objectFit: 'contain',
   },
 })

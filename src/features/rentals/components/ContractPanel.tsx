@@ -281,7 +281,7 @@ export function ContractPanel({
                           variant="secondary"
                           size="sm"
                           className="flex-1 justify-center whitespace-nowrap"
-                          leadingIcon={<Share2 />}
+                          leadingIcon={<FileSignature />}
                           onClick={() => setSharing(contract)}
                         >
                           {t('workspace.extra.rentalOps.sendLinkBtn')}

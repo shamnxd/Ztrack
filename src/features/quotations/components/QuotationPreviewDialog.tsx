@@ -213,14 +213,14 @@ export function QuotationPreviewDialog({
                   <img
                     src={sealUrl}
                     alt="Agency stamp"
-                    className="max-h-20 max-w-[120px] object-contain"
+                    className="max-h-[7.5rem] max-w-[180px] object-contain"
                   />
                 ) : null}
                 {signatureUrl ? (
                   <img
                     src={signatureUrl}
                     alt="Agency signature"
-                    className="max-h-14 max-w-[120px] object-contain"
+                    className="max-h-[5.25rem] max-w-[180px] object-contain"
                   />
                 ) : null}
               </div>

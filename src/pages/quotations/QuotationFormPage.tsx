@@ -1,4 +1,4 @@
-import { ArrowLeft, Plus, Trash2, UserCheck, X } from 'lucide-react'
+import { ArrowLeft, Plus, RotateCcw, Trash2, UserCheck, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 
@@ -17,15 +17,19 @@ import {
   Select,
   type SelectOption,
   Skeleton,
-  Textarea,
   useToast,
 } from '@/components/ui'
-import { useVehicleOptions } from '@/features/expenses/queries'
-import { useCreateQuotation, useQuotation, useUpdateQuotation } from '@/features/quotations/queries'
 import {
-  DEFAULT_QUOTATION_PREFIX,
+  useCreateQuotation,
+  useQuotation,
+  useQuotationVehicleOptions,
+  useUpdateQuotation,
+} from '@/features/quotations/queries'
+import {
   DEFAULT_QUOTATION_TERMS,
-  formatNextQuotationNumberPreview,
+  calculateQuotationVehicleRateMinor,
+  formatQuotationDate,
+  formatQuotationPrice,
   parseQuotationItems,
   quotationFormSchema,
 } from '@/features/quotations/schemas'
@@ -33,6 +37,7 @@ import { CustomerPicker } from '@/features/rentals/components/CustomerPicker'
 import {
   useComplianceOptions,
   useOrganizationSettings,
+  useShowArabicFields,
 } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization } from '@/features/workspace/workspace-context'
 import { getZonedParts } from '@/lib/datetime/timezone'
@@ -47,6 +52,7 @@ interface DraftItemRow {
   readonly vehicle_model: string
   readonly unit: string
   readonly price_input: string
+  readonly priceOverridden: boolean
 }
 
 const QUICK_UNIT_SUGGESTIONS = ['1 Day', '1 Week', '1 Month'] as const
@@ -63,6 +69,7 @@ function makeEmptyRow(index: number): DraftItemRow {
     vehicle_model: '',
     unit: '1 Month',
     price_input: '',
+    priceOverridden: false,
   }
 }
 
@@ -71,8 +78,7 @@ interface QuotationFormContentProps {
   readonly quotationId?: string
   readonly initialQuotation: Quotation | null
   readonly defaultTerms: string
-  readonly settingsPrefix: string
-  readonly settingsNextNumber: number
+  readonly monthlyDays: number
 }
 
 function QuotationFormContent({
@@ -80,8 +86,7 @@ function QuotationFormContent({
   quotationId,
   initialQuotation,
   defaultTerms,
-  settingsPrefix,
-  settingsNextNumber,
+  monthlyDays,
 }: QuotationFormContentProps) {
   const { t } = useAppTranslation()
   const navigate = useNavigate()
@@ -89,10 +94,14 @@ function QuotationFormContent({
 
   const organization = useOrganization()
   const compliance = useComplianceOptions()
-  const vehicleOptionsQuery = useVehicleOptions()
+  const showArabicFields = useShowArabicFields()
+  const vehiclesQuery = useQuotationVehicleOptions()
 
   const createQuotation = useCreateQuotation()
   const updateQuotation = useUpdateQuotation()
+
+  const currency = initialQuotation?.currency ?? organization.default_currency
+  const quoteDate = initialQuotation?.quote_date ?? todayIsoInZone(organization.time_zone)
 
   const initialItems = useMemo<DraftItemRow[]>(() => {
     if (!initialQuotation) return [makeEmptyRow(0)]
@@ -104,19 +113,11 @@ function QuotationFormContent({
           vehicle_model: item.vehicle_model,
           unit: item.unit,
           price_input: minorToDecimalString(item.price_minor, initialQuotation.currency),
+          priceOverridden: Boolean(item.vehicle_id),
         }))
       : [makeEmptyRow(0)]
   }, [initialQuotation])
 
-  const [quotationNumber, setQuotationNumber] = useState(
-    () => initialQuotation?.quotation_number ?? '',
-  )
-  const [quoteDate, setQuoteDate] = useState(
-    () => initialQuotation?.quote_date ?? todayIsoInZone(organization.time_zone),
-  )
-  const [currency, setCurrency] = useState(
-    () => initialQuotation?.currency ?? organization.default_currency,
-  )
   const [customerId, setCustomerId] = useState<string | null>(
     () => initialQuotation?.customer_id ?? null,
   )
@@ -126,27 +127,30 @@ function QuotationFormContent({
     () => initialQuotation?.recipient_name_ar ?? '',
   )
   const [items, setItems] = useState<DraftItemRow[]>(initialItems)
-  const [terms, setTerms] = useState(() =>
-    initialQuotation ? (initialQuotation.terms ?? '') : defaultTerms,
-  )
-  const [notes, setNotes] = useState(() => initialQuotation?.notes ?? '')
   const [errors, setErrors] = useState<Record<string, string>>({})
 
+  const vehiclesList = vehiclesQuery.data
+
+  const vehicleMap = useMemo(() => {
+    const map = new Map<string, NonNullable<typeof vehiclesList>[number]>()
+    for (const v of vehiclesList ?? []) {
+      map.set(v.id, v)
+    }
+    return map
+  }, [vehiclesList])
+
   const vehicleSelectOptions = useMemo<SelectOption[]>(() => {
-    const active = (vehicleOptionsQuery.data ?? []).filter((v) => !v.archived_at)
     return [
       { value: '', label: t('workspace.extra.quotations.customVehicleOption') },
-      ...active.map((v) => ({
+      ...(vehiclesList ?? []).map((v) => ({
         value: v.id,
-        label: `${v.make} ${v.model} (${v.registration_plate})`,
+        label: `${v.make} ${v.model} · ${v.registration_plate} (${currency} ${formatQuotationPrice(
+          v.daily_rate_minor,
+          currency,
+        )}/d)`,
       })),
     ]
-  }, [vehicleOptionsQuery.data, t])
-
-  const autoNumberPlaceholder = useMemo(
-    () => formatNextQuotationNumberPreview(settingsPrefix, settingsNextNumber),
-    [settingsPrefix, settingsNextNumber],
-  )
+  }, [vehiclesList, currency, t])
 
   const handleSelectCustomer = (customer: CustomerDirectoryEntry) => {
     setCustomerId(customer.customer_id)
@@ -161,30 +165,67 @@ function QuotationFormContent({
     setItems((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)))
   }
 
+  const computeAutoPriceInput = (vehicleId: string, unitText: string): string => {
+    const vehicle = vehicleMap.get(vehicleId)
+    if (!vehicle) return ''
+    const minor = calculateQuotationVehicleRateMinor(vehicle, unitText, monthlyDays)
+    return minor > 0 ? minorToDecimalString(minor, currency) : ''
+  }
+
   const handleSelectVehicleForRow = (key: string, vehicleId: string) => {
     if (!vehicleId) {
-      updateRow(key, { vehicle_id: null })
+      updateRow(key, { vehicle_id: null, priceOverridden: false })
       return
     }
-    const found = (vehicleOptionsQuery.data ?? []).find((v) => v.id === vehicleId)
-    updateRow(key, {
-      vehicle_id: vehicleId,
-      vehicle_model: found ? `${found.make} ${found.model}`.trim() : '',
-    })
+    const found = vehicleMap.get(vehicleId)
+    setItems((prev) =>
+      prev.map((row) => {
+        if (row.key !== key) return row
+        const autoPrice = computeAutoPriceInput(vehicleId, row.unit)
+        return {
+          ...row,
+          vehicle_id: vehicleId,
+          vehicle_model: found ? `${found.make} ${found.model}`.trim() : row.vehicle_model,
+          price_input: autoPrice || row.price_input,
+          priceOverridden: false,
+        }
+      }),
+    )
   }
+
+  const handleUnitChange = (key: string, nextUnit: string, forceRecalculate = false) => {
+    setItems((prev) =>
+      prev.map((row) => {
+        if (row.key !== key) return row
+        if (row.vehicle_id && (forceRecalculate || !row.priceOverridden)) {
+          const autoPrice = computeAutoPriceInput(row.vehicle_id, nextUnit)
+          return {
+            ...row,
+            unit: nextUnit,
+            price_input: autoPrice || row.price_input,
+            priceOverridden: false,
+          }
+        }
+        return { ...row, unit: nextUnit }
+      }),
+    )
+  }
+
+  const totalMinor = useMemo(
+    () =>
+      items.reduce((sum, row) => {
+        const parsed = parseMoneyToMinor(row.price_input, currency)
+        return sum + (parsed !== null && parsed > 0 ? parsed : 0)
+      }, 0),
+    [items, currency],
+  )
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
 
-    const cleanCurrency = currency.trim().toUpperCase() || organization.default_currency
     const nextErrors: Record<string, string> = {}
-
-    if (isEdit && !quotationNumber.trim()) {
-      nextErrors.quotation_number = t('workspace.extra.quotations.numberRequired')
-    }
-
     const normalizedItems = items.map((row, idx) => {
-      const minor = parseMoneyToMinor(row.price_input, cleanCurrency)
+      const minor = parseMoneyToMinor(row.price_input, currency)
       if (minor === null || minor < 0) {
         nextErrors[`item_price_${idx}`] = t('workspace.extra.quotations.invalidPrice')
       }
@@ -196,16 +237,17 @@ function QuotationFormContent({
       }
     })
 
+    const resolvedTerms = isEdit ? (initialQuotation?.terms ?? null) : defaultTerms || null
     const parsed = quotationFormSchema.safeParse({
-      quotation_number: quotationNumber,
+      quotation_number: isEdit ? (initialQuotation?.quotation_number ?? '') : '',
       quote_date: quoteDate,
       customer_id: customerId,
       recipient_name: recipientName,
       recipient_name_ar: recipientNameAr.trim() ? recipientNameAr.trim() : null,
-      currency: cleanCurrency,
+      currency,
       items: normalizedItems,
-      terms: terms.trim() ? terms : null,
-      notes: notes.trim() ? notes : null,
+      terms: resolvedTerms,
+      notes: initialQuotation?.notes ?? null,
     })
 
     if (!parsed.success) {
@@ -226,43 +268,42 @@ function QuotationFormContent({
 
     setErrors({})
     try {
-      if (isEdit && quotationId) {
+      if (isEdit && quotationId && initialQuotation) {
         await updateQuotation.mutateAsync({
           id: quotationId,
           input: {
-            quotation_number: quotationNumber.trim(),
-            quote_date: parsed.data.quote_date,
+            quotation_number: initialQuotation.quotation_number,
+            quote_date: quoteDate,
             customer_id: parsed.data.customer_id ?? null,
             recipient_name: parsed.data.recipient_name,
             recipient_name_ar: parsed.data.recipient_name_ar ?? null,
-            currency: parsed.data.currency,
+            currency,
             items: parsed.data.items.map((item) => ({
               vehicle_id: item.vehicle_id ?? null,
               vehicle_model: item.vehicle_model,
               unit: item.unit,
               price_minor: item.price_minor,
             })),
-            terms: parsed.data.terms ?? null,
-            notes: parsed.data.notes ?? null,
+            terms: resolvedTerms,
+            notes: initialQuotation.notes ?? null,
           },
         })
         toast.success(t('workspace.extra.quotations.updatedToast'))
       } else {
         await createQuotation.mutateAsync({
-          quotation_number: parsed.data.quotation_number || undefined,
-          quote_date: parsed.data.quote_date,
+          quote_date: quoteDate,
           customer_id: parsed.data.customer_id ?? null,
           recipient_name: parsed.data.recipient_name,
           recipient_name_ar: parsed.data.recipient_name_ar ?? null,
-          currency: parsed.data.currency,
+          currency,
           items: parsed.data.items.map((item) => ({
             vehicle_id: item.vehicle_id ?? null,
             vehicle_model: item.vehicle_model,
             unit: item.unit,
             price_minor: item.price_minor,
           })),
-          terms: parsed.data.terms ?? null,
-          notes: parsed.data.notes ?? null,
+          terms: resolvedTerms,
+          notes: null,
         })
         toast.success(t('workspace.extra.quotations.createdToast'))
       }
@@ -275,13 +316,18 @@ function QuotationFormContent({
   const isSaving = createQuotation.isPending || updateQuotation.isPending
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow={t('workspace.extra.quotations.title')}
         title={
           isEdit
             ? t('workspace.extra.quotations.editTitle')
             : t('workspace.extra.quotations.newQuotation')
+        }
+        description={
+          isEdit && initialQuotation
+            ? `${initialQuotation.quotation_number} · ${formatQuotationDate(initialQuotation.quote_date)} · ${currency}`
+            : undefined
         }
         actions={
           <ButtonLink to={paths.quotations} variant="secondary" size="sm">
@@ -291,52 +337,7 @@ function QuotationFormContent({
         }
       />
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
-        <Card>
-          <CardHeader title={t('workspace.extra.quotations.detailsHeading')} />
-          <CardBody className="grid gap-4 sm:grid-cols-3">
-            <Field
-              label={t('workspace.extra.quotations.numberLabel')}
-              error={errors.quotation_number}
-              hint={
-                isEdit
-                  ? undefined
-                  : t('workspace.extra.quotations.numberAutoHint', {
-                      sample: autoNumberPlaceholder,
-                    })
-              }
-              required={isEdit}
-            >
-              <Input
-                value={quotationNumber}
-                placeholder={isEdit ? '' : autoNumberPlaceholder}
-                onChange={(e) => setQuotationNumber(e.target.value)}
-              />
-            </Field>
-
-            <Field
-              label={t('workspace.extra.quotations.dateLabel')}
-              error={errors.quote_date}
-              required
-            >
-              <Input type="date" value={quoteDate} onChange={(e) => setQuoteDate(e.target.value)} />
-            </Field>
-
-            <Field
-              label={t('workspace.extra.quotations.currencyLabel')}
-              error={errors.currency}
-              required
-            >
-              <Input
-                value={currency}
-                maxLength={3}
-                placeholder={organization.default_currency}
-                onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-              />
-            </Field>
-          </CardBody>
-        </Card>
-
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 sm:space-y-6">
         <Card>
           <CardHeader
             title={t('workspace.extra.quotations.recipientHeading')}
@@ -378,7 +379,7 @@ function QuotationFormContent({
               </div>
             ) : null}
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className={showArabicFields ? 'grid gap-4 sm:grid-cols-2' : ''}>
               <Field
                 label={t('workspace.extra.quotations.recipientNameLabel')}
                 error={errors.recipient_name}
@@ -391,17 +392,19 @@ function QuotationFormContent({
                 />
               </Field>
 
-              <Field
-                label={t('workspace.extra.quotations.recipientArabicLabel')}
-                error={errors.recipient_name_ar}
-              >
-                <Input
-                  dir="rtl"
-                  value={recipientNameAr}
-                  placeholder={t('workspace.extra.quotations.recipientArabicPlaceholder')}
-                  onChange={(e) => setRecipientNameAr(e.target.value)}
-                />
-              </Field>
+              {showArabicFields ? (
+                <Field
+                  label={t('workspace.extra.quotations.recipientArabicLabel')}
+                  error={errors.recipient_name_ar}
+                >
+                  <Input
+                    dir="rtl"
+                    value={recipientNameAr}
+                    placeholder={t('workspace.extra.quotations.recipientArabicPlaceholder')}
+                    onChange={(e) => setRecipientNameAr(e.target.value)}
+                  />
+                </Field>
+              ) : null}
             </div>
           </CardBody>
         </Card>
@@ -422,130 +425,162 @@ function QuotationFormContent({
             }
           />
           <CardBody className="space-y-4">
-            {items.map((row, idx) => (
-              <div key={row.key} className="border-line rounded-md border p-3.5 sm:p-4">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="text-ink-muted text-xs font-semibold tracking-wide uppercase">
-                    {t('workspace.extra.quotations.itemLabel', { number: idx + 1 })}
-                  </span>
-                  {items.length > 1 ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t('common.delete')}
-                      onClick={() => setItems((prev) => prev.filter((r) => r.key !== row.key))}
-                    >
-                      <Trash2 className="text-danger size-4" />
-                    </Button>
-                  ) : null}
-                </div>
+            {items.map((row, idx) => {
+              const linkedVehicle = row.vehicle_id ? vehicleMap.get(row.vehicle_id) : undefined
+              const autoMinor = linkedVehicle
+                ? calculateQuotationVehicleRateMinor(linkedVehicle, row.unit, monthlyDays)
+                : null
 
-                <div className="grid gap-3 sm:grid-cols-12">
-                  <div className="sm:col-span-4">
-                    <Field label={t('workspace.extra.quotations.fleetVehicleLabel')}>
-                      <Select
-                        options={vehicleSelectOptions}
-                        value={row.vehicle_id ?? ''}
-                        onChange={(e) => handleSelectVehicleForRow(row.key, e.target.value)}
-                      />
-                    </Field>
+              return (
+                <div key={row.key} className="border-line rounded-lg border p-3.5 sm:p-4">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <span className="text-ink-muted text-xs font-semibold tracking-wide uppercase">
+                      {t('workspace.extra.quotations.itemLabel', { number: idx + 1 })}
+                    </span>
+                    {items.length > 1 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={t('common.delete')}
+                        onClick={() => setItems((prev) => prev.filter((r) => r.key !== row.key))}
+                      >
+                        <Trash2 className="text-danger size-4" />
+                      </Button>
+                    ) : null}
                   </div>
 
-                  <div className="sm:col-span-3">
-                    <Field
-                      label={t('workspace.extra.quotations.vehicleModelLabel')}
-                      error={errors[`item_vehicle_model_${idx}`]}
-                      required
-                    >
-                      <Input
-                        value={row.vehicle_model}
-                        placeholder="Nissan Sunny"
-                        onChange={(e) => updateRow(row.key, { vehicle_model: e.target.value })}
-                      />
-                    </Field>
-                  </div>
-
-                  <div className="sm:col-span-3">
-                    <Field
-                      label={t('workspace.extra.quotations.unitLabel')}
-                      error={errors[`item_unit_${idx}`]}
-                      required
-                    >
-                      <div className="space-y-1.5">
-                        <Input
-                          value={row.unit}
-                          placeholder="1 Month"
-                          onChange={(e) => updateRow(row.key, { unit: e.target.value })}
+                  <div className="grid gap-3.5 sm:grid-cols-12">
+                    <div className="sm:col-span-5">
+                      <Field label={t('workspace.extra.quotations.fleetVehicleLabel')}>
+                        <Select
+                          options={vehicleSelectOptions}
+                          value={row.vehicle_id ?? ''}
+                          onChange={(e) => handleSelectVehicleForRow(row.key, e.target.value)}
                         />
-                        <div className="flex flex-wrap gap-1">
-                          {QUICK_UNIT_SUGGESTIONS.map((preset) => (
-                            <button
-                              key={preset}
-                              type="button"
-                              onClick={() => updateRow(row.key, { unit: preset })}
-                              className="border-line text-ink-muted hover:border-brand hover:text-brand rounded border px-1.5 py-0.5 text-[11px] transition-colors"
-                            >
-                              {preset}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </Field>
-                  </div>
+                      </Field>
+                    </div>
 
-                  <div className="sm:col-span-2">
-                    <Field
-                      label={t('workspace.extra.quotations.priceLabel', { currency })}
-                      error={errors[`item_price_${idx}`]}
-                      required
-                    >
-                      <Input
-                        inputMode="decimal"
-                        value={row.price_input}
-                        placeholder="140.000"
-                        onChange={(e) => updateRow(row.key, { price_input: e.target.value })}
-                      />
-                    </Field>
+                    <div className="sm:col-span-7">
+                      <Field
+                        label={t('workspace.extra.quotations.vehicleModelLabel')}
+                        error={errors[`item_vehicle_model_${idx}`]}
+                        required
+                      >
+                        <Input
+                          value={row.vehicle_model}
+                          placeholder="Nissan Sunny"
+                          onChange={(e) => updateRow(row.key, { vehicle_model: e.target.value })}
+                        />
+                      </Field>
+                    </div>
+
+                    <div className="sm:col-span-6">
+                      <Field
+                        label={t('workspace.extra.quotations.unitLabel')}
+                        error={errors[`item_unit_${idx}`]}
+                        required
+                      >
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap gap-1.5">
+                            {QUICK_UNIT_SUGGESTIONS.map((preset) => {
+                              const active = row.unit.trim().toLowerCase() === preset.toLowerCase()
+                              return (
+                                <button
+                                  key={preset}
+                                  type="button"
+                                  onClick={() => handleUnitChange(row.key, preset, true)}
+                                  className={
+                                    active
+                                      ? 'border-brand bg-brand/10 text-brand min-h-9 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-0'
+                                      : 'border-line text-ink-muted hover:border-brand hover:text-brand min-h-9 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-0'
+                                  }
+                                >
+                                  {preset}
+                                </button>
+                              )
+                            })}
+                          </div>
+                          <Input
+                            value={row.unit}
+                            placeholder="1 Month"
+                            onChange={(e) => handleUnitChange(row.key, e.target.value)}
+                          />
+                        </div>
+                      </Field>
+                    </div>
+
+                    <div className="sm:col-span-6">
+                      <Field
+                        label={t('workspace.extra.quotations.priceLabel', { currency })}
+                        error={errors[`item_price_${idx}`]}
+                        hint={
+                          autoMinor !== null && autoMinor > 0 ? (
+                            <span className="inline-flex flex-wrap items-center gap-2">
+                              <span>
+                                {`${t('workspace.extra.quotations.autoRateHint')}: ${currency} ${formatQuotationPrice(
+                                  autoMinor,
+                                  currency,
+                                )}`}
+                              </span>
+                              {row.priceOverridden ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateRow(row.key, {
+                                      price_input: minorToDecimalString(autoMinor, currency),
+                                      priceOverridden: false,
+                                    })
+                                  }
+                                  className="text-brand inline-flex items-center gap-1 font-medium hover:underline"
+                                >
+                                  <RotateCcw className="size-3" />
+                                  {t('common.reset')}
+                                </button>
+                              ) : null}
+                            </span>
+                          ) : undefined
+                        }
+                        required
+                      >
+                        <Input
+                          inputMode="decimal"
+                          value={row.price_input}
+                          placeholder={minorToDecimalString(0, currency)}
+                          onChange={(e) =>
+                            updateRow(row.key, {
+                              price_input: e.target.value,
+                              priceOverridden: true,
+                            })
+                          }
+                        />
+                      </Field>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </CardBody>
-        </Card>
-
-        <Card>
-          <CardHeader title={t('workspace.extra.quotations.termsHeading')} />
-          <CardBody className="space-y-4">
-            <Field
-              label={t('workspace.extra.quotations.termsFieldLabel')}
-              error={errors.terms}
-              hint={t('workspace.extra.quotations.termsFieldHint')}
-            >
-              <Textarea
-                rows={4}
-                value={terms}
-                placeholder={DEFAULT_QUOTATION_TERMS}
-                onChange={(e) => setTerms(e.target.value)}
-              />
-            </Field>
-
-            <Field label={t('workspace.extra.quotations.notesLabel')} error={errors.notes}>
-              <Textarea
-                rows={2}
-                value={notes}
-                placeholder={t('workspace.extra.quotations.notesPlaceholder')}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </Field>
-          </CardBody>
-          <CardFooter className="flex items-center justify-end gap-2">
-            <ButtonLink to={paths.quotations} variant="secondary">
-              {t('common.cancel')}
-            </ButtonLink>
-            <Button type="submit" variant="primary" isLoading={isSaving}>
-              {isEdit ? t('common.saveChanges') : t('workspace.extra.quotations.createSubmit')}
-            </Button>
+          <CardFooter className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-ink-muted text-sm">
+              <span>{`${t('workspace.extra.quotations.totalLabel')}: `}</span>
+              <span className="text-ink font-semibold tabular-nums">
+                {`${currency} ${formatQuotationPrice(totalMinor, currency)}`}
+              </span>
+            </div>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+              <ButtonLink to={paths.quotations} variant="secondary" className="w-full sm:w-auto">
+                {t('common.cancel')}
+              </ButtonLink>
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={isSaving}
+                className="w-full sm:w-auto"
+              >
+                {isEdit ? t('common.saveChanges') : t('workspace.extra.quotations.createSubmit')}
+              </Button>
+            </div>
           </CardFooter>
         </Card>
       </form>
@@ -616,8 +651,7 @@ export default function QuotationFormPage() {
   }
 
   const defaultTerms = settingsQuery.data?.quotation_terms ?? DEFAULT_QUOTATION_TERMS
-  const settingsPrefix = settingsQuery.data?.quotation_prefix ?? DEFAULT_QUOTATION_PREFIX
-  const settingsNextNumber = settingsQuery.data?.quotation_next_number ?? 1
+  const monthlyDays = settingsQuery.data?.default_monthly_km_days ?? 30
 
   return (
     <QuotationFormContent
@@ -626,8 +660,7 @@ export default function QuotationFormPage() {
       quotationId={quotationId}
       initialQuotation={isEdit ? (quotationQuery.data ?? null) : null}
       defaultTerms={defaultTerms}
-      settingsPrefix={settingsPrefix}
-      settingsNextNumber={settingsNextNumber}
+      monthlyDays={monthlyDays}
     />
   )
 }
