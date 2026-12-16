@@ -236,7 +236,7 @@ export const rentalOpsPt: ExtraRentalOpsStrings = {
   staffNamePlaceholder: 'Nome do atendente',
   vehicleCheckReportTitle: 'Relatório de inspeção do veículo',
   vehicleCheckReportDesc:
-    'Toque em qualquer área do veículo para marcar riscos, amassados ou faltantes e marque as caixas do contrato (1–5).',
+    'Toque em qualquer área do veículo para marcar riscos, amassados ou faltantes.',
   markScratch: 'Risco',
   markDent: 'Amassado (X)',
   markMissing: 'Faltante (0)',

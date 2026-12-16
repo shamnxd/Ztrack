@@ -1,4 +1,4 @@
-import { Check, Circle, Copy, Eraser, Minus, RotateCcw, X } from 'lucide-react'
+import { Circle, Copy, Eraser, Minus, RotateCcw, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui'
@@ -519,14 +519,6 @@ export function VehicleCheckReportEditor({
   const [activeTab, setActiveTab] = useState<'out' | 'in'>(mode === 'return' ? 'in' : 'out')
 
   const isReadonly = disabled || mode === 'readonly' || !onChange
-  const checklistInteractive = !isReadonly
-
-  const toggleChecklist = (index: number) => {
-    if (!onChange || !checklistInteractive) return
-    const next = [...value.checklist] as [boolean, boolean, boolean, boolean, boolean]
-    next[index] = !next[index]
-    onChange({ ...value, checklist: next })
-  }
 
   const outReferenceBar =
     !isReadonly && (mode === 'return' || (mode === 'full' && activeTab === 'in')) ? (
@@ -611,44 +603,6 @@ export function VehicleCheckReportEditor({
       <p className="text-ink-subtle text-xs">{t('workspace.extra.rentalOps.markDrawHint')}</p>
     </div>
   ) : null
-
-  const checklistSection = (
-    <div className="border-line bg-surface flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5">
-      <span className="text-ink-muted text-xs font-medium">
-        {t('workspace.extra.rentalOps.vehicleChecklistHeading')}
-      </span>
-      <div
-        className="flex flex-wrap items-center gap-1.5"
-        role="group"
-        aria-label={t('workspace.extra.rentalOps.vehicleChecklistAria')}
-      >
-        {value.checklist.map((checked, idx) => (
-          <button
-            key={`check-${idx}`}
-            type="button"
-            role="checkbox"
-            aria-checked={checked}
-            aria-label={t('workspace.extra.rentalOps.vehicleCheckBoxAria', { index: idx + 1 })}
-            disabled={!checklistInteractive}
-            onClick={() => toggleChecklist(idx)}
-            className={cn(
-              'inline-flex h-8 min-w-[2.5rem] items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors',
-              checked
-                ? 'border-brand-600 bg-brand-600 text-white'
-                : 'border-line-strong bg-surface text-ink-muted hover:border-ink-muted',
-              !checklistInteractive && 'cursor-default opacity-90',
-            )}
-          >
-            <Check
-              className={cn('size-3.5 stroke-[2.5]', !checked && 'opacity-25')}
-              aria-hidden="true"
-            />
-            <span>#{idx + 1}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  )
 
   return (
     <div className="space-y-3">
@@ -736,8 +690,6 @@ export function VehicleCheckReportEditor({
           onChangeMarks={(in_marks) => onChange?.({ ...value, in_marks })}
         />
       )}
-
-      {checklistSection}
 
       <div className="border-line bg-surface-muted text-ink-muted flex flex-wrap items-center justify-around gap-2 rounded-md border px-3 py-1.5 text-[0.75rem] font-semibold">
         <span>X = DENT</span>

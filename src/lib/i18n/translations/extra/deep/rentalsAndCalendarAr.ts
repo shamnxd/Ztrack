@@ -234,8 +234,7 @@ export const rentalOpsAr: ExtraRentalOpsStrings = {
   collectedBy: 'استُلمت بواسطة',
   staffNamePlaceholder: 'اسم الموظف',
   vehicleCheckReportTitle: 'تقرير تفتيش للمركبة',
-  vehicleCheckReportDesc:
-    'انقر على أي جزء من المركبة لتحديد الخدوش أو الصدمات أو النواقص، وحدد مربعات الفحص (1–5).',
+  vehicleCheckReportDesc: 'انقر على أي جزء من المركبة لتحديد الخدوش أو الصدمات أو النواقص.',
   markScratch: 'خدش',
   markDent: 'صدمة (X)',
   markMissing: 'ناقص (0)',

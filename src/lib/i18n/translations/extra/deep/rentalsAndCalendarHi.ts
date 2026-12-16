@@ -238,7 +238,7 @@ export const rentalOpsHi: ExtraRentalOpsStrings = {
   staffNamePlaceholder: 'कर्मचारी नाम',
   vehicleCheckReportTitle: 'वाहन जांच रिपोर्ट',
   vehicleCheckReportDesc:
-    'खरोंच, डेंट या गुम हिस्सों को चिह्नित करने के लिए कार के किसी हिस्से पर टैप करें और अनुबंध के जांच बॉक्स (1–5) चुनें।',
+    'खरोंच, डेंट या गुम हिस्सों को चिह्नित करने के लिए कार के किसी हिस्से पर टैप करें।',
   markScratch: 'खरोंच',
   markDent: 'डेंट (X)',
   markMissing: 'गुम (0)',

@@ -241,7 +241,7 @@ export const rentalOpsEs: ExtraRentalOpsStrings = {
   staffNamePlaceholder: 'Nombre del empleado',
   vehicleCheckReportTitle: 'Informe de inspección del vehículo',
   vehicleCheckReportDesc:
-    'Toca cualquier zona del vehículo para marcar rayones, abolladuras o faltantes y marca las casillas del contrato (1–5).',
+    'Toca cualquier zona del vehículo para marcar rayones, abolladuras o faltantes.',
   markScratch: 'Rayón',
   markDent: 'Abolladura (X)',
   markMissing: 'Faltante (0)',

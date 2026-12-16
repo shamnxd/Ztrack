@@ -1483,7 +1483,7 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
     vi.restoreAllMocks()
   })
 
-  it('lets bilingual users mark scratches, dents, missing items by tapping zones, copy OUT to IN, clear, and toggle the 5 boxes', () => {
+  it('lets bilingual users mark scratches, dents, missing items by tapping zones, copy OUT to IN, and clear', () => {
     let latest = emptyVehicleCheckReport()
 
     function Harness() {
@@ -1539,10 +1539,6 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Same as OUT' }))
     expect(latest.in_marks).toHaveLength(2)
 
-    // Toggle check box 2
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Check box 2' }))
-    expect(latest.checklist).toEqual([false, true, false, false, false])
-
     // Switch back to OUT and clear all OUT marks
     fireEvent.click(screen.getByRole('tab', { name: /OUT \(Check-out\)/i }))
     fireEvent.click(screen.getByRole('button', { name: 'Clear OUT' }))
@@ -1578,7 +1574,7 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
       />,
     )
 
-    expect(screen.queryByRole('group', { name: 'Vehicle check report boxes' })).toBeNull()
+    expect(screen.queryByRole('img', { name: 'OUT vehicle inspection diagram' })).toBeNull()
     cleanup()
 
     renderWithWorkspace(
@@ -1594,8 +1590,6 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
       />,
     )
 
-    const checklistGroup = screen.getByRole('group', { name: 'Vehicle check report boxes' })
-    expect(within(checklistGroup).getAllByRole('checkbox')).toHaveLength(5)
     expect(screen.getByRole('img', { name: 'OUT vehicle inspection diagram' })).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'IN vehicle inspection diagram' })).toBeNull()
     cleanup()

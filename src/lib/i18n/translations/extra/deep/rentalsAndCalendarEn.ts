@@ -243,8 +243,7 @@ export const rentalOpsEn: ExtraRentalOpsStrings = {
   collectedBy: 'Collected by',
   staffNamePlaceholder: 'Staff name',
   vehicleCheckReportTitle: 'Vehicle Check Report',
-  vehicleCheckReportDesc:
-    'Tap any car area to mark scratches, dents, or missing parts, and tick the contract inspection boxes (1–5).',
+  vehicleCheckReportDesc: 'Tap any car area to mark scratches, dents, or missing parts.',
   markScratch: 'Scratch',
   markDent: 'Dent (X)',
   markMissing: 'Missing (0)',

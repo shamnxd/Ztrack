@@ -239,7 +239,7 @@ export const rentalOpsDe: ExtraRentalOpsStrings = {
   staffNamePlaceholder: 'Mitarbeitername',
   vehicleCheckReportTitle: 'Fahrzeugprüfbericht',
   vehicleCheckReportDesc:
-    'Tippen Sie auf einen Fahrzeugbereich, um Kratzer, Dellen oder fehlende Teile zu markieren, und haken Sie die Vertragsfelder (1–5) ab.',
+    'Tippen Sie auf einen Fahrzeugbereich, um Kratzer, Dellen oder fehlende Teile zu markieren.',
   markScratch: 'Kratzer',
   markDent: 'Delle (X)',
   markMissing: 'Fehlt (0)',

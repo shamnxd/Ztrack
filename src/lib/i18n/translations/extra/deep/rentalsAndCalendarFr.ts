@@ -239,7 +239,7 @@ export const rentalOpsFr: ExtraRentalOpsStrings = {
   staffNamePlaceholder: 'Nom du collaborateur',
   vehicleCheckReportTitle: 'Rapport de contrôle du véhicule',
   vehicleCheckReportDesc:
-    'Touchez une zone du véhicule pour signaler rayures, bosses ou éléments manquants, et cochez les cases du contrat (1–5).',
+    'Touchez une zone du véhicule pour signaler rayures, bosses ou éléments manquants.',
   markScratch: 'Rayure',
   markDent: 'Bosse (X)',
   markMissing: 'Manquant (0)',
