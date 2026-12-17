@@ -1,4 +1,4 @@
-import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
+import { Document, Font, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 import { hasArabicScript } from '@/lib/i18n/arabic'
 import {
@@ -18,12 +18,12 @@ import {
 } from './schemas'
 
 ensureArabicPdfFontsRegistered()
+Font.registerHyphenationCallback((word) => [word])
 
 const INK = '#111827'
 const MUTED = '#4B5563'
 const RULE = '#9CA3AF'
 const TABLE_BORDER = '#374151'
-const BRAND_ACCENT = '#1E3A8A'
 
 function textFont(value: string, bold = false): string {
   if (hasArabicScript(value)) {
@@ -47,46 +47,41 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 18,
-    gap: 14,
+    marginBottom: 14,
+    gap: 10,
   },
   logoWrap: {
-    width: '36%',
+    width: '31%',
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
   logo: {
-    maxWidth: 135,
-    maxHeight: 62,
+    maxWidth: 155,
+    maxHeight: 68,
     objectFit: 'contain',
   },
   orgBlock: {
-    width: '62%',
+    width: '67%',
     alignItems: 'flex-end',
     textAlign: 'right',
-    gap: 3,
+    gap: 2,
   },
   orgNameAr: {
     fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
-    fontSize: 14.5,
-    color: BRAND_ACCENT,
+    fontSize: 12,
+    color: INK,
     lineHeight: 1.3,
   },
   orgNameEn: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
-    fontSize: 13.5,
-    color: BRAND_ACCENT,
-    letterSpacing: 0.4,
+    fontSize: 10.5,
+    color: INK,
+    letterSpacing: 0,
     lineHeight: 1.25,
-  },
-  orgContactLine: {
-    fontFamily: PDF_MIXED_FONT as unknown as string,
-    fontSize: 8.5,
-    color: MUTED,
   },
   titleWrap: {
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   title: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
@@ -292,8 +287,9 @@ export function QuotationDocument({
 }: QuotationDocumentProps) {
   const items = parseQuotationItems(quotation.items)
   const termsLines = splitQuotationTermsLines(quotation.terms)
-  const orgEnglishName = (organization.legal_name || organization.name || '').trim().toUpperCase()
-  const contactLine = [organization.phone, organization.email].filter(Boolean).join('  ·  ')
+  const orgEnglishName = (organization.legal_name || organization.name || '').trim()
+  const orgEnglishFontSize =
+    orgEnglishName.length > 44 ? 9.5 : orgEnglishName.length > 34 ? 10.5 : 11.5
 
   return (
     <Document title={`Quotation ${quotation.quotation_number}`}>
@@ -307,10 +303,14 @@ export function QuotationDocument({
             {organization.name_ar ? (
               <Text style={styles.orgNameAr}>{organization.name_ar}</Text>
             ) : null}
-            <Text style={[styles.orgNameEn, { fontFamily: textFont(orgEnglishName, true) }]}>
+            <Text
+              style={[
+                styles.orgNameEn,
+                { fontFamily: textFont(orgEnglishName, true), fontSize: orgEnglishFontSize },
+              ]}
+            >
               {orgEnglishName}
             </Text>
-            {contactLine ? <Text style={styles.orgContactLine}>{contactLine}</Text> : null}
           </View>
         </View>
 

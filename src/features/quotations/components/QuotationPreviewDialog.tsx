@@ -47,8 +47,7 @@ export function QuotationPreviewDialog({
 
   const items = parseQuotationItems(quotation.items)
   const termsLines = splitQuotationTermsLines(quotation.terms)
-  const orgEnglishName = (organization.legal_name || organization.name || '').trim().toUpperCase()
-  const contactLine = [organization.phone, organization.email].filter(Boolean).join(' · ')
+  const orgEnglishName = (organization.legal_name || organization.name || '').trim()
 
   return (
     <Dialog open={Boolean(quotation)} onOpenChange={(open) => (!open ? onClose() : undefined)}>
@@ -95,28 +94,23 @@ export function QuotationPreviewDialog({
         <div className="bg-surface-muted/40 rounded-md p-2 sm:p-4">
           <div className="mx-auto max-w-[680px] rounded border border-slate-200 bg-white px-6 py-7 text-slate-900 shadow-sm sm:px-9 sm:py-8">
             {/* Header */}
-            <div className="mb-5 flex items-center justify-between gap-4">
-              <div className="flex min-h-[44px] w-2/5 items-center">
+            <div className="mb-4 flex items-center justify-between gap-4">
+              <div className="flex min-h-[44px] w-[32%] items-center">
                 {logoUrl ? (
                   <img
                     src={logoUrl}
                     alt={orgEnglishName}
-                    className="max-h-14 max-w-[140px] object-contain"
+                    className="max-h-[4.25rem] max-w-[155px] object-contain"
                   />
                 ) : null}
               </div>
-              <div className="w-3/5 text-end">
+              <div className="w-[66%] text-end">
                 {organization.name_ar ? (
-                  <p dir="rtl" className="text-base font-bold text-blue-900 sm:text-lg">
+                  <p dir="rtl" className="text-sm font-bold text-slate-900 sm:text-base">
                     {organization.name_ar}
                   </p>
                 ) : null}
-                <p className="text-sm font-bold tracking-wide text-blue-900 sm:text-base">
-                  {orgEnglishName}
-                </p>
-                {contactLine ? (
-                  <p className="mt-0.5 text-xs text-slate-500">{contactLine}</p>
-                ) : null}
+                <p className="text-xs font-bold text-slate-900 sm:text-sm">{orgEnglishName}</p>
               </div>
             </div>
 
