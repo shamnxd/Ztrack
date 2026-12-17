@@ -1,4 +1,4 @@
-import { Circle, Copy, Eraser, Minus, RotateCcw, X } from 'lucide-react'
+import { Circle, Copy, Eraser, Minus, RotateCcw, Undo2, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui'
@@ -6,12 +6,17 @@ import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
 
 import {
+  applyPointVehicleCheckMark,
   applyZoneVehicleCheckMark,
   CAR_DIAGRAM_HEIGHT,
   CAR_DIAGRAM_WIDTH,
-  findZoneForVehicleCheckMark,
+  createPointVehicleCheckMark,
+  findZoneForVehicleCheckPoint,
+  getVehicleCheckMarkAnchor,
+  getVehicleCheckPointSide,
   type VehicleCheckMark,
   type VehicleCheckMarkKind,
+  type VehicleCheckPoint,
   type VehicleCheckReport,
   type VehicleCheckZoneId,
   vehicleCheckPointsToSvgPath,
@@ -49,7 +54,7 @@ interface ZoneDefinition {
   readonly geometry: ZoneHitGeometry
 }
 
-// Ordered back-to-front so mirrors and wheels sit cleanly above side doors for accurate tapping.
+// Accessible keyboard targets aligned with the car panels (strictly transparent — no area shading).
 const ZONE_HOTSPOTS: readonly ZoneDefinition[] = [
   {
     id: 'front_bumper',
@@ -142,52 +147,53 @@ const ZONE_LABEL_KEYS = new Map<VehicleCheckZoneId, string>(
   ZONE_HOTSPOTS.map((zone) => [zone.id, zone.labelKey]),
 )
 
-function renderMarksLayer(marks: ReadonlyArray<VehicleCheckMark>) {
-  return marks.map((mark, index) => {
-    if (mark.kind === 'dent') {
-      return (
-        <g
-          key={`mark-${index}`}
-          stroke={MARK_STROKE}
-          strokeWidth={2}
-          strokeLinecap="round"
-          className="pointer-events-none"
-        >
-          <line x1={mark.x - 3.6} y1={mark.y - 3.6} x2={mark.x + 3.6} y2={mark.y + 3.6} />
-          <line x1={mark.x + 3.6} y1={mark.y - 3.6} x2={mark.x - 3.6} y2={mark.y + 3.6} />
-        </g>
-      )
-    }
-    if (mark.kind === 'missing') {
-      return (
-        <circle
-          key={`mark-${index}`}
-          cx={mark.x}
-          cy={mark.y}
-          r={4}
-          stroke={MARK_STROKE}
-          strokeWidth={1.9}
-          fill="none"
-          className="pointer-events-none"
-        />
-      )
-    }
-    if (mark.kind === 'scratch') {
-      return (
-        <path
-          key={`mark-${index}`}
-          d={vehicleCheckPointsToSvgPath(mark.points)}
-          stroke={MARK_STROKE}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-          className="pointer-events-none"
-        />
-      )
-    }
-    return null
-  })
+function renderSingleMark(mark: VehicleCheckMark, key: string, opacity = 1) {
+  if (mark.kind === 'dent') {
+    return (
+      <g
+        key={key}
+        stroke={MARK_STROKE}
+        strokeWidth={2}
+        strokeLinecap="round"
+        opacity={opacity}
+        className="pointer-events-none"
+      >
+        <line x1={mark.x - 3.6} y1={mark.y - 3.6} x2={mark.x + 3.6} y2={mark.y + 3.6} />
+        <line x1={mark.x + 3.6} y1={mark.y - 3.6} x2={mark.x - 3.6} y2={mark.y + 3.6} />
+      </g>
+    )
+  }
+  if (mark.kind === 'missing') {
+    return (
+      <circle
+        key={key}
+        cx={mark.x}
+        cy={mark.y}
+        r={4}
+        stroke={MARK_STROKE}
+        strokeWidth={1.9}
+        fill="none"
+        opacity={opacity}
+        className="pointer-events-none"
+      />
+    )
+  }
+  if (mark.kind === 'scratch') {
+    return (
+      <path
+        key={key}
+        d={vehicleCheckPointsToSvgPath(mark.points)}
+        stroke={MARK_STROKE}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+        opacity={opacity}
+        className="pointer-events-none"
+      />
+    )
+  }
+  return null
 }
 
 function CarOutlineBase() {
@@ -277,37 +283,22 @@ function CarOutlineBase() {
 function ZoneHotspotElement({
   zone,
   label,
-  markedKind,
-  onSelect,
-  onHover,
+  onKeyboardSelect,
 }: {
   zone: ZoneDefinition
   label: string
-  markedKind: VehicleCheckMarkKind | null
-  onSelect: () => void
-  onHover: (hovering: boolean) => void
+  onKeyboardSelect: () => void
 }) {
-  const fillClass = cn(
-    'cursor-pointer transition-colors focus:outline-none touch-manipulation',
-    markedKind
-      ? 'fill-rose-500/15 hover:fill-rose-500/25 focus-visible:fill-rose-500/25'
-      : 'fill-transparent hover:fill-brand-500/15 focus-visible:fill-brand-500/20',
-  )
-
   const commonProps = {
     role: 'button' as const,
     tabIndex: 0,
+    'data-zone-id': zone.id,
     'aria-label': label,
-    className: fillClass,
-    onClick: onSelect,
-    onMouseEnter: () => onHover(true),
-    onMouseLeave: () => onHover(false),
-    onFocus: () => onHover(true),
-    onBlur: () => onHover(false),
+    className: 'fill-transparent focus:outline-none touch-manipulation',
     onKeyDown: (event: React.KeyboardEvent<SVGElement>) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault()
-        onSelect()
+        onKeyboardSelect()
       }
     },
   }
@@ -346,6 +337,22 @@ function markKindSymbol(kind: VehicleCheckMarkKind): string {
   return '—'
 }
 
+function svgPointFromPointerEvent(
+  svg: SVGSVGElement,
+  clientX: number,
+  clientY: number,
+): VehicleCheckPoint | null {
+  const rect = svg.getBoundingClientRect()
+  if (!rect || rect.width <= 0 || rect.height <= 0) return null
+  const rawX = ((clientX - rect.left) / rect.width) * CAR_DIAGRAM_WIDTH
+  const rawY = ((clientY - rect.top) / rect.height) * CAR_DIAGRAM_HEIGHT
+  if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) return null
+  return {
+    x: Math.round(Math.min(CAR_DIAGRAM_WIDTH, Math.max(0, rawX)) * 10) / 10,
+    y: Math.round(Math.min(CAR_DIAGRAM_HEIGHT, Math.max(0, rawY)) * 10) / 10,
+  }
+}
+
 function CarInspectionCard({
   badge,
   subtitle,
@@ -366,11 +373,20 @@ function CarInspectionCard({
   onChangeMarks?: (next: ReadonlyArray<VehicleCheckMark>) => void
 }) {
   const { t } = useAppTranslation()
-  const [hoveredZoneId, setHoveredZoneId] = useState<VehicleCheckZoneId | null>(null)
+  const [hoverPoint, setHoverPoint] = useState<VehicleCheckPoint | null>(null)
 
-  const zoneLabel = (zoneId: VehicleCheckZoneId) => {
+  const describePointLocation = (point: VehicleCheckPoint): string => {
+    const zoneId = findZoneForVehicleCheckPoint(point)
+    if (!zoneId) return t('workspace.extra.rentalOps.customMarkLabel')
     const key = ZONE_LABEL_KEYS.get(zoneId)
-    return key ? t(`workspace.extra.rentalOps.${key}`) : zoneId
+    const baseLabel = key ? t(`workspace.extra.rentalOps.${key}`) : zoneId
+    const side = getVehicleCheckPointSide(zoneId, point)
+    if (!side) return baseLabel
+    const sideLabel =
+      side === 'left'
+        ? t('workspace.extra.rentalOps.zoneSideLeft')
+        : t('workspace.extra.rentalOps.zoneSideRight')
+    return `${baseLabel} (${sideLabel})`
   }
 
   const kindLabel = (kind: VehicleCheckMarkKind) => {
@@ -379,13 +395,27 @@ function CarInspectionCard({
     return t('workspace.extra.rentalOps.markScratch')
   }
 
-  const markByZone = new Map<VehicleCheckZoneId, VehicleCheckMarkKind>()
-  for (const mark of marks) {
-    const zoneId = findZoneForVehicleCheckMark(mark)
-    if (zoneId) markByZone.set(zoneId, mark.kind)
+  const handleSvgClick = (event: React.MouseEvent<SVGSVGElement>) => {
+    if (!interactive || !onChangeMarks) return
+    const point = svgPointFromPointerEvent(event.currentTarget, event.clientX, event.clientY)
+    if (point) {
+      onChangeMarks(applyPointVehicleCheckMark(marks, point, tool))
+      return
+    }
+    const targetZoneAttr =
+      event.target instanceof Element
+        ? event.target.closest('[data-zone-id]')?.getAttribute('data-zone-id')
+        : null
+    if (targetZoneAttr) {
+      onChangeMarks(applyZoneVehicleCheckMark(marks, targetZoneAttr as VehicleCheckZoneId, tool))
+    }
   }
 
-  const hoveredLabel = hoveredZoneId ? zoneLabel(hoveredZoneId) : null
+  const hoverLabel = hoverPoint ? describePointLocation(hoverPoint) : null
+  const previewMark =
+    interactive && hoverPoint && tool !== 'clear'
+      ? createPointVehicleCheckMark(hoverPoint, tool)
+      : null
 
   return (
     <div className="border-line bg-surface flex flex-col gap-3 rounded-lg border p-3">
@@ -406,18 +436,32 @@ function CarInspectionCard({
 
         <div className="flex flex-wrap items-center gap-1">
           {interactive && onChangeMarks ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              disabled={marks.length === 0}
-              aria-label={`${t('workspace.extra.rentalOps.clearMarks')} ${badge}`}
-              leadingIcon={<RotateCcw className="size-3" aria-hidden="true" />}
-              onClick={() => onChangeMarks([])}
-            >
-              {t('workspace.extra.rentalOps.clearMarks')}
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                disabled={marks.length === 0}
+                aria-label={`${t('workspace.extra.rentalOps.undoMark')} ${badge}`}
+                leadingIcon={<Undo2 className="size-3" aria-hidden="true" />}
+                onClick={() => onChangeMarks(marks.slice(0, -1))}
+              >
+                {t('workspace.extra.rentalOps.undoMark')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                disabled={marks.length === 0}
+                aria-label={`${t('workspace.extra.rentalOps.clearMarks')} ${badge}`}
+                leadingIcon={<RotateCcw className="size-3" aria-hidden="true" />}
+                onClick={() => onChangeMarks([])}
+              >
+                {t('workspace.extra.rentalOps.clearMarks')}
+              </Button>
+            </>
           ) : null}
         </div>
       </div>
@@ -432,25 +476,39 @@ function CarInspectionCard({
             viewBox={`0 0 ${CAR_DIAGRAM_WIDTH} ${CAR_DIAGRAM_HEIGHT}`}
             role="img"
             aria-label={ariaLabel}
+            onClick={handleSvgClick}
+            onMouseMove={(event) => {
+              if (!interactive) return
+              setHoverPoint(
+                svgPointFromPointerEvent(event.currentTarget, event.clientX, event.clientY),
+              )
+            }}
+            onMouseLeave={() => setHoverPoint(null)}
             className={cn(
-              'shrink-0 select-none',
-              compact ? 'h-40 w-28 sm:h-44 sm:w-32' : 'h-52 w-38 sm:h-56 sm:w-44',
+              'shrink-0 select-none touch-manipulation',
+              interactive ? (tool === 'clear' ? 'cursor-pointer' : 'cursor-crosshair') : '',
+              compact ? 'h-40 w-28 sm:h-44 sm:w-32' : 'h-60 w-44 sm:h-64 sm:w-48',
             )}
           >
             <CarOutlineBase />
             {interactive && onChangeMarks
-              ? ZONE_HOTSPOTS.map((zone) => (
-                  <ZoneHotspotElement
-                    key={zone.id}
-                    zone={zone}
-                    label={zoneLabel(zone.id)}
-                    markedKind={markByZone.get(zone.id) ?? null}
-                    onHover={(hovering) => setHoveredZoneId(hovering ? zone.id : null)}
-                    onSelect={() => onChangeMarks(applyZoneVehicleCheckMark(marks, zone.id, tool))}
-                  />
-                ))
+              ? ZONE_HOTSPOTS.map((zone) => {
+                  const key = ZONE_LABEL_KEYS.get(zone.id)
+                  const label = key ? t(`workspace.extra.rentalOps.${key}`) : zone.id
+                  return (
+                    <ZoneHotspotElement
+                      key={zone.id}
+                      zone={zone}
+                      label={label}
+                      onKeyboardSelect={() =>
+                        onChangeMarks(applyZoneVehicleCheckMark(marks, zone.id, tool))
+                      }
+                    />
+                  )
+                })
               : null}
-            {renderMarksLayer(marks)}
+            {previewMark ? renderSingleMark(previewMark, 'preview-mark', 0.45) : null}
+            {marks.map((mark, index) => renderSingleMark(mark, `mark-${index}`))}
           </svg>
         </div>
 
@@ -460,11 +518,13 @@ function CarInspectionCard({
 
         {interactive ? (
           <p className="text-ink-muted min-h-[1rem] text-center text-[0.75rem]">
-            {hoveredLabel
+            {hoverLabel
               ? tool === 'clear'
-                ? `${t('workspace.extra.rentalOps.clearZoneAction')}: ${hoveredLabel}`
-                : `${kindLabel(tool)}: ${hoveredLabel}`
-              : t('workspace.extra.rentalOps.tapZonePrompt')}
+                ? `${t('workspace.extra.rentalOps.clearZoneAction')}: ${hoverLabel}`
+                : `${kindLabel(tool)}: ${hoverLabel}`
+              : tool === 'clear'
+                ? t('workspace.extra.rentalOps.clearZoneAction')
+                : t('workspace.extra.rentalOps.tapZonePrompt')}
           </p>
         ) : null}
       </div>
@@ -477,10 +537,7 @@ function CarInspectionCard({
         ) : (
           <div className="flex flex-wrap gap-1.5">
             {marks.map((mark, idx) => {
-              const matchedZone = findZoneForVehicleCheckMark(mark)
-              const label = matchedZone
-                ? zoneLabel(matchedZone)
-                : t('workspace.extra.rentalOps.customMarkLabel')
+              const label = describePointLocation(getVehicleCheckMarkAnchor(mark))
               return (
                 <span
                   key={`${mark.kind}-${idx}`}

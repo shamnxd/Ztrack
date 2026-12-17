@@ -184,10 +184,32 @@ export function createZoneVehicleCheckMark(
   kind: VehicleCheckMarkKind,
 ): VehicleCheckMark {
   const zone = ZONE_BY_ID.get(zoneId) ?? VEHICLE_CHECK_ZONES[0]!
+  return createPointVehicleCheckMark(zone.center, kind)
+}
+
+export function createPointVehicleCheckMark(
+  point: VehicleCheckPoint,
+  kind: VehicleCheckMarkKind,
+): VehicleCheckMark {
+  const y = clampCoord(point.y, CAR_DIAGRAM_HEIGHT)
   if (kind === 'scratch') {
-    return { kind: 'scratch', points: [zone.scratchLine[0], zone.scratchLine[1]] }
+    const cx = clampCoord(
+      Math.min(CAR_DIAGRAM_WIDTH - 4.5, Math.max(4.5, point.x)),
+      CAR_DIAGRAM_WIDTH,
+    )
+    return {
+      kind: 'scratch',
+      points: [
+        { x: clampCoord(cx - 4.5, CAR_DIAGRAM_WIDTH), y },
+        { x: clampCoord(cx + 4.5, CAR_DIAGRAM_WIDTH), y },
+      ],
+    }
   }
-  return { kind, x: zone.center.x, y: zone.center.y }
+  return {
+    kind,
+    x: clampCoord(point.x, CAR_DIAGRAM_WIDTH),
+    y,
+  }
 }
 
 export function getVehicleCheckMarkAnchor(mark: VehicleCheckMark): VehicleCheckPoint {
@@ -203,18 +225,96 @@ export function getVehicleCheckMarkAnchor(mark: VehicleCheckMark): VehicleCheckP
   }
 }
 
-export function findZoneForVehicleCheckMark(mark: VehicleCheckMark): VehicleCheckZoneId | null {
-  const anchor = getVehicleCheckMarkAnchor(mark)
+export function findZoneForVehicleCheckPoint(point: VehicleCheckPoint): VehicleCheckZoneId | null {
+  const { x, y } = point
+
+  // Wheels and mirrors first (they sit on top of doors/fenders).
+  if (Math.hypot(x - 20, y - 32) <= 7) return 'wheel_fl'
+  if (Math.hypot(x - 80, y - 32) <= 7) return 'wheel_fr'
+  if (Math.hypot(x - 20, y - 104) <= 7) return 'wheel_rl'
+  if (Math.hypot(x - 80, y - 104) <= 7) return 'wheel_rr'
+  if (x <= 20 && y >= 40 && y <= 56) return 'left_mirror'
+  if (x >= 80 && y >= 40 && y <= 56) return 'right_mirror'
+
+  // Wide front/rear/top panels.
+  if (y <= 24) return 'front_bumper'
+  if (y >= 112) return 'rear_bumper'
+  if (x >= 22 && x <= 78 && y > 24 && y < 44) return 'hood'
+  if (x >= 30 && x <= 70 && y >= 44 && y < 56) return 'windshield'
+  if (x >= 30 && x <= 70 && y >= 56 && y < 80) return 'roof'
+  if (x >= 30 && x <= 70 && y >= 80 && y < 92) return 'rear_glass'
+  if (x >= 22 && x <= 78 && y >= 92 && y < 112) return 'trunk'
+
+  // Side panels / doors.
+  if (x < 30 && y < 68) return 'left_front'
+  if (x < 30 && y >= 68) return 'left_rear'
+  if (x > 70 && y < 68) return 'right_front'
+  if (x > 70 && y >= 68) return 'right_rear'
+
   let bestId: VehicleCheckZoneId | null = null
   let bestDist = Infinity
   for (const zone of VEHICLE_CHECK_ZONES) {
-    const dist = Math.hypot(anchor.x - zone.center.x, anchor.y - zone.center.y)
+    const dist = Math.hypot(x - zone.center.x, y - zone.center.y)
     if (dist < bestDist) {
       bestDist = dist
       bestId = zone.id
     }
   }
-  return bestDist <= 12 ? bestId : null
+  return bestDist <= 28 ? bestId : null
+}
+
+export function findZoneForVehicleCheckMark(mark: VehicleCheckMark): VehicleCheckZoneId | null {
+  return findZoneForVehicleCheckPoint(getVehicleCheckMarkAnchor(mark))
+}
+
+const WIDE_HORIZONTAL_ZONES: ReadonlySet<VehicleCheckZoneId> = new Set([
+  'front_bumper',
+  'hood',
+  'windshield',
+  'roof',
+  'rear_glass',
+  'trunk',
+  'rear_bumper',
+])
+
+export function getVehicleCheckPointSide(
+  zoneId: VehicleCheckZoneId | null,
+  point: VehicleCheckPoint,
+): 'left' | 'right' | null {
+  if (!zoneId || !WIDE_HORIZONTAL_ZONES.has(zoneId)) return null
+  if (point.x <= 42) return 'left'
+  if (point.x >= 58) return 'right'
+  return null
+}
+
+export function removeNearestVehicleCheckMark(
+  marks: ReadonlyArray<VehicleCheckMark>,
+  point: VehicleCheckPoint,
+  maxDistance = 12,
+): ReadonlyArray<VehicleCheckMark> {
+  let closestIndex = -1
+  let closestDistance = maxDistance
+  for (let i = 0; i < marks.length; i += 1) {
+    const anchor = getVehicleCheckMarkAnchor(marks[i]!)
+    const distance = Math.hypot(anchor.x - point.x, anchor.y - point.y)
+    if (distance <= closestDistance) {
+      closestDistance = distance
+      closestIndex = i
+    }
+  }
+  if (closestIndex < 0) return marks
+  return marks.filter((_, index) => index !== closestIndex)
+}
+
+export function applyPointVehicleCheckMark(
+  marks: ReadonlyArray<VehicleCheckMark>,
+  point: VehicleCheckPoint,
+  action: VehicleCheckMarkKind | 'clear',
+): ReadonlyArray<VehicleCheckMark> {
+  if (action === 'clear') {
+    return removeNearestVehicleCheckMark(marks, point)
+  }
+  return [...marks, createPointVehicleCheckMark(point, action)]
 }
 
 export function applyZoneVehicleCheckMark(

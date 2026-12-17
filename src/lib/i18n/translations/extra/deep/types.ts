@@ -268,6 +268,8 @@ export interface ExtraRentalOpsStrings {
   readonly zoneWheelFrontRight: string
   readonly zoneWheelRearLeft: string
   readonly zoneWheelRearRight: string
+  readonly zoneSideLeft: string
+  readonly zoneSideRight: string
   readonly saveCheckReportBtn: string
   readonly checkReportSavedToast: string
   readonly couldNotSaveCheckReport: string

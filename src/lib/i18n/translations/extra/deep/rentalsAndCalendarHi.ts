@@ -291,6 +291,8 @@ export const rentalOpsHi: ExtraRentalOpsStrings = {
   zoneWheelFrontRight: 'दायां अगला पहिया',
   zoneWheelRearLeft: 'बायां पिछला पहिया',
   zoneWheelRearRight: 'दायां पिछला पहिया',
+  zoneSideLeft: 'बायां',
+  zoneSideRight: 'दायां',
   saveCheckReportBtn: 'रिपोर्ट सहेजें',
   checkReportSavedToast: 'वाहन जांच रिपोर्ट सहेजी गई',
   couldNotSaveCheckReport: 'वाहन जांच रिपोर्ट सहेजी नहीं जा सकी',

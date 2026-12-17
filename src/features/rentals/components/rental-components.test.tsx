@@ -1527,7 +1527,7 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
     vi.restoreAllMocks()
   })
 
-  it('lets bilingual users mark scratches, dents, missing items by tapping zones, copy OUT to IN, and clear', () => {
+  it('places —, X, and 0 marks at exact tapped spots on the car without filling whole panels', () => {
     let latest = emptyVehicleCheckReport()
 
     function Harness() {
@@ -1547,41 +1547,65 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
     renderWithWorkspace(<Harness />)
 
     // In full mode, starts on OUT tab and only shows the OUT diagram
-    expect(screen.getByRole('img', { name: 'OUT vehicle inspection diagram' })).toBeInTheDocument()
+    const outSvg = screen.getByRole('img', { name: 'OUT vehicle inspection diagram' })
+    expect(outSvg).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'IN vehicle inspection diagram' })).toBeNull()
 
-    // Tap Front bumper with default Scratch tool
-    fireEvent.click(screen.getByRole('button', { name: 'Front bumper' }))
+    // Mock 1:1 bounding box matching 100 x 136 SVG viewBox for exact coordinate assertions.
+    vi.spyOn(outSvg, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 136,
+      right: 100,
+      bottom: 136,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    })
+
+    // Tap the front-right corner of the bumper with Scratch (—)
+    fireEvent.click(outSvg, { clientX: 74, clientY: 18 })
     expect(latest.out_marks).toHaveLength(1)
     expect(latest.out_marks[0]).toEqual({
       kind: 'scratch',
       points: [
-        { x: 36, y: 19 },
-        { x: 64, y: 19 },
+        { x: 69.5, y: 18 },
+        { x: 78.5, y: 18 },
       ],
     })
+    expect(screen.getByText('Front bumper (Right)')).toBeInTheDocument()
 
-    // Switch to Dent (X) and tap Left front door
+    // Switch to Dent (X) and tap the front-left corner of the bumper — both stay cleanly
     fireEvent.click(screen.getByRole('button', { name: 'Dent (X)' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Left front door' }))
+    fireEvent.click(outSvg, { clientX: 26, clientY: 19 })
     expect(latest.out_marks).toHaveLength(2)
-    expect(latest.out_marks[1]).toEqual({ kind: 'dent', x: 25, y: 56 })
+    expect(latest.out_marks[1]).toEqual({ kind: 'dent', x: 26, y: 19 })
+    expect(screen.getByText('Front bumper (Left)')).toBeInTheDocument()
 
     // Switch to Missing (0) and tap Rear-left wheel
     fireEvent.click(screen.getByRole('button', { name: 'Missing (0)' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Rear-left wheel' }))
+    fireEvent.click(outSvg, { clientX: 20, clientY: 104 })
     expect(latest.out_marks).toHaveLength(3)
     expect(latest.out_marks[2]).toEqual({ kind: 'missing', x: 20, y: 104 })
 
+    // Erase only the front-left dent by tapping near it with the Clear tool
+    const clearButtons = screen.getAllByRole('button', { name: 'Clear' })
+    fireEvent.click(clearButtons[0]!)
+    fireEvent.click(outSvg, { clientX: 27, clientY: 19 })
+    expect(latest.out_marks).toHaveLength(2)
+    expect(screen.queryByText('Front bumper (Left)')).toBeNull()
+    expect(screen.getByText('Front bumper (Right)')).toBeInTheDocument()
+
     // Remove the missing mark via chip button
     fireEvent.click(screen.getByRole('button', { name: 'Remove mark on Rear-left wheel' }))
-    expect(latest.out_marks).toHaveLength(2)
+    expect(latest.out_marks).toHaveLength(1)
 
     // Switch to IN tab and copy OUT marks in one tap
     fireEvent.click(screen.getByRole('tab', { name: /IN \(Check-in\)/i }))
     expect(screen.getByRole('img', { name: 'IN vehicle inspection diagram' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Same as OUT' }))
-    expect(latest.in_marks).toHaveLength(2)
+    expect(latest.in_marks).toHaveLength(1)
 
     // Switch back to OUT and clear all OUT marks
     fireEvent.click(screen.getByRole('tab', { name: /OUT \(Check-out\)/i }))

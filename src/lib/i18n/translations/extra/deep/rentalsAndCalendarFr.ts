@@ -292,6 +292,8 @@ export const rentalOpsFr: ExtraRentalOpsStrings = {
   zoneWheelFrontRight: 'Roue avant droite',
   zoneWheelRearLeft: 'Roue arrière gauche',
   zoneWheelRearRight: 'Roue arrière droite',
+  zoneSideLeft: 'Gauche',
+  zoneSideRight: 'Droite',
   saveCheckReportBtn: 'Enregistrer le rapport',
   checkReportSavedToast: 'Rapport de contrôle enregistré',
   couldNotSaveCheckReport: 'Impossible d’enregistrer le rapport de contrôle',

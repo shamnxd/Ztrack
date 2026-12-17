@@ -287,6 +287,8 @@ export const rentalOpsAr: ExtraRentalOpsStrings = {
   zoneWheelFrontRight: 'العجلة الأمامية اليمنى',
   zoneWheelRearLeft: 'العجلة الخلفية اليسرى',
   zoneWheelRearRight: 'العجلة الخلفية اليمنى',
+  zoneSideLeft: 'يسار',
+  zoneSideRight: 'يمين',
   saveCheckReportBtn: 'حفظ التقرير',
   checkReportSavedToast: 'تم حفظ تقرير تفتيش المركبة',
   couldNotSaveCheckReport: 'تعذر حفظ تقرير تفتيش المركبة',
