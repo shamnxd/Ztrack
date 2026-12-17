@@ -86,6 +86,7 @@ export const paths = {
   adminAgencyDetail: '/admin/agencies/:organizationId',
   adminPlans: '/admin/plans',
   adminPayments: '/admin/payments',
+  adminFinance: '/admin/finance',
   adminIntegrations: '/admin/integrations',
   adminDemos: '/admin/demos',
   adminSupport: '/admin/support',

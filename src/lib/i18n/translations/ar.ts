@@ -157,6 +157,7 @@ export const ar: TranslationDictionary = {
       support: 'المساعدة والدعم',
       plans: 'الخطط',
       payments: 'المدفوعات',
+      finance: 'المالية',
       integrations: 'التكاملات',
       admins: 'المشرفون',
       settings: 'الإعدادات',

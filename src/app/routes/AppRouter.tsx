@@ -70,6 +70,11 @@ const AdminPaymentsPage = lazyWithRetry(() =>
     default: module.AdminPaymentsPage,
   })),
 )
+const AdminFinancePage = lazyWithRetry(() =>
+  import('@/pages/admin/AdminFinancePage').then((module) => ({
+    default: module.AdminFinancePage,
+  })),
+)
 const AdminIntegrationsPage = lazyWithRetry(() =>
   import('@/pages/admin/AdminIntegrationsPage').then((module) => ({
     default: module.AdminIntegrationsPage,
@@ -393,6 +398,7 @@ export function AppRouter() {
                 <Route path={paths.adminAgencyDetail} element={<AdminAgencyDetailPage />} />
                 <Route path={paths.adminPlans} element={<AdminPlansPage />} />
                 <Route path={paths.adminPayments} element={<AdminPaymentsPage />} />
+                <Route path={paths.adminFinance} element={<AdminFinancePage />} />
                 <Route path={paths.adminIntegrations} element={<AdminIntegrationsPage />} />
                 <Route path={paths.adminDemos} element={<AdminDemoRequestsPage />} />
                 <Route path={paths.adminSupport} element={<AdminSupportPage />} />

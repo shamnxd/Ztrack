@@ -157,6 +157,7 @@ export const hi: TranslationDictionary = {
       support: 'सहायता व सपोर्ट',
       plans: 'प्लान्स',
       payments: 'भुगतान',
+      finance: 'वित्त',
       integrations: 'इंटीग्रेशन',
       admins: 'एडमिन',
       settings: 'सेटिंग्स',

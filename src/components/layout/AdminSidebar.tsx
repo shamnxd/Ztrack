@@ -11,6 +11,7 @@ import {
   Plug,
   Settings,
   Users,
+  Wallet,
   X,
 } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
@@ -34,6 +35,7 @@ const NAV_ITEMS = [
   { to: paths.adminSupport, labelKey: 'nav.admin.support', icon: LifeBuoy, end: false },
   { to: paths.adminPlans, labelKey: 'nav.admin.plans', icon: Layers, end: false },
   { to: paths.adminPayments, labelKey: 'nav.admin.payments', icon: CreditCard, end: false },
+  { to: paths.adminFinance, labelKey: 'nav.admin.finance', icon: Wallet, end: false },
   { to: paths.adminIntegrations, labelKey: 'nav.admin.integrations', icon: Plug, end: false },
   { to: paths.adminAccounts, labelKey: 'nav.admin.admins', icon: Users, end: false },
   { to: paths.adminSettings, labelKey: 'nav.admin.settings', icon: Settings, end: false },

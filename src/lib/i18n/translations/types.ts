@@ -155,6 +155,7 @@ export interface TranslationDictionary {
       readonly support: string
       readonly plans: string
       readonly payments: string
+      readonly finance: string
       readonly integrations: string
       readonly admins: string
       readonly settings: string

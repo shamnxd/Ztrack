@@ -17,6 +17,7 @@ const SECTION_TITLES: readonly (readonly [string, string])[] = [
   [paths.adminAgencies, 'nav.admin.agencies'],
   [paths.adminPlans, 'nav.admin.plans'],
   [paths.adminPayments, 'nav.admin.payments'],
+  [paths.adminFinance, 'nav.admin.finance'],
   [paths.adminDemos, 'nav.admin.demos'],
   [paths.adminSupport, 'nav.admin.support'],
   [paths.adminAccounts, 'nav.admin.admins'],

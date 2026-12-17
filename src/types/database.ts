@@ -2309,6 +2309,84 @@ export type PlatformPaymentRow = {
   created_at: string
 }
 
+export type PlatformFinanceEntryType = 'expense' | 'deposit' | 'withdrawal' | 'transfer'
+
+export type PlatformPartnerCurrencyBalance = {
+  currency: string
+  deposited_minor: number
+  collections_minor: number
+  transfers_in_minor: number
+  spent_minor: number
+  refunded_by_partner_minor: number
+  withdrawn_minor: number
+  transfers_out_minor: number
+  balance_minor: number
+}
+
+export type PlatformFinancePartnerRow = {
+  id: string
+  name: string
+  role_title: string | null
+  email: string | null
+  notes: string | null
+  is_active: boolean
+  created_at: string
+  balances: PlatformPartnerCurrencyBalance[]
+}
+
+export type PlatformFinanceEntryRow = {
+  id: string
+  entry_type: PlatformFinanceEntryType
+  partner_id: string
+  partner_name: string
+  to_partner_id: string | null
+  to_partner_name: string | null
+  amount_minor: number
+  currency: string
+  category: string | null
+  description: string
+  reference: string | null
+  entry_date: string
+  created_at: string
+}
+
+export type PlatformFinanceSummaryRow = {
+  currency: string
+  collected_total_minor: number
+  refunded_total_minor: number
+  net_revenue_minor: number
+  total_expenses_minor: number
+  total_deposits_minor: number
+  total_withdrawals_minor: number
+  net_profit_minor: number
+  combined_partner_balance_minor: number
+}
+
+export type PlatformFinancePaymentRow = {
+  id: string
+  organization_id: string
+  organization_name: string
+  plan_id: string | null
+  plan_name: string | null
+  amount_minor: number
+  refunded_amount_minor: number
+  currency: string
+  status: PlatformPaymentStatus
+  source: 'razorpay' | 'manual'
+  partner_id: string | null
+  partner_name: string | null
+  refund_partner_id: string | null
+  refund_partner_name: string | null
+  refund_reason: string | null
+  refunded_at: string | null
+  notes: string | null
+  razorpay_payment_id: string
+  razorpay_subscription_id: string | null
+  failure_reason: string | null
+  paid_at: string | null
+  created_at: string
+}
+
 export type EmailVerificationMethod = 'link' | 'otp'
 
 export type PlatformDemoAccountRow = {
@@ -3820,6 +3898,83 @@ export interface Database {
       platform_list_payments: {
         Args: { p_status?: string | null; p_limit?: number; p_organization_id?: string | null }
         Returns: PlatformPaymentRow[]
+      }
+      platform_finance_list_partners: {
+        Args: Record<string, never>
+        Returns: PlatformFinancePartnerRow[]
+      }
+      platform_finance_upsert_partner: {
+        Args: {
+          p_id?: string | null
+          p_name: string
+          p_role_title?: string | null
+          p_email?: string | null
+          p_notes?: string | null
+          p_is_active?: boolean
+        }
+        Returns: string
+      }
+      platform_finance_delete_partner: {
+        Args: { p_partner_id: string }
+        Returns: boolean
+      }
+      platform_finance_list_entries: {
+        Args: {
+          p_entry_type?: string | null
+          p_partner_id?: string | null
+          p_currency?: string | null
+          p_limit?: number
+        }
+        Returns: PlatformFinanceEntryRow[]
+      }
+      platform_finance_create_entry: {
+        Args: {
+          p_entry_type: string
+          p_partner_id: string
+          p_to_partner_id?: string | null
+          p_amount_minor: number
+          p_currency: string
+          p_category?: string | null
+          p_description: string
+          p_reference?: string | null
+          p_entry_date?: string | null
+        }
+        Returns: string
+      }
+      platform_finance_delete_entry: {
+        Args: { p_entry_id: string }
+        Returns: boolean
+      }
+      platform_finance_summary: {
+        Args: Record<string, never>
+        Returns: PlatformFinanceSummaryRow[]
+      }
+      platform_finance_list_payments: {
+        Args: { p_status?: string | null; p_organization_id?: string | null; p_limit?: number }
+        Returns: PlatformFinancePaymentRow[]
+      }
+      platform_finance_record_payment: {
+        Args: {
+          p_organization_id: string
+          p_plan_id?: string | null
+          p_amount_minor: number
+          p_currency: string
+          p_paid_at?: string | null
+          p_partner_id?: string | null
+          p_reference?: string | null
+          p_notes?: string | null
+        }
+        Returns: string
+      }
+      platform_finance_refund_payment: {
+        Args: {
+          p_payment_id: string
+          p_refund_amount_minor?: number | null
+          p_refund_reason?: string | null
+          p_refund_partner_id?: string | null
+          p_cancel_subscription?: boolean
+        }
+        Returns: string
       }
       platform_demo_list: {
         Args: Record<string, never>

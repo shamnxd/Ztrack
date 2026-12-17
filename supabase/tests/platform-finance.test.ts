@@ -1,0 +1,151 @@
+// @vitest-environment node
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { TestDatabase, signUp } from './support/harness'
+
+let db: TestDatabase
+
+beforeAll(async () => {
+  db = await TestDatabase.create()
+}, 120_000)
+
+afterAll(async () => {
+  await db?.close()
+})
+
+describe('platform admin finance: partners, expenses, account balances, and refunds', () => {
+  it('blocks non-admins and tracks partner spending, balances, transfers, manual collections, and subscription refunds', async () => {
+    const admin = await signUp(db, { email: 'admin@finance.test', fullName: 'Founder One' })
+    const agency = await signUp(db, {
+      email: 'agency@finance.test',
+      fullName: 'Agency Owner',
+      organizationName: 'Horizon Rent A Car',
+      currency: 'INR',
+    })
+
+    await db.asServiceRole(admin.userId, (session) =>
+      session.sql(`select public.platform_service_grant_operator($1)`, [admin.userId]),
+    )
+
+    // Agency user is rejected from platform finance RPCs.
+    await expect(
+      db.asUser(agency.userId, (session) =>
+        session.sql(`select * from public.platform_finance_summary()`),
+      ),
+    ).rejects.toThrow(/admin/i)
+    await expect(
+      db.asUser(agency.userId, (session) =>
+        session.sql(`select public.platform_finance_upsert_partner(null, 'Intruder')`),
+      ),
+    ).rejects.toThrow(/admin/i)
+
+    // Add two partners.
+    const [p1] = await db.asUser(admin.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select public.platform_finance_upsert_partner(null, 'Shamnad', 'Co-founder', null, 'HDFC', true) as id`,
+      ),
+    )
+    const [p2] = await db.asUser(admin.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select public.platform_finance_upsert_partner(null, 'Partner Two', 'Co-founder', null, 'ICICI', true) as id`,
+      ),
+    )
+    const partner1 = p1!.id
+    const partner2 = p2!.id
+
+    // Partner 1 deposits ₹20,000.00 (2000000 paise) and spends ₹4,500.00 (450000 paise).
+    // Partner 2 spends ₹1,500.00 (150000 paise) out-of-pocket without deposit.
+    // Partner 1 transfers ₹2,000.00 (200000 paise) to Partner 2.
+    await db.asUser(admin.userId, async (session) => {
+      await session.sql(
+        `select public.platform_finance_create_entry('deposit', $1, null, 2000000, 'INR', null, 'Initial capital', 'TXN-1', '2026-12-01')`,
+        [partner1],
+      )
+      await session.sql(
+        `select public.platform_finance_create_entry('expense', $1, null, 450000, 'INR', 'hosting_cloud', 'Cloud & Supabase', 'INV-10', '2026-12-05')`,
+        [partner1],
+      )
+      await session.sql(
+        `select public.platform_finance_create_entry('expense', $1, null, 150000, 'INR', 'domains_tools', 'Domain renewal', 'INV-11', '2026-12-06')`,
+        [partner2],
+      )
+      await session.sql(
+        `select public.platform_finance_create_entry('transfer', $1, $2, 200000, 'INR', null, 'Settle domain share', 'UPI-22', '2026-12-07')`,
+        [partner1, partner2],
+      )
+    })
+
+    // Record a manual subscription payment of ₹3,000.00 (300000) credited into Partner 2's account.
+    const [paidRow] = await db.asUser(admin.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select public.platform_finance_record_payment($1, null, 300000, 'INR', now(), $2, 'UTR-998', 'Direct bank transfer') as id`,
+        [agency.organizationId, partner2],
+      ),
+    )
+
+    // Refund ₹1,000.00 (100000) of that subscription out of Partner 2's account (partial refund).
+    await db.asUser(admin.userId, (session) =>
+      session.sql(
+        `select public.platform_finance_refund_payment($1, 100000, 'Partial promo adjustment', $2, false)`,
+        [paidRow!.id, partner2],
+      ),
+    )
+
+    const partners = await db.asUser(admin.userId, (session) =>
+      session.sql<{
+        id: string
+        name: string
+        balances: Array<{
+          currency: string
+          deposited_minor: number
+          collections_minor: number
+          transfers_in_minor: number
+          spent_minor: number
+          refunded_by_partner_minor: number
+          transfers_out_minor: number
+          balance_minor: number
+        }>
+      }>(`select id, name, balances from public.platform_finance_list_partners()`),
+    )
+
+    const b1 = partners.find((row) => row.id === partner1)?.balances[0]
+    const b2 = partners.find((row) => row.id === partner2)?.balances[0]
+
+    // Partner 1: +20,000 - 4,500 spent - 2,000 transfer out = 13,500 (1,350,000)
+    expect(b1?.spent_minor).toBe(450000)
+    expect(b1?.balance_minor).toBe(1350000)
+
+    // Partner 2: +2,000 transfer in + 3,000 collection - 1,500 spent - 1,000 refund = 2,500 (250,000)
+    expect(b2?.spent_minor).toBe(150000)
+    expect(b2?.collections_minor).toBe(300000)
+    expect(b2?.refunded_by_partner_minor).toBe(100000)
+    expect(b2?.balance_minor).toBe(250000)
+
+    // Overall summary: collected 3,000 - refunded 1,000 = 2,000 net revenue; expenses 6,000; net -4,000; combined partner balances 16,000 (1,600,000).
+    const [summary] = await db.asUser(admin.userId, (session) =>
+      session.sql<{
+        currency: string
+        collected_total_minor: string
+        refunded_total_minor: string
+        net_revenue_minor: string
+        total_expenses_minor: string
+        net_profit_minor: string
+        combined_partner_balance_minor: string
+      }>(`select * from public.platform_finance_summary()`),
+    )
+    expect(summary?.currency).toBe('INR')
+    expect(Number(summary?.collected_total_minor)).toBe(300000)
+    expect(Number(summary?.refunded_total_minor)).toBe(100000)
+    expect(Number(summary?.net_revenue_minor)).toBe(200000)
+    expect(Number(summary?.total_expenses_minor)).toBe(600000)
+    expect(Number(summary?.net_profit_minor)).toBe(-400000)
+    expect(Number(summary?.combined_partner_balance_minor)).toBe(1600000)
+
+    // Deleting a partner with transactions is blocked safely.
+    await expect(
+      db.asUser(admin.userId, (session) =>
+        session.sql(`select public.platform_finance_delete_partner($1)`, [partner1]),
+      ),
+    ).rejects.toThrow(/inactive instead/i)
+  }, 60_000)
+})

@@ -157,6 +157,7 @@ export const pt: TranslationDictionary = {
       support: 'Ajuda e suporte',
       plans: 'Planos',
       payments: 'Pagamentos',
+      finance: 'Finanças',
       integrations: 'Integrações',
       admins: 'Administradores',
       settings: 'Configurações',

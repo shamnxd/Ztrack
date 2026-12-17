@@ -1,7 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { useAuth } from '@/features/auth/auth-context'
-import type { DemoRequestStatus, PlatformPaymentStatus } from '@/types/database'
+import type {
+  DemoRequestStatus,
+  PlatformFinanceEntryType,
+  PlatformPaymentStatus,
+} from '@/types/database'
 
 import {
   type AgencyFeatureOverridesMap,
@@ -13,6 +17,10 @@ import {
   fetchPlatformDemoAccounts,
   fetchPlatformDemoRequests,
   fetchPlatformDirectory,
+  fetchPlatformFinanceEntries,
+  fetchPlatformFinancePartners,
+  fetchPlatformFinancePayments,
+  fetchPlatformFinanceSummary,
   fetchPlatformPayments,
   fetchPlatformPlans,
   fetchPlatformRevenue,
@@ -183,6 +191,75 @@ export function usePlatformDemoRequests(filter: {
     queryKey: ['platform', 'demos', filter.status ?? null, filter.limit ?? 200, user?.id ?? null],
     queryFn: () => fetchPlatformDemoRequests(filter),
     enabled: Boolean(user),
+    refetchInterval: 30_000,
+  })
+}
+
+export function usePlatformFinanceSummary(enabled = true) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: ['platform', 'finance', 'summary', user?.id ?? null],
+    queryFn: fetchPlatformFinanceSummary,
+    enabled: enabled && Boolean(user),
+  })
+}
+
+export function usePlatformFinancePartners(enabled = true) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: ['platform', 'finance', 'partners', user?.id ?? null],
+    queryFn: fetchPlatformFinancePartners,
+    enabled: enabled && Boolean(user),
+  })
+}
+
+export function usePlatformFinanceEntries(
+  filter?: {
+    entryType?: PlatformFinanceEntryType | null
+    partnerId?: string | null
+    currency?: string | null
+    limit?: number
+  },
+  enabled = true,
+) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: [
+      'platform',
+      'finance',
+      'entries',
+      filter?.entryType ?? null,
+      filter?.partnerId ?? null,
+      filter?.currency ?? null,
+      filter?.limit ?? 200,
+      user?.id ?? null,
+    ],
+    queryFn: () => fetchPlatformFinanceEntries(filter),
+    enabled: enabled && Boolean(user),
+  })
+}
+
+export function usePlatformFinancePayments(
+  filter?: {
+    status?: PlatformPaymentStatus | null
+    organizationId?: string | null
+    limit?: number
+  },
+  enabled = true,
+) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: [
+      'platform',
+      'finance',
+      'payments',
+      filter?.status ?? null,
+      filter?.organizationId ?? null,
+      filter?.limit ?? 200,
+      user?.id ?? null,
+    ],
+    queryFn: () => fetchPlatformFinancePayments(filter),
+    enabled: enabled && Boolean(user),
     refetchInterval: 30_000,
   })
 }

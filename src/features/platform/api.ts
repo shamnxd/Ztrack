@@ -15,6 +15,12 @@ import type {
   PlatformDashboardRow,
   PlatformDemoAccountRow,
   PlatformDemoRequestRow,
+  PlatformFinanceEntryRow,
+  PlatformFinanceEntryType,
+  PlatformFinancePartnerRow,
+  PlatformFinancePaymentRow,
+  PlatformFinanceSummaryRow,
+  PlatformPartnerCurrencyBalance,
   PlatformPaymentRow,
   PlatformPaymentStatus,
   PlatformPlanRow,
@@ -587,4 +593,216 @@ export async function deletePlatformDemoAccount(demoId: string): Promise<void> {
     action: 'delete',
     demo_id: demoId,
   })
+}
+
+// -----------------------------------------------------------------------------
+// Platform Finance (partners, expenses, deposits, transfers, refunds)
+// -----------------------------------------------------------------------------
+
+export const PLATFORM_EXPENSE_CATEGORIES = [
+  { value: 'hosting_cloud', label: 'Cloud & hosting' },
+  { value: 'domains_tools', label: 'Domains & SaaS tools' },
+  { value: 'marketing_ads', label: 'Marketing & ads' },
+  { value: 'support_ops', label: 'Support & operations' },
+  { value: 'salary_payout', label: 'Team & contractor payouts' },
+  { value: 'taxes_legal', label: 'Taxes, fees & legal' },
+  { value: 'travel_misc', label: 'Travel & office' },
+  { value: 'other', label: 'Other' },
+] as const
+
+export const PLATFORM_EXPENSE_CATEGORY_LABELS: Readonly<Record<string, string>> =
+  Object.fromEntries(PLATFORM_EXPENSE_CATEGORIES.map((item) => [item.value, item.label]))
+
+function normalizePartnerBalances(raw: unknown): PlatformPartnerCurrencyBalance[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((entry): entry is Record<string, unknown> =>
+      Boolean(entry && typeof entry === 'object'),
+    )
+    .map((entry) => ({
+      currency: typeof entry.currency === 'string' ? entry.currency : 'INR',
+      deposited_minor: asNumber(entry.deposited_minor as number | string | null),
+      collections_minor: asNumber(entry.collections_minor as number | string | null),
+      transfers_in_minor: asNumber(entry.transfers_in_minor as number | string | null),
+      spent_minor: asNumber(entry.spent_minor as number | string | null),
+      refunded_by_partner_minor: asNumber(
+        entry.refunded_by_partner_minor as number | string | null,
+      ),
+      withdrawn_minor: asNumber(entry.withdrawn_minor as number | string | null),
+      transfers_out_minor: asNumber(entry.transfers_out_minor as number | string | null),
+      balance_minor: asNumber(entry.balance_minor as number | string | null),
+    }))
+}
+
+export async function fetchPlatformFinanceSummary(): Promise<PlatformFinanceSummaryRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_summary')
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    currency: row.currency,
+    collected_total_minor: asNumber(row.collected_total_minor),
+    refunded_total_minor: asNumber(row.refunded_total_minor),
+    net_revenue_minor: asNumber(row.net_revenue_minor),
+    total_expenses_minor: asNumber(row.total_expenses_minor),
+    total_deposits_minor: asNumber(row.total_deposits_minor),
+    total_withdrawals_minor: asNumber(row.total_withdrawals_minor),
+    net_profit_minor: asNumber(row.net_profit_minor),
+    combined_partner_balance_minor: asNumber(row.combined_partner_balance_minor),
+  }))
+}
+
+export async function fetchPlatformFinancePartners(): Promise<PlatformFinancePartnerRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_list_partners')
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    name: row.name,
+    role_title: row.role_title ?? null,
+    email: row.email ?? null,
+    notes: row.notes ?? null,
+    is_active: Boolean(row.is_active),
+    created_at: row.created_at,
+    balances: normalizePartnerBalances(row.balances),
+  }))
+}
+
+export async function upsertPlatformFinancePartner(input: {
+  id?: string | null
+  name: string
+  roleTitle?: string | null
+  email?: string | null
+  notes?: string | null
+  isActive?: boolean
+}): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_upsert_partner', {
+    p_id: input.id ?? null,
+    p_name: input.name,
+    p_role_title: input.roleTitle ?? null,
+    p_email: input.email ?? null,
+    p_notes: input.notes ?? null,
+    p_is_active: input.isActive ?? true,
+  })
+  if (error) throw toAppError(error)
+  return String(data)
+}
+
+export async function deletePlatformFinancePartner(partnerId: string): Promise<boolean> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_delete_partner', {
+    p_partner_id: partnerId,
+  })
+  if (error) throw toAppError(error)
+  return Boolean(data)
+}
+
+export async function fetchPlatformFinanceEntries(filter?: {
+  entryType?: PlatformFinanceEntryType | null
+  partnerId?: string | null
+  currency?: string | null
+  limit?: number
+}): Promise<PlatformFinanceEntryRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_list_entries', {
+    p_entry_type: filter?.entryType ?? null,
+    p_partner_id: filter?.partnerId ?? null,
+    p_currency: filter?.currency ?? null,
+    p_limit: filter?.limit ?? 200,
+  })
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    entry_type: row.entry_type,
+    amount_minor: asNumber(row.amount_minor),
+  }))
+}
+
+export async function createPlatformFinanceEntry(input: {
+  entryType: PlatformFinanceEntryType
+  partnerId: string
+  toPartnerId?: string | null
+  amountMinor: number
+  currency: string
+  category?: string | null
+  description: string
+  reference?: string | null
+  entryDate?: string | null
+}): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_create_entry', {
+    p_entry_type: input.entryType,
+    p_partner_id: input.partnerId,
+    p_to_partner_id: input.toPartnerId ?? null,
+    p_amount_minor: input.amountMinor,
+    p_currency: input.currency,
+    p_category: input.category ?? null,
+    p_description: input.description,
+    p_reference: input.reference ?? null,
+    p_entry_date: input.entryDate ?? null,
+  })
+  if (error) throw toAppError(error)
+  return String(data)
+}
+
+export async function deletePlatformFinanceEntry(entryId: string): Promise<boolean> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_delete_entry', {
+    p_entry_id: entryId,
+  })
+  if (error) throw toAppError(error)
+  return Boolean(data)
+}
+
+export async function fetchPlatformFinancePayments(filter?: {
+  status?: PlatformPaymentStatus | null
+  organizationId?: string | null
+  limit?: number
+}): Promise<PlatformFinancePaymentRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_list_payments', {
+    p_status: filter?.status ?? null,
+    p_organization_id: filter?.organizationId ?? null,
+    p_limit: filter?.limit ?? 200,
+  })
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    amount_minor: asNumber(row.amount_minor),
+    refunded_amount_minor: asNumber(row.refunded_amount_minor),
+  }))
+}
+
+export async function recordPlatformFinancePayment(input: {
+  organizationId: string
+  planId?: string | null
+  amountMinor: number
+  currency: string
+  paidAt?: string | null
+  partnerId?: string | null
+  reference?: string | null
+  notes?: string | null
+}): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_record_payment', {
+    p_organization_id: input.organizationId,
+    p_plan_id: input.planId ?? null,
+    p_amount_minor: input.amountMinor,
+    p_currency: input.currency,
+    p_paid_at: input.paidAt ?? null,
+    p_partner_id: input.partnerId ?? null,
+    p_reference: input.reference ?? null,
+    p_notes: input.notes ?? null,
+  })
+  if (error) throw toAppError(error)
+  return String(data)
+}
+
+export async function refundPlatformFinancePayment(input: {
+  paymentId: string
+  refundAmountMinor?: number | null
+  refundReason?: string | null
+  refundPartnerId?: string | null
+  cancelSubscription?: boolean
+}): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_refund_payment', {
+    p_payment_id: input.paymentId,
+    p_refund_amount_minor: input.refundAmountMinor ?? null,
+    p_refund_reason: input.refundReason ?? null,
+    p_refund_partner_id: input.refundPartnerId ?? null,
+    p_cancel_subscription: input.cancelSubscription ?? false,
+  })
+  if (error) throw toAppError(error)
+  return String(data)
 }
