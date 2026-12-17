@@ -66,9 +66,17 @@ export interface ExtraRentalOpsStrings {
   readonly fuelInLabel: string
   readonly markPreviousMaintenance: string
   readonly chooseReplacementVehicle: string
+  readonly changeSelectionBtn: string
   readonly replacementOdometerOut: string
   readonly recordedHint: string
   readonly replacementFuelOut: string
+  readonly replacementHandoverConditionTitle: string
+  readonly replacementConditionLabel: string
+  readonly replacementConditionHint: string
+  readonly replacementConditionPlaceholder: string
+  readonly returningConditionPhotosLabel: string
+  readonly replacementConditionPhotosLabel: string
+  readonly attachPhotosBtn: string
   readonly notesOptional: string
   readonly reissueContractLabel: string
   readonly replacementAssignedToast: string

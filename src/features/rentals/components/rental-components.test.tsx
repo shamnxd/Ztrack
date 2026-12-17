@@ -26,6 +26,7 @@ import * as workspaceSettingsHooks from '@/features/workspace/useOrganizationSet
 import * as pdfAssets from '@/lib/pdf/pdf-assets'
 import * as rentalQueries from '../queries'
 import * as contractStorage from '../storage'
+import * as vehicleQueries from '@/features/vehicles/queries'
 import { quoteFromLines, type QuoteLine } from '../pricing'
 import { AgreementMetaFields } from './AgreementMetaFields'
 import { ContractPanel } from './ContractPanel'
@@ -44,6 +45,7 @@ import { QuickDriverDialog } from './QuickDriverDialog'
 import { QuoteSummary } from './QuoteSummary'
 import { RentalCardList } from './RentalCardList'
 import { RentalTable } from './RentalTable'
+import { ReplaceVehicleDialog } from './ReplaceVehicleDialog'
 import { RenterSignaturePad, SignatureImageUploader } from './SignaturePad'
 import { VehicleCheckReportEditor } from './VehicleCheckReportEditor'
 import { isBilingualContractTemplateActive } from '../contract-templates'
@@ -1616,5 +1618,99 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
     expect(screen.queryByRole('img', { name: 'OUT vehicle inspection diagram' })).toBeNull()
     expect(screen.getByText(/1 area\(s\) marked at check-out/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Same as OUT' })).toBeInTheDocument()
+  })
+
+  it('shows replacement KM reading, condition notes, photo upload, and bilingual check report after picking replacement vehicle', async () => {
+    const swapMutate = vi.fn().mockResolvedValue({})
+    const saveReportMutate = vi.fn().mockResolvedValue({})
+    const issueMutate = vi.fn().mockResolvedValue({})
+    const uploadMutate = vi.fn().mockResolvedValue({})
+
+    vi.spyOn(rentalQueries, 'useSwapVehicle').mockReturnValue({
+      isPending: false,
+      mutateAsync: swapMutate,
+    } as unknown as ReturnType<typeof rentalQueries.useSwapVehicle>)
+    vi.spyOn(rentalQueries, 'useIssueContract').mockReturnValue({
+      isPending: false,
+      mutateAsync: issueMutate,
+    } as unknown as ReturnType<typeof rentalQueries.useIssueContract>)
+    vi.spyOn(rentalQueries, 'useUpdateVehicleCheckReport').mockReturnValue({
+      isPending: false,
+      mutateAsync: saveReportMutate,
+    } as unknown as ReturnType<typeof rentalQueries.useUpdateVehicleCheckReport>)
+    vi.spyOn(rentalQueries, 'useUploadConditionPhoto').mockReturnValue({
+      isPending: false,
+      mutateAsync: uploadMutate,
+    } as unknown as ReturnType<typeof rentalQueries.useUploadConditionPhoto>)
+    vi.spyOn(rentalQueries, 'useAvailableVehicles').mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: ['veh-2'],
+    } as unknown as ReturnType<typeof rentalQueries.useAvailableVehicles>)
+    vi.spyOn(vehicleQueries, 'useVehicleList').mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: {
+        rows: [
+          {
+            vehicle_id: 'veh-2',
+            organization_id: 'org-1',
+            make: 'Toyota',
+            model: 'Corolla',
+            model_year: 2026,
+            registration_plate: '5511-AB',
+            odometer: 4200,
+            daily_rate_minor: 15_000,
+            monthly_rate_minor: null,
+            currency: 'OMR',
+            status: 'available',
+            archived_at: null,
+          },
+        ],
+        totalCount: 1,
+      },
+    } as unknown as ReturnType<typeof vehicleQueries.useVehicleList>)
+
+    renderWithWorkspace(
+      <ReplaceVehicleDialog
+        open
+        onOpenChange={vi.fn()}
+        rentalId="rental-1"
+        currentVehicleLabel="Nissan Sunny · 1234-AA"
+        currentLegOdometerOut={1200}
+        endsAt="2028-06-05T09:00:00Z"
+        timeZone="Asia/Muscat"
+        distanceUnit="km"
+        locale="en"
+        showVehicleCheckReport
+      />,
+    )
+
+    // Pick replacement vehicle
+    fireEvent.click(screen.getByRole('button', { name: /Toyota Corolla/i }))
+
+    // Replacement KM reading, fuel out, condition notes, photo upload, and Vehicle Check Report appear cleanly
+    const odoOutInput = screen.getByLabelText(/Replacement odometer out \(km\)/i)
+    expect(odoOutInput).toHaveValue('4200')
+    fireEvent.change(odoOutInput, { target: { value: '4210' } })
+
+    const conditionInput = screen.getByLabelText(/Replacement vehicle condition/i)
+    fireEvent.change(conditionInput, { target: { value: 'Clean body, minor rear scuff' } })
+
+    expect(screen.getAllByRole('button', { name: 'Add photos' })).toHaveLength(2)
+    expect(screen.getByRole('img', { name: 'OUT vehicle inspection diagram' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Front bumper' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement' }))
+
+    await waitFor(() => expect(swapMutate).toHaveBeenCalledTimes(1))
+    expect(swapMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        replacementVehicleId: 'veh-2',
+        newOdometerOut: 4210,
+        notes: 'Condition (5511-AB): Clean body, minor rear scuff',
+      }),
+    )
+    expect(saveReportMutate).toHaveBeenCalledTimes(1)
   })
 })

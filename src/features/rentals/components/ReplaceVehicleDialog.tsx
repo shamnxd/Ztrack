@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Camera, Check, X } from 'lucide-react'
+import { useRef, useState } from 'react'
 
 import {
   Alert,
@@ -14,9 +15,17 @@ import {
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import type { RentalSwapReason, VehicleFleetEntry } from '@/types/database'
+import type { RentalSwapReason, VehicleCheckReport, VehicleFleetEntry } from '@/types/database'
 
-import { useIssueContract, useSwapVehicle } from '../queries'
+import {
+  useIssueContract,
+  useSwapVehicle,
+  useUpdateVehicleCheckReport,
+  useUploadConditionPhoto,
+} from '../queries'
+import { PHOTO_MIME_TYPES } from '../storage'
+import { hasVehicleCheckReportData, normalizeVehicleCheckReport } from '../vehicle-check-report'
+import { VehicleCheckReportEditor } from './VehicleCheckReportEditor'
 import { VehiclePicker } from './VehiclePicker'
 
 export interface ReplaceVehicleDialogProps {
@@ -29,6 +38,9 @@ export interface ReplaceVehicleDialogProps {
   timeZone: string
   distanceUnit: 'km' | 'mi'
   locale: string
+  /** Only enabled for agencies assigned the Bilingual Arabic & English contract template. */
+  showVehicleCheckReport?: boolean
+  initialVehicleCheckReport?: VehicleCheckReport | null
 }
 
 const SWAP_REASON_OPTIONS: ReadonlyArray<{
@@ -41,12 +53,78 @@ const SWAP_REASON_OPTIONS: ReadonlyArray<{
   { value: 'other', label: 'Other' },
 ]
 
+function StagedPhotosRow({
+  label,
+  files,
+  onAddFiles,
+  onRemoveFile,
+  buttonLabel,
+}: {
+  label: string
+  files: readonly File[]
+  onAddFiles: (incoming: FileList | null) => void
+  onRemoveFile: (index: number) => void
+  buttonLabel: string
+}) {
+  const inputRef = useRef<HTMLInputElement | null>(null)
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-ink-muted text-[0.75rem] font-medium">{label}</span>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          leadingIcon={<Camera className="size-3.5" aria-hidden="true" />}
+          onClick={() => inputRef.current?.click()}
+        >
+          {buttonLabel}
+        </Button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept={PHOTO_MIME_TYPES.join(',')}
+          multiple
+          className="sr-only"
+          onChange={(event) => {
+            onAddFiles(event.target.files)
+            event.target.value = ''
+          }}
+        />
+      </div>
+
+      {files.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {files.map((file, index) => (
+            <span
+              key={`${file.name}-${file.size}-${index}`}
+              className="border-line bg-surface text-ink inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[0.75rem]"
+            >
+              <span className="max-w-[11rem] truncate">{file.name}</span>
+              <button
+                type="button"
+                aria-label={`Remove ${file.name}`}
+                onClick={() => onRemoveFile(index)}
+                className="text-ink-subtle hover:text-ink rounded-full p-0.5"
+              >
+                <X className="size-3" aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 /**
  * Assigns a replacement vehicle mid-rental under the same agreement.
  *
  * Closes the current vehicle segment (odometer in, fuel in, optional maintenance
- * status), opens a new segment on the replacement vehicle (odometer out, fuel
- * out), and keeps all driven KM combined against the contract's allowed limit.
+ * status, optional return photos), opens a new segment on the replacement
+ * vehicle (odometer out, fuel out, condition notes, photos, and bilingual check
+ * report when enabled), and keeps all driven KM combined against the contract.
  */
 export function ReplaceVehicleDialog({
   open,
@@ -58,11 +136,15 @@ export function ReplaceVehicleDialog({
   timeZone,
   distanceUnit,
   locale,
+  showVehicleCheckReport = false,
+  initialVehicleCheckReport = null,
 }: ReplaceVehicleDialogProps) {
   const { t } = useAppTranslation()
   const toast = useToast()
   const swapVehicle = useSwapVehicle(rentalId)
   const issueContract = useIssueContract(rentalId)
+  const saveCheckReport = useUpdateVehicleCheckReport(rentalId)
+  const uploadPhoto = useUploadConditionPhoto(rentalId)
 
   const [swappedAtLocal, setSwappedAtLocal] = useState(() =>
     toDateTimeLocalValue(new Date(), timeZone),
@@ -71,9 +153,15 @@ export function ReplaceVehicleDialog({
   const [oldOdometerIn, setOldOdometerIn] = useState(String(currentLegOdometerOut))
   const [oldFuelIn, setOldFuelIn] = useState('')
   const [markMaintenance, setMarkMaintenance] = useState(true)
+  const [returningPhotos, setReturningPhotos] = useState<File[]>([])
   const [chosen, setChosen] = useState<VehicleFleetEntry | null>(null)
   const [newOdometerOut, setNewOdometerOut] = useState('')
   const [newFuelOut, setNewFuelOut] = useState('')
+  const [replacementConditionNotes, setReplacementConditionNotes] = useState('')
+  const [replacementPhotos, setReplacementPhotos] = useState<File[]>([])
+  const [checkReport, setCheckReport] = useState<VehicleCheckReport>(() =>
+    normalizeVehicleCheckReport(initialVehicleCheckReport),
+  )
   const [notes, setNotes] = useState('')
   const [reissueContract, setReissueContract] = useState(true)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -91,6 +179,12 @@ export function ReplaceVehicleDialog({
     setNewOdometerOut(String(vehicle.odometer))
     setSubmitError(null)
   }
+
+  const appendFiles =
+    (setter: React.Dispatch<React.SetStateAction<File[]>>) => (files: FileList | null) => {
+      if (!files || files.length === 0) return
+      setter((prev) => [...prev, ...Array.from(files)])
+    }
 
   const parseOptionalFuel = (raw: string): number | null | 'invalid' => {
     const trimmed = raw.trim()
@@ -142,6 +236,16 @@ export function ReplaceVehicleDialog({
       return
     }
 
+    const combinedNotes = [
+      replacementConditionNotes.trim()
+        ? `Condition (${chosen.registration_plate}): ${replacementConditionNotes.trim()}`
+        : null,
+      notes.trim() || null,
+    ]
+      .filter((part): part is string => Boolean(part))
+      .join(' · ')
+      .slice(0, 1000)
+
     try {
       await swapVehicle.mutateAsync({
         replacementVehicleId: chosen.vehicle_id,
@@ -150,10 +254,39 @@ export function ReplaceVehicleDialog({
         oldFuelIn: parsedOldFuel,
         newFuelOut: parsedNewFuel,
         reason,
-        notes: notes.trim() || null,
+        notes: combinedNotes || null,
         swappedAt: swappedAtInstant.toISOString(),
         markOldMaintenance: markMaintenance,
       })
+
+      for (const file of returningPhotos) {
+        await uploadPhoto
+          .mutateAsync({
+            file,
+            phase: 'return',
+            caption: `Returned (${currentVehicleLabel})`.slice(0, 160),
+          })
+          .catch(() => {})
+      }
+
+      for (const file of replacementPhotos) {
+        await uploadPhoto
+          .mutateAsync({
+            file,
+            phase: 'pickup',
+            caption: `Replacement (${chosen.registration_plate}) out`.slice(0, 160),
+          })
+          .catch(() => {})
+      }
+
+      if (
+        showVehicleCheckReport &&
+        (hasVehicleCheckReportData(checkReport) || initialVehicleCheckReport !== null)
+      ) {
+        await saveCheckReport.mutateAsync(
+          hasVehicleCheckReportData(checkReport) ? checkReport : null,
+        )
+      }
 
       if (reissueContract) {
         try {
@@ -181,7 +314,11 @@ export function ReplaceVehicleDialog({
     }
   }
 
-  const busy = swapVehicle.isPending || issueContract.isPending
+  const busy =
+    swapVehicle.isPending ||
+    issueContract.isPending ||
+    saveCheckReport.isPending ||
+    uploadPhoto.isPending
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -276,48 +413,132 @@ export function ReplaceVehicleDialog({
               />
               <span>{t('workspace.extra.rentalOps.markPreviousMaintenance')}</span>
             </label>
-          </div>
-
-          <div className="space-y-2">
-            <p className="text-ink text-[0.8125rem] font-semibold">
-              {t('workspace.extra.rentalOps.chooseReplacementVehicle')}
-            </p>
-            <VehiclePicker
-              from={pickerFromIso}
-              to={pickerToIso}
-              selectedId={chosen?.vehicle_id ?? null}
-              onSelect={handleSelectReplacement}
-              locale={locale}
-              excludeRentalId={rentalId}
+            <StagedPhotosRow
+              label={t('workspace.extra.rentalOps.returningConditionPhotosLabel')}
+              buttonLabel={t('workspace.extra.rentalOps.attachPhotosBtn')}
+              files={returningPhotos}
+              onAddFiles={appendFiles(setReturningPhotos)}
+              onRemoveFile={(index) =>
+                setReturningPhotos((prev) => prev.filter((_, idx) => idx !== index))
+              }
             />
           </div>
 
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-ink text-[0.8125rem] font-semibold">
+                {t('workspace.extra.rentalOps.chooseReplacementVehicle')}
+              </p>
+              {chosen ? (
+                <Button type="button" size="sm" variant="ghost" onClick={() => setChosen(null)}>
+                  {t('workspace.extra.rentalOps.changeSelectionBtn')}
+                </Button>
+              ) : null}
+            </div>
+
+            {chosen ? (
+              <div className="border-brand-300 bg-brand-50/40 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Check className="text-brand-600 size-4 shrink-0" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-ink truncate text-[0.875rem] font-semibold">
+                      {chosen.make} {chosen.model}
+                      {chosen.model_year ? ` (${chosen.model_year})` : ''}
+                    </p>
+                    <p className="text-ink-subtle text-[0.75rem]">
+                      <span className="identifier">{chosen.registration_plate}</span> ·{' '}
+                      {t('workspace.extra.rentalOps.recordedHint', {
+                        value: chosen.odometer.toLocaleString(locale),
+                        unit: distanceUnit,
+                      })}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <VehiclePicker
+                from={pickerFromIso}
+                to={pickerToIso}
+                selectedId={null}
+                onSelect={handleSelectReplacement}
+                locale={locale}
+                excludeRentalId={rentalId}
+              />
+            )}
+          </div>
+
           {chosen ? (
-            <div className="border-line bg-surface-muted grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+            <div className="border-line bg-surface-muted space-y-3 rounded-md border p-3">
+              <p className="text-ink text-[0.8125rem] font-semibold">
+                {t('workspace.extra.rentalOps.replacementHandoverConditionTitle')}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field
+                  label={t('workspace.extra.rentalOps.replacementOdometerOut', {
+                    unit: distanceUnit,
+                  })}
+                  required
+                  hint={t('workspace.extra.rentalOps.recordedHint', {
+                    value: chosen.odometer.toLocaleString(locale),
+                    unit: distanceUnit,
+                  })}
+                >
+                  <Input
+                    inputMode="numeric"
+                    value={newOdometerOut}
+                    onChange={(event) => setNewOdometerOut(event.target.value)}
+                  />
+                </Field>
+                <Field label={t('workspace.extra.rentalOps.replacementFuelOut')}>
+                  <Input
+                    inputMode="numeric"
+                    placeholder="100"
+                    value={newFuelOut}
+                    onChange={(event) => setNewFuelOut(event.target.value)}
+                  />
+                </Field>
+              </div>
+
               <Field
-                label={t('workspace.extra.rentalOps.replacementOdometerOut', {
-                  unit: distanceUnit,
-                })}
-                required
-                hint={t('workspace.extra.rentalOps.recordedHint', {
-                  value: chosen.odometer.toLocaleString(locale),
-                  unit: distanceUnit,
-                })}
+                label={t('workspace.extra.rentalOps.replacementConditionLabel')}
+                hint={t('workspace.extra.rentalOps.replacementConditionHint')}
               >
-                <Input
-                  inputMode="numeric"
-                  value={newOdometerOut}
-                  onChange={(event) => setNewOdometerOut(event.target.value)}
+                <Textarea
+                  value={replacementConditionNotes}
+                  rows={2}
+                  maxLength={500}
+                  placeholder={t('workspace.extra.rentalOps.replacementConditionPlaceholder')}
+                  onChange={(event) => setReplacementConditionNotes(event.target.value)}
                 />
               </Field>
-              <Field label={t('workspace.extra.rentalOps.replacementFuelOut')}>
-                <Input
-                  inputMode="numeric"
-                  placeholder="100"
-                  value={newFuelOut}
-                  onChange={(event) => setNewFuelOut(event.target.value)}
-                />
-              </Field>
+
+              <StagedPhotosRow
+                label={t('workspace.extra.rentalOps.replacementConditionPhotosLabel')}
+                buttonLabel={t('workspace.extra.rentalOps.attachPhotosBtn')}
+                files={replacementPhotos}
+                onAddFiles={appendFiles(setReplacementPhotos)}
+                onRemoveFile={(index) =>
+                  setReplacementPhotos((prev) => prev.filter((_, idx) => idx !== index))
+                }
+              />
+
+              {showVehicleCheckReport ? (
+                <div className="border-line bg-surface space-y-2 rounded-md border p-3">
+                  <div>
+                    <p className="text-ink text-[0.8125rem] font-semibold">
+                      {t('workspace.extra.rentalOps.vehicleCheckReportTitle')}
+                    </p>
+                    <p className="text-ink-subtle text-[0.75rem]">
+                      {t('workspace.extra.rentalOps.vehicleCheckReportDesc')}
+                    </p>
+                  </div>
+                  <VehicleCheckReportEditor
+                    value={checkReport}
+                    onChange={setCheckReport}
+                    mode="full"
+                  />
+                </div>
+              ) : null}
             </div>
           ) : null}
 
@@ -325,7 +546,7 @@ export function ReplaceVehicleDialog({
             <Textarea
               value={notes}
               rows={2}
-              maxLength={1000}
+              maxLength={500}
               placeholder="e.g. Scheduled 20,000 km service / AC repair"
               onChange={(event) => setNotes(event.target.value)}
             />

@@ -1804,6 +1804,8 @@ export function RentalDetailPage() {
           timeZone={timeZone}
           distanceUnit={distanceUnit}
           locale={locale}
+          showVehicleCheckReport={hasBilingualAgreement}
+          initialVehicleCheckReport={rental.vehicle_check_report ?? null}
         />
       ) : null}
 
