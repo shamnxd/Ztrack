@@ -342,33 +342,49 @@ export function FinancingNewPage() {
                 </Field>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field
-                  label={t('workspace.extra.opsFinancingDeep.currencyLabel')}
-                  required
-                  hint={t('workspace.extra.opsFinancingDeep.lenderCurrencyHint')}
-                  {...(errors.currency ? { error: errors.currency } : {})}
-                >
-                  <Input
-                    value={values.currency}
-                    maxLength={3}
-                    className="uppercase"
-                    onChange={(event) => patch({ currency: event.target.value.toUpperCase() })}
-                  />
-                </Field>
+              {(() => {
+                const showCurrencyField =
+                  !organization.default_currency ||
+                  values.currency.trim().toUpperCase() !==
+                    organization.default_currency.trim().toUpperCase()
+                return (
+                  <div
+                    className={
+                      showCurrencyField ? 'grid gap-4 sm:grid-cols-2' : 'grid gap-4 sm:max-w-xs'
+                    }
+                  >
+                    {showCurrencyField ? (
+                      <Field
+                        label={t('workspace.extra.opsFinancingDeep.currencyLabel')}
+                        required
+                        hint={t('workspace.extra.opsFinancingDeep.lenderCurrencyHint')}
+                        {...(errors.currency ? { error: errors.currency } : {})}
+                      >
+                        <Input
+                          value={values.currency}
+                          maxLength={3}
+                          className="uppercase"
+                          onChange={(event) =>
+                            patch({ currency: event.target.value.toUpperCase() })
+                          }
+                        />
+                      </Field>
+                    ) : null}
 
-                <Field
-                  label={t('workspace.extra.opsFinancingDeep.agreementStartsLabel')}
-                  required
-                  {...(errors.startsOn ? { error: errors.startsOn } : {})}
-                >
-                  <Input
-                    type="date"
-                    value={values.startsOn}
-                    onChange={(event) => patch({ startsOn: event.target.value })}
-                  />
-                </Field>
-              </div>
+                    <Field
+                      label={t('workspace.extra.opsFinancingDeep.agreementStartsLabel')}
+                      required
+                      {...(errors.startsOn ? { error: errors.startsOn } : {})}
+                    >
+                      <Input
+                        type="date"
+                        value={values.startsOn}
+                        onChange={(event) => patch({ startsOn: event.target.value })}
+                      />
+                    </Field>
+                  </div>
+                )
+              })()}
             </CardBody>
           </Card>
         ) : null}

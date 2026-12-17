@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { getCurrencyForCountry, guessRegionalDefaults, resolveDefaultCountryCode } from './regions'
+import {
+  getCurrencyForCountry,
+  guessRegionalDefaults,
+  isValidCurrencyCode,
+  listCurrencies,
+  resolveDefaultCountryCode,
+} from './regions'
 
 describe('guessRegionalDefaults', () => {
   it('resolves India country, INR, and Asia/Kolkata when the browser reports Asia/Calcutta with en-US', () => {
@@ -124,5 +130,21 @@ describe('resolveDefaultCountryCode', () => {
     expect(resolveDefaultCountryCode({ countryCode: 'om', timeZone: 'Asia/Kolkata' })).toBe('OM')
     expect(resolveDefaultCountryCode({ countryCode: null, timeZone: 'Asia/Muscat' })).toBe('OM')
     expect(resolveDefaultCountryCode({ countryCode: null, timeZone: 'Asia/Kolkata' })).toBe('IN')
+  })
+})
+
+describe('currency validation & listing resilience', () => {
+  it('recognises OMR and Gulf/ISO currencies even when Intl.supportedValuesOf omits them', () => {
+    const spy = vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue(['INR', 'USD', 'EUR'])
+    try {
+      expect(isValidCurrencyCode('OMR')).toBe(true)
+      expect(isValidCurrencyCode('omr')).toBe(true)
+      expect(isValidCurrencyCode('AED')).toBe(true)
+      expect(isValidCurrencyCode('ZZZ')).toBe(false)
+      expect(getCurrencyForCountry('OM')).toBe('OMR')
+      expect(listCurrencies('en').some((option) => option.value === 'OMR')).toBe(true)
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

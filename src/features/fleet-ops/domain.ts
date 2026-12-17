@@ -16,7 +16,7 @@ export const MAINTENANCE_SERVICE_TYPE_OPTIONS: readonly {
   value: MaintenanceServiceType
   label: string
 }[] = [
-  { value: 'preventive', label: 'Preventive service' },
+  { value: 'preventive', label: 'Periodic service' },
   { value: 'repair', label: 'Mechanical repair' },
   { value: 'tire', label: 'Tires & alignment' },
   { value: 'inspection', label: 'Safety inspection' },
@@ -25,7 +25,7 @@ export const MAINTENANCE_SERVICE_TYPE_OPTIONS: readonly {
 ]
 
 export const MAINTENANCE_SERVICE_TYPE_LABELS: Readonly<Record<MaintenanceServiceType, string>> = {
-  preventive: 'Preventive service',
+  preventive: 'Periodic service',
   repair: 'Mechanical repair',
   tire: 'Tires & alignment',
   inspection: 'Safety inspection',

@@ -141,47 +141,67 @@ export function AcquisitionDialog({
             />
           </Field>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field
-              label={t('workspace.extra.opsFinancingDeep.dateAcquiredLabel')}
-              {...(errors.acquiredOn ? { error: errors.acquiredOn } : {})}
-            >
-              <Input
-                type="date"
-                value={values.acquiredOn ?? ''}
-                onChange={(event) => setValues({ ...values, acquiredOn: event.target.value })}
-              />
-            </Field>
-
-            <Field
-              label={t('workspace.extra.opsFinancingDeep.priceLabel')}
-              {...(errors.acquisitionPrice ? { error: errors.acquisitionPrice } : {})}
-            >
-              <Input
-                value={values.acquisitionPrice ?? ''}
-                inputMode="decimal"
-                prefix={getCurrencySymbol(currency, locale)}
-                placeholder={formatCurrencyZeroPlaceholder(
-                  values.acquisitionCurrency || defaultCurrency,
-                )}
-                onChange={(event) => setValues({ ...values, acquisitionPrice: event.target.value })}
-              />
-            </Field>
-
-            <Field
-              label={t('workspace.extra.opsFinancingDeep.currencyLabel')}
-              {...(errors.acquisitionCurrency ? { error: errors.acquisitionCurrency } : {})}
-            >
-              <Input
-                value={values.acquisitionCurrency ?? ''}
-                maxLength={3}
-                className="uppercase"
-                onChange={(event) =>
-                  setValues({ ...values, acquisitionCurrency: event.target.value.toUpperCase() })
+          {(() => {
+            const showCurrencyField =
+              !defaultCurrency ||
+              (Boolean(values.acquisitionCurrency) &&
+                values.acquisitionCurrency!.trim().toUpperCase() !==
+                  defaultCurrency.trim().toUpperCase())
+            return (
+              <div
+                className={
+                  showCurrencyField ? 'grid gap-3 sm:grid-cols-3' : 'grid gap-3 sm:grid-cols-2'
                 }
-              />
-            </Field>
-          </div>
+              >
+                <Field
+                  label={t('workspace.extra.opsFinancingDeep.dateAcquiredLabel')}
+                  {...(errors.acquiredOn ? { error: errors.acquiredOn } : {})}
+                >
+                  <Input
+                    type="date"
+                    value={values.acquiredOn ?? ''}
+                    onChange={(event) => setValues({ ...values, acquiredOn: event.target.value })}
+                  />
+                </Field>
+
+                <Field
+                  label={t('workspace.extra.opsFinancingDeep.priceLabel')}
+                  {...(errors.acquisitionPrice ? { error: errors.acquisitionPrice } : {})}
+                >
+                  <Input
+                    value={values.acquisitionPrice ?? ''}
+                    inputMode="decimal"
+                    prefix={getCurrencySymbol(currency, locale)}
+                    placeholder={formatCurrencyZeroPlaceholder(
+                      values.acquisitionCurrency || defaultCurrency,
+                    )}
+                    onChange={(event) =>
+                      setValues({ ...values, acquisitionPrice: event.target.value })
+                    }
+                  />
+                </Field>
+
+                {showCurrencyField ? (
+                  <Field
+                    label={t('workspace.extra.opsFinancingDeep.currencyLabel')}
+                    {...(errors.acquisitionCurrency ? { error: errors.acquisitionCurrency } : {})}
+                  >
+                    <Input
+                      value={values.acquisitionCurrency ?? ''}
+                      maxLength={3}
+                      className="uppercase"
+                      onChange={(event) =>
+                        setValues({
+                          ...values,
+                          acquisitionCurrency: event.target.value.toUpperCase(),
+                        })
+                      }
+                    />
+                  </Field>
+                ) : null}
+              </div>
+            )
+          })()}
 
           <Field
             label={t('workspace.extra.opsFinancingDeep.sellerDealerLabel')}

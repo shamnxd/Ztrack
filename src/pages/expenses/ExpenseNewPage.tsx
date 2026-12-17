@@ -89,8 +89,11 @@ export function ExpenseNewPage() {
   const vendors = vendorsQuery.data ?? []
 
   const submit = async () => {
-    const schema = buildExpenseSchema(values.currency || organization.default_currency)
-    const parsed = schema.safeParse(values)
+    const effectiveCurrency = (values.currency || organization.default_currency)
+      .trim()
+      .toUpperCase()
+    const schema = buildExpenseSchema(effectiveCurrency)
+    const parsed = schema.safeParse({ ...values, currency: effectiveCurrency })
 
     if (!parsed.success) {
       const next: Record<string, string> = {}

@@ -97,7 +97,12 @@ export function ExpenseForm({
   const [showTax, setShowTax] = useState(() => values.taxAmount !== '' && values.taxAmount !== '0')
   const isUnpaid = payable?.status === 'unpaid'
 
-  const currency = values.currency || 'EUR'
+  const currency = values.currency || agencyCurrency || 'USD'
+  const showCurrencySelector =
+    !agencyCurrency ||
+    (Boolean(editingExpenseId) &&
+      Boolean(values.currency) &&
+      values.currency.toUpperCase() !== agencyCurrency.toUpperCase())
   const currencySymbol = getCurrencySymbol(currency, locale)
   const currencyOptions = useMemo(() => {
     const codes = Array.from(
@@ -219,7 +224,9 @@ export function ExpenseForm({
             </Field>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+          <div
+            className={showCurrencySelector ? 'grid gap-4 sm:grid-cols-[1fr_8rem]' : 'grid gap-4'}
+          >
             <Field
               label={
                 isUnpaid
@@ -244,24 +251,26 @@ export function ExpenseForm({
               />
             </Field>
 
-            <Field
-              label={t('workspace.extra.expensesDeep.currencyLabel')}
-              required
-              hint={
-                agencyCurrency && values.currency && values.currency !== agencyCurrency
-                  ? t('workspace.extra.expensesDeep.excludedFromPnlHint', {
-                      currency: agencyCurrency,
-                    })
-                  : undefined
-              }
-              {...(errors.currency ? { error: errors.currency } : {})}
-            >
-              <Select
-                value={currency}
-                onChange={(event) => onChange({ currency: event.target.value.toUpperCase() })}
-                options={currencyOptions}
-              />
-            </Field>
+            {showCurrencySelector ? (
+              <Field
+                label={t('workspace.extra.expensesDeep.currencyLabel')}
+                required
+                hint={
+                  agencyCurrency && values.currency && values.currency !== agencyCurrency
+                    ? t('workspace.extra.expensesDeep.excludedFromPnlHint', {
+                        currency: agencyCurrency,
+                      })
+                    : undefined
+                }
+                {...(errors.currency ? { error: errors.currency } : {})}
+              >
+                <Select
+                  value={currency}
+                  onChange={(event) => onChange({ currency: event.target.value.toUpperCase() })}
+                  options={currencyOptions}
+                />
+              </Field>
+            ) : null}
           </div>
 
           {taxEnabled ? (

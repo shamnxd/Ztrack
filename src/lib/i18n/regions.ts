@@ -528,6 +528,168 @@ export function listCountries(locale = 'en'): ReferenceOption[] {
   )
 }
 
+/**
+ * Active ISO 4217 alphabetic currency codes. Used alongside `Intl.supportedValuesOf`
+ * so browsers or mobile WebViews with incomplete ICU data never reject valid
+ * currencies such as OMR, BHD, KWD, QAR, SAR, or AED.
+ */
+const ISO_4217_CURRENCY_CODES: ReadonlySet<string> = new Set([
+  'AED',
+  'AFN',
+  'ALL',
+  'AMD',
+  'ANG',
+  'AOA',
+  'ARS',
+  'AUD',
+  'AWG',
+  'AZN',
+  'BAM',
+  'BBD',
+  'BDT',
+  'BGN',
+  'BHD',
+  'BIF',
+  'BMD',
+  'BND',
+  'BOB',
+  'BRL',
+  'BSD',
+  'BTN',
+  'BWP',
+  'BYN',
+  'BZD',
+  'CAD',
+  'CDF',
+  'CHF',
+  'CLP',
+  'CNY',
+  'COP',
+  'CRC',
+  'CUP',
+  'CVE',
+  'CZK',
+  'DJF',
+  'DKK',
+  'DOP',
+  'DZD',
+  'EGP',
+  'ERN',
+  'ETB',
+  'EUR',
+  'FJD',
+  'FKP',
+  'GBP',
+  'GEL',
+  'GHS',
+  'GIP',
+  'GMD',
+  'GNF',
+  'GTQ',
+  'GYD',
+  'HKD',
+  'HNL',
+  'HTG',
+  'HUF',
+  'IDR',
+  'ILS',
+  'INR',
+  'IQD',
+  'IRR',
+  'ISK',
+  'JMD',
+  'JOD',
+  'JPY',
+  'KES',
+  'KGS',
+  'KHR',
+  'KMF',
+  'KPW',
+  'KRW',
+  'KWD',
+  'KYD',
+  'KZT',
+  'LAK',
+  'LBP',
+  'LKR',
+  'LRD',
+  'LSL',
+  'LYD',
+  'MAD',
+  'MDL',
+  'MGA',
+  'MKD',
+  'MMK',
+  'MNT',
+  'MOP',
+  'MRU',
+  'MUR',
+  'MVR',
+  'MWK',
+  'MXN',
+  'MYR',
+  'MZN',
+  'NAD',
+  'NGN',
+  'NIO',
+  'NOK',
+  'NPR',
+  'NZD',
+  'OMR',
+  'PAB',
+  'PEN',
+  'PGK',
+  'PHP',
+  'PKR',
+  'PLN',
+  'PYG',
+  'QAR',
+  'RON',
+  'RSD',
+  'RUB',
+  'RWF',
+  'SAR',
+  'SBD',
+  'SCR',
+  'SDG',
+  'SEK',
+  'SGD',
+  'SHP',
+  'SLE',
+  'SOS',
+  'SRD',
+  'SSP',
+  'STN',
+  'SYP',
+  'SZL',
+  'THB',
+  'TJS',
+  'TMT',
+  'TND',
+  'TOP',
+  'TRY',
+  'TTD',
+  'TWD',
+  'TZS',
+  'UAH',
+  'UGX',
+  'USD',
+  'UYU',
+  'UZS',
+  'VES',
+  'VND',
+  'VUV',
+  'WST',
+  'XAF',
+  'XCD',
+  'XOF',
+  'XPF',
+  'YER',
+  'ZAR',
+  'ZMW',
+  'ZWL',
+])
+
 export function getCurrencyName(code: string, locale = 'en'): string {
   try {
     return new Intl.DisplayNames([locale], { type: 'currency' }).of(code) ?? code
@@ -537,18 +699,8 @@ export function getCurrencyName(code: string, locale = 'en'): string {
 }
 
 export function listCurrencies(locale = 'en'): ReferenceOption[] {
-  const codes = Intl.supportedValuesOf?.('currency') ?? [
-    'AED',
-    'BHD',
-    'EUR',
-    'GBP',
-    'INR',
-    'KWD',
-    'OMR',
-    'QAR',
-    'SAR',
-    'USD',
-  ]
+  const intlCodes = Intl.supportedValuesOf?.('currency') ?? []
+  const codes = Array.from(new Set([...ISO_4217_CURRENCY_CODES, ...intlCodes]))
   const collator = new Intl.Collator(locale)
   return codes
     .map((value) => ({ value, label: `${value} — ${getCurrencyName(value, locale)}` }))
@@ -558,6 +710,7 @@ export function listCurrencies(locale = 'en'): ReferenceOption[] {
 export function isValidCurrencyCode(code: string): boolean {
   const normalized = code.trim().toUpperCase()
   if (!/^[A-Z]{3}$/.test(normalized)) return false
+  if (ISO_4217_CURRENCY_CODES.has(normalized)) return true
   const supported = Intl.supportedValuesOf?.('currency')
   if (supported && supported.length > 0) {
     return supported.includes(normalized)
@@ -571,9 +724,7 @@ export function getCurrencyForCountry(countryCode: string | null | undefined): s
   if (!isCountryCode(normalized)) return null
   const currency = CURRENCY_BY_COUNTRY[normalized]
   if (!currency) return null
-  const supported = Intl.supportedValuesOf?.('currency')
-  if (supported && !supported.includes(currency)) return null
-  return currency
+  return isValidCurrencyCode(currency) ? currency : null
 }
 
 export interface LocaleOption extends ReferenceOption {
