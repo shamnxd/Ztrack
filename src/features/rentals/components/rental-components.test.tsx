@@ -1175,6 +1175,48 @@ describe('ExtendDialog commission recalculation preview', () => {
       ),
     ).toBeInTheDocument()
   })
+
+  it('auto-calculates and submits scaled allowed KM when extending a capped booking', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    vi.spyOn(rentalQueries, 'useExtendRental').mockReturnValue({
+      mutateAsync,
+      isPending: false,
+    } as unknown as ReturnType<typeof rentalQueries.useExtendRental>)
+    vi.spyOn(rentalQueries, 'usePeriodConflicts').mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof rentalQueries.usePeriodConflicts>)
+
+    renderWithWorkspace(
+      <ExtendDialog
+        open
+        onOpenChange={vi.fn()}
+        rentalId="rental-km"
+        vehicleId="vehicle-1"
+        startsAt="2028-06-01T10:31:00Z"
+        currentEndsAt="2028-06-02T10:31:00Z"
+        dailyRateMinor={7000}
+        currency="OMR"
+        locale="en-OM"
+        timeZone="Asia/Muscat"
+        currentBillableDays={1}
+        kmsAllowed={200}
+        ratePlan="daily"
+        distanceUnit="km"
+      />,
+      { locale: 'en-OM', currency: 'OMR' },
+    )
+
+    const allowedInput = screen.getByLabelText<HTMLInputElement>(/Allowed KM/i)
+    expect(allowedInput.value).toBe('400')
+    expect(screen.getByText(/200 km → 400 km/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^Extend$/i }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce())
+    expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({
+      additionalDays: 1,
+      kmsAllowed: 400,
+    })
+  })
 })
 
 describe('ContractPanel workflow modes', () => {

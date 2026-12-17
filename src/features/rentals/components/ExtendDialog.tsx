@@ -12,10 +12,15 @@ import {
   parseMoneyToMinor,
 } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import type { CommissionMode } from '@/types/database'
+import type { CommissionMode, RentalRatePlan } from '@/types/database'
 
 import { computeUpdatedCommissionForDays } from '../commission'
-import { billableDays, DEFAULT_MILEAGE_ALLOWANCE } from '../pricing'
+import {
+  type MileageAllowanceDefaults,
+  billableDays,
+  calculateExtendedAllowedKm,
+  DEFAULT_MILEAGE_ALLOWANCE,
+} from '../pricing'
 import { useExtendRental, usePeriodConflicts } from '../queries'
 
 export interface ExtendDialogProps {
@@ -35,6 +40,10 @@ export interface ExtendDialogProps {
   commissionMode?: CommissionMode | null
   commissionRateMinor?: number
   commissionAmountMinor?: number
+  kmsAllowed?: number | null
+  ratePlan?: RentalRatePlan
+  distanceUnit?: string
+  mileageDefaults?: MileageAllowanceDefaults
 }
 
 /**
@@ -64,6 +73,10 @@ export function ExtendDialog({
   commissionMode = null,
   commissionRateMinor = 0,
   commissionAmountMinor = 0,
+  kmsAllowed = null,
+  ratePlan = 'daily',
+  distanceUnit = 'km',
+  mileageDefaults,
 }: ExtendDialogProps) {
   const { t } = useAppTranslation()
   const toast = useToast()
@@ -74,8 +87,11 @@ export function ExtendDialog({
   )
   const [charge, setCharge] = useState('')
   const [hasTouchedCharge, setHasTouchedCharge] = useState(false)
+  const [kmsInput, setKmsInput] = useState('')
+  const [hasTouchedKms, setHasTouchedKms] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [chargeError, setChargeError] = useState<string | null>(null)
+  const [kmsError, setKmsError] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
   const newEndsAt = useMemo(
@@ -99,13 +115,31 @@ export function ExtendDialog({
     setCharge(minorToDecimalString(suggested, currency))
   }
 
+  const nextTotalDays = Math.max(currentBillableDays, 1) + additionalDays
+
   const projectedCommissionMinor = computeUpdatedCommissionForDays(
     commissionMode,
     commissionRateMinor,
     commissionAmountMinor,
-    Math.max(currentBillableDays, 1) + additionalDays,
+    nextTotalDays,
     monthlyDays,
   )
+
+  const hasMileageCap = kmsAllowed !== null && kmsAllowed !== undefined && kmsAllowed > 0
+  const projectedKmsAllowed = hasMileageCap
+    ? calculateExtendedAllowedKm(
+        kmsAllowed,
+        currentBillableDays,
+        nextTotalDays,
+        ratePlan,
+        mileageDefaults,
+      )
+    : null
+  const resolvedKmsInput = hasTouchedKms
+    ? kmsInput
+    : projectedKmsAllowed !== null
+      ? String(projectedKmsAllowed)
+      : ''
 
   const conflictsQuery = usePeriodConflicts(
     open ? vehicleId : null,
@@ -127,8 +161,20 @@ export function ExtendDialog({
       return
     }
 
+    let nextKmsAllowed: number | undefined
+    if (hasMileageCap) {
+      const trimmedKms = resolvedKmsInput.trim()
+      const parsedKms = trimmedKms === '' ? null : Number(trimmedKms)
+      if (parsedKms === null || !Number.isInteger(parsedKms) || parsedKms < 0) {
+        setKmsError(t('workspace.extra.rentalOps.kmsAllowedWholeError'))
+        return
+      }
+      nextKmsAllowed = parsedKms
+    }
+
     setError(null)
     setChargeError(null)
+    setKmsError(null)
     setSubmitError(null)
 
     try {
@@ -140,6 +186,7 @@ export function ExtendDialog({
             ? `Extension — ${additionalDays} ${additionalDays === 1 ? 'day' : 'days'}`
             : 'Extension',
         additionalDays,
+        ...(nextKmsAllowed !== undefined ? { kmsAllowed: nextKmsAllowed } : {}),
       })
       toast.success(
         t('workspace.extra.rentalOps.extendedToast'),
@@ -234,6 +281,31 @@ export function ExtendDialog({
               }}
             />
           </Field>
+
+          {hasMileageCap ? (
+            <Field
+              label={t('workspace.extra.rentalOps.allowedKm')}
+              {...(kmsError ? { error: kmsError } : {})}
+              hint={
+                projectedKmsAllowed !== null && projectedKmsAllowed !== kmsAllowed
+                  ? `${kmsAllowed.toLocaleString(locale)} ${distanceUnit} → ${projectedKmsAllowed.toLocaleString(locale)} ${distanceUnit}`
+                  : t('workspace.extra.rentalOps.allowedDistanceTip')
+              }
+            >
+              <Input
+                type="number"
+                min={0}
+                step={1}
+                value={resolvedKmsInput}
+                onChange={(event) => {
+                  setHasTouchedKms(true)
+                  setKmsInput(event.target.value)
+                  if (kmsError) setKmsError(null)
+                  if (submitError) setSubmitError(null)
+                }}
+              />
+            </Field>
+          ) : null}
 
           {(commissionMode === 'per_day' || commissionMode === 'per_month') &&
           commissionRateMinor > 0 &&

@@ -324,6 +324,62 @@ describe('CustomerForm initial licence & document upload', () => {
     expect(screen.getByLabelText(/Driving licence number/i)).toHaveAttribute('aria-invalid', 'true')
     expect(onSubmit).not.toHaveBeenCalled()
   })
+
+  it('adapts fields when document type changes and hides validity & country for Other document', async () => {
+    const user = userEvent.setup()
+    const onSubmit =
+      vi.fn<(values: CustomerFormValues, doc?: InitialCustomerDocumentPayload) => void>()
+
+    render(
+      <MemoryRouter>
+        <CustomerForm
+          enableInitialDocument
+          submitLabel="Add customer"
+          onSubmit={onSubmit}
+          onCancel={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    // Initially Driving licence: shows Issued on, Expires on, Issuing country, Vehicle classes
+    expect(screen.getByLabelText(/Issued on/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Expires on/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Issuing country/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Vehicle classes/i)).toBeInTheDocument()
+
+    // Switch to Passport -> Passport number + dates + country, but no Vehicle classes
+    const docTypeSelect = screen.getByLabelText(/^Type$/i)
+    await user.selectOptions(docTypeSelect, 'passport')
+    expect(screen.getByLabelText(/Passport number/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Issued on/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Expires on/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Issuing country/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Vehicle classes/i)).not.toBeInTheDocument()
+
+    // Fill validity dates on Passport, then switch to Other document -> hides & clears country & dates
+    await user.type(screen.getByLabelText(/Issued on/i), '2024-01-10')
+    await user.type(screen.getByLabelText(/Expires on/i), '2034-01-10')
+    await user.selectOptions(docTypeSelect, 'other')
+
+    expect(screen.queryByLabelText(/Issued on/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Expires on/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Issuing country/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Vehicle classes/i)).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/First name/i), 'Ali')
+    await user.type(screen.getByLabelText(/Document number/i), 'NOC-7788')
+    await user.click(screen.getByRole('button', { name: 'Add customer' }))
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+    expect(onSubmit.mock.calls[0]?.[1]?.values).toMatchObject({
+      documentType: 'other',
+      documentNumber: 'NOC-7788',
+      issuingCountry: null,
+      issuedOn: null,
+      expiresOn: null,
+      licenseClasses: null,
+    })
+  })
 })
 
 function makeWorkspaceValue(

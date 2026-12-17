@@ -4788,6 +4788,7 @@ export interface Database {
           p_charge_minor?: number
           p_charge_description?: string | null
           p_additional_days?: number | null
+          p_kms_allowed?: number | null
         }
         Returns: RentalRow
       }

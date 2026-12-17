@@ -36,6 +36,7 @@ import {
   useUpdateInvoice,
 } from '@/features/finance/queries'
 import { addCharge, fetchRental, fetchRentalLineItems, removeCharge } from '@/features/rentals/api'
+import { QuickCustomerDialog } from '@/features/rentals/components/QuickCustomerDialog'
 import {
   invalidateRentals,
   useRental,
@@ -234,6 +235,20 @@ function InvoiceFormBody({
   const toast = useToast()
   const queryClient = useQueryClient()
   const canUpdateRental = usePermission('rentals.update')
+  const canCreateCustomer = usePermission('customers.create')
+
+  const [quickCustomerOpen, setQuickCustomerOpen] = useState(false)
+  const [addedCustomers, setAddedCustomers] = useState<CustomerDirectoryEntry[]>([])
+
+  const customerOptions = useMemo(() => {
+    const merged = [...customers]
+    for (const added of addedCustomers) {
+      if (!merged.some((c) => c.customer_id === added.customer_id)) {
+        merged.push(added)
+      }
+    }
+    return merged
+  }, [customers, addedCustomers])
 
   const createInvoice = useCreateInvoice()
   const updateInvoice = useUpdateInvoice()
@@ -688,521 +703,559 @@ function InvoiceFormBody({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="space-y-6">
-      {error ? <Alert tone="critical">{error}</Alert> : null}
+    <>
+      <form onSubmit={(e) => void submit(e)} className="space-y-6">
+        {error ? <Alert tone="critical">{error}</Alert> : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-        <div className="min-w-0 space-y-6">
-          <Card>
-            <CardHeader
-              title={t('workspace.extra.financeUi.documentAndCustomer')}
-              description={t('workspace.extra.financeUi.documentAndCustomerDesc')}
-            />
-            <CardBody className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Field label={t('workspace.extra.financeUi.documentType')} required>
-                  <Select
-                    value={form.documentType}
-                    options={[
-                      { value: 'tax_invoice', label: t('workspace.extra.financeUi.taxInvoice') },
-                      { value: 'credit_note', label: t('workspace.extra.financeUi.creditNote') },
-                    ]}
-                    onChange={(e) => onTypeChange(e.target.value as InvoiceDocumentType)}
-                  />
-                </Field>
-                <Field label={t('workspace.extra.financeUi.documentNumberCol')} required>
-                  <Input
-                    maxLength={40}
-                    value={form.invoiceNumber}
-                    onChange={(e) => {
-                      setError(null)
-                      setForm((f) => ({ ...f, invoiceNumber: e.target.value }))
-                    }}
-                  />
-                </Field>
-                <Field
-                  label={t('workspace.extra.financeUi.statusCol')}
-                  required
-                  hint={
-                    form.rentalId &&
-                    matchedRental &&
-                    matchedRental.balance_due_minor > 0 &&
-                    !allowPaidStatus
-                      ? t('workspace.extra.financeUi.collectBeforePaidHint')
-                      : undefined
-                  }
-                >
-                  <Select
-                    value={form.status}
-                    options={statusOptions}
-                    onChange={(e) => {
-                      setError(null)
-                      setForm((f) => ({ ...f, status: e.target.value as InvoiceStatus }))
-                    }}
-                  />
-                </Field>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label={t('workspace.extra.financeUi.prefillFromRental')}>
-                  <Select
-                    value={form.rentalId}
-                    options={[
-                      { value: '', label: t('workspace.extra.financeUi.standaloneDocument') },
-                      ...rentals.map((r) => ({
-                        value: r.id,
-                        label: `${r.reference} — ${r.customer_name} (${r.vehicle_plate})`,
-                      })),
-                    ]}
-                    onChange={(e) => onRentalChange(e.target.value)}
-                  />
-                </Field>
-                <Field label={t('workspace.extra.receipts.customerLabel')} required>
-                  <Select
-                    value={form.customerId}
-                    options={[
-                      { value: '', label: t('workspace.extra.financeUi.selectCustomer') },
-                      ...customers.map((c) => ({
-                        value: c.customer_id,
-                        label: c.display_name,
-                      })),
-                    ]}
-                    onChange={(e) => {
-                      const nextId = e.target.value
-                      setError(null)
-                      setForm((f) => ({ ...f, customerId: nextId, customerGstin: '' }))
-                    }}
-                  />
-                </Field>
-              </div>
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader
-              title={t('workspace.extra.financeUi.amountsAndTaxTitle')}
-              description={t('workspace.extra.financeUi.amountsAndTaxDesc')}
-            />
-            <CardBody className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label={t('workspace.extra.financeUi.issuedOn')} required>
-                  <Input
-                    type="date"
-                    value={form.issuedOn}
-                    onChange={(e) => {
-                      setError(null)
-                      setForm((f) => ({ ...f, issuedOn: e.target.value }))
-                    }}
-                  />
-                </Field>
-                <Field label={t('workspace.extra.financeUi.dueOn')}>
-                  <Input
-                    type="date"
-                    value={form.dueOn}
-                    onChange={(e) => {
-                      setError(null)
-                      setForm((f) => ({ ...f, dueOn: e.target.value }))
-                    }}
-                  />
-                </Field>
-                <Field
-                  label={t('workspace.extra.financeUi.subtotalLabel', { currency })}
-                  required
-                  hint={
-                    hasStructuredLines ? t('workspace.extra.financeUi.sumItemizedHint') : undefined
-                  }
-                >
-                  <Input
-                    inputMode="decimal"
-                    prefix={getCurrencySymbol(currency, locale)}
-                    disabled={hasStructuredLines}
-                    value={
-                      hasStructuredLines
-                        ? minorToDecimalString(parsedSubtotalMinor, currency)
-                        : form.subtotal
-                    }
-                    onChange={(e) => {
-                      setError(null)
-                      setForm((f) => ({ ...f, subtotal: e.target.value }))
-                    }}
-                    placeholder={formatCurrencyZeroPlaceholder(currency)}
-                  />
-                </Field>
-                {showTaxControls && form.gstMode !== 'none' ? (
-                  <Field label={t('workspace.extra.financeUi.taxRatePercent')}>
-                    <Input
-                      inputMode="decimal"
-                      value={form.taxRatePercent}
-                      onChange={(e) => {
-                        setError(null)
-                        setForm((f) => ({ ...f, taxRatePercent: e.target.value }))
-                      }}
-                      placeholder="0"
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+          <div className="min-w-0 space-y-6">
+            <Card>
+              <CardHeader
+                title={t('workspace.extra.financeUi.documentAndCustomer')}
+                description={t('workspace.extra.financeUi.documentAndCustomerDesc')}
+              />
+              <CardBody className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field label={t('workspace.extra.financeUi.documentType')} required>
+                    <Select
+                      value={form.documentType}
+                      options={[
+                        { value: 'tax_invoice', label: t('workspace.extra.financeUi.taxInvoice') },
+                        { value: 'credit_note', label: t('workspace.extra.financeUi.creditNote') },
+                      ]}
+                      onChange={(e) => onTypeChange(e.target.value as InvoiceDocumentType)}
                     />
                   </Field>
-                ) : null}
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label={t('workspace.extra.financeUi.gstTaxMode')}>
-                  <Select
-                    value={form.gstMode}
-                    options={gstModeOptions}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, gstMode: e.target.value as InvoiceGstMode }))
-                    }
-                  />
-                </Field>
-                <Field
-                  label={t('workspace.extra.financeUi.sacHsnCode')}
-                  hint={t('workspace.extra.financeUi.sacHsnHint')}
-                >
-                  <Input
-                    maxLength={16}
-                    value={form.sacCode}
-                    onChange={(e) => setForm((f) => ({ ...f, sacCode: e.target.value }))}
-                    placeholder="996601"
-                  />
-                </Field>
-                <Field label={t('workspace.extra.financeUi.placeOfSupply')}>
-                  <Input
-                    maxLength={80}
-                    value={form.placeOfSupply}
-                    onChange={(e) => setForm((f) => ({ ...f, placeOfSupply: e.target.value }))}
-                    placeholder={t('workspace.extra.financeUi.placeOfSupplyPlaceholder')}
-                  />
-                </Field>
-                {showTaxControls && form.gstMode !== 'none' ? (
+                  <Field label={t('workspace.extra.financeUi.documentNumberCol')} required>
+                    <Input
+                      maxLength={40}
+                      value={form.invoiceNumber}
+                      onChange={(e) => {
+                        setError(null)
+                        setForm((f) => ({ ...f, invoiceNumber: e.target.value }))
+                      }}
+                    />
+                  </Field>
                   <Field
-                    label={t('workspace.extra.financeUi.taxLabel')}
+                    label={t('workspace.extra.financeUi.statusCol')}
+                    required
                     hint={
-                      form.gstMode === 'cgst_sgst' ||
-                      (form.gstMode === 'auto' &&
-                        shouldSplitIndiaGst({
-                          countryCode: organization.country_code,
-                          taxLabel: form.taxLabel,
-                        }))
-                        ? t('workspace.extra.financePagesDeep.splitsIntoCgstSgstHint')
-                        : form.gstMode === 'igst'
-                          ? t('workspace.extra.financePagesDeep.billedAsSingleIgstHint')
-                          : undefined
+                      form.rentalId &&
+                      matchedRental &&
+                      matchedRental.balance_due_minor > 0 &&
+                      !allowPaidStatus
+                        ? t('workspace.extra.financeUi.collectBeforePaidHint')
+                        : undefined
+                    }
+                  >
+                    <Select
+                      value={form.status}
+                      options={statusOptions}
+                      onChange={(e) => {
+                        setError(null)
+                        setForm((f) => ({ ...f, status: e.target.value as InvoiceStatus }))
+                      }}
+                    />
+                  </Field>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label={t('workspace.extra.financeUi.prefillFromRental')}>
+                    <Select
+                      value={form.rentalId}
+                      options={[
+                        { value: '', label: t('workspace.extra.financeUi.standaloneDocument') },
+                        ...rentals.map((r) => ({
+                          value: r.id,
+                          label: `${r.reference} — ${r.customer_name} (${r.vehicle_plate})`,
+                        })),
+                      ]}
+                      onChange={(e) => onRentalChange(e.target.value)}
+                    />
+                  </Field>
+                  <Field label={t('workspace.extra.receipts.customerLabel')} required>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <div className="min-w-0 flex-1">
+                        <Select
+                          value={form.customerId}
+                          options={[
+                            { value: '', label: t('workspace.extra.financeUi.selectCustomer') },
+                            ...customerOptions.map((c) => ({
+                              value: c.customer_id,
+                              label: c.display_name,
+                            })),
+                          ]}
+                          onChange={(e) => {
+                            const nextId = e.target.value
+                            setError(null)
+                            setForm((f) => ({ ...f, customerId: nextId, customerGstin: '' }))
+                          }}
+                        />
+                      </div>
+                      {canCreateCustomer ? (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="shrink-0"
+                          leadingIcon={<Plus className="size-3.5" aria-hidden="true" />}
+                          onClick={() => setQuickCustomerOpen(true)}
+                        >
+                          {t('workspace.extra.rentalsUi.addNewCustomer')}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </Field>
+                </div>
+              </CardBody>
+            </Card>
+
+            <Card>
+              <CardHeader
+                title={t('workspace.extra.financeUi.amountsAndTaxTitle')}
+                description={t('workspace.extra.financeUi.amountsAndTaxDesc')}
+              />
+              <CardBody className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <Field label={t('workspace.extra.financeUi.issuedOn')} required>
+                    <Input
+                      type="date"
+                      value={form.issuedOn}
+                      onChange={(e) => {
+                        setError(null)
+                        setForm((f) => ({ ...f, issuedOn: e.target.value }))
+                      }}
+                    />
+                  </Field>
+                  <Field label={t('workspace.extra.financeUi.dueOn')}>
+                    <Input
+                      type="date"
+                      value={form.dueOn}
+                      onChange={(e) => {
+                        setError(null)
+                        setForm((f) => ({ ...f, dueOn: e.target.value }))
+                      }}
+                    />
+                  </Field>
+                  <Field
+                    label={t('workspace.extra.financeUi.subtotalLabel', { currency })}
+                    required
+                    hint={
+                      hasStructuredLines
+                        ? t('workspace.extra.financeUi.sumItemizedHint')
+                        : undefined
                     }
                   >
                     <Input
-                      maxLength={60}
-                      value={form.taxLabel}
-                      onChange={(e) => setForm((f) => ({ ...f, taxLabel: e.target.value }))}
-                      placeholder={
-                        organization.country_code === 'IN'
-                          ? t('workspace.extra.financePagesDeep.gstPlaceholder')
-                          : t('workspace.extra.financePagesDeep.gstVatSalesTaxPlaceholder')
+                      inputMode="decimal"
+                      prefix={getCurrencySymbol(currency, locale)}
+                      disabled={hasStructuredLines}
+                      value={
+                        hasStructuredLines
+                          ? minorToDecimalString(parsedSubtotalMinor, currency)
+                          : form.subtotal
+                      }
+                      onChange={(e) => {
+                        setError(null)
+                        setForm((f) => ({ ...f, subtotal: e.target.value }))
+                      }}
+                      placeholder={formatCurrencyZeroPlaceholder(currency)}
+                    />
+                  </Field>
+                  {showTaxControls && form.gstMode !== 'none' ? (
+                    <Field label={t('workspace.extra.financeUi.taxRatePercent')}>
+                      <Input
+                        inputMode="decimal"
+                        value={form.taxRatePercent}
+                        onChange={(e) => {
+                          setError(null)
+                          setForm((f) => ({ ...f, taxRatePercent: e.target.value }))
+                        }}
+                        placeholder="0"
+                      />
+                    </Field>
+                  ) : null}
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <Field label={t('workspace.extra.financeUi.gstTaxMode')}>
+                    <Select
+                      value={form.gstMode}
+                      options={gstModeOptions}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, gstMode: e.target.value as InvoiceGstMode }))
                       }
                     />
                   </Field>
-                ) : null}
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label={t('workspace.extra.financeUi.sellerGstin')}>
-                  <Input
-                    maxLength={32}
-                    value={form.sellerGstin}
-                    onChange={(e) => setForm((f) => ({ ...f, sellerGstin: e.target.value }))}
-                    placeholder="e.g. 27AAACA1234A1Z5"
-                  />
-                </Field>
-                <Field label={t('workspace.extra.financeUi.customerGstin')}>
-                  <Input
-                    maxLength={32}
-                    value={form.customerGstin}
-                    onChange={(e) => setForm((f) => ({ ...f, customerGstin: e.target.value }))}
-                    placeholder={t('workspace.extra.financeUi.customerGstinPlaceholder')}
-                  />
-                </Field>
-              </div>
-
-              {form.documentType === 'tax_invoice' ? (
-                <div className="border-line bg-surface-muted/40 space-y-3 rounded-md border p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-ink text-[0.8125rem] font-semibold">
-                        {t('workspace.extra.financeUi.itemizedScheduleTitle', {
-                          count: formLines.length,
-                        })}
-                      </p>
-                      <p className="text-ink-subtle text-xs">
-                        {t('workspace.extra.financeUi.itemizedScheduleDesc')}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() =>
-                        setFormLines((prev) => [
-                          ...prev,
-                          {
-                            id: `custom-${Date.now()}`,
-                            description: '',
-                            sacCode: form.sacCode || defaultSacCode,
-                            quantity: '1',
-                            unitAmount: prev.length === 0 ? form.subtotal : '',
-                            taxable: true,
-                          },
-                        ])
+                  <Field
+                    label={t('workspace.extra.financeUi.sacHsnCode')}
+                    hint={t('workspace.extra.financeUi.sacHsnHint')}
+                  >
+                    <Input
+                      maxLength={16}
+                      value={form.sacCode}
+                      onChange={(e) => setForm((f) => ({ ...f, sacCode: e.target.value }))}
+                      placeholder="996601"
+                    />
+                  </Field>
+                  <Field label={t('workspace.extra.financeUi.placeOfSupply')}>
+                    <Input
+                      maxLength={80}
+                      value={form.placeOfSupply}
+                      onChange={(e) => setForm((f) => ({ ...f, placeOfSupply: e.target.value }))}
+                      placeholder={t('workspace.extra.financeUi.placeOfSupplyPlaceholder')}
+                    />
+                  </Field>
+                  {showTaxControls && form.gstMode !== 'none' ? (
+                    <Field
+                      label={t('workspace.extra.financeUi.taxLabel')}
+                      hint={
+                        form.gstMode === 'cgst_sgst' ||
+                        (form.gstMode === 'auto' &&
+                          shouldSplitIndiaGst({
+                            countryCode: organization.country_code,
+                            taxLabel: form.taxLabel,
+                          }))
+                          ? t('workspace.extra.financePagesDeep.splitsIntoCgstSgstHint')
+                          : form.gstMode === 'igst'
+                            ? t('workspace.extra.financePagesDeep.billedAsSingleIgstHint')
+                            : undefined
                       }
                     >
-                      <Plus className="size-3.5" aria-hidden="true" />
-                      {t('workspace.extra.financeUi.addLineItem')}
-                    </Button>
-                  </div>
-
-                  {formLines.length > 0 ? (
-                    <div className="space-y-2">
-                      {formLines.map((line, index) => (
-                        <div
-                          key={line.id}
-                          className="border-line bg-surface grid gap-2 rounded-md border p-2.5 sm:grid-cols-[minmax(0,2fr)_6rem_4.5rem_7rem_auto_auto] sm:items-end"
-                        >
-                          <Field
-                            label={t('workspace.extra.financePagesDeep.lineDescriptionLabel')}
-                            hideLabel={index > 0}
-                          >
-                            <Input
-                              value={line.description}
-                              placeholder={t(
-                                'workspace.extra.financePagesDeep.chargeDescriptionPlaceholder',
-                              )}
-                              onChange={(e) =>
-                                setFormLines((prev) =>
-                                  prev.map((item) =>
-                                    item.id === line.id
-                                      ? { ...item, description: e.target.value }
-                                      : item,
-                                  ),
-                                )
-                              }
-                            />
-                          </Field>
-                          <Field
-                            label={t('workspace.extra.financePagesDeep.sacLabel')}
-                            hideLabel={index > 0}
-                          >
-                            <Input
-                              value={line.sacCode}
-                              placeholder={t('workspace.extra.financePagesDeep.sacLabel')}
-                              maxLength={12}
-                              onChange={(e) =>
-                                setFormLines((prev) =>
-                                  prev.map((item) =>
-                                    item.id === line.id
-                                      ? { ...item, sacCode: e.target.value }
-                                      : item,
-                                  ),
-                                )
-                              }
-                            />
-                          </Field>
-                          <Field
-                            label={t('workspace.extra.financePagesDeep.qtyLabel')}
-                            hideLabel={index > 0}
-                          >
-                            <Input
-                              inputMode="decimal"
-                              value={line.quantity}
-                              onChange={(e) =>
-                                setFormLines((prev) =>
-                                  prev.map((item) =>
-                                    item.id === line.id
-                                      ? { ...item, quantity: e.target.value }
-                                      : item,
-                                  ),
-                                )
-                              }
-                            />
-                          </Field>
-                          <Field
-                            label={t('workspace.extra.financePagesDeep.rateLabel')}
-                            hideLabel={index > 0}
-                          >
-                            <Input
-                              inputMode="decimal"
-                              prefix={getCurrencySymbol(currency, locale)}
-                              value={line.unitAmount}
-                              placeholder={formatCurrencyZeroPlaceholder(currency)}
-                              onChange={(e) =>
-                                setFormLines((prev) =>
-                                  prev.map((item) =>
-                                    item.id === line.id
-                                      ? { ...item, unitAmount: e.target.value }
-                                      : item,
-                                  ),
-                                )
-                              }
-                            />
-                          </Field>
-                          <label className="flex items-center gap-1.5 pb-2 text-xs">
-                            <input
-                              type="checkbox"
-                              checked={line.taxable}
-                              onChange={(e) =>
-                                setFormLines((prev) =>
-                                  prev.map((item) =>
-                                    item.id === line.id
-                                      ? { ...item, taxable: e.target.checked }
-                                      : item,
-                                  ),
-                                )
-                              }
-                              className="accent-brand-600 size-3.5 rounded"
-                            />
-                            {t('workspace.extra.financePagesDeep.taxableLabel')}
-                          </label>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            aria-label={t('workspace.extra.financePagesDeep.removeLineItemAria')}
-                            onClick={() =>
-                              setFormLines((prev) => prev.filter((item) => item.id !== line.id))
-                            }
-                          >
-                            <Trash2 className="size-3.5" aria-hidden="true" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
+                      <Input
+                        maxLength={60}
+                        value={form.taxLabel}
+                        onChange={(e) => setForm((f) => ({ ...f, taxLabel: e.target.value }))}
+                        placeholder={
+                          organization.country_code === 'IN'
+                            ? t('workspace.extra.financePagesDeep.gstPlaceholder')
+                            : t('workspace.extra.financePagesDeep.gstVatSalesTaxPlaceholder')
+                        }
+                      />
+                    </Field>
                   ) : null}
                 </div>
-              ) : null}
 
-              <Field label={t('workspace.extra.financePagesDeep.lineSummaryLabel')} required>
-                <Input
-                  maxLength={500}
-                  value={form.lineSummary}
-                  onChange={(e) => {
-                    setError(null)
-                    setForm((f) => ({ ...f, lineSummary: e.target.value }))
-                  }}
-                  placeholder={t('workspace.extra.financePagesDeep.lineSummaryPlaceholder')}
-                />
-              </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label={t('workspace.extra.financeUi.sellerGstin')}>
+                    <Input
+                      maxLength={32}
+                      value={form.sellerGstin}
+                      onChange={(e) => setForm((f) => ({ ...f, sellerGstin: e.target.value }))}
+                      placeholder="e.g. 27AAACA1234A1Z5"
+                    />
+                  </Field>
+                  <Field label={t('workspace.extra.financeUi.customerGstin')}>
+                    <Input
+                      maxLength={32}
+                      value={form.customerGstin}
+                      onChange={(e) => setForm((f) => ({ ...f, customerGstin: e.target.value }))}
+                      placeholder={t('workspace.extra.financeUi.customerGstinPlaceholder')}
+                    />
+                  </Field>
+                </div>
 
-              <Field label={t('workspace.extra.financePagesDeep.paymentTaxNotesLabel')}>
-                <Textarea
-                  rows={3}
-                  maxLength={1000}
-                  value={form.notes}
-                  onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                  placeholder={t('workspace.extra.financePagesDeep.paymentTaxNotesPlaceholder')}
-                />
-              </Field>
+                {form.documentType === 'tax_invoice' ? (
+                  <div className="border-line bg-surface-muted/40 space-y-3 rounded-md border p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-ink text-[0.8125rem] font-semibold">
+                          {t('workspace.extra.financeUi.itemizedScheduleTitle', {
+                            count: formLines.length,
+                          })}
+                        </p>
+                        <p className="text-ink-subtle text-xs">
+                          {t('workspace.extra.financeUi.itemizedScheduleDesc')}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          setFormLines((prev) => [
+                            ...prev,
+                            {
+                              id: `custom-${Date.now()}`,
+                              description: '',
+                              sacCode: form.sacCode || defaultSacCode,
+                              quantity: '1',
+                              unitAmount: prev.length === 0 ? form.subtotal : '',
+                              taxable: true,
+                            },
+                          ])
+                        }
+                      >
+                        <Plus className="size-3.5" aria-hidden="true" />
+                        {t('workspace.extra.financeUi.addLineItem')}
+                      </Button>
+                    </div>
 
-              {form.documentType === 'credit_note' &&
-              form.rentalId &&
-              form.status !== 'draft' &&
-              form.status !== 'voided' &&
-              !existing?.rental_line_item_id &&
-              canUpdateRental ? (
-                <label className="bg-surface-muted border-line flex items-start gap-2.5 rounded-md border p-3 text-[0.8125rem]">
-                  <input
-                    type="checkbox"
-                    checked={applyCreditToRental}
-                    onChange={(e) => setApplyCreditToRental(e.target.checked)}
-                    className="accent-brand-600 mt-0.5 size-4 rounded"
+                    {formLines.length > 0 ? (
+                      <div className="space-y-2">
+                        {formLines.map((line, index) => (
+                          <div
+                            key={line.id}
+                            className="border-line bg-surface grid gap-2 rounded-md border p-2.5 sm:grid-cols-[minmax(0,2fr)_6rem_4.5rem_7rem_auto_auto] sm:items-end"
+                          >
+                            <Field
+                              label={t('workspace.extra.financePagesDeep.lineDescriptionLabel')}
+                              hideLabel={index > 0}
+                            >
+                              <Input
+                                value={line.description}
+                                placeholder={t(
+                                  'workspace.extra.financePagesDeep.chargeDescriptionPlaceholder',
+                                )}
+                                onChange={(e) =>
+                                  setFormLines((prev) =>
+                                    prev.map((item) =>
+                                      item.id === line.id
+                                        ? { ...item, description: e.target.value }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                              />
+                            </Field>
+                            <Field
+                              label={t('workspace.extra.financePagesDeep.sacLabel')}
+                              hideLabel={index > 0}
+                            >
+                              <Input
+                                value={line.sacCode}
+                                placeholder={t('workspace.extra.financePagesDeep.sacLabel')}
+                                maxLength={12}
+                                onChange={(e) =>
+                                  setFormLines((prev) =>
+                                    prev.map((item) =>
+                                      item.id === line.id
+                                        ? { ...item, sacCode: e.target.value }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                              />
+                            </Field>
+                            <Field
+                              label={t('workspace.extra.financePagesDeep.qtyLabel')}
+                              hideLabel={index > 0}
+                            >
+                              <Input
+                                inputMode="decimal"
+                                value={line.quantity}
+                                onChange={(e) =>
+                                  setFormLines((prev) =>
+                                    prev.map((item) =>
+                                      item.id === line.id
+                                        ? { ...item, quantity: e.target.value }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                              />
+                            </Field>
+                            <Field
+                              label={t('workspace.extra.financePagesDeep.rateLabel')}
+                              hideLabel={index > 0}
+                            >
+                              <Input
+                                inputMode="decimal"
+                                prefix={getCurrencySymbol(currency, locale)}
+                                value={line.unitAmount}
+                                placeholder={formatCurrencyZeroPlaceholder(currency)}
+                                onChange={(e) =>
+                                  setFormLines((prev) =>
+                                    prev.map((item) =>
+                                      item.id === line.id
+                                        ? { ...item, unitAmount: e.target.value }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                              />
+                            </Field>
+                            <label className="flex items-center gap-1.5 pb-2 text-xs">
+                              <input
+                                type="checkbox"
+                                checked={line.taxable}
+                                onChange={(e) =>
+                                  setFormLines((prev) =>
+                                    prev.map((item) =>
+                                      item.id === line.id
+                                        ? { ...item, taxable: e.target.checked }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                                className="accent-brand-600 size-3.5 rounded"
+                              />
+                              {t('workspace.extra.financePagesDeep.taxableLabel')}
+                            </label>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              aria-label={t('workspace.extra.financePagesDeep.removeLineItemAria')}
+                              onClick={() =>
+                                setFormLines((prev) => prev.filter((item) => item.id !== line.id))
+                              }
+                            >
+                              <Trash2 className="size-3.5" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <Field label={t('workspace.extra.financePagesDeep.lineSummaryLabel')} required>
+                  <Input
+                    maxLength={500}
+                    value={form.lineSummary}
+                    onChange={(e) => {
+                      setError(null)
+                      setForm((f) => ({ ...f, lineSummary: e.target.value }))
+                    }}
+                    placeholder={t('workspace.extra.financePagesDeep.lineSummaryPlaceholder')}
                   />
-                  <span>
-                    <span className="text-ink block font-medium">
-                      {t('workspace.extra.financePagesDeep.applyCreditAsDiscountLabel')}
-                    </span>
-                    <span className="text-ink-subtle text-xs">
-                      {t('workspace.extra.financePagesDeep.applyCreditAsDiscountDesc')}
-                    </span>
-                  </span>
-                </label>
-              ) : null}
-            </CardBody>
-          </Card>
-        </div>
+                </Field>
 
-        <div className="space-y-6">
-          <Card className="lg:sticky lg:top-6">
-            <CardHeader title={t('workspace.extra.financePagesDeep.docSummaryTitle')} />
-            <CardBody className="space-y-3 text-[0.8125rem]">
-              <div className="flex items-center justify-between">
-                <span className="text-ink-muted">
-                  {t('workspace.extra.financePagesDeep.typeLabel')}
-                </span>
-                <span className="text-ink font-medium">
-                  {INVOICE_TYPE_LABELS[form.documentType]}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-ink-muted">
-                  {t('workspace.extra.financePagesDeep.subtotalWord')}
-                </span>
-                <span className="numeric text-ink font-medium">
-                  {formatMoney(parsedSubtotalMinor, currency, { locale })}
-                </span>
-              </div>
-              {taxBreakdown.map((line) => (
-                <div key={line.label} className="flex items-center justify-between">
+                <Field label={t('workspace.extra.financePagesDeep.paymentTaxNotesLabel')}>
+                  <Textarea
+                    rows={3}
+                    maxLength={1000}
+                    value={form.notes}
+                    onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+                    placeholder={t('workspace.extra.financePagesDeep.paymentTaxNotesPlaceholder')}
+                  />
+                </Field>
+
+                {form.documentType === 'credit_note' &&
+                form.rentalId &&
+                form.status !== 'draft' &&
+                form.status !== 'voided' &&
+                !existing?.rental_line_item_id &&
+                canUpdateRental ? (
+                  <label className="bg-surface-muted border-line flex items-start gap-2.5 rounded-md border p-3 text-[0.8125rem]">
+                    <input
+                      type="checkbox"
+                      checked={applyCreditToRental}
+                      onChange={(e) => setApplyCreditToRental(e.target.checked)}
+                      className="accent-brand-600 mt-0.5 size-4 rounded"
+                    />
+                    <span>
+                      <span className="text-ink block font-medium">
+                        {t('workspace.extra.financePagesDeep.applyCreditAsDiscountLabel')}
+                      </span>
+                      <span className="text-ink-subtle text-xs">
+                        {t('workspace.extra.financePagesDeep.applyCreditAsDiscountDesc')}
+                      </span>
+                    </span>
+                  </label>
+                ) : null}
+              </CardBody>
+            </Card>
+          </div>
+
+          <div className="space-y-6">
+            <Card className="lg:sticky lg:top-6">
+              <CardHeader title={t('workspace.extra.financePagesDeep.docSummaryTitle')} />
+              <CardBody className="space-y-3 text-[0.8125rem]">
+                <div className="flex items-center justify-between">
                   <span className="text-ink-muted">
-                    {line.label} ({line.rateText})
+                    {t('workspace.extra.financePagesDeep.typeLabel')}
+                  </span>
+                  <span className="text-ink font-medium">
+                    {INVOICE_TYPE_LABELS[form.documentType]}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-ink-muted">
+                    {t('workspace.extra.financePagesDeep.subtotalWord')}
                   </span>
                   <span className="numeric text-ink font-medium">
-                    {formatMoney(line.amountMinor, currency, { locale })}
+                    {formatMoney(parsedSubtotalMinor, currency, { locale })}
                   </span>
                 </div>
-              ))}
-              <div className="border-line flex items-center justify-between border-t pt-3">
-                <span className="text-ink font-semibold">
-                  {t('workspace.extra.financePagesDeep.docTotalLabel')}
-                </span>
-                <span className="numeric text-ink text-base font-semibold">
-                  {formatMoney(totals.totalMinor, currency, { locale })}
-                </span>
-              </div>
-              {matchedRental ? (
-                <div className="border-line bg-surface-muted/50 space-y-1 rounded-md border p-3 text-xs">
-                  <p className="text-ink font-medium">
-                    {t('workspace.extra.financePagesDeep.contractRefHeading', {
-                      reference: matchedRental.reference,
-                    })}
-                  </p>
-                  <p className="text-ink-subtle">
-                    {t('workspace.extra.financePagesDeep.totalColonPrefix')}{' '}
-                    {formatMoney(matchedRental.total_minor, matchedRental.currency, {
-                      locale,
-                    })}{' '}
-                    {t('workspace.extra.financePagesDeep.paidColonInfix')}{' '}
-                    {formatMoney(matchedRental.amount_paid_minor, matchedRental.currency, {
-                      locale,
-                    })}
-                  </p>
+                {taxBreakdown.map((line) => (
+                  <div key={line.label} className="flex items-center justify-between">
+                    <span className="text-ink-muted">
+                      {line.label} ({line.rateText})
+                    </span>
+                    <span className="numeric text-ink font-medium">
+                      {formatMoney(line.amountMinor, currency, { locale })}
+                    </span>
+                  </div>
+                ))}
+                <div className="border-line flex items-center justify-between border-t pt-3">
+                  <span className="text-ink font-semibold">
+                    {t('workspace.extra.financePagesDeep.docTotalLabel')}
+                  </span>
+                  <span className="numeric text-ink text-base font-semibold">
+                    {formatMoney(totals.totalMinor, currency, { locale })}
+                  </span>
                 </div>
-              ) : null}
-            </CardBody>
-          </Card>
+                {matchedRental ? (
+                  <div className="border-line bg-surface-muted/50 space-y-1 rounded-md border p-3 text-xs">
+                    <p className="text-ink font-medium">
+                      {t('workspace.extra.financePagesDeep.contractRefHeading', {
+                        reference: matchedRental.reference,
+                      })}
+                    </p>
+                    <p className="text-ink-subtle">
+                      {t('workspace.extra.financePagesDeep.totalColonPrefix')}{' '}
+                      {formatMoney(matchedRental.total_minor, matchedRental.currency, {
+                        locale,
+                      })}{' '}
+                      {t('workspace.extra.financePagesDeep.paidColonInfix')}{' '}
+                      {formatMoney(matchedRental.amount_paid_minor, matchedRental.currency, {
+                        locale,
+                      })}
+                    </p>
+                  </div>
+                ) : null}
+              </CardBody>
+            </Card>
+          </div>
         </div>
-      </div>
 
-      <div className="border-line flex items-center justify-end gap-2 border-t pt-4">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => void navigate(paths.invoices)}
-          disabled={isSaving}
-        >
-          {t('workspace.extra.financePagesDeep.cancelBtn')}
-        </Button>
-        <Button type="submit" variant="primary" isLoading={isSaving}>
-          {existing
-            ? t('workspace.extra.financePagesDeep.saveDocBtn')
-            : t('workspace.extra.financePagesDeep.createDocBtn')}
-        </Button>
-      </div>
-    </form>
+        <div className="border-line flex items-center justify-end gap-2 border-t pt-4">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => void navigate(paths.invoices)}
+            disabled={isSaving}
+          >
+            {t('workspace.extra.financePagesDeep.cancelBtn')}
+          </Button>
+          <Button type="submit" variant="primary" isLoading={isSaving}>
+            {existing
+              ? t('workspace.extra.financePagesDeep.saveDocBtn')
+              : t('workspace.extra.financePagesDeep.createDocBtn')}
+          </Button>
+        </div>
+      </form>
+
+      {canCreateCustomer ? (
+        <QuickCustomerDialog
+          open={quickCustomerOpen}
+          onOpenChange={setQuickCustomerOpen}
+          defaultCustomerType="company"
+          hideInitialDocument
+          onCreated={(entry) => {
+            setError(null)
+            setAddedCustomers((prev) => [...prev, entry])
+            setForm((prev) => ({
+              ...prev,
+              customerId: entry.customer_id,
+              customerGstin: '',
+            }))
+          }}
+        />
+      ) : null}
+    </>
   )
 }
 

@@ -25,13 +25,19 @@ import {
   customerSchema,
   emptyCustomerForm,
   emptyInitialDocumentDraft,
+  hasInitialDocumentInput,
   parseInitialCustomerDocument,
 } from '@/features/customers/schemas'
 import { useOrganization, usePlanFeature } from '@/features/workspace/workspace-context'
 import { listCountries, resolveDefaultCountryCode } from '@/lib/i18n/regions'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { useAppTranslation } from '@/lib/i18n/i18n'
-import type { Customer, CustomerDirectoryEntry, CustomerDocument } from '@/types/database'
+import type {
+  Customer,
+  CustomerDirectoryEntry,
+  CustomerDocument,
+  CustomerType,
+} from '@/types/database'
 
 function customerToDirectoryEntry(
   customer: Customer,
@@ -91,12 +97,20 @@ export interface QuickCustomerDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreated: (customer: CustomerDirectoryEntry) => void
+  defaultCustomerType?: CustomerType
+  hideInitialDocument?: boolean
 }
 
 /**
- * Lets desk staff create a customer without abandoning the Create Rental flow.
+ * Lets desk staff create a customer without abandoning the current workflow (rental or invoice).
  */
-export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCustomerDialogProps) {
+export function QuickCustomerDialog({
+  open,
+  onOpenChange,
+  onCreated,
+  defaultCustomerType = 'individual',
+  hideInitialDocument = false,
+}: QuickCustomerDialogProps) {
   const { t, locale: activeLocale } = useAppTranslation()
   const organization = useOrganization()
   const bilingualNames = usePlanFeature('bilingual_arabic_agreement')
@@ -116,10 +130,14 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
   )
   const buildDefaultCustomerForm = (): CustomerFormInput => ({
     ...emptyCustomerForm(),
-    nationalityCountryCode: defaultCountryCode,
+    customerType: defaultCustomerType,
+    nationalityCountryCode: defaultCustomerType === 'company' ? '' : defaultCountryCode,
   })
   const buildDefaultDocumentDraft = () =>
-    emptyInitialDocumentDraft('driver_license', defaultCountryCode)
+    emptyInitialDocumentDraft(
+      defaultCustomerType === 'company' ? 'other' : 'driver_license',
+      defaultCustomerType === 'company' ? '' : defaultCountryCode,
+    )
 
   const [formError, setFormError] = useState<string | null>(null)
   const [savedCustomer, setSavedCustomer] = useState<Customer | null>(null)
@@ -135,6 +153,7 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
     control,
     register,
     reset,
+    setValue,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<CustomerFormInput, unknown, CustomerFormValues>({
@@ -176,11 +195,13 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
       setFormError(null)
 
       try {
-        const created =
-          savedCustomer ??
-          (await createCustomer.mutateAsync(
-            normalizeCustomerFormSubmission(values, bilingualNames),
-          ))
+        const sanitized = normalizeCustomerFormSubmission(
+          values.customerType === 'company'
+            ? { ...values, dateOfBirth: null, nationalityCountryCode: null }
+            : values,
+          bilingualNames,
+        )
+        const created = savedCustomer ?? (await createCustomer.mutateAsync(sanitized))
         if (!savedCustomer) setSavedCustomer(created)
 
         let createdDocument: CustomerDocument | null = null
@@ -229,7 +250,7 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
               type="button"
               variant="ghost"
               disabled={isBusy}
-              onClick={() => onOpenChange(false)}
+              onClick={() => handleOpenChange(false)}
             >
               {t('common.cancel')}
             </Button>
@@ -264,28 +285,53 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
             excludeCustomerId={savedCustomer?.id}
           />
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className={isCompany ? 'grid gap-4 sm:grid-cols-2' : 'grid gap-4 sm:grid-cols-3'}>
             <Field label={t('workspace.extra.rentalOps.customerType')} required>
-              <Select options={CUSTOMER_TYPE_OPTIONS} {...register('customerType')} />
-            </Field>
-            <Field
-              label={t('workspace.extra.rentalOps.dateOfBirth')}
-              error={errors.dateOfBirth?.message}
-            >
-              <Input type="date" {...register('dateOfBirth')} />
-            </Field>
-            <Field
-              label={t('workspace.extra.fleetPeopleDeep.nationalityLabel')}
-              error={errors.nationalityCountryCode?.message}
-            >
               <Select
-                options={[
-                  { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
-                  ...countries,
-                ]}
-                {...register('nationalityCountryCode')}
+                options={CUSTOMER_TYPE_OPTIONS}
+                {...register('customerType', {
+                  onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                    const nextType = event.target.value as CustomerType
+                    if (nextType === 'company') {
+                      setValue('dateOfBirth', '')
+                      setValue('nationalityCountryCode', '')
+                      if (!hasInitialDocumentInput(documentDraft)) {
+                        setDocumentDraft(emptyInitialDocumentDraft('other', ''))
+                      }
+                    } else {
+                      setValue('nationalityCountryCode', defaultCountryCode)
+                      if (!hasInitialDocumentInput(documentDraft)) {
+                        setDocumentDraft(
+                          emptyInitialDocumentDraft('driver_license', defaultCountryCode),
+                        )
+                      }
+                    }
+                  },
+                })}
               />
             </Field>
+            {!isCompany ? (
+              <>
+                <Field
+                  label={t('workspace.extra.rentalOps.dateOfBirth')}
+                  error={errors.dateOfBirth?.message}
+                >
+                  <Input type="date" {...register('dateOfBirth')} />
+                </Field>
+                <Field
+                  label={t('workspace.extra.fleetPeopleDeep.nationalityLabel')}
+                  error={errors.nationalityCountryCode?.message}
+                >
+                  <Select
+                    options={[
+                      { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
+                      ...countries,
+                    ]}
+                    {...register('nationalityCountryCode')}
+                  />
+                </Field>
+              </>
+            ) : null}
           </div>
 
           <CustomerNameFields
@@ -326,18 +372,20 @@ export function QuickCustomerDialog({ open, onOpenChange, onCreated }: QuickCust
             </Field>
           </div>
 
-          <InitialDocumentSection
-            compact
-            draft={documentDraft}
-            onChange={(next) => {
-              setDocFieldError(null)
-              setDocumentDraft(next)
-            }}
-            fieldError={docFieldError}
-            fileError={docFileError}
-            onFileError={setDocFileError}
-            disabled={isBusy}
-          />
+          {!hideInitialDocument ? (
+            <InitialDocumentSection
+              compact
+              draft={documentDraft}
+              onChange={(next) => {
+                setDocFieldError(null)
+                setDocumentDraft(next)
+              }}
+              fieldError={docFieldError}
+              fileError={docFileError}
+              onFileError={setDocFileError}
+              disabled={isBusy}
+            />
+          ) : null}
         </form>
       </DialogContent>
     </Dialog>

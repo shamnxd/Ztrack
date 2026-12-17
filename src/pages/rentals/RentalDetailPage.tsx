@@ -230,7 +230,8 @@ export function RentalDetailPage() {
   const when = (iso: string) => formatDateTime(new Date(iso), { locale, timeZone })
   const activeGraceMinutes =
     rental?.return_grace_minutes ?? organizationSettings?.return_grace_minutes ?? 0
-  const monthlyDays = resolveMileageDefaults(organizationSettings).monthlyDays
+  const mileageDefaults = resolveMileageDefaults(organizationSettings)
+  const monthlyDays = mileageDefaults.monthlyDays
 
   const quote = useMemo(
     () =>
@@ -1778,6 +1779,10 @@ export function RentalDetailPage() {
           commissionMode={rental.commission_mode}
           commissionRateMinor={rental.commission_rate_minor ?? 0}
           commissionAmountMinor={rental.commission_amount_minor ?? 0}
+          kmsAllowed={rental.kms_allowed}
+          ratePlan={rental.rate_plan ?? 'daily'}
+          distanceUnit={distanceUnit}
+          mileageDefaults={mileageDefaults}
         />
       ) : null}
 

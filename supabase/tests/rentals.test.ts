@@ -502,6 +502,54 @@ describe('extension', () => {
     )
     expect(new Date(String(row?.original_ends_at)).toISOString()).toBe(period.endsAt)
   })
+
+  it('scales allowed distance proportionally across repeated extensions and keeps unlimited rentals null', async () => {
+    const cappedPeriod = nextPeriod(1)
+    const cappedId = await createRental({ ...cappedPeriod })
+    await addPrimaryDriver(cappedId)
+    await db.sql(`update public.rentals set kms_allowed = 200 where id = $1`, [cappedId])
+    await db.sql(`select public.rental_confirm($1)`, [cappedId])
+
+    const ext1End = new Date(Date.parse(cappedPeriod.endsAt) + DAY).toISOString()
+    await db.sql(`select public.rental_extend($1, $2::timestamptz, 7000, 'Day 2', 1)`, [
+      cappedId,
+      ext1End,
+    ])
+    const [afterFirst] = await db.sql<{ billable_days: number; kms_allowed: number | null }>(
+      `select billable_days, kms_allowed from public.rentals where id = $1`,
+      [cappedId],
+    )
+    expect(Number(afterFirst?.billable_days)).toBe(2)
+    expect(Number(afterFirst?.kms_allowed)).toBe(400)
+
+    const ext2End = new Date(Date.parse(ext1End) + DAY).toISOString()
+    await db.sql(`select public.rental_extend($1, $2::timestamptz, 7000, 'Day 3', 1)`, [
+      cappedId,
+      ext2End,
+    ])
+    const [afterSecond] = await db.sql<{ billable_days: number; kms_allowed: number | null }>(
+      `select billable_days, kms_allowed from public.rentals where id = $1`,
+      [cappedId],
+    )
+    expect(Number(afterSecond?.billable_days)).toBe(3)
+    expect(Number(afterSecond?.kms_allowed)).toBe(600)
+
+    // Unlimited booking (`kms_allowed = null`) stays unlimited on extension.
+    const unlimPeriod = nextPeriod(1)
+    const unlimId = await createRental({ ...unlimPeriod })
+    await addPrimaryDriver(unlimId)
+    await db.sql(`update public.rentals set kms_allowed = null where id = $1`, [unlimId])
+    await db.sql(`select public.rental_confirm($1)`, [unlimId])
+    await db.sql(`select public.rental_extend($1, $2::timestamptz, 7000, 'Day 2 unlimited', 1)`, [
+      unlimId,
+      new Date(Date.parse(unlimPeriod.endsAt) + DAY).toISOString(),
+    ])
+    const [afterUnlim] = await db.sql<{ kms_allowed: number | null }>(
+      `select kms_allowed from public.rentals where id = $1`,
+      [unlimId],
+    )
+    expect(afterUnlim?.kms_allowed).toBeNull()
+  })
 })
 
 // -----------------------------------------------------------------------------

@@ -382,6 +382,35 @@ export function calculateDefaultAllowedKm(
   return Math.round(defaults.dailyKmLimit * days)
 }
 
+/**
+ * Scales an existing distance allowance proportionally when a rental is extended
+ * from `currentDays` to `newDays`, matching `app.recalc_allowed_km_on_billable_days()`.
+ */
+export function calculateExtendedAllowedKm(
+  currentAllowedKm: number | null | undefined,
+  currentDays: number,
+  newDays: number,
+  ratePlan: RentalRatePlan = 'daily',
+  defaults?: MileageAllowanceDefaults,
+): number | null {
+  if (currentAllowedKm === null || currentAllowedKm === undefined) return null
+  if (!Number.isFinite(currentAllowedKm) || currentAllowedKm <= 0) return currentAllowedKm
+
+  const safeOldDays = Math.max(1, currentDays)
+  const safeNewDays = Math.max(1, newDays)
+  if (safeOldDays === safeNewDays) return currentAllowedKm
+
+  if (ratePlan === 'monthly' && defaults) {
+    const baseDays = Math.max(1, defaults.monthlyDays)
+    const expectedOld = Math.round((defaults.monthlyKmLimit / baseDays) * safeOldDays)
+    if (currentAllowedKm === expectedOld) {
+      return Math.round((defaults.monthlyKmLimit / baseDays) * safeNewDays)
+    }
+  }
+
+  return Math.round((currentAllowedKm * safeNewDays) / safeOldDays)
+}
+
 export interface ExcessMileageSummary {
   readonly drivenKm: number
   readonly allowedKm: number

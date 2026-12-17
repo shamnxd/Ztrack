@@ -343,12 +343,14 @@ export function parseInitialCustomerDocument(
     }
   }
 
+  const hasValidityAndCountry = draft.documentType !== 'other'
+
   const parsed = customerDocumentSchema.safeParse({
     documentType: draft.documentType,
     documentNumber: draft.documentNumber,
-    issuingCountry: draft.issuingCountry,
-    issuedOn: draft.issuedOn,
-    expiresOn: draft.expiresOn,
+    issuingCountry: hasValidityAndCountry ? draft.issuingCountry : '',
+    issuedOn: hasValidityAndCountry ? draft.issuedOn : '',
+    expiresOn: hasValidityAndCountry ? draft.expiresOn : '',
     licenseClasses: draft.documentType === 'driver_license' ? draft.licenseClasses : '',
     notes: '',
   })

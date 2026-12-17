@@ -8,7 +8,7 @@ import { listCountries } from '@/lib/i18n/regions'
 import { toErrorMessage } from '@/lib/supabase/errors'
 
 import { DOCUMENT_MIME_TYPES, safeFileName, validateDocumentFile } from '../documents'
-import { DOCUMENT_TYPE_OPTIONS } from '../identity'
+import { DOCUMENT_TYPE_LABELS, DOCUMENT_TYPE_OPTIONS } from '../identity'
 import type { InitialCustomerDocumentDraft } from '../schemas'
 
 export interface InitialDocumentSectionProps {
@@ -30,9 +30,37 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+function applyDocumentTypeChange(
+  draft: InitialCustomerDocumentDraft,
+  nextType: InitialCustomerDocumentDraft['documentType'],
+): InitialCustomerDocumentDraft {
+  if (nextType === 'other') {
+    return {
+      ...draft,
+      documentType: nextType,
+      issuingCountry: '',
+      issuedOn: '',
+      expiresOn: '',
+      licenseClasses: '',
+    }
+  }
+  if (nextType !== 'driver_license') {
+    return {
+      ...draft,
+      documentType: nextType,
+      licenseClasses: '',
+    }
+  }
+  return {
+    ...draft,
+    documentType: nextType,
+  }
+}
+
 /**
  * Optional driving licence / identification capture + scan upload rendered while
  * creating a new customer (full card on CustomerNewPage, compact block in QuickCustomerDialog).
+ * Adapts visible fields to the chosen document type (`other` omits country & validity dates).
  */
 export function InitialDocumentSection({
   draft,
@@ -46,9 +74,20 @@ export function InitialDocumentSection({
   const { t, locale: activeLocale } = useAppTranslation()
   const countries = useMemo(() => listCountries(activeLocale), [activeLocale])
   const isLicence = draft.documentType === 'driver_license'
+  const isOther = draft.documentType === 'other'
+  const hasValidityFields = !isOther
+
   const numberLabel = isLicence
     ? t('workspace.extra.fleetPeopleDeep.drivingLicenceNumberLabel')
-    : t('workspace.extra.fleetPeopleDeep.docNumberLabel')
+    : isOther
+      ? t('workspace.extra.fleetPeopleDeep.docNumberLabel')
+      : t('workspace.extra.fleetPeopleDeep.docNumberLower', {
+          docType: DOCUMENT_TYPE_LABELS[draft.documentType],
+        })
+
+  const numberPlaceholder = isLicence
+    ? t('workspace.extra.fleetPeopleDeep.docNumberPlaceholderExample')
+    : numberLabel
 
   const errorFor = (field: keyof InitialCustomerDocumentDraft) =>
     fieldError?.field === field ? fieldError.message : undefined
@@ -83,7 +122,17 @@ export function InitialDocumentSection({
   )
 
   const row1Fields = (
-    <div className={compact ? 'grid gap-3 sm:grid-cols-3' : 'grid gap-4 sm:grid-cols-3'}>
+    <div
+      className={
+        isOther
+          ? compact
+            ? 'grid gap-3 sm:grid-cols-2'
+            : 'grid gap-4 sm:grid-cols-2'
+          : compact
+            ? 'grid gap-3 sm:grid-cols-3'
+            : 'grid gap-4 sm:grid-cols-3'
+      }
+    >
       <Field
         label={t('workspace.extra.fleetPeopleDeep.docTypeLabel')}
         error={errorFor('documentType')}
@@ -93,10 +142,12 @@ export function InitialDocumentSection({
           value={draft.documentType}
           options={DOCUMENT_TYPE_OPTIONS}
           onChange={(event) =>
-            onChange({
-              ...draft,
-              documentType: event.target.value as InitialCustomerDocumentDraft['documentType'],
-            })
+            onChange(
+              applyDocumentTypeChange(
+                draft,
+                event.target.value as InitialCustomerDocumentDraft['documentType'],
+              ),
+            )
           }
         />
       </Field>
@@ -107,34 +158,32 @@ export function InitialDocumentSection({
           autoComplete="off"
           spellCheck={false}
           className="identifier"
-          placeholder={
-            isLicence
-              ? t('workspace.extra.fleetPeopleDeep.docNumberPlaceholderExample')
-              : t('workspace.extra.fleetPeopleDeep.docNumberLabel')
-          }
+          placeholder={numberPlaceholder}
           value={draft.documentNumber}
           onChange={(event) => onChange({ ...draft, documentNumber: event.target.value })}
         />
       </Field>
 
-      <Field
-        label={t('workspace.extra.fleetPeopleDeep.issuingCountryLabel')}
-        error={errorFor('issuingCountry')}
-      >
-        <Select
-          disabled={disabled}
-          value={draft.issuingCountry}
-          options={[
-            { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
-            ...countries,
-          ]}
-          onChange={(event) => onChange({ ...draft, issuingCountry: event.target.value })}
-        />
-      </Field>
+      {hasValidityFields ? (
+        <Field
+          label={t('workspace.extra.fleetPeopleDeep.issuingCountryLabel')}
+          error={errorFor('issuingCountry')}
+        >
+          <Select
+            disabled={disabled}
+            value={draft.issuingCountry}
+            options={[
+              { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
+              ...countries,
+            ]}
+            onChange={(event) => onChange({ ...draft, issuingCountry: event.target.value })}
+          />
+        </Field>
+      ) : null}
     </div>
   )
 
-  const row2Fields = (
+  const row2Fields = hasValidityFields ? (
     <div className={compact ? 'grid gap-3 sm:grid-cols-2' : 'grid gap-4 sm:grid-cols-3'}>
       <Field label={t('workspace.extra.fleetPeopleDeep.issuedOn')} error={errorFor('issuedOn')}>
         <Input
@@ -169,18 +218,28 @@ export function InitialDocumentSection({
         </Field>
       ) : null}
     </div>
-  )
+  ) : null
+
+  const sectionTitle = isLicence
+    ? compact
+      ? t('workspace.extra.fleetPeopleDeep.drivingLicenceUploadTitle')
+      : t('workspace.extra.fleetPeopleDeep.drivingLicenceSectionTitle')
+    : DOCUMENT_TYPE_LABELS[draft.documentType]
+
+  const sectionDescription = isLicence
+    ? compact
+      ? t('workspace.extra.fleetPeopleDeep.drivingLicenceUploadDesc')
+      : t('workspace.extra.fleetPeopleDeep.drivingLicenceSectionDesc')
+    : isOther
+      ? t('workspace.extra.fleetPeopleDeep.noDocAttachedOptional')
+      : t('workspace.extra.fleetPeopleDeep.recordIdPrompt')
 
   if (compact) {
     return (
       <div className="border-line space-y-3 border-t pt-4">
         <div>
-          <p className="text-ink text-[0.8125rem] font-semibold">
-            {t('workspace.extra.fleetPeopleDeep.drivingLicenceUploadTitle')}
-          </p>
-          <p className="text-ink-subtle text-xs">
-            {t('workspace.extra.fleetPeopleDeep.drivingLicenceUploadDesc')}
-          </p>
+          <p className="text-ink text-[0.8125rem] font-semibold">{sectionTitle}</p>
+          <p className="text-ink-subtle text-xs">{sectionDescription}</p>
         </div>
 
         {row1Fields}
@@ -192,10 +251,7 @@ export function InitialDocumentSection({
 
   return (
     <Card>
-      <CardHeader
-        title={t('workspace.extra.fleetPeopleDeep.drivingLicenceSectionTitle')}
-        description={t('workspace.extra.fleetPeopleDeep.drivingLicenceSectionDesc')}
-      />
+      <CardHeader title={sectionTitle} description={sectionDescription} />
       <CardBody className="space-y-4">
         {row1Fields}
         {row2Fields}

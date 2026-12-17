@@ -804,6 +804,7 @@ export interface ExtendRentalInput {
   readonly chargeMinor: number
   readonly description: string | null
   readonly additionalDays: number
+  readonly kmsAllowed?: number | null
 }
 
 export async function extendRental(input: ExtendRentalInput): Promise<Rental> {
@@ -813,6 +814,7 @@ export async function extendRental(input: ExtendRentalInput): Promise<Rental> {
     p_charge_minor: input.chargeMinor,
     p_charge_description: input.description,
     p_additional_days: input.additionalDays,
+    ...(input.kmsAllowed !== undefined ? { p_kms_allowed: input.kmsAllowed } : {}),
   })
   if (error) throw toAppError(error)
   return firstRow(data)
