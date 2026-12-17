@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/feedback/ErrorState'
 import { Badge, Button, Card, CardBody, EmptyState, Select, SkeletonTable } from '@/components/ui'
 import {
   usePlatformDirectory,
+  usePlatformFinanceAccounts,
   usePlatformFinancePartners,
   usePlatformFinancePayments,
   usePlatformPlans,
@@ -39,11 +40,13 @@ export function SubscriptionPaymentsSection({
     status: status === '' ? null : status,
     limit: 200,
   })
+  const accountsQuery = usePlatformFinanceAccounts(true)
   const partnersQuery = usePlatformFinancePartners()
   const directoryQuery = usePlatformDirectory(recordOpen)
   const plansQuery = usePlatformPlans(recordOpen)
 
   const rows = payments.data ?? []
+  const accounts = accountsQuery.data ?? []
   const partners = partnersQuery.data ?? []
 
   return (
@@ -125,9 +128,15 @@ export function SubscriptionPaymentsSection({
                         >
                           {payment.organization_name}
                         </Link>
-                        {payment.partner_name ? (
+                        {payment.account_name || payment.partner_name ? (
                           <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
-                            To: {payment.partner_name}
+                            To:{' '}
+                            {[
+                              payment.account_name,
+                              payment.partner_name ? `(${payment.partner_name})` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
                           </p>
                         ) : null}
                       </td>
@@ -157,9 +166,11 @@ export function SubscriptionPaymentsSection({
                             {formatMoney(payment.refunded_amount_minor, payment.currency, {
                               locale: 'en',
                             })}
-                            {payment.refund_partner_name
-                              ? ` · from ${payment.refund_partner_name}`
-                              : ''}
+                            {payment.refund_account_name
+                              ? ` · via ${payment.refund_account_name}`
+                              : payment.refund_partner_name
+                                ? ` · from ${payment.refund_partner_name}`
+                                : ''}
                           </p>
                         ) : null}
                         {payment.refund_reason ? (
@@ -208,6 +219,7 @@ export function SubscriptionPaymentsSection({
         open={recordOpen}
         agencies={directoryQuery.data ?? []}
         plans={plansQuery.data ?? []}
+        accounts={accounts}
         partners={partners}
         onOpenChange={setRecordOpen}
         onSaved={onChanged}
@@ -215,6 +227,7 @@ export function SubscriptionPaymentsSection({
 
       <RefundSubscriptionDialog
         payment={refundTarget}
+        accounts={accounts}
         partners={partners}
         onClose={() => setRefundTarget(null)}
         onSaved={onChanged}

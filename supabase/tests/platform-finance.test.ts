@@ -147,5 +147,81 @@ describe('platform admin finance: partners, expenses, account balances, and refu
         session.sql(`select public.platform_finance_delete_partner($1)`, [partner1]),
       ),
     ).rejects.toThrow(/inactive instead/i)
+
+    // Verify seeded Cash (1010) and Company Bank (1020), transfer Bank -> Cash,
+    // record a company bank expense with GST input split, and check CA Trial Balance & Balance Sheet.
+    const accounts = await db.asUser(admin.userId, (session) =>
+      session.sql<{ id: string; code: string; sub_type: string }>(
+        `select id, code, sub_type from public.platform_finance_list_accounts(true)`,
+      ),
+    )
+    const cashAcct = accounts.find((a) => a.code === '1010')!
+    const bankAcct = accounts.find((a) => a.code === '1020')!
+    expect(cashAcct.sub_type).toBe('cash')
+    expect(bankAcct.sub_type).toBe('bank')
+
+    await db.asUser(admin.userId, async (session) => {
+      // Partner 1 adds 500,000 (₹5,000) directly into Company Bank
+      await session.sql(
+        `select public.platform_finance_create_entry('deposit', $1, null, 500000, 'INR', null, 'Bank capital', 'BANK-CAP', '2026-12-08', $2, null, null, 0, null)`,
+        [partner1, bankAcct.id],
+      )
+      // Transfer 150,000 (₹1,500) from Company Bank to Petty Cash
+      await session.sql(
+        `select public.platform_finance_create_entry('transfer', null, null, 150000, 'INR', null, 'ATM cash withdrawal', 'ATM-1', '2026-12-09', $1, $2, null, 0, null)`,
+        [bankAcct.id, cashAcct.id],
+      )
+      // Expense 118,000 (₹1,180 incl ₹180 GST) paid from Company Bank by Partner 2
+      await session.sql(
+        `select public.platform_finance_create_entry('expense', $1, null, 118000, 'INR', 'taxes_legal', 'CA Retainer', 'CA-01', '2026-12-10', $2, null, null, 18000, 'GST 18%')`,
+        [partner2, bankAcct.id],
+      )
+    })
+
+    // Unbalanced manual journal must be rejected.
+    await expect(
+      db.asUser(admin.userId, (session) =>
+        session.sql(
+          `select public.platform_finance_create_journal('2026-12-10', 'INR', 'Bad JV', null, $1::jsonb)`,
+          [
+            JSON.stringify([
+              { account_id: bankAcct.id, debit_minor: 10000, credit_minor: 0 },
+              { account_id: cashAcct.id, debit_minor: 0, credit_minor: 5000 },
+            ]),
+          ],
+        ),
+      ),
+    ).rejects.toThrow(/equal total credits/i)
+
+    // Trial Balance debits and credits must match identically.
+    const tbRows = await db.asUser(admin.userId, (session) =>
+      session.sql<{
+        code: string
+        closing_debit_minor: string
+        closing_credit_minor: string
+      }>(
+        `select code, closing_debit_minor, closing_credit_minor from public.platform_finance_trial_balance(null, null, 'INR')`,
+      ),
+    )
+    const sumClosingDr = tbRows.reduce((s, r) => s + Number(r.closing_debit_minor), 0)
+    const sumClosingCr = tbRows.reduce((s, r) => s + Number(r.closing_credit_minor), 0)
+    expect(sumClosingDr).toBeGreaterThan(0)
+    expect(sumClosingDr).toBe(sumClosingCr)
+
+    // Balance Sheet Assets == Liabilities + Equity.
+    const bsRows = await db.asUser(admin.userId, (session) =>
+      session.sql<{ section: string; account_type: string; amount_minor: string }>(
+        `select section, account_type, amount_minor from public.platform_finance_statements(null, null, 'INR')`,
+      ),
+    )
+    const bsOnly = bsRows.filter((r) => r.section === 'balance_sheet')
+    const assets = bsOnly
+      .filter((r) => r.account_type === 'asset')
+      .reduce((s, r) => s + Number(r.amount_minor), 0)
+    const liabEq = bsOnly
+      .filter((r) => r.account_type === 'liability' || r.account_type === 'equity')
+      .reduce((s, r) => s + Number(r.amount_minor), 0)
+    expect(assets).toBeGreaterThan(0)
+    expect(assets).toBe(liabEq)
   }, 60_000)
 })

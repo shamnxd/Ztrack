@@ -8,6 +8,10 @@ import type {
   BillingInterval,
   DemoRequestStatus,
   PlanLimits,
+  PlatformAccountBalance,
+  PlatformAccountLedgerRow,
+  PlatformAccountSubType,
+  PlatformAccountType,
   PlatformAdminRow,
   PlatformAgencyDetailRow,
   PlatformAgencyRow,
@@ -15,8 +19,11 @@ import type {
   PlatformDashboardRow,
   PlatformDemoAccountRow,
   PlatformDemoRequestRow,
+  PlatformFinanceAccountRow,
   PlatformFinanceEntryRow,
   PlatformFinanceEntryType,
+  PlatformFinanceJournalLine,
+  PlatformFinanceJournalRow,
   PlatformFinancePartnerRow,
   PlatformFinancePaymentRow,
   PlatformFinanceSummaryRow,
@@ -26,6 +33,8 @@ import type {
   PlatformPlanRow,
   PlatformRevenueRow,
   PlatformSettingsRow,
+  PlatformStatementRow,
+  PlatformTrialBalanceRow,
   SubscriptionStatus,
 } from '@/types/database'
 
@@ -634,6 +643,42 @@ function normalizePartnerBalances(raw: unknown): PlatformPartnerCurrencyBalance[
     }))
 }
 
+function normalizeAccountBalances(raw: unknown): PlatformAccountBalance[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((entry): entry is Record<string, unknown> =>
+      Boolean(entry && typeof entry === 'object'),
+    )
+    .map((entry) => ({
+      currency: typeof entry.currency === 'string' ? entry.currency : 'INR',
+      debit_minor: asNumber(entry.debit_minor as number | string | null),
+      credit_minor: asNumber(entry.credit_minor as number | string | null),
+      balance_minor: asNumber(entry.balance_minor as number | string | null),
+    }))
+}
+
+function normalizeJournalLines(raw: unknown): PlatformFinanceJournalLine[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((entry): entry is Record<string, unknown> =>
+      Boolean(entry && typeof entry === 'object'),
+    )
+    .map((entry) => ({
+      id: typeof entry.id === 'string' ? entry.id : '',
+      account_id: typeof entry.account_id === 'string' ? entry.account_id : '',
+      account_code: typeof entry.account_code === 'string' ? entry.account_code : '',
+      account_name: typeof entry.account_name === 'string' ? entry.account_name : '',
+      account_type: (typeof entry.account_type === 'string'
+        ? entry.account_type
+        : 'asset') as PlatformAccountType,
+      partner_id: typeof entry.partner_id === 'string' ? entry.partner_id : null,
+      partner_name: typeof entry.partner_name === 'string' ? entry.partner_name : null,
+      debit_minor: asNumber(entry.debit_minor as number | string | null),
+      credit_minor: asNumber(entry.credit_minor as number | string | null),
+      line_memo: typeof entry.line_memo === 'string' ? entry.line_memo : null,
+    }))
+}
+
 export async function fetchPlatformFinanceSummary(): Promise<PlatformFinanceSummaryRow[]> {
   const { data, error } = await getSupabaseClient().rpc('platform_finance_summary')
   if (error) throw toAppError(error)
@@ -641,13 +686,56 @@ export async function fetchPlatformFinanceSummary(): Promise<PlatformFinanceSumm
     currency: row.currency,
     collected_total_minor: asNumber(row.collected_total_minor),
     refunded_total_minor: asNumber(row.refunded_total_minor),
+    other_income_minor: asNumber(row.other_income_minor),
     net_revenue_minor: asNumber(row.net_revenue_minor),
     total_expenses_minor: asNumber(row.total_expenses_minor),
     total_deposits_minor: asNumber(row.total_deposits_minor),
     total_withdrawals_minor: asNumber(row.total_withdrawals_minor),
     net_profit_minor: asNumber(row.net_profit_minor),
+    cash_and_bank_balance_minor: asNumber(row.cash_and_bank_balance_minor),
     combined_partner_balance_minor: asNumber(row.combined_partner_balance_minor),
   }))
+}
+
+export async function fetchPlatformFinanceAccounts(
+  includeInactive = true,
+): Promise<PlatformFinanceAccountRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_list_accounts', {
+    p_include_inactive: includeInactive,
+  })
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    balances: normalizeAccountBalances(row.balances),
+  }))
+}
+
+export async function upsertPlatformFinanceAccount(input: {
+  id?: string | null
+  code: string
+  name: string
+  accountType: PlatformAccountType
+  subType: PlatformAccountSubType
+  bankName?: string | null
+  accountNumberLast4?: string | null
+  defaultCurrency?: string
+  notes?: string | null
+  isActive?: boolean
+}): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_upsert_account', {
+    p_id: input.id ?? null,
+    p_code: input.code,
+    p_name: input.name,
+    p_account_type: input.accountType,
+    p_sub_type: input.subType,
+    p_bank_name: input.bankName ?? null,
+    p_account_number_last4: input.accountNumberLast4 ?? null,
+    p_default_currency: input.defaultCurrency ?? 'INR',
+    p_notes: input.notes ?? null,
+    p_is_active: input.isActive ?? true,
+  })
+  if (error) throw toAppError(error)
+  return String(data)
 }
 
 export async function fetchPlatformFinancePartners(): Promise<PlatformFinancePartnerRow[]> {
@@ -661,6 +749,7 @@ export async function fetchPlatformFinancePartners(): Promise<PlatformFinancePar
     notes: row.notes ?? null,
     is_active: Boolean(row.is_active),
     created_at: row.created_at,
+    wallet_account_id: row.wallet_account_id ?? null,
     balances: normalizePartnerBalances(row.balances),
   }))
 }
@@ -696,6 +785,7 @@ export async function deletePlatformFinancePartner(partnerId: string): Promise<b
 export async function fetchPlatformFinanceEntries(filter?: {
   entryType?: PlatformFinanceEntryType | null
   partnerId?: string | null
+  accountId?: string | null
   currency?: string | null
   limit?: number
 }): Promise<PlatformFinanceEntryRow[]> {
@@ -704,20 +794,27 @@ export async function fetchPlatformFinanceEntries(filter?: {
     p_partner_id: filter?.partnerId ?? null,
     p_currency: filter?.currency ?? null,
     p_limit: filter?.limit ?? 200,
+    p_account_id: filter?.accountId ?? null,
   })
   if (error) throw toAppError(error)
   return (data ?? []).map((row) => ({
     ...row,
     entry_type: row.entry_type,
     amount_minor: asNumber(row.amount_minor),
+    tax_minor: asNumber(row.tax_minor),
   }))
 }
 
 export async function createPlatformFinanceEntry(input: {
   entryType: PlatformFinanceEntryType
-  partnerId: string
+  partnerId?: string | null
   toPartnerId?: string | null
+  accountId?: string | null
+  toAccountId?: string | null
+  counterAccountId?: string | null
   amountMinor: number
+  taxMinor?: number
+  taxLabel?: string | null
   currency: string
   category?: string | null
   description: string
@@ -726,7 +823,7 @@ export async function createPlatformFinanceEntry(input: {
 }): Promise<string> {
   const { data, error } = await getSupabaseClient().rpc('platform_finance_create_entry', {
     p_entry_type: input.entryType,
-    p_partner_id: input.partnerId,
+    p_partner_id: input.partnerId ?? null,
     p_to_partner_id: input.toPartnerId ?? null,
     p_amount_minor: input.amountMinor,
     p_currency: input.currency,
@@ -734,6 +831,11 @@ export async function createPlatformFinanceEntry(input: {
     p_description: input.description,
     p_reference: input.reference ?? null,
     p_entry_date: input.entryDate ?? null,
+    p_account_id: input.accountId ?? null,
+    p_to_account_id: input.toAccountId ?? null,
+    p_counter_account_id: input.counterAccountId ?? null,
+    p_tax_minor: input.taxMinor ?? 0,
+    p_tax_label: input.taxLabel ?? null,
   })
   if (error) throw toAppError(error)
   return String(data)
@@ -772,6 +874,7 @@ export async function recordPlatformFinancePayment(input: {
   currency: string
   paidAt?: string | null
   partnerId?: string | null
+  accountId?: string | null
   reference?: string | null
   notes?: string | null
 }): Promise<string> {
@@ -784,6 +887,7 @@ export async function recordPlatformFinancePayment(input: {
     p_partner_id: input.partnerId ?? null,
     p_reference: input.reference ?? null,
     p_notes: input.notes ?? null,
+    p_account_id: input.accountId ?? null,
   })
   if (error) throw toAppError(error)
   return String(data)
@@ -794,6 +898,7 @@ export async function refundPlatformFinancePayment(input: {
   refundAmountMinor?: number | null
   refundReason?: string | null
   refundPartnerId?: string | null
+  refundAccountId?: string | null
   cancelSubscription?: boolean
 }): Promise<string> {
   const { data, error } = await getSupabaseClient().rpc('platform_finance_refund_payment', {
@@ -802,7 +907,129 @@ export async function refundPlatformFinancePayment(input: {
     p_refund_reason: input.refundReason ?? null,
     p_refund_partner_id: input.refundPartnerId ?? null,
     p_cancel_subscription: input.cancelSubscription ?? false,
+    p_refund_account_id: input.refundAccountId ?? null,
   })
   if (error) throw toAppError(error)
   return String(data)
+}
+
+export async function fetchPlatformFinanceJournals(filter?: {
+  fromDate?: string | null
+  toDate?: string | null
+  voucherType?: string | null
+  accountId?: string | null
+  currency?: string | null
+  limit?: number
+}): Promise<PlatformFinanceJournalRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_list_journals', {
+    p_from_date: filter?.fromDate ?? null,
+    p_to_date: filter?.toDate ?? null,
+    p_voucher_type: filter?.voucherType ?? null,
+    p_account_id: filter?.accountId ?? null,
+    p_currency: filter?.currency ?? null,
+    p_limit: filter?.limit ?? 200,
+  })
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    total_minor: asNumber(row.total_minor),
+    lines: normalizeJournalLines(row.lines),
+  }))
+}
+
+export async function createPlatformFinanceJournal(input: {
+  entryDate: string
+  currency: string
+  narration: string
+  reference?: string | null
+  lines: readonly {
+    account_id: string
+    partner_id?: string | null
+    debit_minor: number
+    credit_minor: number
+    line_memo?: string | null
+  }[]
+}): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_create_journal', {
+    p_entry_date: input.entryDate,
+    p_currency: input.currency,
+    p_narration: input.narration,
+    p_reference: input.reference ?? null,
+    p_lines: input.lines.map((line) => ({
+      account_id: line.account_id,
+      partner_id: line.partner_id ?? null,
+      debit_minor: line.debit_minor,
+      credit_minor: line.credit_minor,
+      line_memo: line.line_memo ?? null,
+    })),
+  })
+  if (error) throw toAppError(error)
+  return String(data)
+}
+
+export async function deletePlatformFinanceJournal(journalId: string): Promise<boolean> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_delete_journal', {
+    p_journal_id: journalId,
+  })
+  if (error) throw toAppError(error)
+  return Boolean(data)
+}
+
+export async function fetchPlatformAccountLedger(filter: {
+  accountId: string
+  fromDate?: string | null
+  toDate?: string | null
+  currency?: string | null
+}): Promise<PlatformAccountLedgerRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_account_ledger', {
+    p_account_id: filter.accountId,
+    p_from_date: filter.fromDate ?? null,
+    p_to_date: filter.toDate ?? null,
+    p_currency: filter.currency ?? null,
+  })
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    debit_minor: asNumber(row.debit_minor),
+    credit_minor: asNumber(row.credit_minor),
+    opening_balance_minor: asNumber(row.opening_balance_minor),
+    running_balance_minor: asNumber(row.running_balance_minor),
+  }))
+}
+
+export async function fetchPlatformTrialBalance(filter?: {
+  fromDate?: string | null
+  asOfDate?: string | null
+  currency?: string | null
+}): Promise<PlatformTrialBalanceRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_trial_balance', {
+    p_from_date: filter?.fromDate ?? null,
+    p_as_of_date: filter?.asOfDate ?? null,
+    p_currency: filter?.currency ?? null,
+  })
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    period_debit_minor: asNumber(row.period_debit_minor),
+    period_credit_minor: asNumber(row.period_credit_minor),
+    closing_debit_minor: asNumber(row.closing_debit_minor),
+    closing_credit_minor: asNumber(row.closing_credit_minor),
+  }))
+}
+
+export async function fetchPlatformStatements(filter?: {
+  fromDate?: string | null
+  asOfDate?: string | null
+  currency?: string | null
+}): Promise<PlatformStatementRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_statements', {
+    p_from_date: filter?.fromDate ?? null,
+    p_as_of_date: filter?.asOfDate ?? null,
+    p_currency: filter?.currency ?? null,
+  })
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    amount_minor: asNumber(row.amount_minor),
+  }))
 }

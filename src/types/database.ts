@@ -2309,7 +2309,54 @@ export type PlatformPaymentRow = {
   created_at: string
 }
 
-export type PlatformFinanceEntryType = 'expense' | 'deposit' | 'withdrawal' | 'transfer'
+export type PlatformFinanceEntryType = 'expense' | 'income' | 'deposit' | 'withdrawal' | 'transfer'
+
+export type PlatformAccountType = 'asset' | 'liability' | 'equity' | 'income' | 'expense'
+
+export type PlatformAccountSubType =
+  | 'cash'
+  | 'bank'
+  | 'gateway'
+  | 'partner_wallet'
+  | 'receivable'
+  | 'tax_input'
+  | 'other_asset'
+  | 'tax_payable'
+  | 'payable'
+  | 'other_liability'
+  | 'capital'
+  | 'drawings'
+  | 'subscription_revenue'
+  | 'other_income'
+  | 'sales_refund'
+  | 'operating_expense'
+  | 'other'
+
+export type PlatformAccountBalance = {
+  currency: string
+  debit_minor: number
+  credit_minor: number
+  balance_minor: number
+}
+
+export type PlatformFinanceAccountRow = {
+  id: string
+  code: string
+  name: string
+  account_type: PlatformAccountType
+  sub_type: PlatformAccountSubType
+  normal_balance: 'debit' | 'credit'
+  partner_id: string | null
+  partner_name: string | null
+  bank_name: string | null
+  account_number_last4: string | null
+  default_currency: string
+  is_system: boolean
+  is_active: boolean
+  notes: string | null
+  created_at: string
+  balances: PlatformAccountBalance[]
+}
 
 export type PlatformPartnerCurrencyBalance = {
   currency: string
@@ -2331,21 +2378,31 @@ export type PlatformFinancePartnerRow = {
   notes: string | null
   is_active: boolean
   created_at: string
+  wallet_account_id: string | null
   balances: PlatformPartnerCurrencyBalance[]
 }
 
 export type PlatformFinanceEntryRow = {
   id: string
   entry_type: PlatformFinanceEntryType
-  partner_id: string
-  partner_name: string
+  partner_id: string | null
+  partner_name: string | null
   to_partner_id: string | null
   to_partner_name: string | null
+  account_id: string | null
+  account_name: string | null
+  to_account_id: string | null
+  to_account_name: string | null
+  counter_account_id: string | null
+  counter_account_name: string | null
   amount_minor: number
+  tax_minor: number
+  tax_label: string | null
   currency: string
   category: string | null
   description: string
   reference: string | null
+  voucher_no: string | null
   entry_date: string
   created_at: string
 }
@@ -2354,11 +2411,13 @@ export type PlatformFinanceSummaryRow = {
   currency: string
   collected_total_minor: number
   refunded_total_minor: number
+  other_income_minor: number
   net_revenue_minor: number
   total_expenses_minor: number
   total_deposits_minor: number
   total_withdrawals_minor: number
   net_profit_minor: number
+  cash_and_bank_balance_minor: number
   combined_partner_balance_minor: number
 }
 
@@ -2375,8 +2434,12 @@ export type PlatformFinancePaymentRow = {
   source: 'razorpay' | 'manual'
   partner_id: string | null
   partner_name: string | null
+  account_id: string | null
+  account_name: string | null
   refund_partner_id: string | null
   refund_partner_name: string | null
+  refund_account_id: string | null
+  refund_account_name: string | null
   refund_reason: string | null
   refunded_at: string | null
   notes: string | null
@@ -2385,6 +2448,88 @@ export type PlatformFinancePaymentRow = {
   failure_reason: string | null
   paid_at: string | null
   created_at: string
+}
+
+export type PlatformVoucherType =
+  | 'expense'
+  | 'income'
+  | 'transfer'
+  | 'capital'
+  | 'drawing'
+  | 'subscription_payment'
+  | 'subscription_refund'
+  | 'journal'
+
+export type PlatformFinanceJournalLine = {
+  id: string
+  account_id: string
+  account_code: string
+  account_name: string
+  account_type: PlatformAccountType
+  partner_id: string | null
+  partner_name: string | null
+  debit_minor: number
+  credit_minor: number
+  line_memo: string | null
+}
+
+export type PlatformFinanceJournalRow = {
+  id: string
+  voucher_no: string
+  voucher_type: PlatformVoucherType
+  entry_date: string
+  currency: string
+  partner_id: string | null
+  partner_name: string | null
+  source_entry_id: string | null
+  source_payment_id: string | null
+  reference: string | null
+  narration: string
+  total_minor: number
+  lines: PlatformFinanceJournalLine[]
+  created_at: string
+}
+
+export type PlatformAccountLedgerRow = {
+  line_id: string
+  journal_id: string
+  voucher_no: string
+  voucher_type: PlatformVoucherType
+  entry_date: string
+  currency: string
+  narration: string
+  reference: string | null
+  counterparty_accounts: string | null
+  partner_name: string | null
+  debit_minor: number
+  credit_minor: number
+  opening_balance_minor: number
+  running_balance_minor: number
+}
+
+export type PlatformTrialBalanceRow = {
+  account_id: string
+  code: string
+  name: string
+  account_type: PlatformAccountType
+  sub_type: PlatformAccountSubType
+  normal_balance: 'debit' | 'credit'
+  currency: string
+  period_debit_minor: number
+  period_credit_minor: number
+  closing_debit_minor: number
+  closing_credit_minor: number
+}
+
+export type PlatformStatementRow = {
+  section: 'pnl' | 'balance_sheet'
+  account_id: string | null
+  code: string
+  name: string
+  account_type: PlatformAccountType
+  sub_type: string
+  currency: string
+  amount_minor: number
 }
 
 export type EmailVerificationMethod = 'link' | 'otp'
@@ -3899,6 +4044,25 @@ export interface Database {
         Args: { p_status?: string | null; p_limit?: number; p_organization_id?: string | null }
         Returns: PlatformPaymentRow[]
       }
+      platform_finance_list_accounts: {
+        Args: { p_include_inactive?: boolean }
+        Returns: PlatformFinanceAccountRow[]
+      }
+      platform_finance_upsert_account: {
+        Args: {
+          p_id?: string | null
+          p_code: string
+          p_name: string
+          p_account_type?: string
+          p_sub_type?: string
+          p_bank_name?: string | null
+          p_account_number_last4?: string | null
+          p_default_currency?: string
+          p_notes?: string | null
+          p_is_active?: boolean
+        }
+        Returns: string
+      }
       platform_finance_list_partners: {
         Args: Record<string, never>
         Returns: PlatformFinancePartnerRow[]
@@ -3924,13 +4088,14 @@ export interface Database {
           p_partner_id?: string | null
           p_currency?: string | null
           p_limit?: number
+          p_account_id?: string | null
         }
         Returns: PlatformFinanceEntryRow[]
       }
       platform_finance_create_entry: {
         Args: {
           p_entry_type: string
-          p_partner_id: string
+          p_partner_id?: string | null
           p_to_partner_id?: string | null
           p_amount_minor: number
           p_currency: string
@@ -3938,6 +4103,11 @@ export interface Database {
           p_description: string
           p_reference?: string | null
           p_entry_date?: string | null
+          p_account_id?: string | null
+          p_to_account_id?: string | null
+          p_counter_account_id?: string | null
+          p_tax_minor?: number
+          p_tax_label?: string | null
         }
         Returns: string
       }
@@ -3963,6 +4133,7 @@ export interface Database {
           p_partner_id?: string | null
           p_reference?: string | null
           p_notes?: string | null
+          p_account_id?: string | null
         }
         Returns: string
       }
@@ -3973,8 +4144,59 @@ export interface Database {
           p_refund_reason?: string | null
           p_refund_partner_id?: string | null
           p_cancel_subscription?: boolean
+          p_refund_account_id?: string | null
         }
         Returns: string
+      }
+      platform_finance_create_journal: {
+        Args: {
+          p_entry_date: string
+          p_currency: string
+          p_narration: string
+          p_reference?: string | null
+          p_lines: Json
+        }
+        Returns: string
+      }
+      platform_finance_delete_journal: {
+        Args: { p_journal_id: string }
+        Returns: boolean
+      }
+      platform_finance_list_journals: {
+        Args: {
+          p_from_date?: string | null
+          p_to_date?: string | null
+          p_voucher_type?: string | null
+          p_account_id?: string | null
+          p_currency?: string | null
+          p_limit?: number
+        }
+        Returns: PlatformFinanceJournalRow[]
+      }
+      platform_finance_account_ledger: {
+        Args: {
+          p_account_id: string
+          p_from_date?: string | null
+          p_to_date?: string | null
+          p_currency?: string | null
+        }
+        Returns: PlatformAccountLedgerRow[]
+      }
+      platform_finance_trial_balance: {
+        Args: {
+          p_from_date?: string | null
+          p_as_of_date?: string | null
+          p_currency?: string | null
+        }
+        Returns: PlatformTrialBalanceRow[]
+      }
+      platform_finance_statements: {
+        Args: {
+          p_from_date?: string | null
+          p_as_of_date?: string | null
+          p_currency?: string | null
+        }
+        Returns: PlatformStatementRow[]
       }
       platform_demo_list: {
         Args: Record<string, never>

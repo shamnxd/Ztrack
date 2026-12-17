@@ -11,13 +11,16 @@ import {
   type AgencyFeatureOverridesMap,
   fetchAgencyContractTemplate,
   fetchAgencyFeatureOverrides,
+  fetchPlatformAccountLedger,
   fetchPlatformAdmins,
   fetchPlatformAgency,
   fetchPlatformDashboard,
   fetchPlatformDemoAccounts,
   fetchPlatformDemoRequests,
   fetchPlatformDirectory,
+  fetchPlatformFinanceAccounts,
   fetchPlatformFinanceEntries,
+  fetchPlatformFinanceJournals,
   fetchPlatformFinancePartners,
   fetchPlatformFinancePayments,
   fetchPlatformFinanceSummary,
@@ -25,6 +28,8 @@ import {
   fetchPlatformPlans,
   fetchPlatformRevenue,
   fetchPlatformSettings,
+  fetchPlatformStatements,
+  fetchPlatformTrialBalance,
   fetchRazorpayStatus,
   resolvePlatformOperator,
   setAgencyContractTemplate,
@@ -204,6 +209,15 @@ export function usePlatformFinanceSummary(enabled = true) {
   })
 }
 
+export function usePlatformFinanceAccounts(includeInactive = true, enabled = true) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: ['platform', 'finance', 'accounts', includeInactive, user?.id ?? null],
+    queryFn: () => fetchPlatformFinanceAccounts(includeInactive),
+    enabled: enabled && Boolean(user),
+  })
+}
+
 export function usePlatformFinancePartners(enabled = true) {
   const { user } = useAuth()
   return useQuery({
@@ -217,6 +231,7 @@ export function usePlatformFinanceEntries(
   filter?: {
     entryType?: PlatformFinanceEntryType | null
     partnerId?: string | null
+    accountId?: string | null
     currency?: string | null
     limit?: number
   },
@@ -230,11 +245,116 @@ export function usePlatformFinanceEntries(
       'entries',
       filter?.entryType ?? null,
       filter?.partnerId ?? null,
+      filter?.accountId ?? null,
       filter?.currency ?? null,
       filter?.limit ?? 200,
       user?.id ?? null,
     ],
     queryFn: () => fetchPlatformFinanceEntries(filter),
+    enabled: enabled && Boolean(user),
+  })
+}
+
+export function usePlatformFinanceJournals(
+  filter?: {
+    fromDate?: string | null
+    toDate?: string | null
+    voucherType?: string | null
+    accountId?: string | null
+    currency?: string | null
+    limit?: number
+  },
+  enabled = true,
+) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: [
+      'platform',
+      'finance',
+      'journals',
+      filter?.fromDate ?? null,
+      filter?.toDate ?? null,
+      filter?.voucherType ?? null,
+      filter?.accountId ?? null,
+      filter?.currency ?? null,
+      filter?.limit ?? 200,
+      user?.id ?? null,
+    ],
+    queryFn: () => fetchPlatformFinanceJournals(filter),
+    enabled: enabled && Boolean(user),
+  })
+}
+
+export function usePlatformAccountLedger(
+  filter: {
+    accountId: string
+    fromDate?: string | null
+    toDate?: string | null
+    currency?: string | null
+  },
+  enabled = true,
+) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: [
+      'platform',
+      'finance',
+      'ledger',
+      filter.accountId,
+      filter.fromDate ?? null,
+      filter.toDate ?? null,
+      filter.currency ?? null,
+      user?.id ?? null,
+    ],
+    queryFn: () => fetchPlatformAccountLedger(filter),
+    enabled: enabled && Boolean(user) && Boolean(filter.accountId),
+  })
+}
+
+export function usePlatformTrialBalance(
+  filter?: {
+    fromDate?: string | null
+    asOfDate?: string | null
+    currency?: string | null
+  },
+  enabled = true,
+) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: [
+      'platform',
+      'finance',
+      'trial-balance',
+      filter?.fromDate ?? null,
+      filter?.asOfDate ?? null,
+      filter?.currency ?? null,
+      user?.id ?? null,
+    ],
+    queryFn: () => fetchPlatformTrialBalance(filter),
+    enabled: enabled && Boolean(user),
+  })
+}
+
+export function usePlatformStatements(
+  filter?: {
+    fromDate?: string | null
+    asOfDate?: string | null
+    currency?: string | null
+  },
+  enabled = true,
+) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: [
+      'platform',
+      'finance',
+      'statements',
+      filter?.fromDate ?? null,
+      filter?.asOfDate ?? null,
+      filter?.currency ?? null,
+      user?.id ?? null,
+    ],
+    queryFn: () => fetchPlatformStatements(filter),
     enabled: enabled && Boolean(user),
   })
 }
