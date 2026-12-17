@@ -346,8 +346,8 @@ export function AdminSidebar({
             type="button"
             variant="ghost"
             size="sm"
-            aria-label={t('auth.signOut')}
-            title={t('auth.signOut')}
+            aria-label={t('common.signOut')}
+            title={t('common.signOut')}
             onClick={() => {
               void signOut().then(() => {
                 void navigate(paths.adminLogin, { replace: true })
