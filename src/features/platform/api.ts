@@ -16,16 +16,20 @@ import type {
   PlatformAgencyDetailRow,
   PlatformAgencyRow,
   PlatformAgencyWipeSummary,
+  PlatformBillStatus,
+  PlatformCashFlowRow,
   PlatformDashboardRow,
   PlatformDemoAccountRow,
   PlatformDemoRequestRow,
   PlatformFinanceAccountRow,
+  PlatformFinanceBillRow,
   PlatformFinanceEntryRow,
   PlatformFinanceEntryType,
   PlatformFinanceJournalLine,
   PlatformFinanceJournalRow,
   PlatformFinancePartnerRow,
   PlatformFinancePaymentRow,
+  PlatformFinanceReceivableRow,
   PlatformFinanceSummaryRow,
   PlatformPartnerCurrencyBalance,
   PlatformPaymentRow,
@@ -34,6 +38,7 @@ import type {
   PlatformRevenueRow,
   PlatformSettingsRow,
   PlatformStatementRow,
+  PlatformTaxSummaryRow,
   PlatformTrialBalanceRow,
   SubscriptionStatus,
 } from '@/types/database'
@@ -694,6 +699,10 @@ export async function fetchPlatformFinanceSummary(): Promise<PlatformFinanceSumm
     net_profit_minor: asNumber(row.net_profit_minor),
     cash_and_bank_balance_minor: asNumber(row.cash_and_bank_balance_minor),
     combined_partner_balance_minor: asNumber(row.combined_partner_balance_minor),
+    accounts_receivable_minor: asNumber(row.accounts_receivable_minor),
+    accounts_payable_minor: asNumber(row.accounts_payable_minor),
+    fixed_assets_minor: asNumber(row.fixed_assets_minor),
+    net_tax_payable_minor: asNumber(row.net_tax_payable_minor),
   }))
 }
 
@@ -1032,4 +1041,225 @@ export async function fetchPlatformStatements(filter?: {
     ...row,
     amount_minor: asNumber(row.amount_minor),
   }))
+}
+
+export async function fetchPlatformCashFlow(filter?: {
+  fromDate?: string | null
+  toDate?: string | null
+  currency?: string | null
+}): Promise<PlatformCashFlowRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_cash_flow', {
+    p_from_date: filter?.fromDate ?? null,
+    p_to_date: filter?.toDate ?? null,
+    p_currency: filter?.currency ?? null,
+  })
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    opening_cash_minor: asNumber(row.opening_cash_minor),
+    operating_inflow_minor: asNumber(row.operating_inflow_minor),
+    operating_outflow_minor: asNumber(row.operating_outflow_minor),
+    operating_net_minor: asNumber(row.operating_net_minor),
+    investing_net_minor: asNumber(row.investing_net_minor),
+    financing_inflow_minor: asNumber(row.financing_inflow_minor),
+    financing_outflow_minor: asNumber(row.financing_outflow_minor),
+    financing_net_minor: asNumber(row.financing_net_minor),
+    net_cash_change_minor: asNumber(row.net_cash_change_minor),
+    closing_cash_minor: asNumber(row.closing_cash_minor),
+  }))
+}
+
+export async function fetchPlatformTaxSummary(filter?: {
+  fromDate?: string | null
+  toDate?: string | null
+  currency?: string | null
+}): Promise<PlatformTaxSummaryRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_tax_summary', {
+    p_from_date: filter?.fromDate ?? null,
+    p_to_date: filter?.toDate ?? null,
+    p_currency: filter?.currency ?? null,
+  })
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    output_tax_minor: asNumber(row.output_tax_minor),
+    input_tax_minor: asNumber(row.input_tax_minor),
+    net_tax_payable_minor: asNumber(row.net_tax_payable_minor),
+  }))
+}
+
+export async function fetchPlatformFinanceLockDate(): Promise<string | null> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_get_lock_date')
+  if (error) throw toAppError(error)
+  return data ? String(data) : null
+}
+
+export async function setPlatformFinanceLockDate(lockDate: string | null): Promise<string | null> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_set_lock_date', {
+    p_lock_date: lockDate || null,
+  })
+  if (error) throw toAppError(error)
+  return data ? String(data) : null
+}
+
+export async function fetchPlatformFinanceBills(filter?: {
+  status?: PlatformBillStatus | null
+  limit?: number
+}): Promise<PlatformFinanceBillRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_list_bills', {
+    p_status: filter?.status ?? null,
+    p_limit: filter?.limit ?? 200,
+  })
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    subtotal_minor: asNumber(row.subtotal_minor),
+    tax_minor: asNumber(row.tax_minor),
+    total_minor: asNumber(row.total_minor),
+    paid_minor: asNumber(row.paid_minor),
+    balance_minor: asNumber(row.balance_minor),
+  }))
+}
+
+export async function createPlatformFinanceBill(input: {
+  vendorName: string
+  billNo?: string | null
+  billDate?: string | null
+  dueDate?: string | null
+  currency: string
+  expenseAccountId?: string | null
+  subtotalMinor: number
+  taxMinor?: number
+  taxLabel?: string | null
+  description: string
+  partnerId?: string | null
+  notes?: string | null
+}): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_create_bill', {
+    p_vendor_name: input.vendorName,
+    p_bill_no: input.billNo ?? null,
+    p_bill_date: input.billDate ?? null,
+    p_due_date: input.dueDate ?? null,
+    p_currency: input.currency,
+    p_expense_account_id: input.expenseAccountId ?? null,
+    p_subtotal_minor: input.subtotalMinor,
+    p_tax_minor: input.taxMinor ?? 0,
+    p_tax_label: input.taxLabel ?? null,
+    p_description: input.description,
+    p_partner_id: input.partnerId ?? null,
+    p_notes: input.notes ?? null,
+  })
+  if (error) throw toAppError(error)
+  return String(data)
+}
+
+export async function payPlatformFinanceBill(input: {
+  billId: string
+  amountMinor: number
+  accountId: string
+  paymentDate?: string | null
+  partnerId?: string | null
+  reference?: string | null
+  notes?: string | null
+}): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_pay_bill', {
+    p_bill_id: input.billId,
+    p_amount_minor: input.amountMinor,
+    p_account_id: input.accountId,
+    p_payment_date: input.paymentDate ?? null,
+    p_partner_id: input.partnerId ?? null,
+    p_reference: input.reference ?? null,
+    p_notes: input.notes ?? null,
+  })
+  if (error) throw toAppError(error)
+  return String(data)
+}
+
+export async function deletePlatformFinanceBill(billId: string): Promise<boolean> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_delete_bill', {
+    p_bill_id: billId,
+  })
+  if (error) throw toAppError(error)
+  return Boolean(data)
+}
+
+export async function fetchPlatformFinanceReceivables(filter?: {
+  status?: PlatformBillStatus | null
+  limit?: number
+}): Promise<PlatformFinanceReceivableRow[]> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_list_receivables', {
+    p_status: filter?.status ?? null,
+    p_limit: filter?.limit ?? 200,
+  })
+  if (error) throw toAppError(error)
+  return (data ?? []).map((row) => ({
+    ...row,
+    subtotal_minor: asNumber(row.subtotal_minor),
+    tax_minor: asNumber(row.tax_minor),
+    total_minor: asNumber(row.total_minor),
+    collected_minor: asNumber(row.collected_minor),
+    balance_minor: asNumber(row.balance_minor),
+  }))
+}
+
+export async function createPlatformFinanceReceivable(input: {
+  customerName: string
+  organizationId?: string | null
+  invoiceNo?: string | null
+  issueDate?: string | null
+  dueDate?: string | null
+  currency: string
+  incomeAccountId?: string | null
+  subtotalMinor: number
+  taxMinor?: number
+  taxLabel?: string | null
+  description: string
+  notes?: string | null
+}): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_create_receivable', {
+    p_customer_name: input.customerName,
+    p_organization_id: input.organizationId ?? null,
+    p_invoice_no: input.invoiceNo ?? null,
+    p_issue_date: input.issueDate ?? null,
+    p_due_date: input.dueDate ?? null,
+    p_currency: input.currency,
+    p_income_account_id: input.incomeAccountId ?? null,
+    p_subtotal_minor: input.subtotalMinor,
+    p_tax_minor: input.taxMinor ?? 0,
+    p_tax_label: input.taxLabel ?? null,
+    p_description: input.description,
+    p_notes: input.notes ?? null,
+  })
+  if (error) throw toAppError(error)
+  return String(data)
+}
+
+export async function collectPlatformFinanceReceivable(input: {
+  receivableId: string
+  amountMinor: number
+  accountId: string
+  paymentDate?: string | null
+  partnerId?: string | null
+  reference?: string | null
+  notes?: string | null
+}): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_collect_receivable', {
+    p_receivable_id: input.receivableId,
+    p_amount_minor: input.amountMinor,
+    p_account_id: input.accountId,
+    p_payment_date: input.paymentDate ?? null,
+    p_partner_id: input.partnerId ?? null,
+    p_reference: input.reference ?? null,
+    p_notes: input.notes ?? null,
+  })
+  if (error) throw toAppError(error)
+  return String(data)
+}
+
+export async function deletePlatformFinanceReceivable(receivableId: string): Promise<boolean> {
+  const { data, error } = await getSupabaseClient().rpc('platform_finance_delete_receivable', {
+    p_receivable_id: receivableId,
+  })
+  if (error) throw toAppError(error)
+  return Boolean(data)
 }

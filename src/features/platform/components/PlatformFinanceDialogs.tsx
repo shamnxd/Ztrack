@@ -21,7 +21,6 @@ import {
 import {
   createPlatformFinanceEntry,
   createPlatformFinanceJournal,
-  PLATFORM_EXPENSE_CATEGORIES,
   recordPlatformFinancePayment,
   refundPlatformFinancePayment,
   upsertPlatformFinanceAccount,
@@ -51,7 +50,16 @@ const COMMON_CURRENCIES = ['INR', 'OMR', 'USD', 'AED', 'SAR', 'EUR', 'GBP'] as c
 const SUB_TYPES_BY_ACCOUNT_TYPE: Readonly<
   Record<PlatformAccountType, readonly PlatformAccountSubType[]>
 > = {
-  asset: ['bank', 'cash', 'gateway', 'tax_input', 'receivable', 'other_asset'],
+  asset: [
+    'bank',
+    'cash',
+    'gateway',
+    'fixed_asset',
+    'accumulated_depreciation',
+    'tax_input',
+    'receivable',
+    'other_asset',
+  ],
   liability: ['tax_payable', 'payable', 'other_liability'],
   equity: ['capital', 'drawings'],
   income: ['other_income', 'subscription_revenue', 'sales_refund'],
@@ -62,14 +70,11 @@ function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-function CurrencyDatalist({ id }: { id: string }) {
-  return (
-    <datalist id={id}>
-      {COMMON_CURRENCIES.map((code) => (
-        <option key={code} value={code} />
-      ))}
-    </datalist>
-  )
+function currencySelectOptions(current: string) {
+  const normalized = current.trim().toUpperCase()
+  const codes: string[] = [...COMMON_CURRENCIES]
+  if (normalized && !codes.includes(normalized)) codes.unshift(normalized)
+  return codes.map((code) => ({ value: code, label: code }))
 }
 
 function filterTreasuryAccounts(
@@ -255,13 +260,11 @@ function AccountUpsertDialogBody({
             />
           </Field>
           <Field label="Default currency" required>
-            <Input
-              maxLength={3}
-              list="account-currency-list"
+            <Select
               value={currency}
-              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+              options={currencySelectOptions(currency)}
+              onChange={(e) => setCurrency(e.target.value)}
             />
-            <CurrencyDatalist id="account-currency-list" />
           </Field>
         </div>
 
@@ -511,6 +514,12 @@ const ENTRY_TYPE_META: Record<
       'Pay from Cash, Company Bank, Gateway or a Partner wallet — auto-posts to P&L & Cashbook.',
     accountLabel: 'Paid from account',
   },
+  asset_purchase: {
+    title: 'Buy fixed asset / equipment',
+    subtitle:
+      'Capitalize laptops, hardware, or equipment on the Balance Sheet (Investing cash flow) instead of P&L expenses.',
+    accountLabel: 'Paid from account',
+  },
   income: {
     title: 'Record other income',
     subtitle:
@@ -558,6 +567,7 @@ function FinanceEntryDialogBody({
   const toast = useToast()
   const treasuryAccounts = filterTreasuryAccounts(accounts)
   const expenseAccounts = accounts.filter((a) => a.is_active && a.account_type === 'expense')
+  const fixedAssetAccounts = accounts.filter((a) => a.is_active && a.sub_type === 'fixed_asset')
   const incomeAccounts = accounts.filter(
     (a) => a.is_active && a.account_type === 'income' && a.sub_type !== 'sales_refund',
   )
@@ -591,13 +601,14 @@ function FinanceEntryDialogBody({
   const [counterAccountId, setCounterAccountId] = useState(() =>
     initialType === 'income'
       ? (incomeAccounts.find((a) => a.code === '4020')?.id ?? incomeAccounts[0]?.id ?? '')
-      : (expenseAccounts[0]?.id ?? ''),
+      : initialType === 'asset_purchase'
+        ? (fixedAssetAccounts[0]?.id ?? '')
+        : (expenseAccounts[0]?.id ?? ''),
   )
   const [currency, setCurrency] = useState(defaultCurrency || 'INR')
   const [amountInput, setAmountInput] = useState('')
   const [taxInput, setTaxInput] = useState('')
   const [taxLabel, setTaxLabel] = useState('')
-  const [category, setCategory] = useState<string>('hosting_cloud')
   const [description, setDescription] = useState('')
   const [reference, setReference] = useState('')
   const [entryDate, setEntryDate] = useState(todayIsoDate)
@@ -621,6 +632,8 @@ function FinanceEntryDialogBody({
     setEntryType(nextType)
     if (nextType === 'expense') {
       setCounterAccountId(expenseAccounts[0]?.id ?? '')
+    } else if (nextType === 'asset_purchase') {
+      setCounterAccountId(fixedAssetAccounts[0]?.id ?? '')
     } else if (nextType === 'income') {
       setCounterAccountId(
         incomeAccounts.find((a) => a.code === '4020')?.id ?? incomeAccounts[0]?.id ?? '',
@@ -662,7 +675,10 @@ function FinanceEntryDialogBody({
     }
 
     let taxMinor = 0
-    if ((entryType === 'expense' || entryType === 'income') && taxInput.trim() !== '') {
+    if (
+      (entryType === 'expense' || entryType === 'asset_purchase' || entryType === 'income') &&
+      taxInput.trim() !== ''
+    ) {
       const parsedTax = parseMoneyToMinor(taxInput.trim(), cleanCurrency)
       if (parsedTax === null || parsedTax < 0 || parsedTax >= minor) {
         setError('Included tax must be zero or less than the total amount.')
@@ -684,12 +700,13 @@ function FinanceEntryDialogBody({
         toAccountId: entryType === 'transfer' ? toAccountId : null,
         partnerId: partnerId || null,
         counterAccountId:
-          entryType === 'expense' || entryType === 'income' ? counterAccountId || null : null,
+          entryType === 'expense' || entryType === 'asset_purchase' || entryType === 'income'
+            ? counterAccountId || null
+            : null,
         amountMinor: minor,
         taxMinor,
         taxLabel: taxMinor > 0 ? taxLabel.trim() || null : null,
         currency: cleanCurrency,
-        category: entryType === 'expense' ? category : null,
         description: description.trim(),
         reference: reference.trim() || null,
         entryDate,
@@ -698,13 +715,15 @@ function FinanceEntryDialogBody({
       toast.success(
         entryType === 'expense'
           ? 'Expense posted'
-          : entryType === 'income'
-            ? 'Income recorded'
-            : entryType === 'deposit'
-              ? 'Capital introduced recorded'
-              : entryType === 'transfer'
-                ? 'Account transfer posted'
-                : 'Partner draw recorded',
+          : entryType === 'asset_purchase'
+            ? 'Fixed asset purchase posted'
+            : entryType === 'income'
+              ? 'Income recorded'
+              : entryType === 'deposit'
+                ? 'Capital introduced recorded'
+                : entryType === 'transfer'
+                  ? 'Account transfer posted'
+                  : 'Partner draw recorded',
       )
       onOpenChange(false)
     } catch (saveError) {
@@ -738,11 +757,12 @@ function FinanceEntryDialogBody({
       <form id="finance-entry-form" className="space-y-4" onSubmit={(e) => void submit(e)}>
         {error ? <Alert tone="critical">{error}</Alert> : null}
 
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-6">
           {(
             [
               ['expense', 'Expense'],
               ['transfer', 'Transfer'],
+              ['asset_purchase', 'Fixed asset'],
               ['income', 'Other income'],
               ['deposit', 'Capital in'],
               ['withdrawal', 'Partner draw'],
@@ -819,13 +839,11 @@ function FinanceEntryDialogBody({
             />
           </Field>
           <Field label="Currency" required>
-            <Input
-              maxLength={3}
-              list="finance-entry-currencies"
+            <Select
               value={currency}
-              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+              options={currencySelectOptions(currency)}
+              onChange={(e) => setCurrency(e.target.value)}
             />
-            <CurrencyDatalist id="finance-entry-currencies" />
           </Field>
           <Field label="Date" required>
             <Input type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
@@ -833,30 +851,27 @@ function FinanceEntryDialogBody({
         </div>
 
         {entryType === 'expense' ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Expense ledger account" required>
-              <Select
-                value={counterAccountId}
-                options={[
-                  ...expenseAccounts.map((a) => ({
-                    value: a.id,
-                    label: formatAccountLabel(a),
-                  })),
-                ]}
-                onChange={(e) => setCounterAccountId(e.target.value)}
-              />
-            </Field>
-            <Field label="Category tag">
-              <Select
-                value={category}
-                options={PLATFORM_EXPENSE_CATEGORIES.map((item) => ({
-                  value: item.value,
-                  label: item.label,
-                }))}
-                onChange={(e) => setCategory(e.target.value)}
-              />
-            </Field>
-          </div>
+          <Field label="Expense ledger account" required>
+            <Select
+              value={counterAccountId}
+              options={expenseAccounts.map((a) => ({
+                value: a.id,
+                label: formatAccountLabel(a),
+              }))}
+              onChange={(e) => setCounterAccountId(e.target.value)}
+            />
+          </Field>
+        ) : entryType === 'asset_purchase' ? (
+          <Field label="Fixed asset ledger account" required>
+            <Select
+              value={counterAccountId}
+              options={fixedAssetAccounts.map((a) => ({
+                value: a.id,
+                label: formatAccountLabel(a),
+              }))}
+              onChange={(e) => setCounterAccountId(e.target.value)}
+            />
+          </Field>
         ) : entryType === 'income' ? (
           <Field label="Income ledger account" required>
             <Select
@@ -870,13 +885,13 @@ function FinanceEntryDialogBody({
           </Field>
         ) : null}
 
-        {entryType === 'expense' || entryType === 'income' ? (
+        {entryType === 'expense' || entryType === 'asset_purchase' || entryType === 'income' ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label={
-                entryType === 'expense'
-                  ? 'Included GST / VAT input credit (optional)'
-                  : 'Included GST / VAT collected (optional)'
+                entryType === 'income'
+                  ? 'Included GST / VAT collected (optional)'
+                  : 'Included GST / VAT input credit (optional)'
               }
               hint="Splits tax automatically into Input Credit (1210) or Output Payable (2110)."
             >
@@ -1152,13 +1167,11 @@ function ManualJournalDialogBody({
             <Input type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
           </Field>
           <Field label="Currency" required>
-            <Input
-              maxLength={3}
-              list="jv-currencies"
+            <Select
               value={currency}
-              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+              options={currencySelectOptions(currency)}
+              onChange={(e) => setCurrency(e.target.value)}
             />
-            <CurrencyDatalist id="jv-currencies" />
           </Field>
           <Field label="Reference (optional)">
             <Input
@@ -1505,13 +1518,11 @@ function RecordSubscriptionPaymentDialogBody({
             />
           </Field>
           <Field label="Currency" required>
-            <Input
-              maxLength={3}
-              list="manual-payment-currencies"
+            <Select
               value={currency}
-              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+              options={currencySelectOptions(currency)}
+              onChange={(e) => setCurrency(e.target.value)}
             />
-            <CurrencyDatalist id="manual-payment-currencies" />
           </Field>
           <Field label="Payment date" required>
             <Input type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} />

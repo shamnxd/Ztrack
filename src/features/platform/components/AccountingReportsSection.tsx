@@ -1,4 +1,4 @@
-import { Download, Plus, Trash2 } from 'lucide-react'
+import { Download, Lock, Plus, Trash2, Unlock } from 'lucide-react'
 import { useState } from 'react'
 
 import { ErrorState } from '@/components/feedback/ErrorState'
@@ -20,6 +20,7 @@ import {
   ACCOUNT_TYPE_LABELS,
   VOUCHER_TYPE_BADGE,
   exportAccountLedgerCsv,
+  exportCashFlowCsv,
   exportJournalsCsv,
   exportStatementsCsv,
   exportTrialBalanceCsv,
@@ -27,11 +28,14 @@ import {
   summarizeFinancialStatements,
   summarizeTrialBalance,
 } from '@/features/platform/accounting-utils'
-import { deletePlatformFinanceJournal } from '@/features/platform/api'
+import { deletePlatformFinanceJournal, setPlatformFinanceLockDate } from '@/features/platform/api'
 import {
   usePlatformAccountLedger,
+  usePlatformCashFlow,
   usePlatformFinanceJournals,
+  usePlatformFinanceLockDate,
   usePlatformStatements,
+  usePlatformTaxSummary,
   usePlatformTrialBalance,
 } from '@/features/platform/queries'
 import { formatDate } from '@/lib/datetime/format'
@@ -45,7 +49,7 @@ import type {
 
 import { ManualJournalDialog } from './PlatformFinanceDialogs'
 
-export type CaReportView = 'pnl_bs' | 'trial_balance' | 'ledger' | 'journals'
+export type CaReportView = 'pnl_bs' | 'cash_flow_tax' | 'trial_balance' | 'ledger' | 'journals'
 
 export function AccountingReportsSection({
   accounts,
@@ -123,12 +127,51 @@ export function AccountingReportsSection({
     view === 'journals',
   )
 
+  const cashFlowQuery = usePlatformCashFlow(
+    {
+      fromDate: fromDate || null,
+      toDate: asOfDate || null,
+      currency: activeCurrency,
+    },
+    view === 'cash_flow_tax',
+  )
+
+  const taxQuery = usePlatformTaxSummary(
+    {
+      fromDate: fromDate || null,
+      toDate: asOfDate || null,
+      currency: activeCurrency,
+    },
+    view === 'cash_flow_tax',
+  )
+
+  const lockDateQuery = usePlatformFinanceLockDate(view === 'cash_flow_tax')
+  const [lockInput, setLockInput] = useState('')
+  const [savingLock, setSavingLock] = useState(false)
+
   const selectedAccount = accounts.find((a) => a.id === resolvedLedgerAcctId)
   const statementRows = statementsQuery.data ?? []
   const { pnl, balanceSheet } = summarizeFinancialStatements(statementRows, activeCurrency)
   const trialTotals = summarizeTrialBalance(trialQuery.data ?? [], activeCurrency)
   const ledgerRows = ledgerQuery.data ?? []
   const journalRows = journalsQuery.data ?? []
+  const cashFlowRow = (cashFlowQuery.data ?? []).find((r) => r.currency === activeCurrency)
+  const taxRow = (taxQuery.data ?? []).find((r) => r.currency === activeCurrency)
+  const currentLockDate = lockDateQuery.data ?? null
+
+  const saveLock = async (nextDate: string | null) => {
+    setSavingLock(true)
+    try {
+      await setPlatformFinanceLockDate(nextDate)
+      await onChanged()
+      toast.success(nextDate ? `Books locked through ${nextDate}` : 'Books lock cleared')
+      if (!nextDate) setLockInput('')
+    } catch (err) {
+      toast.error('Could not update lock date', toErrorMessage(err))
+    } finally {
+      setSavingLock(false)
+    }
+  }
 
   const handleDeleteJournal = async () => {
     if (!deletingJournal) return
@@ -153,6 +196,7 @@ export function AccountingReportsSection({
           {(
             [
               ['pnl_bs', 'Profit & Loss / Balance Sheet'],
+              ['cash_flow_tax', 'Cash Flow & Tax'],
               ['trial_balance', 'Trial Balance'],
               ['ledger', 'Account Ledger / Passbook'],
               ['journals', 'Journal Register (Daybook)'],
@@ -452,7 +496,251 @@ export function AccountingReportsSection({
         )
       ) : null}
 
-      {/* View 2: Trial Balance */}
+      {/* View 2: Cash Flow Statement, GST/VAT Tax Summary & Books Lock */}
+      {view === 'cash_flow_tax' ? (
+        <div className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Cash Flow Statement */}
+            <Card>
+              <CardHeader
+                title={`Cash Flow Statement (${activeCurrency})`}
+                description="Tracks real cash & bank movement across Operating, Investing (Fixed Assets), and Financing activities."
+                actions={
+                  cashFlowRow ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      leadingIcon={<Download className="size-3.5" aria-hidden="true" />}
+                      onClick={() => exportCashFlowCsv(cashFlowRow, fromDate, asOfDate)}
+                    >
+                      Export CSV
+                    </Button>
+                  ) : null
+                }
+              />
+              {cashFlowQuery.isLoading ? (
+                <SkeletonTable rows={5} columns={2} />
+              ) : cashFlowQuery.isError ? (
+                <CardBody>
+                  <ErrorState
+                    error={cashFlowQuery.error}
+                    onRetry={() => void cashFlowQuery.refetch()}
+                  />
+                </CardBody>
+              ) : !cashFlowRow ? (
+                <CardBody>
+                  <EmptyState
+                    size="sm"
+                    title="No cash movements"
+                    description="No liquid cash or bank transactions found for this currency and date range."
+                  />
+                </CardBody>
+              ) : (
+                <CardBody className="space-y-3 text-[0.8125rem]">
+                  {fromDate ? (
+                    <div className="border-line bg-surface-muted flex justify-between rounded-md border px-3 py-2 font-medium">
+                      <span>Opening Cash, Bank &amp; Wallets</span>
+                      <span className="tabular-nums" data-numeric="">
+                        {formatMoney(cashFlowRow.opening_cash_minor, activeCurrency, {
+                          locale: 'en',
+                        })}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  <div className="space-y-1">
+                    <p className="text-ink-subtle text-xs font-semibold uppercase">
+                      Operating Activities
+                    </p>
+                    <div className="flex justify-between">
+                      <span>Cash received (subscriptions, AR, other income)</span>
+                      <span className="tabular-nums" data-numeric="">
+                        {formatMoney(cashFlowRow.operating_inflow_minor, activeCurrency, {
+                          locale: 'en',
+                        })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-rose-700 dark:text-rose-400">
+                      <span>Cash paid (expenses, AP bills, refunds)</span>
+                      <span className="tabular-nums" data-numeric="">
+                        (
+                        {formatMoney(cashFlowRow.operating_outflow_minor, activeCurrency, {
+                          locale: 'en',
+                        })}
+                        )
+                      </span>
+                    </div>
+                    <div className="border-line flex justify-between border-t pt-1 font-semibold">
+                      <span>Net Operating Cash Flow</span>
+                      <span className="tabular-nums" data-numeric="">
+                        {formatMoney(cashFlowRow.operating_net_minor, activeCurrency, {
+                          locale: 'en',
+                        })}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className="text-ink-subtle text-xs font-semibold uppercase">
+                      Investing Activities
+                    </p>
+                    <div className="flex justify-between">
+                      <span>Fixed asset purchases / equipment</span>
+                      <span className="tabular-nums" data-numeric="">
+                        {formatMoney(cashFlowRow.investing_net_minor, activeCurrency, {
+                          locale: 'en',
+                        })}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className="text-ink-subtle text-xs font-semibold uppercase">
+                      Financing Activities
+                    </p>
+                    <div className="flex justify-between">
+                      <span>Partner capital introduced</span>
+                      <span className="tabular-nums" data-numeric="">
+                        {formatMoney(cashFlowRow.financing_inflow_minor, activeCurrency, {
+                          locale: 'en',
+                        })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-rose-700 dark:text-rose-400">
+                      <span>Partner drawings / withdrawals</span>
+                      <span className="tabular-nums" data-numeric="">
+                        (
+                        {formatMoney(cashFlowRow.financing_outflow_minor, activeCurrency, {
+                          locale: 'en',
+                        })}
+                        )
+                      </span>
+                    </div>
+                    <div className="border-line flex justify-between border-t pt-1 font-semibold">
+                      <span>Net Financing Cash Flow</span>
+                      <span className="tabular-nums" data-numeric="">
+                        {formatMoney(cashFlowRow.financing_net_minor, activeCurrency, {
+                          locale: 'en',
+                        })}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="border-line bg-surface-muted flex items-baseline justify-between rounded-lg border px-3 py-2.5">
+                    <span className="font-semibold">Closing Cash, Bank &amp; Wallets</span>
+                    <span className="text-ink text-base font-bold tabular-nums" data-numeric="">
+                      {formatMoney(cashFlowRow.closing_cash_minor, activeCurrency, {
+                        locale: 'en',
+                      })}
+                    </span>
+                  </div>
+                </CardBody>
+              )}
+            </Card>
+
+            {/* GST / VAT Tax Summary + Period Lock */}
+            <div className="space-y-4">
+              <Card>
+                <CardHeader
+                  title={`GST / VAT Tax Summary (${activeCurrency})`}
+                  description="Net tax obligation from Output Tax Payable (2110) minus Input Tax Credit (1210)."
+                />
+                {taxQuery.isLoading ? (
+                  <SkeletonTable rows={3} columns={2} />
+                ) : (
+                  <CardBody className="space-y-2.5 text-[0.8125rem]">
+                    <div className="flex justify-between">
+                      <span>Output tax collected (2110)</span>
+                      <span className="font-medium tabular-nums" data-numeric="">
+                        {formatMoney(taxRow?.output_tax_minor ?? 0, activeCurrency, {
+                          locale: 'en',
+                        })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Less: Input tax credit (1210)</span>
+                      <span className="font-medium tabular-nums" data-numeric="">
+                        {formatMoney(taxRow?.input_tax_minor ?? 0, activeCurrency, {
+                          locale: 'en',
+                        })}
+                      </span>
+                    </div>
+                    <div className="border-line bg-surface-muted flex items-baseline justify-between rounded-lg border px-3 py-2.5">
+                      <span className="font-semibold">
+                        {(taxRow?.net_tax_payable_minor ?? 0) >= 0
+                          ? 'Net tax payable'
+                          : 'Excess input tax credit'}
+                      </span>
+                      <span className="text-ink text-base font-bold tabular-nums" data-numeric="">
+                        {formatMoney(Math.abs(taxRow?.net_tax_payable_minor ?? 0), activeCurrency, {
+                          locale: 'en',
+                        })}
+                      </span>
+                    </div>
+                  </CardBody>
+                )}
+              </Card>
+
+              <Card>
+                <CardHeader
+                  title="Accounting Period Lock (CA Close)"
+                  description="Prevent accidental posting, editing, or deletion of transactions on or before a closed financial date."
+                />
+                <CardBody className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="text-ink-muted">Current lock status:</span>
+                    {currentLockDate ? (
+                      <Badge tone="caution">
+                        Locked through{' '}
+                        {formatDate(new Date(`${currentLockDate}T00:00:00Z`), {
+                          locale: 'en',
+                          timeZone: 'UTC',
+                        })}
+                      </Badge>
+                    ) : (
+                      <Badge tone="positive">Unlocked (all dates open)</Badge>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="w-44">
+                      <Field label="Lock books through date">
+                        <Input
+                          type="date"
+                          value={lockInput || currentLockDate || ''}
+                          onChange={(e) => setLockInput(e.target.value)}
+                        />
+                      </Field>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      isLoading={savingLock}
+                      disabled={!(lockInput || currentLockDate)}
+                      leadingIcon={<Lock className="size-3.5" aria-hidden="true" />}
+                      onClick={() => void saveLock(lockInput || currentLockDate || null)}
+                    >
+                      Set lock date
+                    </Button>
+                    {currentLockDate ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        isLoading={savingLock}
+                        leadingIcon={<Unlock className="size-3.5" aria-hidden="true" />}
+                        onClick={() => void saveLock(null)}
+                      >
+                        Unlock
+                      </Button>
+                    ) : null}
+                  </div>
+                </CardBody>
+              </Card>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* View 3: Trial Balance */}
       {view === 'trial_balance' ? (
         <Card>
           <CardHeader

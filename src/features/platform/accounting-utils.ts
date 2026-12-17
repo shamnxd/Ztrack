@@ -3,6 +3,7 @@ import type {
   PlatformAccountLedgerRow,
   PlatformAccountSubType,
   PlatformAccountType,
+  PlatformCashFlowRow,
   PlatformFinanceAccountRow,
   PlatformFinanceJournalRow,
   PlatformStatementRow,
@@ -34,11 +35,13 @@ export const ACCOUNT_SUB_TYPE_LABELS: Readonly<Record<PlatformAccountSubType, st
   bank: 'Bank Account',
   gateway: 'Payment Gateway',
   partner_wallet: 'Partner Wallet',
-  receivable: 'Receivable',
+  receivable: 'Accounts Receivable',
   tax_input: 'Tax Input Credit',
+  fixed_asset: 'Fixed Asset',
+  accumulated_depreciation: 'Accum. Depreciation',
   other_asset: 'Other Asset',
   tax_payable: 'Tax Output Payable',
-  payable: 'Payable',
+  payable: 'Accounts Payable',
   other_liability: 'Other Liability',
   capital: 'Partner Capital',
   drawings: 'Partner Drawings',
@@ -59,12 +62,17 @@ export const VOUCHER_TYPE_BADGE: Readonly<
   >
 > = {
   expense: { label: 'Expense', tone: 'critical' },
+  asset_purchase: { label: 'Fixed asset', tone: 'info' },
   income: { label: 'Other income', tone: 'positive' },
   transfer: { label: 'Transfer', tone: 'info' },
   capital: { label: 'Capital in', tone: 'positive' },
   drawing: { label: 'Partner draw', tone: 'caution' },
   subscription_payment: { label: 'Subscription', tone: 'positive' },
   subscription_refund: { label: 'Sub refund', tone: 'critical' },
+  vendor_bill: { label: 'Vendor bill', tone: 'caution' },
+  vendor_payment: { label: 'Bill paid', tone: 'info' },
+  receivable_invoice: { label: 'AR invoice', tone: 'positive' },
+  receivable_payment: { label: 'AR collected', tone: 'positive' },
   journal: { label: 'Journal (JV)', tone: 'neutral' },
 }
 
@@ -418,4 +426,35 @@ export function exportStatementsCsv(
     tableRows,
   )
   downloadCsv(`platform-financial-statements-${currency.toLowerCase()}.csv`, csv)
+}
+
+export function exportCashFlowCsv(row: PlatformCashFlowRow, from: string, to: string): void {
+  const c = row.currency
+  const csv = buildReportCsv(
+    buildAdminCsvContext('Cash Flow Statement', from, to, c),
+    ['Section', 'Line Item', 'Currency', 'Amount'],
+    [
+      ['Opening', 'Opening Cash, Bank & Wallets', c, csvMoney(row.opening_cash_minor, c)],
+      [
+        'Operating',
+        'Cash Received (Subscriptions, Income, AR)',
+        c,
+        csvMoney(row.operating_inflow_minor, c),
+      ],
+      [
+        'Operating',
+        'Cash Paid (Expenses, Bills, Refunds)',
+        c,
+        csvMoney(-row.operating_outflow_minor, c),
+      ],
+      ['Operating', 'Net Cash from Operating Activities', c, csvMoney(row.operating_net_minor, c)],
+      ['Investing', 'Fixed Asset Purchases / Disposals', c, csvMoney(row.investing_net_minor, c)],
+      ['Financing', 'Partner Capital Introduced', c, csvMoney(row.financing_inflow_minor, c)],
+      ['Financing', 'Partner Drawings / Withdrawals', c, csvMoney(-row.financing_outflow_minor, c)],
+      ['Financing', 'Net Cash from Financing Activities', c, csvMoney(row.financing_net_minor, c)],
+      ['Summary', 'Net Change in Cash & Bank', c, csvMoney(row.net_cash_change_minor, c)],
+      ['Closing', 'Closing Cash, Bank & Wallets', c, csvMoney(row.closing_cash_minor, c)],
+    ],
+  )
+  downloadCsv(`platform-cash-flow-${c.toLowerCase()}.csv`, csv)
 }

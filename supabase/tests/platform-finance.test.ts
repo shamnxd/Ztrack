@@ -223,5 +223,84 @@ describe('platform admin finance: partners, expenses, account balances, and refu
       .reduce((s, r) => s + Number(r.amount_minor), 0)
     expect(assets).toBeGreaterThan(0)
     expect(assets).toBe(liabEq)
+
+    // AP vendor bill + partial pay, AR invoice + collect, Fixed Asset purchase, Cash Flow, Tax & Lock date.
+    const expAcct = accounts.find((a) => a.code === '5010')!
+    const incAcct = accounts.find((a) => a.code === '4010')!
+    const faAcct = accounts.find((a) => a.code === '1510')!
+
+    const [billRow] = await db.asUser(admin.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select public.platform_finance_create_bill('AWS Cloud', 'AWS-01', '2026-12-11', '2026-12-25', 'INR', $1, 200000, 36000, 'GST 18%', 'EC2 servers', null, null) as id`,
+        [expAcct.id],
+      ),
+    )
+    await db.asUser(admin.userId, (session) =>
+      session.sql(
+        `select public.platform_finance_pay_bill($1, 100000, $2, '2026-12-12', null, 'UTR-B1', null)`,
+        [billRow!.id, bankAcct.id],
+      ),
+    )
+
+    const [recRow] = await db.asUser(admin.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select public.platform_finance_create_receivable('Enterprise Fleet Co', $1, 'INV-ENT-1', '2026-12-12', '2026-12-27', 'INR', $2, 400000, 72000, 'GST 18%', 'Annual contract', null) as id`,
+        [agency.organizationId, incAcct.id],
+      ),
+    )
+    await db.asUser(admin.userId, (session) =>
+      session.sql(
+        `select public.platform_finance_collect_receivable($1, 200000, $2, '2026-12-13', null, 'NEFT-R1', null)`,
+        [recRow!.id, bankAcct.id],
+      ),
+    )
+
+    // Capitalize a Fixed Asset (MacBook 1,000,000 minor = ₹10,000).
+    await db.asUser(admin.userId, (session) =>
+      session.sql(
+        `select public.platform_finance_create_entry('asset_purchase', null, null, 1000000, 'INR', null, 'MacBook Air', 'APPL-1', '2026-12-13', $1, null, $2, 0, null)`,
+        [bankAcct.id, faAcct.id],
+      ),
+    )
+
+    const [fullSummary] = await db.asUser(admin.userId, (session) =>
+      session.sql<{
+        accounts_payable_minor: string
+        accounts_receivable_minor: string
+        fixed_assets_minor: string
+        net_tax_payable_minor: string
+        cash_and_bank_balance_minor: string
+      }>(`select * from public.platform_finance_summary()`),
+    )
+    // Open AP: 236,000 - 100,000 = 136,000; Open AR: 472,000 - 200,000 = 272,000; Fixed Asset = 1,000,000
+    expect(Number(fullSummary?.accounts_payable_minor)).toBe(136000)
+    expect(Number(fullSummary?.accounts_receivable_minor)).toBe(272000)
+    expect(Number(fullSummary?.fixed_assets_minor)).toBe(1000000)
+    // Output tax 72,000 - Input tax (18,000 + 36,000) = 18,000 net payable
+    expect(Number(fullSummary?.net_tax_payable_minor)).toBe(18000)
+
+    const [cashFlow] = await db.asUser(admin.userId, (session) =>
+      session.sql<{
+        investing_net_minor: string
+        closing_cash_minor: string
+      }>(`select * from public.platform_finance_cash_flow(null, null, 'INR')`),
+    )
+    expect(Number(cashFlow?.investing_net_minor)).toBe(-1000000)
+    expect(Number(cashFlow?.closing_cash_minor)).toBe(
+      Number(fullSummary?.cash_and_bank_balance_minor),
+    )
+
+    // Books lock date blocks backdated postings.
+    await db.asUser(admin.userId, (session) =>
+      session.sql(`select public.platform_finance_set_lock_date('2026-12-10')`),
+    )
+    await expect(
+      db.asUser(admin.userId, (session) =>
+        session.sql(
+          `select public.platform_finance_create_entry('expense', $1, null, 5000, 'INR', null, 'Backdated coffee', null, '2026-12-09', $2, null, null, 0, null)`,
+          [partner1, cashAcct.id],
+        ),
+      ),
+    ).rejects.toThrow(/locked through/i)
   }, 60_000)
 })

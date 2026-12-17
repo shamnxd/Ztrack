@@ -39,6 +39,7 @@ import {
   type CaReportView,
 } from '@/features/platform/components/AccountingReportsSection'
 import { ChartOfAccountsSection } from '@/features/platform/components/ChartOfAccountsSection'
+import { PayablesReceivablesSection } from '@/features/platform/components/PayablesReceivablesSection'
 import {
   AccountUpsertDialog,
   FinanceEntryDialog,
@@ -63,13 +64,15 @@ import type {
 
 import { StatTile } from './StatTile'
 
-type FinanceTab = 'treasury' | 'entries' | 'reports' | 'accounts' | 'subscriptions'
+type FinanceTab =
+  'treasury' | 'payables_receivables' | 'entries' | 'reports' | 'accounts' | 'subscriptions'
 
 const ENTRY_TYPE_BADGE: Record<
   PlatformFinanceEntryType,
   { readonly label: string; readonly tone: 'critical' | 'positive' | 'info' | 'caution' }
 > = {
   expense: { label: 'Expense', tone: 'critical' },
+  asset_purchase: { label: 'Fixed asset', tone: 'info' },
   income: { label: 'Other income', tone: 'positive' },
   deposit: { label: 'Capital in', tone: 'positive' },
   transfer: { label: 'Transfer', tone: 'info' },
@@ -299,32 +302,44 @@ export function AdminFinancePage() {
                   value={formatMoney(row.cash_and_bank_balance_minor, row.currency, {
                     locale: 'en',
                   })}
-                  hint={`Partner wallets: ${formatMoney(row.combined_partner_balance_minor, row.currency, { locale: 'en' })}`}
+                  hint={
+                    row.fixed_assets_minor > 0
+                      ? `Partners ${formatMoney(row.combined_partner_balance_minor, row.currency, { locale: 'en' })} · Assets ${formatMoney(row.fixed_assets_minor, row.currency, { locale: 'en' })}`
+                      : `Partner wallets: ${formatMoney(row.combined_partner_balance_minor, row.currency, { locale: 'en' })}`
+                  }
                 />
                 <StatTile
                   label={`Net revenue (${row.currency})`}
                   value={formatMoney(row.net_revenue_minor, row.currency, { locale: 'en' })}
                   hint={
-                    row.other_income_minor > 0
-                      ? `Subs ${formatMoney(row.collected_total_minor - row.refunded_total_minor, row.currency, { locale: 'en' })} · Other ${formatMoney(row.other_income_minor, row.currency, { locale: 'en' })}`
-                      : row.refunded_total_minor > 0
-                        ? `Gross ${formatMoney(row.collected_total_minor, row.currency, { locale: 'en' })} · Refunded ${formatMoney(row.refunded_total_minor, row.currency, { locale: 'en' })}`
-                        : `Collected ${formatMoney(row.collected_total_minor, row.currency, { locale: 'en' })}`
+                    row.accounts_receivable_minor > 0
+                      ? `AR due: ${formatMoney(row.accounts_receivable_minor, row.currency, { locale: 'en' })}`
+                      : row.other_income_minor > 0
+                        ? `Subs ${formatMoney(row.collected_total_minor - row.refunded_total_minor, row.currency, { locale: 'en' })} · Other ${formatMoney(row.other_income_minor, row.currency, { locale: 'en' })}`
+                        : row.refunded_total_minor > 0
+                          ? `Gross ${formatMoney(row.collected_total_minor, row.currency, { locale: 'en' })} · Refunded ${formatMoney(row.refunded_total_minor, row.currency, { locale: 'en' })}`
+                          : `Collected ${formatMoney(row.collected_total_minor, row.currency, { locale: 'en' })}`
                   }
                 />
                 <StatTile
                   label={`Operating expenses (${row.currency})`}
                   value={formatMoney(row.total_expenses_minor, row.currency, { locale: 'en' })}
-                  hint={`Capital in ${formatMoney(row.total_deposits_minor, row.currency, { locale: 'en' })}`}
+                  hint={
+                    row.accounts_payable_minor > 0
+                      ? `AP unpaid bills: ${formatMoney(row.accounts_payable_minor, row.currency, { locale: 'en' })}`
+                      : `Capital in ${formatMoney(row.total_deposits_minor, row.currency, { locale: 'en' })}`
+                  }
                 />
                 <StatTile
                   label={`Net profit / (loss) (${row.currency})`}
                   tone={row.net_profit_minor < 0 ? 'caution' : 'neutral'}
                   value={formatMoney(row.net_profit_minor, row.currency, { locale: 'en' })}
                   hint={
-                    row.total_withdrawals_minor > 0
-                      ? `Partner draws: ${formatMoney(row.total_withdrawals_minor, row.currency, { locale: 'en' })}`
-                      : 'Net revenue minus operating expenses'
+                    row.net_tax_payable_minor !== 0
+                      ? `Net tax ${formatMoney(row.net_tax_payable_minor, row.currency, { locale: 'en' })}`
+                      : row.total_withdrawals_minor > 0
+                        ? `Partner draws: ${formatMoney(row.total_withdrawals_minor, row.currency, { locale: 'en' })}`
+                        : 'Net revenue minus operating expenses'
                   }
                 />
               </div>
@@ -342,6 +357,7 @@ export function AdminFinancePage() {
         {(
           [
             ['treasury', 'Cash, bank & partners'],
+            ['payables_receivables', 'Payables & receivables'],
             ['entries', `Transactions (${entryList.length})`],
             ['reports', 'Accounting & CA reports'],
             ['accounts', `Chart of accounts (${accountList.length})`],
@@ -749,6 +765,7 @@ export function AdminFinancePage() {
                   options={[
                     { value: '', label: 'All types' },
                     { value: 'expense', label: 'Expenses' },
+                    { value: 'asset_purchase', label: 'Fixed assets' },
                     { value: 'transfer', label: 'Transfers' },
                     { value: 'income', label: 'Other income' },
                     { value: 'deposit', label: 'Capital in' },
@@ -935,6 +952,16 @@ export function AdminFinancePage() {
           currencies={availableCurrencies}
           initialView={reportFocus.view}
           initialLedgerAccountId={reportFocus.accountId}
+          onChanged={invalidateAll}
+        />
+      ) : null}
+
+      {/* Tab 2: Accounts Payable & Accounts Receivable */}
+      {tab === 'payables_receivables' ? (
+        <PayablesReceivablesSection
+          accounts={accountList}
+          partners={partnerList}
+          defaultCurrency={primaryCurrency}
           onChanged={invalidateAll}
         />
       ) : null}

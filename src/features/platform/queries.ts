@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/features/auth/auth-context'
 import type {
   DemoRequestStatus,
+  PlatformBillStatus,
   PlatformFinanceEntryType,
   PlatformPaymentStatus,
 } from '@/types/database'
@@ -14,21 +15,26 @@ import {
   fetchPlatformAccountLedger,
   fetchPlatformAdmins,
   fetchPlatformAgency,
+  fetchPlatformCashFlow,
   fetchPlatformDashboard,
   fetchPlatformDemoAccounts,
   fetchPlatformDemoRequests,
   fetchPlatformDirectory,
   fetchPlatformFinanceAccounts,
+  fetchPlatformFinanceBills,
   fetchPlatformFinanceEntries,
   fetchPlatformFinanceJournals,
+  fetchPlatformFinanceLockDate,
   fetchPlatformFinancePartners,
   fetchPlatformFinancePayments,
+  fetchPlatformFinanceReceivables,
   fetchPlatformFinanceSummary,
   fetchPlatformPayments,
   fetchPlatformPlans,
   fetchPlatformRevenue,
   fetchPlatformSettings,
   fetchPlatformStatements,
+  fetchPlatformTaxSummary,
   fetchPlatformTrialBalance,
   fetchRazorpayStatus,
   resolvePlatformOperator,
@@ -355,6 +361,107 @@ export function usePlatformStatements(
       user?.id ?? null,
     ],
     queryFn: () => fetchPlatformStatements(filter),
+    enabled: enabled && Boolean(user),
+  })
+}
+
+export function usePlatformCashFlow(
+  filter?: {
+    fromDate?: string | null
+    toDate?: string | null
+    currency?: string | null
+  },
+  enabled = true,
+) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: [
+      'platform',
+      'finance',
+      'cash-flow',
+      filter?.fromDate ?? null,
+      filter?.toDate ?? null,
+      filter?.currency ?? null,
+      user?.id ?? null,
+    ],
+    queryFn: () => fetchPlatformCashFlow(filter),
+    enabled: enabled && Boolean(user),
+  })
+}
+
+export function usePlatformTaxSummary(
+  filter?: {
+    fromDate?: string | null
+    toDate?: string | null
+    currency?: string | null
+  },
+  enabled = true,
+) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: [
+      'platform',
+      'finance',
+      'tax-summary',
+      filter?.fromDate ?? null,
+      filter?.toDate ?? null,
+      filter?.currency ?? null,
+      user?.id ?? null,
+    ],
+    queryFn: () => fetchPlatformTaxSummary(filter),
+    enabled: enabled && Boolean(user),
+  })
+}
+
+export function usePlatformFinanceLockDate(enabled = true) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: ['platform', 'finance', 'lock-date', user?.id ?? null],
+    queryFn: fetchPlatformFinanceLockDate,
+    enabled: enabled && Boolean(user),
+  })
+}
+
+export function usePlatformFinanceBills(
+  filter?: {
+    status?: PlatformBillStatus | null
+    limit?: number
+  },
+  enabled = true,
+) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: [
+      'platform',
+      'finance',
+      'bills',
+      filter?.status ?? null,
+      filter?.limit ?? 200,
+      user?.id ?? null,
+    ],
+    queryFn: () => fetchPlatformFinanceBills(filter),
+    enabled: enabled && Boolean(user),
+  })
+}
+
+export function usePlatformFinanceReceivables(
+  filter?: {
+    status?: PlatformBillStatus | null
+    limit?: number
+  },
+  enabled = true,
+) {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: [
+      'platform',
+      'finance',
+      'receivables',
+      filter?.status ?? null,
+      filter?.limit ?? 200,
+      user?.id ?? null,
+    ],
+    queryFn: () => fetchPlatformFinanceReceivables(filter),
     enabled: enabled && Boolean(user),
   })
 }

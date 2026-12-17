@@ -2309,7 +2309,8 @@ export type PlatformPaymentRow = {
   created_at: string
 }
 
-export type PlatformFinanceEntryType = 'expense' | 'income' | 'deposit' | 'withdrawal' | 'transfer'
+export type PlatformFinanceEntryType =
+  'expense' | 'asset_purchase' | 'income' | 'deposit' | 'withdrawal' | 'transfer'
 
 export type PlatformAccountType = 'asset' | 'liability' | 'equity' | 'income' | 'expense'
 
@@ -2320,6 +2321,8 @@ export type PlatformAccountSubType =
   | 'partner_wallet'
   | 'receivable'
   | 'tax_input'
+  | 'fixed_asset'
+  | 'accumulated_depreciation'
   | 'other_asset'
   | 'tax_payable'
   | 'payable'
@@ -2419,6 +2422,10 @@ export type PlatformFinanceSummaryRow = {
   net_profit_minor: number
   cash_and_bank_balance_minor: number
   combined_partner_balance_minor: number
+  accounts_receivable_minor: number
+  accounts_payable_minor: number
+  fixed_assets_minor: number
+  net_tax_payable_minor: number
 }
 
 export type PlatformFinancePaymentRow = {
@@ -2452,13 +2459,87 @@ export type PlatformFinancePaymentRow = {
 
 export type PlatformVoucherType =
   | 'expense'
+  | 'asset_purchase'
   | 'income'
   | 'transfer'
   | 'capital'
   | 'drawing'
   | 'subscription_payment'
   | 'subscription_refund'
+  | 'vendor_bill'
+  | 'vendor_payment'
+  | 'receivable_invoice'
+  | 'receivable_payment'
   | 'journal'
+
+export type PlatformBillStatus = 'open' | 'partial' | 'paid' | 'void'
+
+export type PlatformFinanceBillRow = {
+  id: string
+  bill_no: string
+  vendor_name: string
+  bill_date: string
+  due_date: string | null
+  currency: string
+  expense_account_id: string
+  expense_account_name: string
+  partner_id: string | null
+  partner_name: string | null
+  subtotal_minor: number
+  tax_minor: number
+  tax_label: string | null
+  total_minor: number
+  paid_minor: number
+  balance_minor: number
+  status: PlatformBillStatus
+  description: string
+  notes: string | null
+  created_at: string
+}
+
+export type PlatformFinanceReceivableRow = {
+  id: string
+  organization_id: string | null
+  organization_name: string | null
+  customer_name: string
+  invoice_no: string
+  issue_date: string
+  due_date: string | null
+  currency: string
+  income_account_id: string
+  income_account_name: string
+  subtotal_minor: number
+  tax_minor: number
+  tax_label: string | null
+  total_minor: number
+  collected_minor: number
+  balance_minor: number
+  status: PlatformBillStatus
+  description: string
+  notes: string | null
+  created_at: string
+}
+
+export type PlatformCashFlowRow = {
+  currency: string
+  opening_cash_minor: number
+  operating_inflow_minor: number
+  operating_outflow_minor: number
+  operating_net_minor: number
+  investing_net_minor: number
+  financing_inflow_minor: number
+  financing_outflow_minor: number
+  financing_net_minor: number
+  net_cash_change_minor: number
+  closing_cash_minor: number
+}
+
+export type PlatformTaxSummaryRow = {
+  currency: string
+  output_tax_minor: number
+  input_tax_minor: number
+  net_tax_payable_minor: number
+}
 
 export type PlatformFinanceJournalLine = {
   id: string
@@ -4197,6 +4278,104 @@ export interface Database {
           p_currency?: string | null
         }
         Returns: PlatformStatementRow[]
+      }
+      platform_finance_cash_flow: {
+        Args: {
+          p_from_date?: string | null
+          p_to_date?: string | null
+          p_currency?: string | null
+        }
+        Returns: PlatformCashFlowRow[]
+      }
+      platform_finance_tax_summary: {
+        Args: {
+          p_from_date?: string | null
+          p_to_date?: string | null
+          p_currency?: string | null
+        }
+        Returns: PlatformTaxSummaryRow[]
+      }
+      platform_finance_get_lock_date: {
+        Args: Record<string, never>
+        Returns: string | null
+      }
+      platform_finance_set_lock_date: {
+        Args: { p_lock_date?: string | null }
+        Returns: string | null
+      }
+      platform_finance_list_bills: {
+        Args: { p_status?: string | null; p_limit?: number }
+        Returns: PlatformFinanceBillRow[]
+      }
+      platform_finance_create_bill: {
+        Args: {
+          p_vendor_name: string
+          p_bill_no?: string | null
+          p_bill_date?: string | null
+          p_due_date?: string | null
+          p_currency: string
+          p_expense_account_id?: string | null
+          p_subtotal_minor: number
+          p_tax_minor?: number
+          p_tax_label?: string | null
+          p_description: string
+          p_partner_id?: string | null
+          p_notes?: string | null
+        }
+        Returns: string
+      }
+      platform_finance_pay_bill: {
+        Args: {
+          p_bill_id: string
+          p_amount_minor: number
+          p_account_id: string
+          p_payment_date?: string | null
+          p_partner_id?: string | null
+          p_reference?: string | null
+          p_notes?: string | null
+        }
+        Returns: string
+      }
+      platform_finance_delete_bill: {
+        Args: { p_bill_id: string }
+        Returns: boolean
+      }
+      platform_finance_list_receivables: {
+        Args: { p_status?: string | null; p_limit?: number }
+        Returns: PlatformFinanceReceivableRow[]
+      }
+      platform_finance_create_receivable: {
+        Args: {
+          p_customer_name: string
+          p_organization_id?: string | null
+          p_invoice_no?: string | null
+          p_issue_date?: string | null
+          p_due_date?: string | null
+          p_currency: string
+          p_income_account_id?: string | null
+          p_subtotal_minor: number
+          p_tax_minor?: number
+          p_tax_label?: string | null
+          p_description: string
+          p_notes?: string | null
+        }
+        Returns: string
+      }
+      platform_finance_collect_receivable: {
+        Args: {
+          p_receivable_id: string
+          p_amount_minor: number
+          p_account_id: string
+          p_payment_date?: string | null
+          p_partner_id?: string | null
+          p_reference?: string | null
+          p_notes?: string | null
+        }
+        Returns: string
+      }
+      platform_finance_delete_receivable: {
+        Args: { p_receivable_id: string }
+        Returns: boolean
       }
       platform_demo_list: {
         Args: Record<string, never>
