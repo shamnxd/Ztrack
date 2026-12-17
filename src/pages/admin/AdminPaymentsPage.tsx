@@ -11,11 +11,11 @@ export function AdminPaymentsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Payments"
-        description="Subscription charges, manual collections, and refunds across Ztrack."
+        title="Subscriptions & refunds"
+        description="Subscription charges, manual collections, and refunds across agencies."
         actions={
           <ButtonLink to={paths.adminFinance} size="sm" variant="secondary">
-            Open Finance & Partners
+            Cash &amp; bank overview
           </ButtonLink>
         }
       />

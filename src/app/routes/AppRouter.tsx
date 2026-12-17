@@ -75,6 +75,26 @@ const AdminFinancePage = lazyWithRetry(() =>
     default: module.AdminFinancePage,
   })),
 )
+const AdminFinanceTransactionsPage = lazyWithRetry(() =>
+  import('@/pages/admin/AdminFinanceTransactionsPage').then((module) => ({
+    default: module.AdminFinanceTransactionsPage,
+  })),
+)
+const AdminFinancePayablesPage = lazyWithRetry(() =>
+  import('@/pages/admin/AdminFinancePayablesPage').then((module) => ({
+    default: module.AdminFinancePayablesPage,
+  })),
+)
+const AdminFinanceReportsPage = lazyWithRetry(() =>
+  import('@/pages/admin/AdminFinanceReportsPage').then((module) => ({
+    default: module.AdminFinanceReportsPage,
+  })),
+)
+const AdminFinanceAccountsPage = lazyWithRetry(() =>
+  import('@/pages/admin/AdminFinanceAccountsPage').then((module) => ({
+    default: module.AdminFinanceAccountsPage,
+  })),
+)
 const AdminIntegrationsPage = lazyWithRetry(() =>
   import('@/pages/admin/AdminIntegrationsPage').then((module) => ({
     default: module.AdminIntegrationsPage,
@@ -83,6 +103,11 @@ const AdminIntegrationsPage = lazyWithRetry(() =>
 const AdminDemoRequestsPage = lazyWithRetry(() =>
   import('@/pages/admin/AdminDemoRequestsPage').then((module) => ({
     default: module.AdminDemoRequestsPage,
+  })),
+)
+const AdminTemporaryDemosPage = lazyWithRetry(() =>
+  import('@/pages/admin/AdminTemporaryDemosPage').then((module) => ({
+    default: module.AdminTemporaryDemosPage,
   })),
 )
 const AdminSupportPage = lazyWithRetry(() =>
@@ -399,8 +424,16 @@ export function AppRouter() {
                 <Route path={paths.adminPlans} element={<AdminPlansPage />} />
                 <Route path={paths.adminPayments} element={<AdminPaymentsPage />} />
                 <Route path={paths.adminFinance} element={<AdminFinancePage />} />
+                <Route
+                  path={paths.adminFinanceTransactions}
+                  element={<AdminFinanceTransactionsPage />}
+                />
+                <Route path={paths.adminFinancePayables} element={<AdminFinancePayablesPage />} />
+                <Route path={paths.adminFinanceReports} element={<AdminFinanceReportsPage />} />
+                <Route path={paths.adminFinanceAccounts} element={<AdminFinanceAccountsPage />} />
                 <Route path={paths.adminIntegrations} element={<AdminIntegrationsPage />} />
                 <Route path={paths.adminDemos} element={<AdminDemoRequestsPage />} />
+                <Route path={paths.adminTempDemos} element={<AdminTemporaryDemosPage />} />
                 <Route path={paths.adminSupport} element={<AdminSupportPage />} />
                 <Route path={paths.adminAccounts} element={<AdminAccountsPage />} />
                 <Route path={paths.adminSettings} element={<AdminSettingsPage />} />

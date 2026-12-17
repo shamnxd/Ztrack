@@ -1,27 +1,26 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Clock, Copy, Plus, Trash2 } from 'lucide-react'
+import { KeyRound } from 'lucide-react'
 import { useState } from 'react'
 
+import { paths } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
   Badge,
   type BadgeTone,
-  Button,
+  ButtonLink,
   Card,
   CardBody,
-  CardHeader,
   EmptyState,
   PageHeader,
   Select,
   SkeletonTable,
   useToast,
 } from '@/components/ui'
-import { deletePlatformDemoAccount, updatePlatformDemoRequestStatus } from '@/features/platform/api'
-import { CreateDemoAccountDialog } from '@/features/platform/components/CreateDemoAccountDialog'
-import { usePlatformDemoAccounts, usePlatformDemoRequests } from '@/features/platform/queries'
+import { updatePlatformDemoRequestStatus } from '@/features/platform/api'
+import { usePlatformDemoRequests } from '@/features/platform/queries'
 import { formatDateTime } from '@/lib/datetime/format'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import type { DemoRequestStatus, PlatformDemoAccountRow } from '@/types/database'
+import type { DemoRequestStatus } from '@/types/database'
 
 const STATUS_LABEL: Record<DemoRequestStatus, string> = {
   new: 'New',
@@ -52,55 +51,17 @@ const STATUS_EDIT_OPTIONS: readonly { value: DemoRequestStatus; label: string }[
   { value: 'archived', label: 'Archived' },
 ]
 
-function formatRemainingTime(expiresAtIso: string): string {
-  const diffMs = new Date(expiresAtIso).getTime() - Date.now()
-  if (!Number.isFinite(diffMs) || diffMs <= 0) return 'Expired (cleaning up)'
-  const minutes = Math.ceil(diffMs / 60_000)
-  return `${minutes} min left`
-}
-
-function summarizeDemoLimits(limits: PlatformDemoAccountRow['limits_snapshot']): string {
-  const parts = [
-    limits.max_vehicles === null || limits.max_vehicles === undefined
-      ? 'Unlimited vehicles'
-      : `${limits.max_vehicles} vehicles`,
-    limits.max_team_members === null || limits.max_team_members === undefined
-      ? 'Unlimited team'
-      : `${limits.max_team_members} team`,
-    limits.max_drivers === null || limits.max_drivers === undefined
-      ? 'Unlimited drivers'
-      : `${limits.max_drivers} drivers`,
-  ]
-  return parts.join(' · ')
-}
-
-/** Temporary 1-hour demo logins + inbound demo leads submitted from the homepage modal. */
+/** Inbound demo leads submitted from the homepage booking form. */
 export function AdminDemoRequestsPage() {
   const [statusFilter, setStatusFilter] = useState<'' | DemoRequestStatus>('')
-  const [createOpen, setCreateOpen] = useState(false)
   const queryClient = useQueryClient()
   const toast = useToast()
-
-  const demoAccountsQuery = usePlatformDemoAccounts()
-  const demoAccounts = demoAccountsQuery.data ?? []
 
   const requests = usePlatformDemoRequests({
     status: statusFilter === '' ? null : statusFilter,
     limit: 200,
   })
   const rows = requests.data ?? []
-
-  const deleteDemo = useMutation({
-    mutationFn: (demoId: string) => deletePlatformDemoAccount(demoId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['platform', 'demo-accounts'] })
-      await queryClient.invalidateQueries({ queryKey: ['platform', 'agencies'] })
-      toast.success('Temporary demo ID and all its records deleted')
-    },
-    onError: (error: unknown) => {
-      toast.error('Could not delete demo ID', toErrorMessage(error))
-    },
-  })
 
   const updateStatus = useMutation({
     mutationFn: ({ requestId, status }: { requestId: string; status: DemoRequestStatus }) =>
@@ -117,114 +78,32 @@ export function AdminDemoRequestsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Demos & temporary IDs"
-        description="Create temporary 1-hour demo logins with custom features and limits, or review inbound homepage requests."
+        title="Demo requests"
+        description="Inbound demo leads submitted from the homepage booking modal."
         actions={
-          <Button
-            type="button"
-            variant="primary"
-            leadingIcon={<Plus aria-hidden="true" />}
-            onClick={() => setCreateOpen(true)}
-          >
-            Create a new demo
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="sm:w-52">
+              <Select
+                aria-label="Filter by request status"
+                value={statusFilter}
+                options={FILTER_OPTIONS.map((option) => ({
+                  value: option.value,
+                  label: option.label,
+                }))}
+                onChange={(event) => setStatusFilter(event.target.value as '' | DemoRequestStatus)}
+              />
+            </div>
+            <ButtonLink
+              to={paths.adminTempDemos}
+              size="sm"
+              variant="secondary"
+              leadingIcon={<KeyRound className="size-4" aria-hidden="true" />}
+            >
+              Temporary demo IDs
+            </ButtonLink>
+          </div>
         }
       />
-
-      {/* Temporary Demo IDs (auto-deleted after 1 hour) */}
-      <Card>
-        <CardHeader
-          title="Temporary demo IDs"
-          description="Each demo login is valid for 1 hour. After 1 hour, the login and every record it created are deleted automatically."
-          actions={<Badge tone="info">{demoAccounts.length} active</Badge>}
-        />
-        {demoAccountsQuery.isLoading ? (
-          <SkeletonTable rows={2} columns={5} />
-        ) : demoAccountsQuery.isError ? (
-          <CardBody>
-            <ErrorState
-              error={demoAccountsQuery.error}
-              onRetry={() => void demoAccountsQuery.refetch()}
-            />
-          </CardBody>
-        ) : demoAccounts.length === 0 ? (
-          <CardBody>
-            <EmptyState
-              size="sm"
-              title="No active temporary demo IDs"
-              description='Click "Create a new demo" to generate a 1-hour ID & password with selected features and limits.'
-            />
-          </CardBody>
-        ) : (
-          <div className="divide-line divide-y">
-            {demoAccounts.map((demo) => {
-              const enabledCount = Object.values(demo.features_snapshot ?? {}).filter(
-                Boolean,
-              ).length
-              return (
-                <div
-                  key={demo.id}
-                  className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-ink text-[0.875rem] font-semibold">{demo.demo_label}</p>
-                      <Badge tone="caution">
-                        <Clock className="me-1 inline size-3" aria-hidden="true" />
-                        {formatRemainingTime(demo.expires_at)}
-                      </Badge>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 text-[0.75rem]">
-                      <code className="bg-surface-inset text-ink rounded px-1.5 py-0.5 font-mono">
-                        {demo.demo_email}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void navigator.clipboard
-                            .writeText(demo.demo_email)
-                            .then(() => toast.success('Demo ID copied'))
-                        }}
-                        className="text-ink-muted hover:text-ink inline-flex items-center gap-1"
-                      >
-                        <Copy className="size-3" aria-hidden="true" />
-                        Copy ID
-                      </button>
-                    </div>
-                    <p className="text-ink-muted text-[0.75rem]">
-                      {enabledCount} features enabled · {summarizeDemoLimits(demo.limits_snapshot)}
-                    </p>
-                  </div>
-
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    isLoading={deleteDemo.isPending && deleteDemo.variables === demo.id}
-                    leadingIcon={<Trash2 aria-hidden="true" />}
-                    onClick={() => deleteDemo.mutate(demo.id)}
-                  >
-                    Delete now
-                  </Button>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </Card>
-
-      {/* Inbound Demo Requests */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-ink text-[1rem] font-semibold">Demo requests</h2>
-        <div className="sm:w-64">
-          <Select
-            aria-label="Filter by request status"
-            value={statusFilter}
-            options={FILTER_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
-            onChange={(event) => setStatusFilter(event.target.value as '' | DemoRequestStatus)}
-          />
-        </div>
-      </div>
 
       <Card>
         {requests.isLoading ? (
@@ -310,15 +189,6 @@ export function AdminDemoRequestsPage() {
           </div>
         )}
       </Card>
-
-      <CreateDemoAccountDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onCreated={async () => {
-          await queryClient.invalidateQueries({ queryKey: ['platform', 'demo-accounts'] })
-          await queryClient.invalidateQueries({ queryKey: ['platform', 'agencies'] })
-        }}
-      />
     </div>
   )
 }

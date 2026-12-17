@@ -152,10 +152,17 @@ export interface TranslationDictionary {
       readonly dashboard: string
       readonly agencies: string
       readonly demos: string
+      readonly tempDemos: string
       readonly support: string
       readonly plans: string
       readonly payments: string
       readonly finance: string
+      readonly financeTreasury: string
+      readonly financeTransactions: string
+      readonly financePayables: string
+      readonly financeSubscriptions: string
+      readonly financeReports: string
+      readonly financeAccounts: string
       readonly integrations: string
       readonly admins: string
       readonly settings: string
