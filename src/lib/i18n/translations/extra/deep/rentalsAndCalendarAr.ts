@@ -292,6 +292,10 @@ export const rentalOpsAr: ExtraRentalOpsStrings = {
   saveCheckReportBtn: 'حفظ التقرير',
   checkReportSavedToast: 'تم حفظ تقرير تفتيش المركبة',
   couldNotSaveCheckReport: 'تعذر حفظ تقرير تفتيش المركبة',
+  openMovementBlockingTitle: 'حركة غير ربحية مفتوحة',
+  openMovementBlockingDesc:
+    'هذه المركبة خارجياً حالياً مع {{operator}}. أغلق هذه الحركة غير الربحية قبل تسليم عقد الإيجار.',
+  closeMovementBtn: 'إغلاق الحركة',
 
   collectingToday: 'استلامات اليوم',
   dueBackToday: 'مرتجعات اليوم',

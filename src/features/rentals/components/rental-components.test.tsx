@@ -1686,6 +1686,45 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
     expect(screen.getByRole('button', { name: 'Same as OUT' })).toBeInTheDocument()
   })
 
+  it('blocks hand-over inside HandoverDialog when vehicle has an open non-revenue movement and links to close it', () => {
+    vi.spyOn(rentalQueries, 'useCheckOutRental').mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn(),
+    } as unknown as ReturnType<typeof rentalQueries.useCheckOutRental>)
+    vi.spyOn(rentalQueries, 'useCheckInRental').mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn(),
+    } as unknown as ReturnType<typeof rentalQueries.useCheckInRental>)
+
+    renderWithWorkspace(
+      <MemoryRouter>
+        <HandoverDialog
+          open
+          onOpenChange={vi.fn()}
+          rentalId="rental-1"
+          phase="pickup"
+          timeZone="Asia/Muscat"
+          distanceUnit="km"
+          currentOdometer={1200}
+          openMovement={{
+            id: 'mov-99',
+            operator_name: 'Workshop Driver',
+            started_at: '2026-12-17T08:00:00Z',
+          }}
+          movementCloseHref="/vehicle-movements/mov-99/edit?action=return&returnTo=%2Frentals%2Frental-1"
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Open non-revenue movement')).toBeInTheDocument()
+    expect(screen.getByText(/Workshop Driver/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Close movement/i })).toHaveAttribute(
+      'href',
+      '/vehicle-movements/mov-99/edit?action=return&returnTo=%2Frentals%2Frental-1',
+    )
+    expect(screen.getByRole('button', { name: 'Hand over' })).toBeDisabled()
+  })
+
   it('shows replacement KM reading, condition notes, photo upload, and bilingual check report after picking replacement vehicle', async () => {
     const swapMutate = vi.fn().mockResolvedValue({})
     const saveReportMutate = vi.fn().mockResolvedValue({})

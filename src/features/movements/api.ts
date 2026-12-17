@@ -83,6 +83,24 @@ export async function fetchVehicleMovementsForMatching(
   return data ?? []
 }
 
+export async function fetchOpenVehicleMovement(
+  organizationId: string,
+  vehicleId: string,
+): Promise<VehicleMovement | null> {
+  const { data, error } = await getSupabaseClient()
+    .from('vehicle_movements')
+    .select('*')
+    .eq('organization_id', organizationId)
+    .eq('vehicle_id', vehicleId)
+    .eq('status', 'out')
+    .order('started_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (error) throw toAppError(error)
+  return data
+}
+
 export interface CreateVehicleMovementInput {
   readonly organizationId: string
   readonly vehicleId: string

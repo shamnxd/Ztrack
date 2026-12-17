@@ -406,12 +406,17 @@ export function NonRevenueMovementFormPage() {
 
   const initialVehicleId = searchParams.get('vehicleId') ?? ''
   const prefillReturn = searchParams.get('action') === 'return'
+  const rawReturnTo = searchParams.get('returnTo') ?? ''
+  const safeReturnTo =
+    rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//') ? rawReturnTo : ''
   const isEdit = Boolean(movementId)
   const movementQuery = useVehicleMovement(movementId)
 
-  const backHref = initialVehicleId
-    ? `${paths.vehicleMovements}?vehicleId=${encodeURIComponent(initialVehicleId)}`
-    : paths.vehicleMovements
+  const backHref =
+    safeReturnTo ||
+    (initialVehicleId
+      ? `${paths.vehicleMovements}?vehicleId=${encodeURIComponent(initialVehicleId)}`
+      : paths.vehicleMovements)
 
   if (isEdit && movementQuery.isPending) {
     return (

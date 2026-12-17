@@ -297,6 +297,10 @@ export const rentalOpsDe: ExtraRentalOpsStrings = {
   saveCheckReportBtn: 'Bericht speichern',
   checkReportSavedToast: 'Fahrzeugprüfbericht gespeichert',
   couldNotSaveCheckReport: 'Fahrzeugprüfbericht konnte nicht gespeichert werden',
+  openMovementBlockingTitle: 'Offene interne Fahrt',
+  openMovementBlockingDesc:
+    'Dieses Fahrzeug ist derzeit intern mit {{operator}} unterwegs. Schließen Sie diese Fahrt, bevor Sie den Mietvertrag ausgeben.',
+  closeMovementBtn: 'Fahrt schließen',
 
   collectingToday: 'Heutige Abholungen',
   dueBackToday: 'Heute fällig',

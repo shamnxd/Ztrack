@@ -297,6 +297,10 @@ export const rentalOpsFr: ExtraRentalOpsStrings = {
   saveCheckReportBtn: 'Enregistrer le rapport',
   checkReportSavedToast: 'Rapport de contrôle enregistré',
   couldNotSaveCheckReport: 'Impossible d’enregistrer le rapport de contrôle',
+  openMovementBlockingTitle: 'Mouvement hors contrat en cours',
+  openMovementBlockingDesc:
+    'Ce véhicule est actuellement sorti avec {{operator}}. Clôturez ce mouvement interne avant d’effectuer la remise du contrat.',
+  closeMovementBtn: 'Clôturer le mouvement',
 
   collectingToday: 'Départs du jour',
   dueBackToday: 'Retours du jour',

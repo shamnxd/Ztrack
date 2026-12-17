@@ -294,6 +294,10 @@ export const rentalOpsPt: ExtraRentalOpsStrings = {
   saveCheckReportBtn: 'Salvar relatório',
   checkReportSavedToast: 'Relatório de inspeção salvo',
   couldNotSaveCheckReport: 'Não foi possível salvar o relatório de inspeção',
+  openMovementBlockingTitle: 'Movimentação interna em aberto',
+  openMovementBlockingDesc:
+    'Este veículo está em uso com {{operator}}. Feche essa movimentação sem receita antes de fazer a retirada do contrato.',
+  closeMovementBtn: 'Fechar movimentação',
 
   collectingToday: 'Retiradas hoje',
   dueBackToday: 'Devoluções hoje',

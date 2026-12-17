@@ -3,6 +3,7 @@ import { useState } from 'react'
 import {
   Alert,
   Button,
+  ButtonLink,
   Dialog,
   DialogContent,
   Field,
@@ -10,6 +11,7 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui'
+import type { VehicleMovement } from '@/types/database'
 import { formatDateTime } from '@/lib/datetime/format'
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from '@/lib/datetime/timezone'
 import { useAppTranslation } from '@/lib/i18n/i18n'
@@ -65,6 +67,8 @@ export interface HandoverDialogProps {
   /** Only enabled for bilingual agreement agencies. */
   showVehicleCheckReport?: boolean
   initialVehicleCheckReport?: VehicleCheckReport | null
+  openMovement?: Pick<VehicleMovement, 'id' | 'operator_name' | 'started_at'> | null
+  movementCloseHref?: string | null
   onAddReturnLines?: (lines: QuoteLine[]) => Promise<void>
 }
 
@@ -87,8 +91,11 @@ export function HandoverDialog({
   returnGraceMinutes = 0,
   showVehicleCheckReport = false,
   initialVehicleCheckReport = null,
+  openMovement = null,
+  movementCloseHref = null,
   onAddReturnLines,
 }: HandoverDialogProps) {
+  const isCheckOutBlockedByMovement = phase === 'pickup' && Boolean(openMovement)
   const { t } = useAppTranslation()
   const toast = useToast()
   const checkOut = useCheckOutRental(rentalId)
@@ -167,6 +174,14 @@ export function HandoverDialog({
   const submit = async () => {
     setErrors({})
     setSubmitError(null)
+    if (isCheckOutBlockedByMovement && openMovement) {
+      setSubmitError(
+        t('workspace.extra.rentalOps.openMovementBlockingDesc', {
+          operator: openMovement.operator_name,
+        }),
+      )
+      return
+    }
     const parsed = handoverSchema.safeParse({ odometer, fuelPercent, notes, at })
 
     if (!parsed.success) {
@@ -301,6 +316,7 @@ export function HandoverDialog({
             <Button
               variant="primary"
               onClick={() => void submit()}
+              disabled={isCheckOutBlockedByMovement}
               isLoading={mutation.isPending || saveCheckReport.isPending}
             >
               {phase === 'pickup'
@@ -311,6 +327,24 @@ export function HandoverDialog({
         }
       >
         <div className="space-y-4">
+          {isCheckOutBlockedByMovement && openMovement ? (
+            <Alert tone="caution" title={t('workspace.extra.rentalOps.openMovementBlockingTitle')}>
+              <div className="space-y-2">
+                <p>
+                  {t('workspace.extra.rentalOps.openMovementBlockingDesc', {
+                    operator: openMovement.operator_name,
+                  })}
+                </p>
+                {movementCloseHref ? (
+                  <div>
+                    <ButtonLink to={movementCloseHref} size="sm" variant="secondary">
+                      {t('workspace.extra.rentalOps.closeMovementBtn')}
+                    </ButtonLink>
+                  </div>
+                ) : null}
+              </div>
+            </Alert>
+          ) : null}
           {submitError ? <Alert tone="critical">{submitError}</Alert> : null}
 
           <Field

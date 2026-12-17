@@ -299,6 +299,10 @@ export const rentalOpsEs: ExtraRentalOpsStrings = {
   saveCheckReportBtn: 'Guardar informe',
   checkReportSavedToast: 'Informe de inspección guardado',
   couldNotSaveCheckReport: 'No se pudo guardar el informe de inspección',
+  openMovementBlockingTitle: 'Movimiento interno abierto',
+  openMovementBlockingDesc:
+    'Este vehículo está actualmente fuera con {{operator}}. Cierra ese movimiento sin ingresos antes de entregar el alquiler.',
+  closeMovementBtn: 'Cerrar movimiento',
 
   collectingToday: 'Salidas hoy',
   dueBackToday: 'Devoluciones hoy',

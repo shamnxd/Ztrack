@@ -1046,4 +1046,104 @@ describe('client customizations, commission AP sync, movements & receipts', () =
       false,
     ])
   }, 60_000)
+
+  it('allows reserving a vehicle during an open non-revenue movement but blocks check-out and active swap until closed', async () => {
+    const owner = await signUp(db, {
+      email: 'nrm-blocker-owner@custom.test',
+      fullName: 'Movement Blocker Owner',
+      organizationName: 'Muscat Dispatch Fleet',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const orgId = owner.organizationId!
+
+    const [vehA] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+       values ($1, 'Nissan', 'Sunny', '3030 OM', 'OMR', 12000, 10000) returning id`,
+      [orgId],
+    )
+    const [vehB] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+       values ($1, 'Kia', 'Cerato', '4040 OM', 'OMR', 14000, 8000) returning id`,
+      [orgId],
+    )
+    const [cust] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name)
+       values ($1, 'individual', 'Tariq', 'Al-Harthy') returning id`,
+      [orgId],
+    )
+
+    // Log an open non-revenue movement (`status = 'out'`) on Vehicle A and Vehicle B.
+    const [movA] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `insert into public.vehicle_movements (organization_id, vehicle_id, operator_name, movement_type, status, started_at)
+         values ($1, $2, 'Workshop Staff', 'workshop', 'out', now() - interval '2 hours')
+         returning id`,
+        [orgId, vehA!.id],
+      ),
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `insert into public.vehicle_movements (organization_id, vehicle_id, operator_name, movement_type, status, started_at)
+         values ($1, $2, 'Yard Runner', 'personal', 'out', now() - interval '1 hour')`,
+        [orgId, vehB!.id],
+      ),
+    )
+
+    // Creating & confirming a reservation on Vehicle A MUST succeed while movement is open.
+    const [rental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string; status: string }>(
+        `select id, status::text from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          now() + interval '1 hour',
+          now() + interval '2 days',
+          'Muscat', 'Muscat', 'OMR', 12000, 2, 0, 0, null, null,
+          '[{"kind":"base_rental","description":"2 days","quantity":2,"unit_amount_minor":12000,"amount_minor":24000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true
+        )`,
+        [orgId, vehA!.id, cust!.id],
+      ),
+    )
+    expect(rental?.status).toBe('reserved')
+
+    // Checking out MUST be rejected until the open non-revenue movement on Vehicle A is closed.
+    await db.expectRejection(
+      () =>
+        db.asUser(owner.userId, (session) =>
+          session.sql(`select public.rental_check_out($1, 10000, 100::smallint, 'Attempt')`, [
+            rental!.id,
+          ]),
+        ),
+      /non-revenue movement.*Workshop Staff/i,
+    )
+
+    // Closing the movement (`status = 'returned'`) unlocks check-out immediately.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `update public.vehicle_movements set status = 'returned', ended_at = now() where id = $1`,
+        [movA!.id],
+      ),
+    )
+
+    const [checkedOut] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ status: string }>(
+        `select status::text from public.rental_check_out($1, 10000, 100::smallint, 'Clean')`,
+        [rental!.id],
+      ),
+    )
+    expect(checkedOut?.status).toBe('active')
+
+    // Swapping an active rental onto Vehicle B while Vehicle B has an open movement MUST also be blocked.
+    await db.expectRejection(
+      () =>
+        db.asUser(owner.userId, (session) =>
+          session.sql(
+            `select public.rental_swap_vehicle($1, $2, 10050, 8000, 90::smallint, 100::smallint, 'maintenance', 'Try swap', now(), true)`,
+            [rental!.id, vehB!.id],
+          ),
+        ),
+      /non-revenue movement.*Yard Runner/i,
+    )
+  }, 60_000)
 })

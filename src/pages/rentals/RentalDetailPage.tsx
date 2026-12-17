@@ -16,7 +16,15 @@ import {
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
-import { customerDetailPath, driverEditPath, paths, vehicleDetailPath } from '@/app/routes/paths'
+import {
+  customerDetailPath,
+  driverEditPath,
+  paths,
+  rentalDetailPath,
+  vehicleDetailPath,
+  vehicleMovementEditPath,
+} from '@/app/routes/paths'
+import { useOpenVehicleMovement } from '@/features/movements/queries'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
   Alert,
@@ -160,6 +168,8 @@ export function RentalDetailPage() {
   const canViewTolls = usePermission('tolls.view')
   const canCreateTolls = usePermission('tolls.create')
   const canViewPayments = usePermission('payments.view')
+  const canViewMovements = usePermission('movements.view')
+  const canUpdateMovements = usePermission('movements.update')
 
   const hasExpenses = usePlanFeature('expenses')
   const hasInvoices = usePlanFeature('invoices')
@@ -167,6 +177,7 @@ export function RentalDetailPage() {
   const hasAr = usePlanFeature('accounts_receivable')
   const hasPayables = usePlanFeature('accounts_payable')
   const hasCommissionPricing = usePlanFeature('commission_pricing')
+  const hasNonRevenueMovements = usePlanFeature('non_revenue_movements')
   const hasBilingualFeature = usePlanFeature('bilingual_arabic_agreement')
   const hasBilingualAgreement = isBilingualContractTemplateActive(
     organizationSettings?.agreement_template,
@@ -181,6 +192,15 @@ export function RentalDetailPage() {
   const linesQuery = useRentalLineItems(rentalId)
   const driversQuery = useRentalDrivers(rentalId)
   const assignmentsQuery = useRentalVehicleAssignments(rentalId)
+  const openMovementQuery = useOpenVehicleMovement(
+    rentalQuery.data?.vehicle_id,
+    Boolean(
+      rentalQuery.data &&
+      rentalQuery.data.status === 'reserved' &&
+      hasNonRevenueMovements &&
+      canViewMovements,
+    ),
+  )
   const [isDeleting, setIsDeleting] = useState(false)
   const deleteImpactQuery = useRentalDeleteImpact(rentalId, isDeleting)
 
@@ -275,6 +295,13 @@ export function RentalDetailPage() {
 
   const state = (action: RentalAction) => actionState(action, snapshot)
   const next = primaryAction(snapshot)
+  const openNonRevenueMovement =
+    rental.status === 'reserved' ? (openMovementQuery.data ?? null) : null
+  const checkOutBlockedByMovement = next === 'check-out' && Boolean(openNonRevenueMovement)
+  const movementCloseHref =
+    openNonRevenueMovement && canUpdateMovements
+      ? `${vehicleMovementEditPath(openNonRevenueMovement.id)}?action=return&vehicleId=${encodeURIComponent(rental.vehicle_id)}&returnTo=${encodeURIComponent(rentalDetailPath(rentalId))}`
+      : null
 
   const hasMissingAgreedDeposit = rental.deposit_minor > 0 && rental.deposit_held_minor === 0
 
@@ -331,6 +358,15 @@ export function RentalDetailPage() {
           t('workspace.extra.rentalOps.reservationHeldDesc'),
         )
       } else if (next === 'check-out') {
+        if (openNonRevenueMovement) {
+          toast.error(
+            t('workspace.extra.rentalOps.openMovementBlockingTitle'),
+            t('workspace.extra.rentalOps.openMovementBlockingDesc', {
+              operator: openNonRevenueMovement.operator_name,
+            }),
+          )
+          return
+        }
         setHandover('pickup')
       } else if (next === 'check-in') {
         setHandover('return')
@@ -567,6 +603,7 @@ export function RentalDetailPage() {
               <Button
                 variant="primary"
                 leadingIcon={<Check />}
+                disabled={checkOutBlockedByMovement}
                 onClick={() => void runPrimary()}
                 isLoading={confirmRental.isPending || completeRental.isPending}
               >
@@ -1371,11 +1408,35 @@ export function RentalDetailPage() {
                   ) : null}
                 </dl>
 
+                {openNonRevenueMovement ? (
+                  <Alert
+                    tone="caution"
+                    className="mt-4"
+                    title={t('workspace.extra.rentalOps.openMovementBlockingTitle')}
+                  >
+                    <div className="space-y-2">
+                      <p>
+                        {t('workspace.extra.rentalOps.openMovementBlockingDesc', {
+                          operator: openNonRevenueMovement.operator_name,
+                        })}
+                      </p>
+                      {movementCloseHref ? (
+                        <div>
+                          <ButtonLink to={movementCloseHref} size="sm" variant="secondary">
+                            {t('workspace.extra.rentalOps.closeMovementBtn')}
+                          </ButtonLink>
+                        </div>
+                      ) : null}
+                    </div>
+                  </Alert>
+                ) : null}
+
                 {canUpdate && (state('check-out').available || state('check-in').available) ? (
                   <div className="mt-4 space-y-2">
                     <Button
                       variant="secondary"
                       className="w-full"
+                      disabled={state('check-out').available && Boolean(openNonRevenueMovement)}
                       onClick={() =>
                         setHandover(state('check-out').available ? 'pickup' : 'return')
                       }
@@ -1680,6 +1741,8 @@ export function RentalDetailPage() {
           returnGraceMinutes={activeGraceMinutes}
           showVehicleCheckReport={hasBilingualAgreement}
           initialVehicleCheckReport={rental.vehicle_check_report ?? null}
+          openMovement={handover === 'pickup' ? openNonRevenueMovement : null}
+          movementCloseHref={handover === 'pickup' ? movementCloseHref : null}
           onAddReturnLines={async (extraLines) => {
             for (const [offset, line] of extraLines.entries()) {
               await addCharge.mutateAsync({
@@ -1977,6 +2040,7 @@ export function RentalDetailPage() {
                 variant="primary"
                 className="w-full"
                 leadingIcon={<Check />}
+                disabled={checkOutBlockedByMovement}
                 onClick={() => void runPrimary()}
                 isLoading={confirmRental.isPending || completeRental.isPending}
               >

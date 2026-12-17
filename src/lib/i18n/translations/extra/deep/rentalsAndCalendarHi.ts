@@ -296,6 +296,10 @@ export const rentalOpsHi: ExtraRentalOpsStrings = {
   saveCheckReportBtn: 'रिपोर्ट सहेजें',
   checkReportSavedToast: 'वाहन जांच रिपोर्ट सहेजी गई',
   couldNotSaveCheckReport: 'वाहन जांच रिपोर्ट सहेजी नहीं जा सकी',
+  openMovementBlockingTitle: 'खुली गैर-राजस्व आवाजाही',
+  openMovementBlockingDesc:
+    'यह वाहन अभी {{operator}} के साथ बाहर है। इस रेंटल का चेक-आउट करने से पहले उस आवाजाही को बंद करें।',
+  closeMovementBtn: 'आवाजाही बंद करें',
 
   collectingToday: 'आज पिक-अप',
   dueBackToday: 'आज वापसी',

@@ -301,6 +301,10 @@ export const rentalOpsEn: ExtraRentalOpsStrings = {
   saveCheckReportBtn: 'Save report',
   checkReportSavedToast: 'Vehicle check report saved',
   couldNotSaveCheckReport: 'Could not save vehicle check report',
+  openMovementBlockingTitle: 'Open non-revenue movement',
+  openMovementBlockingDesc:
+    'This vehicle is currently out with {{operator}}. Close that non-revenue movement before checking out this rental.',
+  closeMovementBtn: 'Close movement',
 
   collectingToday: 'Collecting today',
   dueBackToday: 'Due back today',

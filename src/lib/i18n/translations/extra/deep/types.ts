@@ -273,6 +273,9 @@ export interface ExtraRentalOpsStrings {
   readonly saveCheckReportBtn: string
   readonly checkReportSavedToast: string
   readonly couldNotSaveCheckReport: string
+  readonly openMovementBlockingTitle: string
+  readonly openMovementBlockingDesc: string
+  readonly closeMovementBtn: string
 
   readonly collectingToday: string
   readonly dueBackToday: string
