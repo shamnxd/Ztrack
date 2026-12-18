@@ -1078,20 +1078,89 @@ describe('RenterSignaturePad', () => {
     expect(onChange).toHaveBeenCalledWith(pngBlob)
     expect(ctxStub.strokeStyle).toBe('#1D4ED8')
     expect(ctxStub.fillStyle).toBe('#1D4ED8')
-    expect(ctxStub.lineWidth).toBeGreaterThanOrEqual(3.5)
+    expect(ctxStub.lineWidth).toBeGreaterThanOrEqual(4)
     expect(ctxStub.quadraticCurveTo).toHaveBeenCalled()
 
     rerender(
       <RenterSignaturePad
         label="Renter signature"
         clearLabel="Clear"
+        placeholderLabel="Sign inside this box"
         hasSignature
         onChange={onChange}
       />,
     )
 
+    expect(screen.getByText('Sign inside this box')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Clear/i }))
     expect(onChange).toHaveBeenLastCalledWith(null)
+  })
+
+  it('smooths multi-point strokes into subdivided bold quadratic curves without straight line segments', () => {
+    const lineWidths: number[] = []
+    let currentLineWidth = 1
+    const ctxStub = {
+      setTransform: vi.fn(),
+      beginPath: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+      moveTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(() => {
+        lineWidths.push(currentLineWidth)
+      }),
+      drawImage: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      clearRect: vi.fn(),
+      lineCap: 'round',
+      lineJoin: 'round',
+      get lineWidth() {
+        return currentLineWidth
+      },
+      set lineWidth(val: number) {
+        currentLineWidth = val
+      },
+      strokeStyle: '',
+      fillStyle: '',
+      imageSmoothingEnabled: false,
+      imageSmoothingQuality: 'low',
+    }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      ctxStub as unknown as CanvasRenderingContext2D,
+    )
+    const pngBlob = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' })
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
+      callback(pngBlob)
+    })
+
+    const onChange = vi.fn()
+    renderWithWorkspace(
+      <RenterSignaturePad label="Renter signature" hasSignature={false} onChange={onChange} />,
+    )
+
+    const canvas = screen.getByLabelText('Renter signature')
+    fireEvent.pointerDown(canvas, { pointerId: 2, button: 0, clientX: 10, clientY: 80 })
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 50, clientY: 50 })
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 100, clientY: 70 })
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 150, clientY: 40 })
+
+    // Live interactive brush stays comfortable at 5px (4.0px..5.0px with 0.20 thinning).
+    expect(lineWidths.length).toBeGreaterThan(0)
+    expect(Math.min(...lineWidths)).toBeGreaterThanOrEqual(4)
+    expect(Math.max(...lineWidths)).toBeLessThanOrEqual(5)
+
+    const liveStrokeCount = lineWidths.length
+    fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 190, clientY: 60 })
+
+    expect(onChange).toHaveBeenCalledWith(pngBlob)
+    expect(ctxStub.lineTo).not.toHaveBeenCalled()
+    expect(ctxStub.quadraticCurveTo).toHaveBeenCalled()
+    // Exported contract PNG renders vector strokes at 7px base width so the
+    // signature stays crisp and bold when scaled into the contract PDF.
+    const exportWidths = lineWidths.slice(liveStrokeCount)
+    expect(Math.max(...exportWidths)).toBeCloseTo(7, 1)
   })
 })
 

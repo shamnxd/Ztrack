@@ -453,7 +453,7 @@ function AgreementSigningForm({
                 signedBadgeLabel="Ready"
                 hasSignature={Boolean(signatureBlob)}
                 onChange={setSignatureBlob}
-                height={180}
+                height={260}
               />
 
               <label
