@@ -75,6 +75,10 @@ import {
 } from '@/features/rentals/components/RentalBadges'
 import { ReplaceVehicleDialog } from '@/features/rentals/components/ReplaceVehicleDialog'
 import { SubstituteVehicleDialog } from '@/features/rentals/components/SubstituteVehicleDialog'
+import {
+  MobileRentalDetailView,
+  type MobileRentalTabId,
+} from '@/features/rentals/components/MobileRentalDetailView'
 import { isBilingualContractTemplateActive } from '@/features/rentals/contract-templates'
 import { VehicleCheckReportEditor } from '@/features/rentals/components/VehicleCheckReportEditor'
 import {
@@ -96,6 +100,8 @@ import {
   RENTAL_RATE_PLAN_OPTIONS,
   resolveMileageDefaults,
 } from '@/features/rentals/pricing'
+import { useCustomer } from '@/features/customers/queries'
+import { useVehicleThumbnails } from '@/features/vehicles/queries'
 import {
   useAddCharge,
   useCancelRental,
@@ -189,6 +195,13 @@ export function RentalDetailPage() {
 
   const rentalQuery = useRental(rentalId)
   const boardQuery = useRentalBoardEntry(rentalId)
+  const customerQuery = useCustomer(rentalQuery.data?.customer_id)
+  const thumbnails = useVehicleThumbnails(
+    useMemo(
+      () => (rentalQuery.data?.vehicle_id ? [rentalQuery.data.vehicle_id] : []),
+      [rentalQuery.data?.vehicle_id],
+    ),
+  )
   const linesQuery = useRentalLineItems(rentalId)
   const driversQuery = useRentalDrivers(rentalId)
   const assignmentsQuery = useRentalVehicleAssignments(rentalId)
@@ -229,6 +242,7 @@ export function RentalDetailPage() {
   const [isCompletingConfirm, setIsCompletingConfirm] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [mobileTab, setMobileTab] = useState<RentalDetailTab>('overview')
+  const [mobileActionsOpen, setMobileActionsOpen] = useState(false)
   const [showAddCharge, setShowAddCharge] = useState(false)
   const [editingCommission, setEditingCommission] = useState(false)
   const [commissionDraft, setCommissionDraft] = useState<CommissionDraftState | null>(null)
@@ -584,7 +598,92 @@ export function RentalDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      {/* Mobile v2 Rental Detail Overview (08 · Rental detail & 09 · Actions sheet) */}
+      {mobileTab === 'overview' ? (
+        <div className="lg:hidden">
+          <MobileRentalDetailView
+            rental={rental}
+            board={board}
+            customer={customerQuery.data}
+            thumbUrl={thumbnails.get(rental.vehicle_id)}
+            locale={locale}
+            timeZone={timeZone}
+            nextAction={next}
+            nextActionAvailable={next ? state(next).available : false}
+            nextActionReason={next ? state(next).reason : null}
+            nextActionLabel={next ? actionLabel(next) : ''}
+            checkOutBlockedByMovement={checkOutBlockedByMovement}
+            openMovementOperator={openNonRevenueMovement?.operator_name ?? null}
+            movementCloseHref={movementCloseHref}
+            canUpdate={canUpdate}
+            canRecordPayment={canRecordPayment}
+            canDelete={canDelete}
+            canEditAgreement={canEditAgreement}
+            canPassCreditNote={canPassCreditNote}
+            canReopen={canReopen}
+            canLifecyclePrimary={canLifecyclePrimary}
+            canPayPrimary={canPayPrimary}
+            canRefundDepositPrimary={canRefundDepositPrimary}
+            isPendingPrimary={confirmRental.isPending || completeRental.isPending}
+            menuActions={menuActions}
+            actionState={state}
+            actionLabel={actionLabel}
+            lineCount={lines.length}
+            isActionsOpen={mobileActionsOpen}
+            onOpenActions={setMobileActionsOpen}
+            onSelectTab={(tab: MobileRentalTabId) => {
+              if (tab === 'charges') {
+                setMobileTab('money')
+                setShowAddCharge(false)
+              } else {
+                setMobileTab(tab)
+              }
+            }}
+            onRunPrimary={() => void runPrimary()}
+            onOpenPayment={(intent) => setPayment(intent)}
+            onExtend={() => setIsExtending(true)}
+            onSubstitute={() => setIsSubstituting(true)}
+            onSwap={() => setIsSwapping(true)}
+            onEditAgreement={() => setIsEditingAgreement(true)}
+            onPassCreditNote={() => setIsPassingCreditNote(true)}
+            onReopen={() => setIsReopening(true)}
+            onCancelRental={() => setIsCancelling(true)}
+            onDeleteRental={() => setIsDeleting(true)}
+          />
+        </div>
+      ) : (
+        <div className="flex items-center justify-between pt-1 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileTab('overview')}
+            className="text-brand-600 inline-flex items-center gap-1.5 text-[16px] font-medium"
+          >
+            <ArrowLeft className="size-[18px] rtl:rotate-180" aria-hidden="true" />
+            <span>{rental.reference}</span>
+          </button>
+          <div className="flex items-center gap-1.5">
+            {rentalDetailTabs
+              .filter((tab) => tab.id !== 'overview')
+              .map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setMobileTab(tab.id)}
+                  className={cn(
+                    'rounded-full px-3 py-1 text-[13px] font-medium',
+                    mobileTab === tab.id
+                      ? 'bg-brand-600 text-white'
+                      : 'bg-surface-inset text-ink-muted',
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
+
+      <div className="hidden lg:block">
         <Link
           to={paths.rentals}
           className="text-ink-subtle hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem] transition-colors"
@@ -594,84 +693,62 @@ export function RentalDetailPage() {
         </Link>
       </div>
 
-      <PageHeader
-        title={rental.reference}
-        description={statusDescription}
-        actions={
-          <div className="hidden flex-wrap items-center gap-2 lg:flex">
-            {canUpdate && next ? (
-              <Button
-                variant="primary"
-                leadingIcon={<Check />}
-                disabled={checkOutBlockedByMovement}
-                onClick={() => void runPrimary()}
-                isLoading={confirmRental.isPending || completeRental.isPending}
-              >
-                {actionLabel(next)}
-              </Button>
-            ) : null}
+      <div className="hidden space-y-6 lg:block">
+        <PageHeader
+          title={rental.reference}
+          description={statusDescription}
+          actions={
+            <div className="hidden flex-wrap items-center gap-2 lg:flex">
+              {canUpdate && next ? (
+                <Button
+                  variant="primary"
+                  leadingIcon={<Check />}
+                  disabled={checkOutBlockedByMovement}
+                  onClick={() => void runPrimary()}
+                  isLoading={confirmRental.isPending || completeRental.isPending}
+                >
+                  {actionLabel(next)}
+                </Button>
+              ) : null}
 
-            {canReopen ? (
-              <Button
-                variant="secondary"
-                leadingIcon={<RotateCcw />}
-                onClick={() => setIsReopening(true)}
-                isLoading={reopenRental.isPending}
-              >
-                {t('workspace.extra.rentalOps.reopenAgreementBtn')}
-              </Button>
-            ) : null}
+              {canReopen ? (
+                <Button
+                  variant="secondary"
+                  leadingIcon={<RotateCcw />}
+                  onClick={() => setIsReopening(true)}
+                  isLoading={reopenRental.isPending}
+                >
+                  {t('workspace.extra.rentalOps.reopenAgreementBtn')}
+                </Button>
+              ) : null}
 
-            {renderMoreMenu('bottom')}
-          </div>
-        }
-      />
+              {renderMoreMenu('bottom')}
+            </div>
+          }
+        />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <RentalStatusBadge status={rental.status} returnedAt={rental.returned_at} />
-        <PaymentStatusBadge status={rental.payment_status} />
-        <OverdueBadge isOverdue={board?.is_overdue ?? false} />
-        {rental.extension_count > 0 ? (
-          <span className="text-ink-subtle text-[0.75rem]">
-            {t('workspace.extra.rentalOps.extendedTimes', {
-              count: rental.extension_count,
-              timeUnit:
-                rental.extension_count === 1
-                  ? t('workspace.extra.rentalOps.timeSingle')
-                  : t('workspace.extra.rentalOps.timePlural'),
-            })}
-          </span>
-        ) : null}
-      </div>
-
-      <div
-        role="tablist"
-        aria-label={t('workspace.pages.rentalSectionsLabel')}
-        className="border-line bg-surface-inset grid grid-cols-4 gap-1 rounded-lg border p-1 lg:hidden"
-      >
-        {rentalDetailTabs.map((tab) => {
-          const isActive = mobileTab === tab.id
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setMobileTab(tab.id)}
-              className={cn(
-                'min-h-11 rounded-md px-2 text-xs font-medium transition-colors',
-                isActive ? 'bg-surface text-ink shadow-raised' : 'text-ink-muted hover:text-ink',
-              )}
-            >
-              {tab.label}
-            </button>
-          )
-        })}
+        <div className="flex flex-wrap items-center gap-2">
+          <RentalStatusBadge status={rental.status} returnedAt={rental.returned_at} />
+          <PaymentStatusBadge status={rental.payment_status} />
+          <OverdueBadge isOverdue={board?.is_overdue ?? false} />
+          {rental.extension_count > 0 ? (
+            <span className="text-ink-subtle text-[0.75rem]">
+              {t('workspace.extra.rentalOps.extendedTimes', {
+                count: rental.extension_count,
+                timeUnit:
+                  rental.extension_count === 1
+                    ? t('workspace.extra.rentalOps.timeSingle')
+                    : t('workspace.extra.rentalOps.timePlural'),
+              })}
+            </span>
+          ) : null}
+        </div>
       </div>
 
       {next && !state(next).available ? (
         <Alert
           tone="caution"
+          className="hidden lg:flex"
           title={t('workspace.extra.rentalOps.cannotActionYet', {
             action: actionLabel(next).toLowerCase(),
           })}
@@ -686,7 +763,12 @@ export function RentalDetailPage() {
         </Alert>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div
+        className={cn(
+          'grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]',
+          mobileTab === 'overview' && 'hidden lg:grid',
+        )}
+      >
         <div className="min-w-0 space-y-6">
           <div className={cn('space-y-6 lg:block', mobileTab !== 'overview' && 'hidden')}>
             <Card>
@@ -2032,7 +2114,7 @@ export function RentalDetailPage() {
         </ul>
       </ConfirmDialog>
 
-      {showStickyMobileBar ? (
+      {showStickyMobileBar && mobileTab !== 'overview' ? (
         <div className="border-line bg-surface/95 sticky bottom-0 z-30 -mx-4 flex items-center justify-between gap-2 border-t px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:-mx-6 sm:px-6 lg:hidden">
           <div className="min-w-0 flex-1">
             {canLifecyclePrimary && next ? (
