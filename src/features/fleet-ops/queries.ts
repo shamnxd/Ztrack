@@ -7,22 +7,29 @@ import {
 } from '@tanstack/react-query'
 
 import { updateVehicleDocument } from '@/features/vehicles/api'
+import { vehicleKeys } from '@/features/vehicles/queries'
 import { useOrganization } from '@/features/workspace/workspace-context'
 
 import {
   type MaintenancePageQuery,
   type SaveMaintenanceInput,
+  type SaveServiceComponentInput,
   createMaintenanceRecord,
+  createServiceComponent,
   deleteMaintenanceRecord,
+  deleteServiceComponent,
   fetchAllVehicleDocuments,
   fetchMaintenancePage,
   fetchMaintenanceRecord,
   fetchMaintenanceRecords,
+  fetchServiceComponents,
   updateMaintenanceRecord,
 } from './api'
 
 export const fleetOpsKeys = {
   maintenance: (organizationId: string) => ['organization', organizationId, 'maintenance'] as const,
+  components: (organizationId: string) =>
+    ['organization', organizationId, 'maintenance-components'] as const,
   maintenanceDetail: (organizationId: string, recordId: string) =>
     ['organization', organizationId, 'maintenance', 'detail', recordId] as const,
   maintenancePaged: (organizationId: string, query: Omit<MaintenancePageQuery, 'organizationId'>) =>
@@ -32,7 +39,16 @@ export const fleetOpsKeys = {
 }
 
 function invalidateMaintenance(client: QueryClient, organizationId: string): Promise<void> {
-  return client.invalidateQueries({ queryKey: fleetOpsKeys.maintenance(organizationId) })
+  return Promise.all([
+    client.invalidateQueries({ queryKey: fleetOpsKeys.maintenance(organizationId) }),
+    client.invalidateQueries({ queryKey: vehicleKeys.all(organizationId) }),
+    client.invalidateQueries({
+      predicate: (query) =>
+        query.queryKey[0] === 'organization' &&
+        query.queryKey[1] === organizationId &&
+        query.queryKey[4] === 'notifications',
+    }),
+  ]).then(() => undefined)
 }
 
 export function useMaintenanceRecords() {
@@ -94,6 +110,41 @@ export function useDeleteMaintenanceRecord() {
     mutationFn: (recordId: string) => deleteMaintenanceRecord(recordId),
     onSuccess: () => invalidateMaintenance(client, organization.id),
     meta: { silent: true },
+  })
+}
+
+export function useServiceComponents() {
+  const organization = useOrganization()
+  return useQuery({
+    queryKey: fleetOpsKeys.components(organization.id),
+    queryFn: () => fetchServiceComponents(organization.id),
+    staleTime: 60_000,
+  })
+}
+
+export function useCreateServiceComponent() {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: SaveServiceComponentInput) =>
+      createServiceComponent(organization.id, input),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: fleetOpsKeys.components(organization.id) }),
+  })
+}
+
+export function useDeleteServiceComponent() {
+  const organization = useOrganization()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (componentId: string) => deleteServiceComponent(componentId),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: fleetOpsKeys.components(organization.id) }),
+        invalidateMaintenance(client, organization.id),
+      ]),
   })
 }
 

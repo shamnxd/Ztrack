@@ -380,6 +380,133 @@ describe('vehicle compliance conditions', () => {
     )
     expect(kinds(await feed(cast.owner))).not.toContain('vehicle_compliance_expired')
   })
+
+  it('alerts within 1 week before next_service_on and escalates to overdue past the date', async () => {
+    // 10 days out: outside the 7-day service window.
+    await db.sql(
+      `update public.vehicles set next_service_on = (now() at time zone 'Europe/Paris')::date + 10
+        where id = $1`,
+      [cast.vehicleId],
+    )
+    expect(kinds(await feed(cast.owner))).not.toContain('vehicle_service_due')
+
+    // 5 days out: inside the 7-day service window.
+    await db.sql(
+      `update public.vehicles set next_service_on = (now() at time zone 'Europe/Paris')::date + 5
+        where id = $1`,
+      [cast.vehicleId],
+    )
+    const due = (await feed(cast.owner)).find((r) => r.kind === 'vehicle_service_due')
+    expect(due).toBeTruthy()
+    expect(due?.severity).toBe('attention')
+
+    // Past the service date: escalates to overdue.
+    await db.sql(
+      `update public.vehicles set next_service_on = (now() at time zone 'Europe/Paris')::date - 1
+        where id = $1`,
+      [cast.vehicleId],
+    )
+    const rows = await feed(cast.owner)
+    const overdue = rows.find((r) => r.kind === 'vehicle_service_overdue')
+    expect(overdue).toBeTruthy()
+    expect(overdue?.severity).toBe('urgent')
+    expect(overdue?.fingerprint).not.toBe(due?.fingerprint)
+    expect(rows.find((r) => r.kind === 'vehicle_service_due')).toBeUndefined()
+  })
+
+  it('alerts within 500 km before next_service_odometer and escalates when reached', async () => {
+    await db.sql(
+      `update public.vehicles set odometer = 49000, next_service_odometer = 50000
+        where id = $1`,
+      [cast.vehicleId],
+    )
+    expect(kinds(await feed(cast.owner))).not.toContain('vehicle_service_due')
+
+    await db.sql(`update public.vehicles set odometer = 49600 where id = $1`, [cast.vehicleId])
+    const due = (await feed(cast.owner)).find((r) => r.kind === 'vehicle_service_due')
+    expect(due).toBeTruthy()
+    expect(due?.severity).toBe('attention')
+
+    await db.sql(`update public.vehicles set odometer = 50100 where id = $1`, [cast.vehicleId])
+    const rows = await feed(cast.owner)
+    expect(rows.find((r) => r.kind === 'vehicle_service_overdue')).toBeTruthy()
+    expect(rows.find((r) => r.kind === 'vehicle_service_due')).toBeUndefined()
+
+    // Completing a maintenance record with a new future service clears the alert.
+    await db.sql(
+      `insert into public.maintenance_records
+         (organization_id, vehicle_id, service_type, status, title, currency,
+          next_service_on, next_service_odometer_km)
+       values ($1, $2, 'preventive', 'completed', '50k service', 'EUR',
+               (now() at time zone 'Europe/Paris')::date + 180, 60000)`,
+      [cast.organizationId, cast.vehicleId],
+    )
+    const afterService = await feed(cast.owner)
+    expect(afterService.find((r) => r.kind === 'vehicle_service_overdue')).toBeUndefined()
+    expect(afterService.find((r) => r.kind === 'vehicle_service_due')).toBeUndefined()
+  })
+
+  it('tracks custom service components independently by KM without overwriting general vehicle service', async () => {
+    await db.sql(
+      `update public.vehicles set odometer = 69000, next_service_odometer = 80000
+        where id = $1`,
+      [cast.vehicleId],
+    )
+
+    const [component] = await db.sql<{ id: string }>(
+      `insert into public.maintenance_service_components
+         (organization_id, name, base_service_type, interval_km)
+       values ($1, 'Brake pads', 'preventive', 30000)
+       returning id`,
+      [cast.organizationId],
+    )
+
+    await db.sql(
+      `insert into public.maintenance_records
+         (organization_id, vehicle_id, component_id, service_type, status, title, currency,
+          completed_on, odometer_km, next_service_odometer_km)
+       values ($1, $2, $3, 'preventive', 'completed', 'Brake pads replacement', 'EUR',
+               (now() at time zone 'Europe/Paris')::date - 30, 40000, 70000)`,
+      [cast.organizationId, cast.vehicleId, component!.id],
+    )
+
+    // General vehicle next_service_odometer stays 80000 (not overwritten by component job).
+    const [veh] = await db.sql<{ next_service_odometer: number }>(
+      `select next_service_odometer from public.vehicles where id = $1`,
+      [cast.vehicleId],
+    )
+    expect(veh?.next_service_odometer).toBe(80000)
+
+    // Outside 500 km window -> no alert yet.
+    expect(kinds(await feed(cast.owner))).not.toContain('vehicle_service_due')
+
+    // Within 500 km of 70000 -> component alert appears.
+    await db.sql(`update public.vehicles set odometer = 69600 where id = $1`, [cast.vehicleId])
+    const compDue = (await feed(cast.owner)).find(
+      (r) =>
+        r.kind === 'vehicle_service_due' &&
+        (r as unknown as { context?: { component?: string } }).context?.component === 'Brake pads',
+    )
+    expect(compDue).toBeTruthy()
+    expect(compDue?.action_path).toBe(`/maintenance?vehicleId=${cast.vehicleId}`)
+
+    // Reach 70000 -> escalates to overdue.
+    await db.sql(`update public.vehicles set odometer = 70050 where id = $1`, [cast.vehicleId])
+    expect(kinds(await feed(cast.owner))).toContain('vehicle_service_overdue')
+
+    // Replace component and set next target 100000 -> clears old alert.
+    await db.sql(
+      `insert into public.maintenance_records
+         (organization_id, vehicle_id, component_id, service_type, status, title, currency,
+          completed_on, odometer_km, next_service_odometer_km)
+       values ($1, $2, $3, 'preventive', 'completed', 'Brake pads replacement #2', 'EUR',
+               (now() at time zone 'Europe/Paris')::date, 70050, 100050)`,
+      [cast.organizationId, cast.vehicleId, component!.id],
+    )
+    const cleared = await feed(cast.owner)
+    expect(cleared.find((r) => r.kind === 'vehicle_service_overdue')).toBeUndefined()
+    expect(cleared.find((r) => r.kind === 'vehicle_service_due')).toBeUndefined()
+  })
 })
 
 // -----------------------------------------------------------------------------
@@ -561,10 +688,14 @@ describe('per-user state', () => {
       ]),
     )
 
-    expect((await feed(cast.owner)).find((r) => r.fingerprint === item!.fingerprint)).toBeUndefined()
+    expect(
+      (await feed(cast.owner)).find((r) => r.fingerprint === item!.fingerprint),
+    ).toBeUndefined()
     expect((await feed(cast.staff)).find((r) => r.fingerprint === item!.fingerprint)).toBeTruthy()
     // Still there when looking back, and the vehicle is still uninsured.
-    expect((await feed(cast.owner, 'all')).find((r) => r.fingerprint === item!.fingerprint)).toBeTruthy()
+    expect(
+      (await feed(cast.owner, 'all')).find((r) => r.fingerprint === item!.fingerprint),
+    ).toBeTruthy()
   })
 
   it('does not let a dismissed warning silence the escalation that follows', async () => {
@@ -602,7 +733,9 @@ describe('per-user state', () => {
         item!.fingerprint,
       ]),
     )
-    expect((await feed(cast.owner)).find((r) => r.fingerprint === item!.fingerprint)).toBeUndefined()
+    expect(
+      (await feed(cast.owner)).find((r) => r.fingerprint === item!.fingerprint),
+    ).toBeUndefined()
 
     await db.sql(
       `update public.notification_states set snoozed_until = now() - interval '1 minute'
@@ -644,17 +777,15 @@ describe('per-user state', () => {
      * notification that fixed itself would misdescribe what happened.
      */
     await reservedRental(6, 72)
-    const invented = 'vehicle_compliance_expired:00000000-0000-0000-0000-000000000000:insurance:2020-01-01'
+    const invented =
+      'vehicle_compliance_expired:00000000-0000-0000-0000-000000000000:insurance:2020-01-01'
 
     await db.asUser(cast.owner, async (session) => {
       await session.sql(`select public.notification_mark_read($1, $2)`, [
         cast.organizationId,
         invented,
       ])
-      await session.sql(`select public.notification_dismiss($1, $2)`, [
-        cast.organizationId,
-        'junk',
-      ])
+      await session.sql(`select public.notification_dismiss($1, $2)`, [cast.organizationId, 'junk'])
       await session.sql(`select public.notification_snooze($1, $2, now() + interval '1 day')`, [
         cast.organizationId,
         'junk-2',
@@ -956,9 +1087,10 @@ describe('event notifications', () => {
     // would keep the history and lose the ability to close an account.
     await db.sql(`delete from public.organizations where id = $1`, [cast.organizationId])
 
-    const left = await db.sql(`select 1 from public.notification_events where organization_id = $1`, [
-      cast.organizationId,
-    ])
+    const left = await db.sql(
+      `select 1 from public.notification_events where organization_id = $1`,
+      [cast.organizationId],
+    )
     expect(left).toHaveLength(0)
   })
 })
@@ -1080,9 +1212,10 @@ describe('ordering and scopes', () => {
   it('refuses an unknown scope rather than quietly showing everything', async () => {
     await db.asUser(cast.owner, async (session) => {
       await session.expectRejection(
-        () => session.sql(`select * from public.notification_feed($1, 'everything')`, [
-          cast.organizationId,
-        ]),
+        () =>
+          session.sql(`select * from public.notification_feed($1, 'everything')`, [
+            cast.organizationId,
+          ]),
         /unknown notification scope/i,
       )
     })

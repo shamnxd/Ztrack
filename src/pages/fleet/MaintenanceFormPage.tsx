@@ -27,8 +27,11 @@ import {
 import {
   useCreateMaintenanceRecord,
   useMaintenanceRecord,
+  useServiceComponents,
   useUpdateMaintenanceRecord,
 } from '@/features/fleet-ops/queries'
+import { ServiceComponentsDialog } from '@/features/fleet-ops/components/ServiceComponentsDialog'
+import { useDistanceUnit } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { useAppTranslation } from '@/lib/i18n/i18n'
@@ -44,6 +47,7 @@ import type { MaintenanceRecord, MaintenanceServiceType, MaintenanceStatus } fro
 interface MaintenanceFormValues {
   vehicleId: string
   vendorId: string
+  componentId: string
   serviceType: MaintenanceServiceType
   status: MaintenanceStatus
   title: string
@@ -63,6 +67,7 @@ function emptyMaintenanceForm(today: string): MaintenanceFormValues {
   return {
     vehicleId: '',
     vendorId: '',
+    componentId: '',
     serviceType: 'preventive',
     status: 'scheduled',
     title: '',
@@ -83,6 +88,7 @@ function recordToForm(record: MaintenanceRecord): MaintenanceFormValues {
   return {
     vehicleId: record.vehicle_id,
     vendorId: record.vendor_id ?? '',
+    componentId: record.component_id ?? '',
     serviceType: record.service_type,
     status: record.status,
     title: record.title,
@@ -126,9 +132,13 @@ function MaintenanceFormBody({
   const locale = activeLocale || organization.locale
   const navigate = useNavigate()
   const toast = useToast()
+  const distanceUnit = useDistanceUnit()
   const canCreateVendor = usePermission('expenses.create')
+  const canCreateComponent = usePermission('maintenance.create')
+  const canDeleteComponent = usePermission('maintenance.delete')
   const vehiclesQuery = useVehicleOptions(true)
   const vendorsQuery = useExpenseVendors()
+  const componentsQuery = useServiceComponents()
   const createRecord = useCreateMaintenanceRecord()
   const updateRecord = useUpdateMaintenanceRecord()
 
@@ -143,9 +153,18 @@ function MaintenanceFormBody({
         },
   )
   const [error, setError] = useState<string | null>(null)
+  const [isComponentsOpen, setIsComponentsOpen] = useState(false)
+  const [nextKmTouched, setNextKmTouched] = useState(() =>
+    Boolean(
+      existing?.next_service_odometer_km !== null &&
+      existing?.next_service_odometer_km !== undefined,
+    ),
+  )
 
   const vehicles = vehiclesQuery.data ?? []
   const vendors = vendorsQuery.data ?? []
+  const components = componentsQuery.data ?? []
+  const selectedComponent = components.find((c) => c.id === form.componentId) ?? null
   const currentVendor = existing?.vendor_id
     ? (vendors.find((v) => v.id === existing.vendor_id) ?? null)
     : null
@@ -217,6 +236,7 @@ function MaintenanceFormBody({
     const input = {
       vehicleId: form.vehicleId,
       vendorId: form.vendorId || null,
+      componentId: form.componentId || null,
       serviceType: form.serviceType,
       status: form.status,
       title,
@@ -297,17 +317,89 @@ function MaintenanceFormBody({
                 placeholder={t('workspace.extra.opsFinancingDeep.jobTitlePlaceholder')}
               />
             </Field>
-            <Field label={t('workspace.extra.opsFinancingDeep.serviceTypeLabel')} required>
-              <Select
-                value={form.serviceType}
-                options={MAINTENANCE_SERVICE_TYPE_OPTIONS.map((o) => ({
-                  value: o.value,
-                  label: o.label,
-                }))}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, serviceType: e.target.value as MaintenanceServiceType }))
-                }
-              />
+            <Field
+              label={t('workspace.extra.opsFinancingDeep.serviceTypeLabel')}
+              required
+              hint={
+                selectedComponent?.interval_km
+                  ? t('workspace.extra.opsFinancingDeep.componentEverySummary', {
+                      value: selectedComponent.interval_km.toLocaleString(locale),
+                      unit: distanceUnit,
+                    })
+                  : undefined
+              }
+            >
+              <div className="space-y-1.5">
+                <Select
+                  aria-label={t('workspace.extra.opsFinancingDeep.serviceTypeLabel')}
+                  value={form.componentId ? `component:${form.componentId}` : form.serviceType}
+                  options={[
+                    ...MAINTENANCE_SERVICE_TYPE_OPTIONS.map((o) => ({
+                      value: o.value,
+                      label: o.label,
+                    })),
+                    ...components.map((c) => ({
+                      value: `component:${c.id}`,
+                      label: c.interval_km
+                        ? `${c.name} (${t(
+                            'workspace.extra.opsFinancingDeep.componentEverySummary',
+                            {
+                              value: c.interval_km.toLocaleString(locale),
+                              unit: distanceUnit,
+                            },
+                          )})`
+                        : c.name,
+                    })),
+                    ...(canCreateComponent
+                      ? [
+                          {
+                            value: '__add_component__',
+                            label: t('workspace.extra.opsFinancingDeep.addComponentOption'),
+                          },
+                        ]
+                      : []),
+                  ]}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    if (value === '__add_component__') {
+                      setIsComponentsOpen(true)
+                      return
+                    }
+                    if (value.startsWith('component:')) {
+                      const componentId = value.slice('component:'.length)
+                      const comp = components.find((c) => c.id === componentId)
+                      if (comp) {
+                        const odo = parseOptionalInt(form.odometerKm)
+                        const suggestedNext =
+                          comp.interval_km && typeof odo === 'number' && !nextKmTouched
+                            ? String(odo + comp.interval_km)
+                            : undefined
+                        setForm((f) => ({
+                          ...f,
+                          componentId: comp.id,
+                          serviceType: comp.base_service_type,
+                          nextServiceOdometerKm: suggestedNext ?? f.nextServiceOdometerKm,
+                        }))
+                      }
+                      return
+                    }
+                    setForm((f) => ({
+                      ...f,
+                      componentId: '',
+                      serviceType: value as MaintenanceServiceType,
+                    }))
+                  }}
+                />
+                {canCreateComponent ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsComponentsOpen(true)}
+                    className="text-brand-700 text-xs font-medium hover:underline"
+                  >
+                    {t('workspace.extra.opsFinancingDeep.addComponentOption')}
+                  </button>
+                ) : null}
+              </div>
             </Field>
           </div>
 
@@ -365,7 +457,18 @@ function MaintenanceFormBody({
               <Input
                 inputMode="numeric"
                 value={form.odometerKm}
-                onChange={(e) => setForm((f) => ({ ...f, odometerKm: e.target.value }))}
+                onChange={(e) => {
+                  const nextOdoRaw = e.target.value
+                  const odo = parseOptionalInt(nextOdoRaw)
+                  setForm((f) => ({
+                    ...f,
+                    odometerKm: nextOdoRaw,
+                    nextServiceOdometerKm:
+                      selectedComponent?.interval_km && typeof odo === 'number' && !nextKmTouched
+                        ? String(odo + selectedComponent.interval_km)
+                        : f.nextServiceOdometerKm,
+                  }))
+                }}
                 placeholder="42500"
               />
             </Field>
@@ -411,7 +514,10 @@ function MaintenanceFormBody({
               <Input
                 inputMode="numeric"
                 value={form.nextServiceOdometerKm}
-                onChange={(e) => setForm((f) => ({ ...f, nextServiceOdometerKm: e.target.value }))}
+                onChange={(e) => {
+                  setNextKmTouched(e.target.value.trim().length > 0)
+                  setForm((f) => ({ ...f, nextServiceOdometerKm: e.target.value }))
+                }}
                 placeholder="52500"
               />
             </Field>
@@ -444,6 +550,27 @@ function MaintenanceFormBody({
             : t('workspace.extra.opsFinancingDeep.saveJobBtn')}
         </Button>
       </div>
+
+      <ServiceComponentsDialog
+        open={isComponentsOpen}
+        onOpenChange={setIsComponentsOpen}
+        canCreate={canCreateComponent}
+        canDelete={canDeleteComponent}
+        onCreated={(created) => {
+          const odo = parseOptionalInt(form.odometerKm)
+          const suggestedNext =
+            created.interval_km && typeof odo === 'number' && !nextKmTouched
+              ? String(odo + created.interval_km)
+              : undefined
+          setForm((f) => ({
+            ...f,
+            componentId: created.id,
+            serviceType: created.base_service_type,
+            nextServiceOdometerKm: suggestedNext ?? f.nextServiceOdometerKm,
+          }))
+          setIsComponentsOpen(false)
+        }}
+      />
     </form>
   )
 }

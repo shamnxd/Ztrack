@@ -82,6 +82,8 @@ export const fleetPeopleDeepHi: ExtraFleetPeopleDeepStrings = {
   monthlyRateLabel: 'मासिक दर',
   monthlyRateCurrencyHint: 'वैकल्पिक · {{currency}} में।',
   odometerLabel: 'ओडोमीटर',
+  nextServiceOdometerLabel: 'अगली सर्विस ({{unit}})',
+  nextServiceOdometerHint: 'वैकल्पिक · अगली सर्विस के लिए लक्ष्य ओडोमीटर।',
   colourPlaceholder: 'सफ़ेद',
   categoryHint: 'इकोनॉमी, SUV, वैन…',
   seatsLabel: 'सीटें',

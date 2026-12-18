@@ -222,6 +222,7 @@ function buildAdapter(
           transmission: TRANSMISSION_SYNONYMS[transmissionCell] ?? null,
           seats: read('seats'),
           odometer: odometerCell === '' ? '0' : odometerCell,
+          nextServiceOdometer: '',
           dailyRate: read('dailyRate') || '0',
           currency,
           status: STATUS_SYNONYMS[statusCell] ?? 'available',

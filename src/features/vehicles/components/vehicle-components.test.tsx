@@ -1,13 +1,26 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
+import {
+  WorkspaceContext,
+  type WorkspaceContextValue,
+} from '@/features/workspace/workspace-context'
 import type { ComplianceOptions } from '@/lib/compliance/expiry'
-import type { FleetStatusCountsRow, VehicleFleetEntry, VehicleStatus } from '@/types/database'
+import type {
+  FleetStatusCountsRow,
+  Organization,
+  OrganizationMember,
+  VehicleFleetEntry,
+  VehicleStatus,
+} from '@/types/database'
 
 import { FleetSummary } from './FleetSummary'
 import { VehicleCardList } from './VehicleCardList'
+import { VehicleCompliancePanel } from './VehicleCompliancePanel'
+import { VehicleForm } from './VehicleForm'
 import { VehicleStatusBadge } from './VehicleStatusBadge'
 import { vehicleStatusLabel } from './vehicle-status'
 import { VehicleTable } from './VehicleTable'
@@ -352,5 +365,92 @@ describe('FleetSummary', () => {
 
     expect(screen.queryByText('12')).not.toBeInTheDocument()
     expect(screen.getByText('Available')).toBeInTheDocument()
+  })
+})
+
+function renderWithWorkspaceProvider(ui: React.ReactNode) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const value: WorkspaceContextValue = {
+    status: 'ready',
+    memberships: [],
+    organization: {
+      id: 'org-1',
+      name: 'Test Fleet',
+      default_currency: 'EUR',
+      locale: 'en',
+      time_zone: 'Europe/Paris',
+      country_code: 'FR',
+    } as unknown as Organization,
+    membership: { role: 'owner' } as unknown as OrganizationMember,
+    role: 'owner',
+    planSelected: true,
+    planLimits: {},
+    error: null,
+    switchOrganization: vi.fn(),
+    refresh: () => Promise.resolve(),
+  }
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <WorkspaceContext.Provider value={value}>{ui}</WorkspaceContext.Provider>
+    </QueryClientProvider>,
+  )
+}
+
+describe('VehicleForm next service KM', () => {
+  it('places Next service KM right after Odometer and submits the numeric value', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+
+    renderWithWorkspaceProvider(
+      <VehicleForm
+        currency="EUR"
+        submitLabel="Add"
+        onSubmit={onSubmit}
+        onCancel={() => undefined}
+      />,
+    )
+
+    const odometerInput = screen.getByLabelText(/Odometer/i)
+    const nextServiceInput = screen.getByLabelText(/Next service KM/i)
+    expect(odometerInput.compareDocumentPosition(nextServiceInput)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+
+    await user.type(screen.getByLabelText(/Make/i), 'Toyota')
+    await user.type(screen.getByLabelText(/Model/i), 'Corolla')
+    await user.type(screen.getByLabelText(/Registration plate/i), 'AB-123-CD')
+    await user.type(screen.getByLabelText(/Daily rate/i), '120')
+    await user.clear(odometerInput)
+    await user.type(odometerInput, '45000')
+    await user.type(nextServiceInput, '50000')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        odometer: 45000,
+        nextServiceOdometer: 50000,
+      }),
+    )
+  })
+})
+
+describe('VehicleCompliancePanel next service KM', () => {
+  it('displays next service odometer alongside due status', () => {
+    renderWithWorkspaceProvider(
+      <VehicleCompliancePanel
+        vehicle={makeVehicle({
+          odometer: 49600,
+          next_service_on: '2026-06-20',
+          next_service_odometer: 50000,
+        })}
+        compliance={COMPLIANCE}
+        locale="en"
+      />,
+    )
+
+    expect(screen.getByText(/At 50,000 km \(400 km left\)/i)).toBeInTheDocument()
+    expect(screen.getByText('Expiring soon')).toBeInTheDocument()
   })
 })

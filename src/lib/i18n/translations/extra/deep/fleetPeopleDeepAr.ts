@@ -80,6 +80,8 @@ export const fleetPeopleDeepAr: ExtraFleetPeopleDeepStrings = {
   monthlyRateLabel: 'الأجرة الشهرية',
   monthlyRateCurrencyHint: 'اختياري · بعملة {{currency}}.',
   odometerLabel: 'العداد',
+  nextServiceOdometerLabel: 'الصيانة القادمة ({{unit}})',
+  nextServiceOdometerHint: 'اختياري · قراءة العداد المستهدفة للصيانة القادمة.',
   colourPlaceholder: 'أبيض',
   categoryHint: 'اقتصادية، SUV، فان…',
   seatsLabel: 'المقاعد',

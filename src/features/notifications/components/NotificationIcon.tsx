@@ -9,6 +9,7 @@ import {
   ReceiptText,
   UserPlus,
   Users,
+  Wrench,
 } from 'lucide-react'
 
 import { CurrencyIcon } from '@/lib/money/CurrencyIcon'
@@ -59,6 +60,9 @@ function Glyph({
     case 'vehicle_compliance_due':
     case 'vehicle_compliance_expired':
       return <CarFront className={className} />
+    case 'vehicle_service_due':
+    case 'vehicle_service_overdue':
+      return <Wrench className={className} />
     case 'financing_due':
     case 'financing_overdue':
       return <Landmark className={className} />

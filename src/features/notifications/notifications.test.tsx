@@ -226,6 +226,61 @@ describe('what the copy claims', () => {
     expect(CATEGORY_LABELS.billing).toBe('Subscription')
     expect(CATEGORY_DESCRIPTIONS.billing.length).toBeGreaterThan(10)
   })
+
+  it('describes upcoming and overdue vehicle service alerts with odometer details', () => {
+    const due = describeNotification(
+      row({
+        kind: 'vehicle_service_due',
+        severity: 'attention',
+        subject_label: 'AB-123-CD',
+        due_on: '2026-08-22',
+        context: {
+          vehicle: 'Renault Clio',
+          next_service_on: '2026-08-22',
+          next_service_odometer: 50000,
+          odometer: 49600,
+          distance_unit: 'km',
+        },
+      }),
+    )
+    expect(due.title).toBe('Service due soon for AB-123-CD')
+    expect(due.detail).toBe('Renault Clio · At 50,000 km (400 km left)')
+
+    const overdue = describeNotification(
+      row({
+        kind: 'vehicle_service_overdue',
+        severity: 'urgent',
+        subject_label: 'AB-123-CD',
+        due_on: null,
+        context: {
+          vehicle: 'Renault Clio',
+          next_service_odometer: 50000,
+          odometer: 50300,
+          distance_unit: 'km',
+        },
+      }),
+    )
+    expect(overdue.title).toBe('Service overdue for AB-123-CD')
+    expect(overdue.detail).toBe('Renault Clio · At 50,000 km (now 50,300 km)')
+
+    const componentDue = describeNotification(
+      row({
+        kind: 'vehicle_service_due',
+        severity: 'attention',
+        subject_label: 'AB-123-CD',
+        due_on: null,
+        context: {
+          component: 'Brake pads',
+          vehicle: 'Renault Clio',
+          next_service_odometer: 70000,
+          odometer: 69600,
+          distance_unit: 'km',
+        },
+      }),
+    )
+    expect(componentDue.title).toBe('Brake pads due soon for AB-123-CD')
+    expect(componentDue.detail).toBe('Renault Clio · At 70,000 km (400 km left)')
+  })
 })
 
 // -----------------------------------------------------------------------------

@@ -104,6 +104,14 @@ export function HandoverDialog({
   const mutation = phase === 'pickup' ? checkOut : checkIn
 
   const [odometer, setOdometer] = useState(currentOdometer === null ? '' : String(currentOdometer))
+  const [syncedOdometer, setSyncedOdometer] = useState(currentOdometer)
+  const [isOdometerDirty, setIsOdometerDirty] = useState(false)
+  if (currentOdometer !== syncedOdometer) {
+    setSyncedOdometer(currentOdometer)
+    if (!isOdometerDirty) {
+      setOdometer(currentOdometer === null ? '' : String(currentOdometer))
+    }
+  }
   const [fuelPercent, setFuelPercent] = useState('')
   const [notes, setNotes] = useState('')
   const [at, setAt] = useState(() => toDateTimeLocalValue(new Date(), timeZone))
@@ -385,6 +393,7 @@ export function HandoverDialog({
                 inputMode="numeric"
                 onChange={(event) => {
                   clearError('odometer')
+                  setIsOdometerDirty(true)
                   setOdometer(event.target.value)
                 }}
               />

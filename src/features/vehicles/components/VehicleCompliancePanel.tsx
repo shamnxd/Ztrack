@@ -2,11 +2,13 @@ import { CalendarClock, ShieldCheck, Stamp, Wrench } from 'lucide-react'
 import type { ComponentType } from 'react'
 
 import { CardBody, CardHeader } from '@/components/ui'
+import { useDistanceUnit } from '@/features/workspace/useOrganizationSettings'
 import {
-  describeCompliance,
-  evaluateCompliance,
-  evaluateVehicleCompliance,
   type ComplianceOptions,
+  type ComplianceStatus,
+  describeCompliance,
+  evaluateVehicleCompliance,
+  evaluateVehicleService,
 } from '@/lib/compliance/expiry'
 import { formatDate, parseIsoDate } from '@/lib/datetime/format'
 import { cn } from '@/lib/utils/cn'
@@ -43,24 +45,94 @@ export function VehicleCompliancePanel({
   compliance,
   locale,
 }: VehicleCompliancePanelProps) {
+  const distanceUnit = useDistanceUnit()
   const state = evaluateVehicleCompliance(vehicle, compliance)
-  const service = evaluateCompliance(vehicle.next_service_on, compliance)
+  const service = evaluateVehicleService(
+    {
+      odometer: vehicle.odometer,
+      nextServiceOn: vehicle.next_service_on,
+      nextServiceOdometer: vehicle.next_service_odometer ?? null,
+      distanceUnit,
+    },
+    compliance,
+  )
+
+  const formatServiceDetail = (): string => {
+    const parts: string[] = []
+    const date = service.dateStatus.expiresOn
+      ? parseIsoDate(service.dateStatus.expiresOn, compliance.timeZone)
+      : null
+    if (date) {
+      parts.push(
+        `${formatDate(date, { locale, timeZone: compliance.timeZone })} · ${describeCompliance(service.dateStatus)}`,
+      )
+    }
+    if (service.targetOdometer !== null && service.remainingDistance !== null) {
+      const targetText = `${service.targetOdometer.toLocaleString(locale)} ${distanceUnit}`
+      const distanceNote =
+        service.remainingDistance <= 0
+          ? service.remainingDistance === 0
+            ? `At ${targetText} (due now)`
+            : `${Math.abs(service.remainingDistance).toLocaleString(locale)} ${distanceUnit} past ${targetText}`
+          : `At ${targetText} (${service.remainingDistance.toLocaleString(locale)} ${distanceUnit} left)`
+      parts.push(distanceNote)
+    }
+    return parts.length > 0 ? parts.join(' · ') : 'No schedule recorded'
+  }
 
   const rows: {
     key: string
     label: string
     icon: ComponentType<{ className?: string }>
-    status: ReturnType<typeof evaluateCompliance>
+    state: ComplianceStatus['state']
+    detail: string
   }[] = [
-    { key: 'insurance', label: 'Insurance', icon: ShieldCheck, status: state.insurance },
-    { key: 'inspection', label: 'Technical inspection', icon: Stamp, status: state.inspection },
+    {
+      key: 'insurance',
+      label: 'Insurance',
+      icon: ShieldCheck,
+      state: state.insurance.state,
+      detail: state.insurance.expiresOn
+        ? `${formatDate(
+            parseIsoDate(state.insurance.expiresOn, compliance.timeZone) ??
+              new Date(state.insurance.expiresOn),
+            { locale, timeZone: compliance.timeZone },
+          )} · ${describeCompliance(state.insurance)}`
+        : 'No date recorded',
+    },
+    {
+      key: 'inspection',
+      label: 'Technical inspection',
+      icon: Stamp,
+      state: state.inspection.state,
+      detail: state.inspection.expiresOn
+        ? `${formatDate(
+            parseIsoDate(state.inspection.expiresOn, compliance.timeZone) ??
+              new Date(state.inspection.expiresOn),
+            { locale, timeZone: compliance.timeZone },
+          )} · ${describeCompliance(state.inspection)}`
+        : 'No date recorded',
+    },
     {
       key: 'registration',
       label: 'Registration and road tax',
       icon: CalendarClock,
-      status: state.registration,
+      state: state.registration.state,
+      detail: state.registration.expiresOn
+        ? `${formatDate(
+            parseIsoDate(state.registration.expiresOn, compliance.timeZone) ??
+              new Date(state.registration.expiresOn),
+            { locale, timeZone: compliance.timeZone },
+          )} · ${describeCompliance(state.registration)}`
+        : 'No date recorded',
     },
-    { key: 'service', label: 'Next service', icon: Wrench, status: service },
+    {
+      key: 'service',
+      label: 'Next service',
+      icon: Wrench,
+      state: service.state,
+      detail: formatServiceDetail(),
+    },
   ]
 
   return (
@@ -71,34 +143,24 @@ export function VehicleCompliancePanel({
       />
       <CardBody className="p-0">
         <ul className="divide-line divide-y">
-          {rows.map((row) => {
-            const date = row.status.expiresOn
-              ? parseIsoDate(row.status.expiresOn, compliance.timeZone)
-              : null
+          {rows.map((row) => (
+            <li
+              key={row.key}
+              className={cn(
+                'flex flex-wrap items-center gap-3 border-s-2 px-5 py-3.5',
+                ROW_ACCENT[complianceTone(row.state)],
+              )}
+            >
+              <row.icon className="text-ink-subtle size-4 shrink-0" aria-hidden="true" />
 
-            return (
-              <li
-                key={row.key}
-                className={cn(
-                  'flex flex-wrap items-center gap-3 border-s-2 px-5 py-3.5',
-                  ROW_ACCENT[complianceTone(row.status.state)],
-                )}
-              >
-                <row.icon className="text-ink-subtle size-4 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="text-ink text-[0.8125rem] font-medium">{row.label}</p>
+                <p className="text-ink-subtle mt-0.5 text-[0.75rem]">{row.detail}</p>
+              </div>
 
-                <div className="min-w-0 flex-1">
-                  <p className="text-ink text-[0.8125rem] font-medium">{row.label}</p>
-                  <p className="text-ink-subtle mt-0.5 text-[0.75rem]">
-                    {date
-                      ? `${formatDate(date, { locale, timeZone: compliance.timeZone })} · ${describeCompliance(row.status)}`
-                      : 'No date recorded'}
-                  </p>
-                </div>
-
-                <ComplianceBadge state={row.status.state} />
-              </li>
-            )
-          })}
+              <ComplianceBadge state={row.state} />
+            </li>
+          ))}
         </ul>
       </CardBody>
     </>

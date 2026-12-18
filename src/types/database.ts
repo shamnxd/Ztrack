@@ -525,6 +525,7 @@ type VehicleFleetRow = {
   inspection_expires_on: string | null
   registration_expires_on: string | null
   next_service_on: string | null
+  next_service_odometer?: number | null
   notes: string | null
   created_at: string
   updated_at: string
@@ -1989,11 +1990,23 @@ type ApBillPaymentRow = {
   updated_at: string
 }
 
+type MaintenanceServiceComponentRow = {
+  id: string
+  organization_id: string
+  name: string
+  base_service_type: MaintenanceServiceType
+  interval_km: number | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
 type MaintenanceRecordRow = {
   id: string
   organization_id: string
   vehicle_id: string
   vendor_id: string | null
+  component_id?: string | null
   service_type: MaintenanceServiceType
   status: MaintenanceStatus
   title: string
@@ -2753,6 +2766,8 @@ export type NotificationKind =
   | 'rental_balance_outstanding'
   | 'vehicle_compliance_due'
   | 'vehicle_compliance_expired'
+  | 'vehicle_service_due'
+  | 'vehicle_service_overdue'
   | 'financing_due'
   | 'financing_overdue'
   | 'gps_connection_unhealthy'
@@ -3624,6 +3639,19 @@ export interface Database {
         Update: Updatable<
           ApBillPaymentRow,
           'id' | 'organization_id' | 'bill_id' | 'created_by' | ManagedColumns
+        >
+        Relationships: []
+      }
+      maintenance_service_components: {
+        Row: MaintenanceServiceComponentRow
+        Insert: Insertable<
+          MaintenanceServiceComponentRow,
+          'organization_id' | 'name',
+          'id' | 'created_by' | ManagedColumns
+        >
+        Update: Updatable<
+          MaintenanceServiceComponentRow,
+          'id' | 'organization_id' | 'created_by' | ManagedColumns
         >
         Relationships: []
       }
@@ -5047,6 +5075,7 @@ export type RentalConflict = RentalConflictRow
 export type Driver = Tables<'drivers'>
 export type ApBill = Tables<'ap_bills'>
 export type ApBillPayment = Tables<'ap_bill_payments'>
+export type MaintenanceServiceComponent = Tables<'maintenance_service_components'>
 export type MaintenanceRecord = Tables<'maintenance_records'>
 export type TollAndFine = Tables<'tolls_and_fines'>
 export type ReportTaxSummaryRow = {

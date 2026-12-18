@@ -83,6 +83,8 @@ export const fleetPeopleDeepFr: ExtraFleetPeopleDeepStrings = {
   monthlyRateLabel: 'Tarif mensuel',
   monthlyRateCurrencyHint: 'Optionnel · En {{currency}}.',
   odometerLabel: 'Kilométrage',
+  nextServiceOdometerLabel: 'Prochaine révision ({{unit}})',
+  nextServiceOdometerHint: 'Optionnel · Compteur cible pour la prochaine révision.',
   colourPlaceholder: 'Blanc',
   categoryHint: 'Économique, SUV, Utilitaire…',
   seatsLabel: 'Places',

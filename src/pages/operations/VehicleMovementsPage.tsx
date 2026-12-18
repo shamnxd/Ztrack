@@ -46,6 +46,7 @@ import {
   MOVEMENT_STATUS_TONES,
   MOVEMENT_TYPE_LABELS,
 } from '@/features/movements/domain'
+import { CloseNrmDialog } from '@/features/movements/components/CloseNrmDialog'
 import { useDeleteVehicleMovement } from '@/features/movements/queries'
 import {
   type UnifiedMovementKind,
@@ -101,6 +102,7 @@ export function VehicleMovementsPage() {
   const toast = useToast()
   const deleteMovement = useDeleteVehicleMovement()
   const [deleteTarget, setDeleteTarget] = useState<VehicleMovement | null>(null)
+  const [isCloseNrmOpen, setIsCloseNrmOpen] = useState(false)
 
   const vehicleFilter = searchParams.get('vehicleId') ?? ''
   const fromDate = searchParams.get('from') ?? ''
@@ -233,18 +235,32 @@ export function VehicleMovementsPage() {
         title={t('workspace.extra.fleetOpsUi.vehicleMovementsTitle')}
         description={t('workspace.extra.fleetOpsUi.vehicleMovementsDesc')}
         actions={
-          canCreateNonRevenue ? (
-            <ButtonLink
-              variant="primary"
-              to={
-                vehicleFilter
-                  ? `${paths.vehicleMovementNew}?vehicleId=${encodeURIComponent(vehicleFilter)}`
-                  : paths.vehicleMovementNew
-              }
-              leadingIcon={<Plus />}
-            >
-              {t('workspace.extra.opsFinancingDeep.logMovementBtn')}
-            </ButtonLink>
+          canCreateNonRevenue || canUpdateNonRevenue ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {canCreateNonRevenue ? (
+                <ButtonLink
+                  variant="primary"
+                  to={
+                    vehicleFilter
+                      ? `${paths.vehicleMovementNew}?vehicleId=${encodeURIComponent(vehicleFilter)}`
+                      : paths.vehicleMovementNew
+                  }
+                  leadingIcon={<Plus />}
+                >
+                  {t('workspace.extra.opsFinancingDeep.openNrmBtn')}
+                </ButtonLink>
+              ) : null}
+              {canUpdateNonRevenue ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  leadingIcon={<CheckCircle2 />}
+                  onClick={() => setIsCloseNrmOpen(true)}
+                >
+                  {t('workspace.extra.opsFinancingDeep.closeNrmBtn')}
+                </Button>
+              ) : null}
+            </div>
           ) : undefined
         }
       />
@@ -691,6 +707,14 @@ export function VehicleMovementsPage() {
           </div>
         </>
       )}
+
+      <CloseNrmDialog
+        open={isCloseNrmOpen}
+        onOpenChange={setIsCloseNrmOpen}
+        vehicleId={vehicleFilter || undefined}
+        vehicleLookup={vehicleLookup}
+        canCreateNonRevenue={canCreateNonRevenue}
+      />
 
       <ConfirmDialog
         open={deleteTarget !== null}

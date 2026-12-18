@@ -233,6 +233,7 @@ interface VehicleWritePayload {
   transmission: TransmissionType | null
   seats: number | null
   odometer: number
+  next_service_odometer: number | null
   daily_rate_minor: number
   monthly_rate_minor: number | null
   currency: string
@@ -257,6 +258,7 @@ function toRow(values: VehicleFormValues): VehicleWritePayload {
     transmission: values.transmission,
     seats: values.seats,
     odometer: values.odometer,
+    next_service_odometer: values.nextServiceOdometer,
     daily_rate_minor: values.dailyRate,
     monthly_rate_minor: values.monthlyRate,
     currency: values.currency,

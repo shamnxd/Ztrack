@@ -44,6 +44,68 @@ export interface ComplianceOptions {
 }
 
 export const DEFAULT_COMPLIANCE_LEAD_DAYS = 30
+export const SERVICE_REMINDER_LEAD_DAYS = 7
+
+export function serviceReminderLeadDistance(distanceUnit: 'km' | 'mi' = 'km'): number {
+  return distanceUnit === 'mi' ? 300 : 500
+}
+
+export interface VehicleServiceStatus {
+  readonly state: ComplianceState
+  readonly dateStatus: ComplianceStatus
+  readonly remainingDistance: number | null
+  readonly targetOdometer: number | null
+}
+
+/**
+ * Evaluates next service readiness using a 7-day date window and a 500 km
+ * (300 mi) distance window, matching `app.notification_candidates_compliance`.
+ */
+export function evaluateVehicleService(
+  input: {
+    readonly odometer: number
+    readonly nextServiceOn: string | null | undefined
+    readonly nextServiceOdometer: number | null | undefined
+    readonly distanceUnit?: 'km' | 'mi'
+  },
+  options: Omit<ComplianceOptions, 'leadDays'>,
+): VehicleServiceStatus {
+  const dateStatus = evaluateCompliance(input.nextServiceOn, {
+    ...options,
+    leadDays: SERVICE_REMINDER_LEAD_DAYS,
+  })
+  const targetOdometer =
+    input.nextServiceOdometer !== null && input.nextServiceOdometer !== undefined
+      ? input.nextServiceOdometer
+      : null
+  const remainingDistance = targetOdometer !== null ? targetOdometer - input.odometer : null
+
+  const leadDistance = serviceReminderLeadDistance(input.distanceUnit)
+  const distanceState: ComplianceState =
+    remainingDistance === null
+      ? 'unrecorded'
+      : remainingDistance <= 0
+        ? 'expired'
+        : remainingDistance <= leadDistance
+          ? 'due-soon'
+          : 'valid'
+
+  const state =
+    dateStatus.state === 'unrecorded' && distanceState === 'unrecorded'
+      ? 'unrecorded'
+      : worstCompliance(
+          [dateStatus, { state: distanceState, daysRemaining: null, expiresOn: null }].filter(
+            (s) => s.state !== 'unrecorded',
+          ),
+        )
+
+  return {
+    state,
+    dateStatus,
+    remainingDistance,
+    targetOdometer,
+  }
+}
 
 const UNRECORDED: ComplianceStatus = { state: 'unrecorded', daysRemaining: null, expiresOn: null }
 

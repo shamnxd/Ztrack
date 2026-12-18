@@ -1146,4 +1146,114 @@ describe('client customizations, commission AP sync, movements & receipts', () =
       /non-revenue movement.*Yard Runner/i,
     )
   }, 60_000)
+
+  it('advances vehicle odometer and rental_board.vehicle_odometer when a non-revenue movement is closed with final KM', async () => {
+    const owner = await signUp(db, {
+      email: 'owner@nrm-odometer.example',
+      fullName: 'NRM Odometer Owner',
+      organizationName: 'NRM Odometer Agency',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const orgId = owner.organizationId!
+
+    const [veh] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+       values ($1, 'Toyota', 'Yaris', '5444', 'OMR', 15000, 153599) returning id`,
+      [orgId],
+    )
+    const [cust] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name)
+       values ($1, 'individual', 'Salim', 'Al-Harthy') returning id`,
+      [orgId],
+    )
+
+    // Open a non-revenue movement at the initial odometer while creating a reservation.
+    const [movement] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `insert into public.vehicle_movements
+           (organization_id, vehicle_id, operator_name, movement_type, status, started_at, odometer_out)
+         values ($1, $2, 'Afshan', 'personal', 'out', now() - interval '3 days', 153599)
+         returning id`,
+        [orgId, veh!.id],
+      ),
+    )
+
+    const [rental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string; status: string }>(
+        `select id, status::text from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          now() + interval '1 hour',
+          now() + interval '2 days',
+          'Muscat', 'Muscat', 'OMR', 15000, 2, 0, 0, null, null,
+          '[{"kind":"base_rental","description":"2 days","quantity":2,"unit_amount_minor":15000,"amount_minor":30000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true
+        )`,
+        [orgId, veh!.id, cust!.id],
+      ),
+    )
+    expect(rental?.status).toBe('reserved')
+
+    // Close the NRM with the higher final KM (`odometer_in = 153831`).
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `update public.vehicle_movements
+            set status = 'returned',
+                ended_at = now(),
+                odometer_in = 153831
+          where id = $1`,
+        [movement!.id],
+      ),
+    )
+
+    const [vehAfterClose] = await db.sql<{ odometer: number }>(
+      `select odometer from public.vehicles where id = $1`,
+      [veh!.id],
+    )
+    expect(vehAfterClose?.odometer).toBe(153831)
+
+    const [boardAfterClose] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ vehicle_odometer: number }>(
+        `select vehicle_odometer from public.rental_board where id = $1`,
+        [rental!.id],
+      ),
+    )
+    expect(boardAfterClose?.vehicle_odometer).toBe(153831)
+
+    // Cancelled movements must NOT advance vehicles.odometer.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `insert into public.vehicle_movements
+           (organization_id, vehicle_id, operator_name, movement_type, status, started_at, odometer_out, odometer_in)
+         values ($1, $2, 'Cancelled Run', 'personal', 'cancelled', now() - interval '1 hour', 153831, 159999)`,
+        [orgId, veh!.id],
+      ),
+    )
+    const [vehAfterCancelled] = await db.sql<{ odometer: number }>(
+      `select odometer from public.vehicles where id = $1`,
+      [veh!.id],
+    )
+    expect(vehAfterCancelled?.odometer).toBe(153831)
+
+    // Check-out rejects the stale initial KM (153599) and succeeds with the closed NRM final KM (153831).
+    await db.expectRejection(
+      () =>
+        db.asUser(owner.userId, (session) =>
+          session.sql(`select public.rental_check_out($1, 153599, 100::smallint, 'Stale')`, [
+            rental!.id,
+          ]),
+        ),
+      /below|recorded/i,
+    )
+
+    const [checkedOut] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ status: string; pickup_odometer: number }>(
+        `select status::text, pickup_odometer from public.rental_check_out($1, 153831, 100::smallint, 'Clean')`,
+        [rental!.id],
+      ),
+    )
+    expect(checkedOut?.status).toBe('active')
+    expect(checkedOut?.pickup_odometer).toBe(153831)
+  }, 60_000)
 })

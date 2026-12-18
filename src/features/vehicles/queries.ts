@@ -67,7 +67,15 @@ export const vehicleKeys = {
  * stale the first time somebody adds a query.
  */
 async function invalidateFleet(client: QueryClient, organizationId: string): Promise<void> {
-  await client.invalidateQueries({ queryKey: vehicleKeys.all(organizationId) })
+  await Promise.all([
+    client.invalidateQueries({ queryKey: vehicleKeys.all(organizationId) }),
+    client.invalidateQueries({
+      predicate: (query) =>
+        query.queryKey[0] === 'organization' &&
+        query.queryKey[1] === organizationId &&
+        query.queryKey[4] === 'notifications',
+    }),
+  ])
 }
 
 export function useVehicleList(query: Omit<VehicleQuery, 'organizationId'>) {

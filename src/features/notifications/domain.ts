@@ -26,7 +26,7 @@ export const CATEGORY_LABELS: Readonly<Record<NotificationCategory, string>> = {
 /** Said in terms of what the person will actually be told. */
 export const CATEGORY_DESCRIPTIONS: Readonly<Record<NotificationCategory, string>> = {
   rentals: 'Pick-ups and returns due, overdue returns, and unpaid contracts.',
-  compliance: 'Insurance, inspection and registration approaching expiry or expired.',
+  compliance: 'Insurance, inspection, registration and service schedules due or overdue.',
   financing: 'Lender payments due and overdue.',
   gps: 'Tracker connections and positions that have gone quiet.',
   team: 'People joining, leaving and changing role.',
@@ -50,6 +50,38 @@ function readContext(row: NotificationRow, key: string): string | null {
   if (typeof context !== 'object' || context === null || Array.isArray(context)) return null
   const value = (context as Record<string, unknown>)[key]
   return typeof value === 'string' && value.trim() !== '' ? value : null
+}
+
+function readNumberContext(row: NotificationRow, key: string): number | null {
+  const context = row.context
+  if (typeof context !== 'object' || context === null || Array.isArray(context)) return null
+  const value = (context as Record<string, unknown>)[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function serviceDetail(row: NotificationRow, vehicle: string | null): string | null {
+  const targetKm = readNumberContext(row, 'next_service_odometer')
+  const currentKm = readNumberContext(row, 'odometer')
+  const unit = readContext(row, 'distance_unit') ?? 'km'
+
+  let kmDetail: string | null = null
+  if (targetKm !== null) {
+    const targetLabel = `${targetKm.toLocaleString('en')} ${unit}`
+    if (currentKm !== null) {
+      const remaining = targetKm - currentKm
+      if (remaining > 0) {
+        kmDetail = `At ${targetLabel} (${remaining.toLocaleString('en')} ${unit} left)`
+      } else if (remaining === 0) {
+        kmDetail = `At ${targetLabel} (reached)`
+      } else {
+        kmDetail = `At ${targetLabel} (now ${currentKm.toLocaleString('en')} ${unit})`
+      }
+    } else {
+      kmDetail = `At ${targetLabel}`
+    }
+  }
+
+  return [vehicle, kmDetail].filter(Boolean).join(' · ') || null
 }
 
 /** "Banque Populaire · Instalment 3", or whichever half is known. */
@@ -119,6 +151,22 @@ export function describe(row: NotificationRow): NotificationCopy {
     case 'vehicle_compliance_expired': {
       const document = DOCUMENT_LABELS[readContext(row, 'document') ?? ''] ?? 'A document'
       return { title: `${document} for ${subject} has expired`, detail: vehicle }
+    }
+    case 'vehicle_service_due': {
+      const component = readContext(row, 'component')
+      return {
+        title: component
+          ? `${component} due soon for ${subject}`
+          : `Service due soon for ${subject}`,
+        detail: serviceDetail(row, vehicle),
+      }
+    }
+    case 'vehicle_service_overdue': {
+      const component = readContext(row, 'component')
+      return {
+        title: component ? `${component} overdue for ${subject}` : `Service overdue for ${subject}`,
+        detail: serviceDetail(row, vehicle),
+      }
     }
     /*
      * An agreement forty days behind has three instalments outstanding, and all

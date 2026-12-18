@@ -1727,6 +1727,52 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
     expect(screen.getByRole('button', { name: 'Hand over' })).toBeDisabled()
   })
 
+  it('syncs refreshed currentOdometer into HandoverDialog when untouched, without overwriting manual edits', () => {
+    vi.spyOn(rentalQueries, 'useCheckOutRental').mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn(),
+    } as unknown as ReturnType<typeof rentalQueries.useCheckOutRental>)
+    vi.spyOn(rentalQueries, 'useCheckInRental').mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn(),
+    } as unknown as ReturnType<typeof rentalQueries.useCheckInRental>)
+
+    function Harness() {
+      const [currentOdometer, setCurrentOdometer] = useState(153599)
+      return (
+        <>
+          <button type="button" onClick={() => setCurrentOdometer(153831)}>
+            Refresh to 153831
+          </button>
+          <button type="button" onClick={() => setCurrentOdometer(153850)}>
+            Refresh to 153850
+          </button>
+          <HandoverDialog
+            open
+            onOpenChange={vi.fn()}
+            rentalId="rental-1"
+            phase="pickup"
+            timeZone="Asia/Muscat"
+            distanceUnit="km"
+            currentOdometer={currentOdometer}
+          />
+        </>
+      )
+    }
+
+    renderWithWorkspace(<Harness />)
+
+    expect(screen.getByLabelText(/Odometer/i)).toHaveValue('153599')
+
+    fireEvent.click(screen.getByText('Refresh to 153831'))
+    expect(screen.getByLabelText(/Odometer/i)).toHaveValue('153831')
+    expect(screen.getByText(/Last recorded: 153,831 km/i)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/Odometer/i), { target: { value: '153900' } })
+    fireEvent.click(screen.getByText('Refresh to 153850'))
+    expect(screen.getByLabelText(/Odometer/i)).toHaveValue('153900')
+  })
+
   it('shows replacement KM reading, condition notes, photo upload, and bilingual check report after picking replacement vehicle', async () => {
     const swapMutate = vi.fn().mockResolvedValue({})
     const saveReportMutate = vi.fn().mockResolvedValue({})

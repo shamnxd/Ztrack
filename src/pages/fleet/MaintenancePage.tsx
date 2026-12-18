@@ -58,8 +58,10 @@ import {
   useDeleteMaintenanceRecord,
   useMaintenancePage,
   useMaintenanceRecords,
+  useServiceComponents,
   useUpdateMaintenanceRecord,
 } from '@/features/fleet-ops/queries'
+import { ServiceComponentsDialog } from '@/features/fleet-ops/components/ServiceComponentsDialog'
 import {
   useOrganization,
   usePermission,
@@ -97,10 +99,13 @@ export function MaintenancePage() {
   const initialVehicleId = searchParams.get('vehicleId') ?? ''
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'' | MaintenanceStatus>('')
-  const [typeFilter, setTypeFilter] = useState<'' | MaintenanceServiceType>('')
+  const [typeFilter, setTypeFilter] = useState<'' | MaintenanceServiceType | `component:${string}`>(
+    '',
+  )
   const [vehicleFilter, setVehicleFilter] = useState(initialVehicleId)
   const [deleting, setDeleting] = useState<MaintenanceRecord | null>(null)
   const [busyRecordId, setBusyRecordId] = useState<string | null>(null)
+  const [isComponentsOpen, setIsComponentsOpen] = useState(false)
 
   const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
   const setPage = (nextPage: number) => {
@@ -110,11 +115,19 @@ export function MaintenancePage() {
     setSearchParams(next)
   }
 
+  const selectedComponentId = typeFilter.startsWith('component:')
+    ? typeFilter.slice('component:'.length)
+    : undefined
+  const selectedServiceType: '' | MaintenanceServiceType =
+    typeFilter && !typeFilter.startsWith('component:') ? (typeFilter as MaintenanceServiceType) : ''
+
   const recordsQuery = useMaintenanceRecords()
+  const componentsQuery = useServiceComponents()
   const pagedQuery = useMaintenancePage({
     search,
     status: statusFilter,
-    serviceType: typeFilter,
+    serviceType: selectedServiceType,
+    componentId: selectedComponentId,
     vehicleId: vehicleFilter,
     page,
   })
@@ -154,6 +167,11 @@ export function MaintenancePage() {
   const expenseLinks = expenseLinksQuery.data
   const vehicleMap = useMemo(() => new Map(vehicles.map((v) => [v.id, v])), [vehicles])
   const vendorMap = useMemo(() => new Map(vendors.map((v) => [v.id, v])), [vendors])
+  const components = useMemo(() => componentsQuery.data ?? [], [componentsQuery.data])
+  const componentMap = useMemo(() => new Map(components.map((c) => [c.id, c])), [components])
+  const formatRecordServiceType = (record: MaintenanceRecord): string =>
+    (record.component_id ? componentMap.get(record.component_id)?.name : undefined) ??
+    MAINTENANCE_SERVICE_TYPE_LABELS[record.service_type]
   const billByMaintenanceId = useMemo(() => {
     const map = new Map<string, (typeof apBills)[number]>()
     for (const bill of apBills) {
@@ -193,6 +211,7 @@ export function MaintenancePage() {
         input: {
           vehicleId: record.vehicle_id,
           vendorId: record.vendor_id,
+          componentId: record.component_id ?? null,
           serviceType: record.service_type,
           status: nextStatus,
           title: record.title,
@@ -354,10 +373,25 @@ export function MaintenancePage() {
         title={t('workspace.pages.maintenanceTitle')}
         description={t('workspace.pages.maintenanceDesc')}
         actions={
-          canCreate ? (
-            <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newJobHref}>
-              {t('workspace.extra.fleetOpsUi.newMaintenanceJob')}
-            </ButtonLink>
+          canCreate || canUpdate ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {canCreate || canUpdate ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  leadingIcon={<Wrench />}
+                  onClick={() => setIsComponentsOpen(true)}
+                >
+                  {t('workspace.extra.opsFinancingDeep.serviceComponentsBtn')}
+                </Button>
+              ) : null}
+              {canCreate ? (
+                <ButtonLink variant="primary" size="sm" leadingIcon={<Plus />} to={newJobHref}>
+                  {t('workspace.extra.fleetOpsUi.newMaintenanceJob')}
+                </ButtonLink>
+              ) : null}
+            </div>
           ) : undefined
         }
       />
@@ -432,9 +466,13 @@ export function MaintenancePage() {
                 value: o.value,
                 label: o.label,
               })),
+              ...components.map((c) => ({
+                value: `component:${c.id}`,
+                label: c.name,
+              })),
             ]}
             onChange={(e) => {
-              setTypeFilter(e.target.value as '' | MaintenanceServiceType)
+              setTypeFilter(e.target.value as '' | MaintenanceServiceType | `component:${string}`)
               if (page !== 1) setPage(1)
             }}
           />
@@ -581,7 +619,7 @@ export function MaintenancePage() {
                       <td className="max-w-[16rem] px-3 py-2.5">
                         <p className="text-ink truncate font-medium">{record.title}</p>
                         <p className="text-ink-subtle truncate text-xs">
-                          {MAINTENANCE_SERVICE_TYPE_LABELS[record.service_type]}
+                          {formatRecordServiceType(record)}
                           {record.workshop_name ? ` · ${record.workshop_name}` : ''}
                           {record.odometer_km !== null
                             ? ` · ${record.odometer_km.toLocaleString(locale)}${t('workspace.extra.opsFinancingDeep.kmUnitSuffix')}`
@@ -834,7 +872,7 @@ export function MaintenancePage() {
                         ) : (
                           t('workspace.extra.opsFinancingDeep.unknownVehicle')
                         )}{' '}
-                        · {MAINTENANCE_SERVICE_TYPE_LABELS[record.service_type]}
+                        · {formatRecordServiceType(record)}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
@@ -970,6 +1008,13 @@ export function MaintenancePage() {
           />
         </Card>
       )}
+
+      <ServiceComponentsDialog
+        open={isComponentsOpen}
+        onOpenChange={setIsComponentsOpen}
+        canCreate={canCreate}
+        canDelete={canDelete}
+      />
 
       <ConfirmDialog
         open={deleting !== null}

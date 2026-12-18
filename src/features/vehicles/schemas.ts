@@ -173,6 +173,23 @@ export function buildVehicleSchema(currency: string, now: Date = new Date()) {
         .refine((value) => Number(value) <= 9_999_999, 'That odometer reading looks too large.')
         .transform(Number),
 
+      nextServiceOdometer: z
+        .string()
+        .optional()
+        .default('')
+        .transform((value) => value.trim())
+        .transform((value) => (value === '' ? null : normalizeUnicodeNumerals(value)))
+        .nullable()
+        .refine(
+          (value) => value === null || /^\d+$/.test(value),
+          'Next service odometer must be a whole number, with no sign.',
+        )
+        .refine(
+          (value) => value === null || Number(value) <= 9_999_999,
+          'Next service odometer looks too large.',
+        )
+        .transform((value) => (value === null ? null : Number(value))),
+
       dailyRate,
       monthlyRate,
       currency: z.string().refine(isValidCurrencyCode, 'Choose a currency.'),
@@ -195,6 +212,13 @@ export function buildVehicleSchema(currency: string, now: Date = new Date()) {
           message: 'A plate must contain at least one letter or digit.',
         })
       }
+      if (values.nextServiceOdometer !== null && values.nextServiceOdometer < values.odometer) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['nextServiceOdometer'],
+          message: 'Next service odometer cannot be lower than the current odometer.',
+        })
+      }
     })
 }
 
@@ -215,6 +239,7 @@ export function emptyVehicleForm(currency: string): VehicleFormInput {
     transmission: null,
     seats: '',
     odometer: '0',
+    nextServiceOdometer: '',
     dailyRate: '',
     monthlyRate: '',
     currency,

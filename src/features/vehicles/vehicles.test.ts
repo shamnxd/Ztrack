@@ -152,6 +152,18 @@ describe('vehicle validation', () => {
   it('refuses a plate with no letters or digits at all', () => {
     expect(schema.safeParse({ ...valid, registrationPlate: '---' }).success).toBe(false)
   })
+
+  it('validates nextServiceOdometer as optional >= current odometer', () => {
+    expect(schema.parse({ ...valid, nextServiceOdometer: '' }).nextServiceOdometer).toBeNull()
+    expect(
+      schema.parse({ ...valid, odometer: '42150', nextServiceOdometer: '50000' })
+        .nextServiceOdometer,
+    ).toBe(50_000)
+    expect(
+      schema.safeParse({ ...valid, odometer: '42150', nextServiceOdometer: '40000' }).success,
+    ).toBe(false)
+    expect(schema.safeParse({ ...valid, nextServiceOdometer: '-10' }).success).toBe(false)
+  })
 })
 
 describe('CSV parsing', () => {

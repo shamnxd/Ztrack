@@ -9,6 +9,7 @@ import {
 } from '@/lib/supabase/pagination'
 import type {
   MaintenanceRecord,
+  MaintenanceServiceComponent,
   MaintenanceServiceType,
   MaintenanceStatus,
   TablesInsert,
@@ -19,6 +20,7 @@ import type {
 export interface SaveMaintenanceInput {
   readonly vehicleId: string
   readonly vendorId: string | null
+  readonly componentId?: string | null
   readonly serviceType: MaintenanceServiceType
   readonly status: MaintenanceStatus
   readonly title: string
@@ -53,6 +55,7 @@ export interface MaintenancePageQuery {
   readonly search?: string
   readonly status?: '' | MaintenanceStatus
   readonly serviceType?: '' | MaintenanceServiceType
+  readonly componentId?: string
   readonly vehicleId?: string
   readonly page?: number
   readonly pageSize?: number
@@ -85,6 +88,9 @@ export async function fetchMaintenancePage(
   }
   if (query.serviceType) {
     request = request.eq('service_type', query.serviceType)
+  }
+  if (query.componentId) {
+    request = request.eq('component_id', query.componentId)
   }
   if (query.vehicleId) {
     request = request.eq('vehicle_id', query.vehicleId)
@@ -134,6 +140,7 @@ export async function createMaintenanceRecord(
     organization_id: organizationId,
     vehicle_id: input.vehicleId,
     vendor_id: input.vendorId,
+    component_id: input.componentId ?? null,
     service_type: input.serviceType,
     status: input.status,
     title: input.title,
@@ -167,6 +174,7 @@ export async function updateMaintenanceRecord(
   const payload: TablesUpdate<'maintenance_records'> = {
     vehicle_id: input.vehicleId,
     vendor_id: input.vendorId,
+    component_id: input.componentId ?? null,
     service_type: input.serviceType,
     status: input.status,
     title: input.title,
@@ -211,4 +219,51 @@ export async function fetchAllVehicleDocuments(organizationId: string): Promise<
 
   if (error) throw toAppError(error)
   return data ?? []
+}
+
+export async function fetchServiceComponents(
+  organizationId: string,
+): Promise<MaintenanceServiceComponent[]> {
+  const { data, error } = await getSupabaseClient()
+    .from('maintenance_service_components')
+    .select('*')
+    .eq('organization_id', organizationId)
+    .order('name', { ascending: true })
+
+  if (error) throw toAppError(error)
+  return data ?? []
+}
+
+export interface SaveServiceComponentInput {
+  readonly name: string
+  readonly baseServiceType: MaintenanceServiceType
+  readonly intervalKm: number | null
+}
+
+export async function createServiceComponent(
+  organizationId: string,
+  input: SaveServiceComponentInput,
+): Promise<MaintenanceServiceComponent> {
+  const { data, error } = await getSupabaseClient()
+    .from('maintenance_service_components')
+    .insert({
+      organization_id: organizationId,
+      name: input.name,
+      base_service_type: input.baseServiceType,
+      interval_km: input.intervalKm,
+    })
+    .select('*')
+    .single()
+
+  if (error) throw toAppError(error)
+  return data
+}
+
+export async function deleteServiceComponent(componentId: string): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from('maintenance_service_components')
+    .delete()
+    .eq('id', componentId)
+
+  if (error) throw toAppError(error)
 }

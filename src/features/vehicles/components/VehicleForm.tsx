@@ -134,7 +134,7 @@ export function VehicleForm({
           description={t('workspace.extra.fleetPeopleDeep.hireConditionDesc')}
         />
         <CardBody className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Field
               label={t('workspace.extra.fleetPeopleDeep.dailyRateLabel')}
               error={errors.dailyRate?.message}
@@ -170,6 +170,20 @@ export function VehicleForm({
               required
             >
               <Input inputMode="numeric" suffix={distanceUnit} {...register('odometer')} />
+            </Field>
+
+            <Field
+              label={t('workspace.extra.fleetPeopleDeep.nextServiceOdometerLabel', {
+                unit: distanceUnit.toUpperCase(),
+              })}
+              error={errors.nextServiceOdometer?.message}
+              hint={t('workspace.extra.fleetPeopleDeep.nextServiceOdometerHint')}
+            >
+              <Input
+                inputMode="numeric"
+                suffix={distanceUnit}
+                {...register('nextServiceOdometer')}
+              />
             </Field>
 
             <Field

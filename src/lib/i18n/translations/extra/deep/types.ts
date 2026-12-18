@@ -898,6 +898,8 @@ export interface ExtraFleetPeopleDeepStrings {
   readonly monthlyRateLabel: string
   readonly monthlyRateCurrencyHint: string
   readonly odometerLabel: string
+  readonly nextServiceOdometerLabel: string
+  readonly nextServiceOdometerHint: string
   readonly colourPlaceholder: string
   readonly categoryHint: string
   readonly seatsLabel: string
@@ -2148,6 +2150,22 @@ export interface ExtraOpsFinancingDeepStrings {
   readonly searchMaintenanceAria: string
   readonly filterByMaintenanceStatusAria: string
   readonly serviceTypeLabel: string
+  readonly serviceComponentsBtn: string
+  readonly addComponentOption: string
+  readonly addComponentBtn: string
+  readonly serviceComponentsTitle: string
+  readonly serviceComponentsDesc: string
+  readonly componentNameLabel: string
+  readonly componentNamePlaceholder: string
+  readonly componentCategoryLabel: string
+  readonly componentIntervalLabel: string
+  readonly componentIntervalHint: string
+  readonly componentEverySummary: string
+  readonly componentSavedToast: string
+  readonly componentDeletedToast: string
+  readonly noCustomComponentsYet: string
+  readonly enterComponentNameError: string
+  readonly componentIntervalPositiveError: string
   readonly filterByServiceTypeAria: string
   readonly allServiceTypesOption: string
   readonly filterByVehicleAria: string
@@ -2300,6 +2318,14 @@ export interface ExtraOpsFinancingDeepStrings {
 
   // NonRevenueMovementsPage
   readonly logMovementBtn: string
+  readonly openNrmBtn: string
+  readonly closeNrmBtn: string
+  readonly closeNrmDialogTitle: string
+  readonly closeNrmDialogDesc: string
+  readonly selectOpenNrmLabel: string
+  readonly noOpenNrmTitle: string
+  readonly noOpenNrmDesc: string
+  readonly odometerOutHint: string
   readonly movementsUsageAlert: string
   readonly colOperatorUser: string
   readonly colType: string
