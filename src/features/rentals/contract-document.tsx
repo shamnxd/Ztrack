@@ -219,12 +219,14 @@ export interface ContractDocumentProps {
   readonly snapshot: ContractSnapshot
   readonly logoUrl?: string | null
   readonly renterSignatureUrl?: string | null
+  readonly signedAt?: string | null
 }
 
 export function ContractDocument({
   snapshot,
   logoUrl = null,
   renterSignatureUrl = null,
+  signedAt = null,
 }: ContractDocumentProps) {
   const template = resolveContractTemplate(snapshot)
   if (template === 'bilingual_om') {
@@ -233,6 +235,7 @@ export function ContractDocument({
         snapshot={snapshot}
         logoUrl={logoUrl}
         renterSignatureUrl={renterSignatureUrl}
+        signedAt={signedAt}
       />
     )
   }

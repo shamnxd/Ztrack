@@ -187,7 +187,9 @@ async function trySignContractImage(path: string | null | undefined): Promise<st
  * Uploaded agency signature and seal are reserved for invoices and receipts.
  */
 export async function resolveAndRenderContractPdf(
-  contract: Pick<RentalContract, 'snapshot' | 'renter_signature_path'>,
+  contract: Pick<RentalContract, 'snapshot' | 'renter_signature_path'> & {
+    readonly signed_at?: string | null
+  },
   organization?: Pick<Organization, 'logo_path'> | null,
 ): Promise<Blob> {
   const logoPath = organization?.logo_path ?? contract.snapshot.agency.logo_path ?? null
@@ -201,6 +203,7 @@ export async function resolveAndRenderContractPdf(
   return renderContractPdf(contract.snapshot, {
     logoUrl,
     renterSignatureUrl,
+    signedAt: contract.signed_at ?? null,
   })
 }
 

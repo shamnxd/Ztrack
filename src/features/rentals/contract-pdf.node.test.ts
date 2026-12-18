@@ -643,6 +643,60 @@ describe('the contract PDF', () => {
     expect((standardPdf.toString('latin1').match(/\/Subtype\s*\/Image\b/g) ?? []).length).toBe(1)
   }, 60_000)
 
+  it('draws the customer signature and signed date on the bilingual Terms & Conditions page when signed', async () => {
+    const renterPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaGAAAAEEAIFw9selAAAAAElFTkSuQmCC'
+    const base = snapshot()
+    const bilingual = snapshot({
+      agency: {
+        ...base.agency,
+        country_code: 'OM',
+        time_zone: 'Asia/Muscat',
+        agreement_template: 'bilingual_om',
+        bilingual_agreement_enabled: true,
+      },
+    })
+
+    const countImageDraws = (pdf: Buffer): number[] => {
+      const raw = pdf.toString('latin1')
+      const counts: number[] = []
+      const streamPattern = /stream\r?\n/g
+      let match: RegExpExecArray | null
+      while ((match = streamPattern.exec(raw)) !== null) {
+        const start = match.index + match[0].length
+        const end = raw.indexOf('endstream', start)
+        if (end === -1) continue
+        try {
+          const content = inflateSync(pdf.subarray(start, end)).toString('latin1')
+          const draws = content.match(/\/(?:I|Im|Image)\d+\s+Do\b/g)
+          if (content.includes('BT')) {
+            counts.push(draws ? draws.length : 0)
+          }
+        } catch {
+          continue
+        }
+      }
+      return counts
+    }
+
+    const unsignedPdf = await render(bilingual)
+    expect(countImageDraws(unsignedPdf)).toEqual([0, 0])
+
+    const signedPdf = await render(bilingual, {
+      renterSignatureUrl: renterPng,
+      signedAt: '2028-04-03T10:30:00.000Z',
+    })
+    const signedRaw = signedPdf.toString('latin1')
+    expect(signedRaw.match(/\/Type\s*\/Page\b/g)).toHaveLength(2)
+    // Drawn on both page 1 (main agreement) and page 2 (Terms & Conditions)
+    expect(countImageDraws(signedPdf)).toEqual([1, 1])
+
+    const signedText = extractText(signedPdf)
+    expect(signedText).toContain('03/04/2028')
+    expect(signedText).not.toContain('Signature ________________________')
+    expect(signedText).not.toContain('Date ________________________')
+  }, 60_000)
+
   it('renders Vehicle Check Report markings and checked boxes on the bilingual contract PDF', async () => {
     const base = snapshot()
     const marked = snapshot({

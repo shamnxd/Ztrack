@@ -1078,6 +1078,8 @@ describe('RenterSignaturePad', () => {
     expect(onChange).toHaveBeenCalledWith(pngBlob)
     expect(ctxStub.strokeStyle).toBe('#1D4ED8')
     expect(ctxStub.fillStyle).toBe('#1D4ED8')
+    expect(ctxStub.lineWidth).toBeGreaterThanOrEqual(3.5)
+    expect(ctxStub.quadraticCurveTo).toHaveBeenCalled()
 
     rerender(
       <RenterSignaturePad

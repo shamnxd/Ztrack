@@ -251,13 +251,51 @@ export function SignatureImageUploader({
 }
 
 const SIGNATURE_PEN_COLOR = '#1D4ED8'
+const SIGNATURE_PEN_WIDTH = 3.5
+
+interface SignaturePoint {
+  readonly x: number
+  readonly y: number
+}
 
 function applyPenStyle(ctx: CanvasRenderingContext2D) {
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  ctx.lineWidth = 2.4
+  ctx.lineWidth = SIGNATURE_PEN_WIDTH
   ctx.strokeStyle = SIGNATURE_PEN_COLOR
   ctx.fillStyle = SIGNATURE_PEN_COLOR
+}
+
+function drawSmoothStroke(ctx: CanvasRenderingContext2D, points: ReadonlyArray<SignaturePoint>) {
+  if (points.length === 0) return
+  applyPenStyle(ctx)
+  const first = points[0]!
+  if (points.length === 1) {
+    ctx.beginPath()
+    ctx.arc(first.x, first.y, SIGNATURE_PEN_WIDTH / 2, 0, Math.PI * 2)
+    ctx.fill()
+    return
+  }
+
+  ctx.beginPath()
+  ctx.moveTo(first.x, first.y)
+  if (points.length === 2) {
+    const second = points[1]!
+    ctx.lineTo(second.x, second.y)
+    ctx.stroke()
+    return
+  }
+
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const curr = points[i]!
+    const next = points[i + 1]!
+    const midX = (curr.x + next.x) / 2
+    const midY = (curr.y + next.y) / 2
+    ctx.quadraticCurveTo(curr.x, curr.y, midX, midY)
+  }
+  const last = points[points.length - 1]!
+  ctx.lineTo(last.x, last.y)
+  ctx.stroke()
 }
 
 export interface RenterSignaturePadProps {
@@ -290,9 +328,25 @@ export function RenterSignaturePad({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const drawingRef = useRef(false)
-  const lastPointRef = useRef<{ x: number; y: number } | null>(null)
-  const strokeCountRef = useRef(0)
+  const strokesRef = useRef<Array<Array<SignaturePoint>>>([])
+  const activeStrokeRef = useRef<Array<SignaturePoint> | null>(null)
+  const dprRef = useRef(1)
   const generationRef = useRef(0)
+
+  const redrawCanvas = useCallback(() => {
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
+    const dpr = dprRef.current
+    ctx.save()
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.restore()
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    for (const stroke of strokesRef.current) {
+      drawSmoothStroke(ctx, stroke)
+    }
+  }, [])
 
   const syncCanvasDimensions = useCallback(() => {
     const canvas = canvasRef.current
@@ -300,18 +354,10 @@ export function RenterSignaturePad({
     if (!canvas || !container) return
     const width = Math.max(240, Math.floor(container.clientWidth))
     const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2)
+    dprRef.current = dpr
     const targetW = Math.floor(width * dpr)
     const targetH = Math.floor(height * dpr)
     if (canvas.width === targetW && canvas.height === targetH) return
-
-    let snapshot: HTMLCanvasElement | null = null
-    if (strokeCountRef.current > 0 && canvas.width > 0 && canvas.height > 0) {
-      snapshot = document.createElement('canvas')
-      snapshot.width = canvas.width
-      snapshot.height = canvas.height
-      const sctx = snapshot.getContext('2d')
-      sctx?.drawImage(canvas, 0, 0)
-    }
 
     canvas.width = targetW
     canvas.height = targetH
@@ -323,10 +369,10 @@ export function RenterSignaturePad({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     applyPenStyle(ctx)
 
-    if (snapshot) {
-      ctx.drawImage(snapshot, 0, 0, width, height)
+    if (strokesRef.current.length > 0) {
+      redrawCanvas()
     }
-  }, [height])
+  }, [height, redrawCanvas])
 
   useEffect(() => {
     syncCanvasDimensions()
@@ -337,21 +383,70 @@ export function RenterSignaturePad({
     return () => observer.disconnect()
   }, [syncCanvasDimensions])
 
-  const localPoint = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const localPointFromClient = (clientX: number, clientY: number): SignaturePoint => {
     const canvas = canvasRef.current
     if (!canvas) return { x: 0, y: 0 }
     const rect = canvas.getBoundingClientRect()
     return {
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top,
+      x: clientX - rect.left,
+      y: clientY - rect.top,
     }
   }
 
   const exportBlob = () => {
     const canvas = canvasRef.current
-    if (!canvas || strokeCountRef.current === 0) return
+    if (!canvas || strokesRef.current.length === 0) return
     const gen = generationRef.current
-    canvas.toBlob((blob) => {
+    const dpr = dprRef.current
+
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    for (const stroke of strokesRef.current) {
+      for (const pt of stroke) {
+        if (pt.x < minX) minX = pt.x
+        if (pt.y < minY) minY = pt.y
+        if (pt.x > maxX) maxX = pt.x
+        if (pt.y > maxY) maxY = pt.y
+      }
+    }
+
+    const cssWidth = canvas.width / dpr
+    const cssHeight = canvas.height / dpr
+    const pad = 10 + SIGNATURE_PEN_WIDTH
+    const rawW = Math.max(0, maxX - minX) + pad * 2
+    const rawH = Math.max(0, maxY - minY) + pad * 2
+    const targetW = Math.min(cssWidth, Math.max(rawW, 180))
+    const targetH = Math.min(cssHeight, Math.max(rawH, 70))
+    const centerX = (minX + maxX) / 2
+    const centerY = (minY + maxY) / 2
+    const cropX = Math.max(0, Math.min(cssWidth - targetW, centerX - targetW / 2))
+    const cropY = Math.max(0, Math.min(cssHeight - targetH, centerY - targetH / 2))
+
+    let exportSource: HTMLCanvasElement = canvas
+    if (targetW > 0 && targetH > 0 && canvas.width > 0 && canvas.height > 0) {
+      const cropped = document.createElement('canvas')
+      cropped.width = Math.max(1, Math.round(targetW * dpr))
+      cropped.height = Math.max(1, Math.round(targetH * dpr))
+      const cctx = cropped.getContext('2d')
+      if (cctx) {
+        cctx.drawImage(
+          canvas,
+          cropX * dpr,
+          cropY * dpr,
+          targetW * dpr,
+          targetH * dpr,
+          0,
+          0,
+          cropped.width,
+          cropped.height,
+        )
+        exportSource = cropped
+      }
+    }
+
+    exportSource.toBlob((blob) => {
       if (gen !== generationRef.current) return
       onChange(blob ?? null)
     }, 'image/png')
@@ -365,49 +460,58 @@ export function RenterSignaturePad({
     if (!canvas || !ctx) return
 
     canvas.setPointerCapture?.(event.pointerId)
-    const pt = localPoint(event)
+    const pt = localPointFromClient(event.clientX, event.clientY)
+    const stroke: Array<SignaturePoint> = [pt]
+    strokesRef.current.push(stroke)
+    activeStrokeRef.current = stroke
     drawingRef.current = true
-    lastPointRef.current = pt
-    strokeCountRef.current += 1
 
-    ctx.beginPath()
-    applyPenStyle(ctx)
-    ctx.arc(pt.x, pt.y, 1.2, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.beginPath()
-    ctx.moveTo(pt.x, pt.y)
+    redrawCanvas()
   }
 
   const handlePointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current) return
+    const stroke = activeStrokeRef.current
+    if (!drawingRef.current || !stroke) return
     event.preventDefault()
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
-    const prev = lastPointRef.current
-    if (!canvas || !ctx || !prev) return
 
-    const pt = localPoint(event)
-    const midX = (prev.x + pt.x) / 2
-    const midY = (prev.y + pt.y) / 2
-    ctx.quadraticCurveTo(prev.x, prev.y, midX, midY)
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.moveTo(midX, midY)
-    lastPointRef.current = pt
+    const native = event.nativeEvent as PointerEvent | undefined
+    const coalesced =
+      typeof native?.getCoalescedEvents === 'function' ? native.getCoalescedEvents() : []
+    const samples: ReadonlyArray<{ clientX: number; clientY: number }> =
+      coalesced.length > 0 ? coalesced : [event]
+
+    let added = false
+    for (const sample of samples) {
+      const prev = stroke[stroke.length - 1]
+      if (!prev) continue
+      const raw = localPointFromClient(sample.clientX, sample.clientY)
+      if (Math.hypot(raw.x - prev.x, raw.y - prev.y) < 1.5) continue
+      stroke.push({
+        x: prev.x * 0.25 + raw.x * 0.75,
+        y: prev.y * 0.25 + raw.y * 0.75,
+      })
+      added = true
+    }
+
+    if (added) {
+      redrawCanvas()
+    }
   }
 
   const finishStroke = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawingRef.current) return
     drawingRef.current = false
     const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
-    const prev = lastPointRef.current
-    if (ctx && prev) {
-      const pt = localPoint(event)
-      ctx.lineTo(pt.x, pt.y)
-      ctx.stroke()
+    const stroke = activeStrokeRef.current
+    if (stroke) {
+      const pt = localPointFromClient(event.clientX, event.clientY)
+      const prev = stroke[stroke.length - 1]
+      if (!prev || Math.hypot(pt.x - prev.x, pt.y - prev.y) >= 0.5) {
+        stroke.push(pt)
+      }
+      redrawCanvas()
     }
-    lastPointRef.current = null
+    activeStrokeRef.current = null
     if (canvas?.hasPointerCapture?.(event.pointerId)) {
       canvas.releasePointerCapture(event.pointerId)
     }
@@ -416,9 +520,9 @@ export function RenterSignaturePad({
 
   const clear = () => {
     generationRef.current += 1
-    strokeCountRef.current = 0
+    strokesRef.current = []
+    activeStrokeRef.current = null
     drawingRef.current = false
-    lastPointRef.current = null
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
     if (canvas && ctx) {

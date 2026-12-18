@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
   },
   sigImage: {
     maxHeight: 36,
-    maxWidth: 96,
+    maxWidth: 118,
     objectFit: 'contain',
   },
   sealImage: {
@@ -538,13 +538,13 @@ const styles = StyleSheet.create({
   },
   // Page 2 - Bilingual Terms
   termsPage: {
-    paddingTop: 22,
-    paddingBottom: 20,
+    paddingTop: 18,
+    paddingBottom: 16,
     paddingHorizontal: 24,
     fontFamily: PDF_MIXED_FONT as unknown as string,
     fontSize: 8.6,
     color: INK,
-    lineHeight: 1.36,
+    lineHeight: 1.34,
     backgroundColor: '#FFFFFF',
   },
   termsHeader: {
@@ -553,8 +553,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderBottomWidth: 1,
     borderBottomColor: BORDER,
-    paddingBottom: 10,
-    marginBottom: 11,
+    paddingBottom: 7,
+    marginBottom: 8,
   },
   termsHeaderTitle: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
@@ -571,19 +571,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 14,
-    marginBottom: 5.5,
+    marginBottom: 4.5,
   },
   clauseEn: {
     width: '49%',
     fontSize: 8.1,
-    lineHeight: 1.32,
+    lineHeight: 1.3,
     textAlign: 'left',
   },
   clauseAr: {
     fontFamily: PDF_ARABIC_FONT as unknown as string,
     width: '49%',
     fontSize: 8.5,
-    lineHeight: 1.42,
+    lineHeight: 1.4,
     paddingHorizontal: 1.5,
     paddingBottom: 1.5,
     textAlign: 'right',
@@ -591,15 +591,49 @@ const styles = StyleSheet.create({
   termsFooterSig: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 14,
+    alignItems: 'flex-end',
+    marginTop: 10,
     borderTopWidth: 0.7,
     borderTopColor: RULE,
-    paddingTop: 8,
+    paddingTop: 6,
+    gap: 20,
   },
   termsFooterPair: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+  },
+  termsSigSlot: {
+    width: '44%',
+  },
+  termsDateSlot: {
+    width: '36%',
+  },
+  termsSigMediaRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'flex-start',
+    minHeight: 30,
+    paddingBottom: 2,
+  },
+  termsSigImage: {
+    maxHeight: 28,
+    maxWidth: 112,
+    objectFit: 'contain',
+  },
+  termsSigLine: {
+    borderTopWidth: 0.6,
+    borderTopColor: RULE,
+    paddingTop: 2.5,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  termsDateValue: {
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
+    fontSize: 8.2,
+    color: INK,
+    paddingBottom: 3,
   },
 })
 
@@ -739,12 +773,14 @@ export interface BilingualContractDocumentProps {
   readonly snapshot: ContractSnapshot
   readonly logoUrl?: string | null
   readonly renterSignatureUrl?: string | null
+  readonly signedAt?: string | null
 }
 
 export function BilingualContractDocument({
   snapshot,
   logoUrl = null,
   renterSignatureUrl = null,
+  signedAt = null,
 }: BilingualContractDocumentProps) {
   const {
     agency,
@@ -780,6 +816,10 @@ export function BilingualContractDocument({
   const dateIn = handover.returned_at ? formatDate(new Date(returnDt), zone) : ''
   const timeIn = handover.returned_at ? formatTime(new Date(returnDt), zone) : ''
   const agreedReturn = `${formatDate(new Date(rental.ends_at), zone)} ${formatTime(new Date(rental.ends_at), zone)}`
+  const signedDateText =
+    signedAt && !Number.isNaN(new Date(signedAt).getTime())
+      ? formatDate(new Date(signedAt), zone)
+      : null
 
   const kmsDriven =
     handover.total_driven_km ??
@@ -1473,15 +1513,37 @@ export function BilingualContractDocument({
           </Text>
         </View>
 
-        <View style={styles.termsFooterSig}>
-          <View style={styles.termsFooterPair}>
-            <Text style={styles.smallText}>Signature ________________________</Text>
-            <Text style={styles.smallArText}>توقيع</Text>
-          </View>
-          <View style={styles.termsFooterPair}>
-            <Text style={styles.smallText}>Date ________________________</Text>
-            <Text style={styles.smallArText}>تاريخ</Text>
-          </View>
+        <View style={styles.termsFooterSig} wrap={false}>
+          {renterSignatureUrl ? (
+            <View style={styles.termsSigSlot}>
+              <View style={styles.termsSigMediaRow}>
+                <Image src={renterSignatureUrl} style={styles.termsSigImage} />
+              </View>
+              <View style={styles.termsSigLine}>
+                <Text style={styles.smallText}>Signature</Text>
+                <Text style={styles.smallArText}>توقيع</Text>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.termsFooterPair}>
+              <Text style={styles.smallText}>Signature ________________________</Text>
+              <Text style={styles.smallArText}>توقيع</Text>
+            </View>
+          )}
+          {signedDateText ? (
+            <View style={styles.termsDateSlot}>
+              <Text style={styles.termsDateValue}>{signedDateText}</Text>
+              <View style={styles.termsSigLine}>
+                <Text style={styles.smallText}>Date</Text>
+                <Text style={styles.smallArText}>تاريخ</Text>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.termsFooterPair}>
+              <Text style={styles.smallText}>Date ________________________</Text>
+              <Text style={styles.smallArText}>تاريخ</Text>
+            </View>
+          )}
         </View>
       </Page>
     </Document>

@@ -7,6 +7,7 @@ import type { ContractSnapshot, RentalContract } from '@/types/database'
 export interface ContractPdfAssets {
   readonly logoUrl?: string | null
   readonly renterSignatureUrl?: string | null
+  readonly signedAt?: string | null
 }
 
 function normalizeAssets(logoUrlOrAssets?: string | ContractPdfAssets | null): ContractPdfAssets {
@@ -35,6 +36,7 @@ export async function contractElement(
     snapshot,
     logoUrl: assets.logoUrl ?? null,
     renterSignatureUrl: assets.renterSignatureUrl ?? null,
+    signedAt: assets.signedAt ?? null,
   }) as unknown as ReactElement<DocumentProps>
 }
 
@@ -53,6 +55,7 @@ export async function renderContractPdf(
     contractElement(snapshot, {
       logoUrl,
       renterSignatureUrl,
+      signedAt: raw.signedAt ?? null,
     }),
   ])
   return pdf(element).toBlob()
