@@ -185,7 +185,11 @@ Deno.serve(
     .eq('token_digest', digest)
     .maybeSingle()
 
-  if (linkErr || !linkData) {
+  if (linkErr) {
+    console.error('contract-signing link lookup failed', linkErr.code ?? linkErr.message)
+    return failure('unexpected', 'Contract signing is temporarily unavailable. Please try again.', 500)
+  }
+  if (!linkData) {
     return failure('not_found', 'That contract signing link is not valid.', 404)
   }
 
@@ -199,7 +203,14 @@ Deno.serve(
     .eq('id', link.contract_id)
     .maybeSingle()
 
-  if (contractErr || !contractData) {
+  if (contractErr) {
+    console.error(
+      'contract-signing contract lookup failed',
+      contractErr.code ?? contractErr.message,
+    )
+    return failure('unexpected', 'Contract signing is temporarily unavailable. Please try again.', 500)
+  }
+  if (!contractData) {
     return failure('not_found', 'That contract signing link is not valid.', 404)
   }
 

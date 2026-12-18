@@ -1178,6 +1178,34 @@ describe('contracts', () => {
       /unsigned issued contract/i,
     )
   })
+
+  it('grants service_role select and update privileges needed by the contract-signing Edge Function', async () => {
+    const [privs] = await db.sql<{
+      links_sel: boolean
+      links_upd: boolean
+      contracts_sel: boolean
+      contracts_upd: boolean
+      customers_sel: boolean
+      customers_upd: boolean
+    }>(`
+      select
+        has_table_privilege('service_role', 'public.rental_contract_signing_links', 'SELECT') as links_sel,
+        has_table_privilege('service_role', 'public.rental_contract_signing_links', 'UPDATE') as links_upd,
+        has_table_privilege('service_role', 'public.rental_contracts', 'SELECT') as contracts_sel,
+        has_table_privilege('service_role', 'public.rental_contracts', 'UPDATE') as contracts_upd,
+        has_table_privilege('service_role', 'public.customers', 'SELECT') as customers_sel,
+        has_table_privilege('service_role', 'public.customers', 'UPDATE') as customers_upd
+    `)
+
+    expect(privs).toEqual({
+      links_sel: true,
+      links_upd: true,
+      contracts_sel: true,
+      contracts_upd: true,
+      customers_sel: true,
+      customers_upd: true,
+    })
+  })
 })
 
 describe('agency terms', () => {
