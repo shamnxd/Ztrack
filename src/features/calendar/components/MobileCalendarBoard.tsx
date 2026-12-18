@@ -140,10 +140,10 @@ export function MobileCalendarBoard({
             to={paths.rentals}
             className="text-ink-muted rounded-[9px] px-2 py-[7px] text-center text-[14px] font-medium"
           >
-            {t('workspace.extra.calendarOverview.viewList', { defaultValue: 'List' })}
+            List
           </Link>
           <span className="bg-surface text-ink rounded-[9px] px-2 py-[7px] text-center text-[14px] font-semibold shadow-sm">
-            {t('nav.calendar', { defaultValue: 'Calendar' })}
+            {t('nav.items.calendar')}
           </span>
         </div>
 

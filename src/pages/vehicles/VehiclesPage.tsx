@@ -8,6 +8,7 @@ import { Button, ButtonLink, Card, EmptyState, ListPagination, PageHeader } from
 import { VEHICLE_SORTS, type ComplianceFilter, type VehicleSort } from '@/features/vehicles/api'
 import { FleetSummary } from '@/features/vehicles/components/FleetSummary'
 import { FleetToolbar, type FleetFilters } from '@/features/vehicles/components/FleetToolbar'
+import { MobileVehiclesBoard } from '@/features/vehicles/components/MobileVehiclesBoard'
 import { VehicleCardList } from '@/features/vehicles/components/VehicleCardList'
 import { VehicleImportDialog } from '@/features/vehicles/components/VehicleImportDialog'
 import { VehicleTable } from '@/features/vehicles/components/VehicleTable'
@@ -24,6 +25,7 @@ import {
   usePlanFeature,
 } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
+import { useIsDesktop } from '@/lib/utils/use-is-desktop'
 import type { VehicleStatus } from '@/types/database'
 
 const STATUS_VALUES: readonly VehicleStatus[] = [
@@ -61,6 +63,7 @@ export function VehiclesPage() {
   const distanceUnit = useDistanceUnit()
   const [searchParams, setSearchParams] = useSearchParams()
   const [isImportOpen, setIsImportOpen] = useState(false)
+  const isDesktop = useIsDesktop()
 
   const filters: FleetFilters = useMemo(() => {
     const sort = searchParams.get('sort') ?? 'newest'
@@ -197,6 +200,47 @@ export function VehiclesPage() {
       </ButtonLink>
     </div>
   ) : null
+
+  if (!isDesktop) {
+    return (
+      <div className="space-y-4">
+        <MobileVehiclesBoard
+          vehicles={vehicles}
+          counts={countsQuery.data}
+          thumbnails={thumbnails}
+          compliance={compliance}
+          locale={locale}
+          isLoading={listQuery.isPending}
+          isError={listQuery.isError}
+          error={listQuery.error}
+          onRetry={() => void listQuery.refetch()}
+          filters={filters}
+          statuses={statuses}
+          onToggleStatus={toggleStatus}
+          onClearStatuses={clearStatuses}
+          onFilterChange={handleFilterChange}
+          onClearAll={clearAll}
+          isFiltered={isFiltered}
+          canCreate={canCreate}
+          onOpenImport={() => setIsImportOpen(true)}
+        />
+        {pageCount > 1 ? (
+          <div className="mobile-v2-card overflow-hidden rounded-[18px]">
+            <ListPagination
+              page={page}
+              pageCount={pageCount}
+              total={total}
+              noun="vehicle"
+              onPageChange={(next) =>
+                updateParams((params) => params.set('page', String(next)), { resetPage: false })
+              }
+            />
+          </div>
+        ) : null}
+        <VehicleImportDialog open={isImportOpen} onOpenChange={setIsImportOpen} />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">

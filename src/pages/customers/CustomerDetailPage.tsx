@@ -3,8 +3,12 @@ import {
   ArchiveRestore,
   ArrowLeft,
   Building2,
+  Mail,
+  MessageCircle,
   MoreHorizontal,
   Pencil,
+  Phone,
+  Plus,
   Trash2,
   UserRound,
 } from 'lucide-react'
@@ -56,6 +60,7 @@ import { useAppTranslation } from '@/lib/i18n/i18n'
 import { getCountryName } from '@/lib/i18n/regions'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
+import { useIsDesktop } from '@/lib/utils/use-is-desktop'
 
 /**
  * The customer profile.
@@ -93,6 +98,7 @@ export function CustomerDetailPage() {
   const [isEditingNotes, setIsEditingNotes] = useState(false)
   const [notesDraft, setNotesDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const isDesktop = useIsDesktop()
 
   const customerQuery = useCustomer(customerId)
   const usageQuery = useCustomerUsage(customerId)
@@ -144,10 +150,153 @@ export function CustomerDetailPage() {
   const isArchived = customer.archived_at !== null
   const isCompany = customer.customer_type === 'company'
   const Icon = isCompany ? Building2 : UserRound
+  const nameParts = customer.display_name.trim().split(/\s+/).filter(Boolean)
+  const initials =
+    nameParts.length <= 1
+      ? (nameParts[0]?.slice(0, 2) ?? 'C').toUpperCase()
+      : `${nameParts[0]?.[0] ?? ''}${nameParts[nameParts.length - 1]?.[0] ?? ''}`.toUpperCase()
+  const phoneDigits = customer.phone?.replace(/[^0-9]/g, '') ?? ''
+  const waHref = phoneDigits ? `https://wa.me/${phoneDigits}` : null
 
   return (
     <div className="min-w-0 space-y-6">
-      <BackLink />
+      {!isDesktop ? (
+        <div className="space-y-4">
+          {/* Mobile top nav */}
+          <div className="flex items-center justify-between pt-1">
+            <BackLink />
+            {canEdit ? (
+              <div className="flex items-center gap-2">
+                <Link
+                  to={customerEditPath(customer.customer_id)}
+                  className="bg-surface border-line/60 text-brand-600 inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold shadow-sm"
+                >
+                  <Pencil className="size-3.5" aria-hidden="true" />
+                  <span>{t('common.edit')}</span>
+                </Link>
+                {!isArchived || (canDelete && usage?.can_delete) ? (
+                  <button
+                    type="button"
+                    onClick={() => (!isArchived ? setIsArchiving(true) : setIsDeleting(true))}
+                    aria-label={t('workspace.extra.rentalsUi.moreActions')}
+                    className="bg-surface border-line/60 text-ink flex size-9 items-center justify-center rounded-full border shadow-sm"
+                  >
+                    <MoreHorizontal className="size-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          {/* Centered Profile Hero (16 · Customer detail) */}
+          <div className="flex flex-col items-center pt-1 text-center">
+            <div className="bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200 flex size-[68px] items-center justify-center rounded-full text-[22px] font-bold">
+              {initials}
+            </div>
+            <h1 className="text-ink mt-3 text-[24px] font-bold tracking-[-0.02em]">
+              {customer.display_name}
+            </h1>
+            <p className="text-ink-muted mt-0.5 text-[14px]">
+              Customer since{' '}
+              {new Intl.DateTimeFormat(locale, {
+                month: 'short',
+                year: 'numeric',
+                timeZone: compliance.timeZone,
+              }).format(new Date(customer.created_at))}
+              {customer.rental_count > 0
+                ? ` · ${customer.rental_count} rental${customer.rental_count === 1 ? '' : 's'}`
+                : ''}
+            </p>
+            <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+              {isArchived ? <ArchivedBadge /> : null}
+              <DriverLicenceBadge customer={customer} compliance={compliance} />
+            </div>
+
+            {/* 4 Quick Action Buttons */}
+            <div className="mt-4 grid w-full max-w-[320px] grid-cols-4 gap-2">
+              <a
+                href={customer.phone ? `tel:${customer.phone}` : undefined}
+                aria-disabled={!customer.phone}
+                className={
+                  customer.phone
+                    ? 'flex flex-col items-center gap-1.5'
+                    : 'pointer-events-none flex flex-col items-center gap-1.5 opacity-40'
+                }
+              >
+                <span className="bg-surface border-line/60 text-brand-600 flex size-11 items-center justify-center rounded-full border shadow-sm">
+                  <Phone className="size-5" aria-hidden="true" />
+                </span>
+                <span className="text-ink-muted text-[12px] font-medium">Call</span>
+              </a>
+
+              <a
+                href={waHref ?? undefined}
+                target="_blank"
+                rel="noreferrer"
+                aria-disabled={!waHref}
+                className={
+                  waHref
+                    ? 'flex flex-col items-center gap-1.5'
+                    : 'pointer-events-none flex flex-col items-center gap-1.5 opacity-40'
+                }
+              >
+                <span className="bg-surface border-line/60 flex size-11 items-center justify-center rounded-full border text-[#127a55] shadow-sm">
+                  <MessageCircle className="size-5" aria-hidden="true" />
+                </span>
+                <span className="text-ink-muted text-[12px] font-medium">WhatsApp</span>
+              </a>
+
+              <a
+                href={customer.email ? `mailto:${customer.email}` : undefined}
+                aria-disabled={!customer.email}
+                className={
+                  customer.email
+                    ? 'flex flex-col items-center gap-1.5'
+                    : 'pointer-events-none flex flex-col items-center gap-1.5 opacity-40'
+                }
+              >
+                <span className="bg-surface border-line/60 text-brand-600 flex size-11 items-center justify-center rounded-full border shadow-sm">
+                  <Mail className="size-5" aria-hidden="true" />
+                </span>
+                <span className="text-ink-muted text-[12px] font-medium">Email</span>
+              </a>
+
+              <Link to={paths.rentalNew} className="flex flex-col items-center gap-1.5">
+                <span className="bg-surface border-line/60 text-brand-600 flex size-11 items-center justify-center rounded-full border shadow-sm">
+                  <Plus className="size-5" aria-hidden="true" />
+                </span>
+                <span className="text-ink-muted text-[12px] font-medium">New rental</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Overdue balance banner */}
+          {customer.outstanding_minor &&
+          customer.outstanding_minor > 0 &&
+          customer.outstanding_currency ? (
+            <div className="flex items-center justify-between gap-3 rounded-[16px] bg-[#fcebea] px-4 py-3 text-[#c3352b] dark:bg-critical-500/20 dark:text-critical-200">
+              <div>
+                <p className="text-[12.5px] font-semibold">Overdue balance</p>
+                <p data-numeric="" className="text-[18px] font-bold">
+                  {formatMoney(customer.outstanding_minor, customer.outstanding_currency, {
+                    locale,
+                  })}
+                </p>
+              </div>
+              <Link
+                to={paths.receivables}
+                className="rounded-full bg-[#c3352b] px-4 py-1.5 text-[14px] font-semibold text-white"
+              >
+                Collect
+              </Link>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <>
+          <BackLink />
+        </>
+      )}
 
       {error ? <Alert tone="critical">{error}</Alert> : null}
 
@@ -184,53 +333,55 @@ export function CustomerDetailPage() {
         </Alert>
       ) : null}
 
-      <PageHeaderRow
-        icon={Icon}
-        name={customer.display_name}
-        isArchived={isArchived}
-        customer={customer}
-        compliance={compliance}
-        actions={
-          canEdit ? (
-            <div className="flex items-center gap-2">
-              <ButtonLink
-                variant="secondary"
-                leadingIcon={<Pencil />}
-                to={customerEditPath(customer.customer_id)}
-              >
-                {t('common.edit')}
-              </ButtonLink>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  className="border-line-strong bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink flex size-9 items-center justify-center rounded-md border shadow-raised transition-colors"
-                  aria-label={t('workspace.extra.rentalsUi.moreActions')}
+      {isDesktop ? (
+        <PageHeaderRow
+          icon={Icon}
+          name={customer.display_name}
+          isArchived={isArchived}
+          customer={customer}
+          compliance={compliance}
+          actions={
+            canEdit ? (
+              <div className="flex items-center gap-2">
+                <ButtonLink
+                  variant="secondary"
+                  leadingIcon={<Pencil />}
+                  to={customerEditPath(customer.customer_id)}
                 >
-                  <MoreHorizontal className="size-4" aria-hidden="true" />
-                </DropdownMenuTrigger>
+                  {t('common.edit')}
+                </ButtonLink>
 
-                <DropdownMenuContent align="end">
-                  {!isArchived ? (
-                    <DropdownMenuItem onSelect={() => setIsArchiving(true)}>
-                      <ArchiveIcon aria-hidden="true" />
-                      {t('workspace.extra.fleetPeopleDeep.archiveCustomerBtn')}
-                    </DropdownMenuItem>
-                  ) : null}
-                  {canDelete && usage?.can_delete ? (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem tone="critical" onSelect={() => setIsDeleting(true)}>
-                        <Trash2 aria-hidden="true" />
-                        {t('workspace.extra.fleetPeopleDeep.deletePermanentlyBtn')}
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    className="border-line-strong bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink flex size-9 items-center justify-center rounded-md border shadow-raised transition-colors"
+                    aria-label={t('workspace.extra.rentalsUi.moreActions')}
+                  >
+                    <MoreHorizontal className="size-4" aria-hidden="true" />
+                  </DropdownMenuTrigger>
+
+                  <DropdownMenuContent align="end">
+                    {!isArchived ? (
+                      <DropdownMenuItem onSelect={() => setIsArchiving(true)}>
+                        <ArchiveIcon aria-hidden="true" />
+                        {t('workspace.extra.fleetPeopleDeep.archiveCustomerBtn')}
                       </DropdownMenuItem>
-                    </>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          ) : null
-        }
-      />
+                    ) : null}
+                    {canDelete && usage?.can_delete ? (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem tone="critical" onSelect={() => setIsDeleting(true)}>
+                          <Trash2 aria-hidden="true" />
+                          {t('workspace.extra.fleetPeopleDeep.deletePermanentlyBtn')}
+                        </DropdownMenuItem>
+                      </>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ) : null
+          }
+        />
+      ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">

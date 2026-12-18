@@ -232,9 +232,9 @@ export function OverviewPage() {
     timeZone,
   ])
 
-  const todayPickups = collectingTodayQuery.data?.rows ?? []
-  const todayReturns = returningTodayQuery.data?.rows ?? []
   const todayMovements = useMemo(() => {
+    const todayPickups = collectingTodayQuery.data?.rows ?? []
+    const todayReturns = returningTodayQuery.data?.rows ?? []
     const list: Array<{
       id: string
       kind: 'pickup' | 'return'
@@ -269,7 +269,7 @@ export function OverviewPage() {
     return list
       .sort((a, b) => new Date(a.atIso).getTime() - new Date(b.atIso).getTime())
       .slice(0, 6)
-  }, [todayPickups, todayReturns])
+  }, [collectingTodayQuery.data?.rows, returningTodayQuery.data?.rows])
 
   const rentalSummary = rentalSummaryQuery.data
   const overdueCount = rentalSummary?.overdue ?? 0
@@ -311,9 +311,7 @@ export function OverviewPage() {
         >
           <Search className="text-ink-subtle size-[18px] shrink-0" aria-hidden="true" />
           <span className="text-ink-subtle truncate text-[16px]">
-            {t('workspace.overview.mobileSearchPlaceholder', {
-              defaultValue: 'Search rentals, plates, customers',
-            })}
+            Search rentals, plates, customers
           </span>
         </button>
 
@@ -330,7 +328,7 @@ export function OverviewPage() {
         {hasNeedsAttention ? (
           <section className="space-y-2">
             <p className="text-ink-subtle px-1 text-[13px] font-semibold tracking-[0.52px] uppercase">
-              {t('workspace.overview.needsAttention', { defaultValue: 'Needs attention' })}
+              Needs attention
             </p>
             <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[18px]">
               {overdueCount > 0 ? (
@@ -343,10 +341,7 @@ export function OverviewPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-ink truncate text-[16px] leading-5 font-semibold">
-                      {t('workspace.overview.overdueReturnsCount', {
-                        count: overdueCount,
-                        defaultValue: `${overdueCount} overdue return${overdueCount === 1 ? '' : 's'}`,
-                      })}
+                      {`${overdueCount} overdue return${overdueCount === 1 ? '' : 's'}`}
                     </p>
                     <p className="text-ink-muted truncate text-[14px] leading-[18px]">
                       {t('workspace.overview.pastReturnTime')}
@@ -370,15 +365,11 @@ export function OverviewPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-ink truncate text-[16px] leading-5 font-semibold">
-                      {money(outstandingMinor)}{' '}
-                      {t('workspace.overview.toCollectLabel', { defaultValue: 'to collect' })}
+                      {money(outstandingMinor)} to collect
                     </p>
                     <p className="text-ink-muted truncate text-[14px] leading-[18px]">
                       {outstandingContractsCount > 0
-                        ? t('workspace.overview.contractsOwingCount', {
-                            count: outstandingContractsCount,
-                            defaultValue: `${outstandingContractsCount} contract${outstandingContractsCount === 1 ? '' : 's'} due`,
-                          })
+                        ? `${outstandingContractsCount} contract${outstandingContractsCount === 1 ? '' : 's'} due`
                         : t('workspace.overview.owedAllContracts')}
                     </p>
                   </div>
@@ -396,15 +387,10 @@ export function OverviewPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-ink truncate text-[16px] leading-5 font-semibold">
-                      {t('workspace.overview.complianceDocsAttention', {
-                        count: complianceAlertsCount,
-                        defaultValue: `${complianceAlertsCount} compliance doc${complianceAlertsCount === 1 ? '' : 's'}`,
-                      })}
+                      {`${complianceAlertsCount} compliance doc${complianceAlertsCount === 1 ? '' : 's'}`}
                     </p>
                     <p className="text-ink-muted truncate text-[14px] leading-[18px]">
-                      {t('workspace.overview.expiredOrExpiring', {
-                        defaultValue: 'Expired or expiring soon',
-                      })}
+                      Expired or expiring soon
                     </p>
                   </div>
                   <ChevronRight className="text-ink-subtle size-4 shrink-0 rtl:rotate-180" />
@@ -421,7 +407,7 @@ export function OverviewPage() {
                 {t('workspace.overview.today')}
               </p>
               <Link to={paths.calendar} className="text-brand-600 text-[15px] font-medium">
-                {t('nav.calendar', { defaultValue: 'Calendar' })}
+                {t('nav.items.calendar')}
               </Link>
             </div>
             <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[18px]">
@@ -434,14 +420,10 @@ export function OverviewPage() {
                 <div className="flex items-center justify-between gap-3 px-4 py-4">
                   <div>
                     <p className="text-ink text-[15px] font-semibold">
-                      {t('workspace.overview.noMovementsToday', {
-                        defaultValue: 'No pickups or returns today',
-                      })}
+                      No pickups or returns today
                     </p>
                     <p className="text-ink-subtle text-[13px]">
-                      {t('workspace.overview.checkCalendarOrCreate', {
-                        defaultValue: 'Schedule a rental or open calendar',
-                      })}
+                      Schedule a rental or open calendar
                     </p>
                   </div>
                   {canCreateRentals ? (
@@ -494,12 +476,12 @@ export function OverviewPage() {
                       ) : isPickup ? (
                         <span className="bg-success-100 text-success-700 dark:bg-success-500/20 dark:text-success-200 inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-semibold">
                           <span className="bg-success-600 size-1.5 rounded-full" />
-                          {t('workspace.overview.readyPill', { defaultValue: 'Ready' })}
+                          Ready
                         </span>
                       ) : (
                         <span className="bg-caution-100 text-caution-700 dark:bg-caution-500/20 dark:text-caution-200 inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-semibold">
                           <span className="bg-caution-600 size-1.5 rounded-full" />
-                          {t('workspace.overview.dueTodayPill', { defaultValue: 'Due today' })}
+                          Due today
                         </span>
                       )}
                       <ChevronRight className="text-ink-subtle size-4 shrink-0 rtl:rotate-180" />
@@ -514,18 +496,16 @@ export function OverviewPage() {
         <section className="space-y-2 pb-2">
           <div className="flex items-center justify-between px-1">
             <p className="text-ink-subtle text-[13px] font-semibold tracking-[0.52px] uppercase">
-              {t('workspace.overview.thisMonthSoFar', { defaultValue: 'This month so far' })}
+              This month so far
             </p>
             <Link to={paths.reports} className="text-brand-600 text-[15px] font-medium">
-              {t('nav.reports', { defaultValue: 'Reports' })}
+              {t('nav.items.reports')}
             </Link>
           </div>
           <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[18px]">
             <div className="divide-line grid grid-cols-3 divide-x">
               <div className="p-3.5">
-                <p className="text-ink-subtle text-[12px] font-medium">
-                  {t('workspace.overview.receivedLabel', { defaultValue: 'Received' })}
-                </p>
+                <p className="text-ink-subtle text-[12px] font-medium">Received</p>
                 {overviewQuery.isPending ? (
                   <Skeleton className="mt-1.5 h-5 w-16" />
                 ) : (
@@ -538,9 +518,7 @@ export function OverviewPage() {
                 )}
               </div>
               <div className="p-3.5">
-                <p className="text-ink-subtle text-[12px] font-medium">
-                  {t('workspace.overview.spentLabel', { defaultValue: 'Spent' })}
-                </p>
+                <p className="text-ink-subtle text-[12px] font-medium">Spent</p>
                 {overviewQuery.isPending ? (
                   <Skeleton className="mt-1.5 h-5 w-16" />
                 ) : (
@@ -550,9 +528,7 @@ export function OverviewPage() {
                 )}
               </div>
               <div className="p-3.5">
-                <p className="text-ink-subtle text-[12px] font-medium">
-                  {t('workspace.overview.resultLabel', { defaultValue: 'Result' })}
-                </p>
+                <p className="text-ink-subtle text-[12px] font-medium">Result</p>
                 {overviewQuery.isPending ? (
                   <Skeleton className="mt-1.5 h-5 w-16" />
                 ) : (
@@ -573,12 +549,7 @@ export function OverviewPage() {
               className="active:bg-surface-muted flex items-center justify-between px-4 py-3 text-[13px]"
             >
               <span className="text-ink-muted">
-                {t('workspace.overview.mobileFleetStrip', {
-                  active: overview?.rentals_active ?? 0,
-                  free: overview?.fleet_available ?? 0,
-                  util: fleetUtilPercent,
-                  defaultValue: `${overview?.rentals_active ?? 0} active · ${overview?.fleet_available ?? 0} free · ${fleetUtilPercent}% out`,
-                })}
+                {`${overview?.rentals_active ?? 0} active · ${overview?.fleet_available ?? 0} free · ${fleetUtilPercent}% out`}
               </span>
               <ChevronRight className="text-ink-subtle size-4 shrink-0 rtl:rotate-180" />
             </Link>

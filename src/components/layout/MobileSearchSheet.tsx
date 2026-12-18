@@ -221,12 +221,8 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={t('nav.mobile.searchPlaceholder', {
-                defaultValue: 'Search rentals, customers, vehicles',
-              })}
-              aria-label={t('nav.mobile.searchPlaceholder', {
-                defaultValue: 'Search rentals, customers, vehicles',
-              })}
+              placeholder="Search rentals, customers, vehicles"
+              aria-label="Search rentals, customers, vehicles"
               className="text-ink placeholder:text-ink-subtle min-w-0 flex-1 bg-transparent text-[15px] outline-none"
             />
             {query ? (
@@ -285,7 +281,7 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
           <section className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <p className="text-ink-subtle text-[12px] font-semibold tracking-wider uppercase">
-                {t('nav.mobile.recentSearches', { defaultValue: 'Recent searches' })}
+                Recent searches
               </p>
               <button
                 type="button"
@@ -323,10 +319,7 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
                 onClick={handleSelectResult}
                 className="text-brand-600 text-[14px] font-medium"
               >
-                {t('nav.mobile.seeAllCount', {
-                  count: vehicleTotal,
-                  defaultValue: `See all ${vehicleTotal}`,
-                })}
+                {`See all ${vehicleTotal}`}
               </Link>
             </div>
             <div className="mobile-v2-card divide-line divide-y overflow-hidden">
@@ -381,10 +374,7 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
                 onClick={handleSelectResult}
                 className="text-brand-600 text-[14px] font-medium"
               >
-                {t('nav.mobile.seeAllCount', {
-                  count: rentalTotal,
-                  defaultValue: `See all ${rentalTotal}`,
-                })}
+                {`See all ${rentalTotal}`}
               </Link>
             </div>
             <div className="mobile-v2-card divide-line divide-y overflow-hidden">
@@ -434,10 +424,7 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
                 onClick={handleSelectResult}
                 className="text-brand-600 text-[14px] font-medium"
               >
-                {t('nav.mobile.seeAllCount', {
-                  count: customerTotal,
-                  defaultValue: `See all ${customerTotal}`,
-                })}
+                {`See all ${customerTotal}`}
               </Link>
             </div>
             <div className="mobile-v2-card divide-line divide-y overflow-hidden">
@@ -475,10 +462,8 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
             <Search className="text-ink-subtle mx-auto mb-2 size-6" aria-hidden="true" />
             <p className="text-ink text-[15px] font-semibold">
               {trimmed
-                ? t('nav.mobile.noSearchMatches', { defaultValue: 'No matching records found' })
-                : t('nav.mobile.searchHint', {
-                    defaultValue: 'Search by plate number, rental ref, or customer name',
-                  })}
+                ? 'No matching records found'
+                : 'Search by plate number, rental ref, or customer name'}
             </p>
           </div>
         ) : null}

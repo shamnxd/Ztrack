@@ -196,11 +196,9 @@ export function RentalDetailPage() {
   const rentalQuery = useRental(rentalId)
   const boardQuery = useRentalBoardEntry(rentalId)
   const customerQuery = useCustomer(rentalQuery.data?.customer_id)
+  const rentalVehicleId = rentalQuery.data?.vehicle_id
   const thumbnails = useVehicleThumbnails(
-    useMemo(
-      () => (rentalQuery.data?.vehicle_id ? [rentalQuery.data.vehicle_id] : []),
-      [rentalQuery.data?.vehicle_id],
-    ),
+    useMemo(() => (rentalVehicleId ? [rentalVehicleId] : []), [rentalVehicleId]),
   )
   const linesQuery = useRentalLineItems(rentalId)
   const driversQuery = useRentalDrivers(rentalId)

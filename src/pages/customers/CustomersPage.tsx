@@ -22,6 +22,7 @@ import {
 import { CustomerCardList } from '@/features/customers/components/CustomerCardList'
 import { CustomerImportDialog } from '@/features/customers/components/CustomerImportDialog'
 import { CustomerTable } from '@/features/customers/components/CustomerTable'
+import { MobileCustomersBoard } from '@/features/customers/components/MobileCustomersBoard'
 import {
   CustomerToolbar,
   type CustomerFilters,
@@ -34,6 +35,7 @@ import {
 import { useComplianceOptions } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
+import { useIsDesktop } from '@/lib/utils/use-is-desktop'
 
 function isSort(value: string): value is CustomerSort {
   return value in CUSTOMER_SORTS
@@ -54,6 +56,7 @@ export function CustomersPage() {
   const compliance = useComplianceOptions()
   const [searchParams, setSearchParams] = useSearchParams()
   const [isImportOpen, setIsImportOpen] = useState(false)
+  const isDesktop = useIsDesktop()
 
   const filters: CustomerFilters = useMemo(() => {
     const sort = searchParams.get('sort') ?? 'name'
@@ -153,6 +156,43 @@ export function CustomersPage() {
 
   const isFiltered = activeFilterCount > 0 || filters.search.length > 0
   const hasAnyCustomers = total > 0 || (kpis?.total ?? 0) > 0 || isFiltered
+
+  if (!isDesktop) {
+    return (
+      <div className="space-y-4">
+        <MobileCustomersBoard
+          customers={customers}
+          kpis={kpis}
+          compliance={compliance}
+          locale={activeLocale}
+          isLoading={listQuery.isPending}
+          isError={listQuery.isError}
+          error={listQuery.error}
+          onRetry={() => void listQuery.refetch()}
+          filters={filters}
+          onFilterChange={handleFilterChange}
+          onClearAll={clearAll}
+          isFiltered={isFiltered}
+          canCreate={canCreate}
+          onOpenImport={() => setIsImportOpen(true)}
+        />
+        {pageCount > 1 ? (
+          <div className="mobile-v2-card overflow-hidden rounded-[18px]">
+            <ListPagination
+              page={page}
+              pageCount={pageCount}
+              total={total}
+              noun="customer"
+              onPageChange={(next) =>
+                updateParams((params) => params.set('page', String(next)), { resetPage: false })
+              }
+            />
+          </div>
+        ) : null}
+        <CustomerImportDialog open={isImportOpen} onOpenChange={setIsImportOpen} />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">

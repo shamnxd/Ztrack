@@ -152,7 +152,7 @@ export function AppShell() {
                     <DropdownMenuTrigger asChild>
                       <button
                         type="button"
-                        aria-label={t('nav.switchAgency')}
+                        aria-label={t('common.switchAgency')}
                         className="flex min-w-0 items-center gap-2 rounded-xl py-1 text-start outline-none"
                       >
                         <OrganizationAvatar
@@ -170,7 +170,7 @@ export function AppShell() {
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-64">
-                      <DropdownMenuLabel>{t('nav.switchAgency')}</DropdownMenuLabel>
+                      <DropdownMenuLabel>{t('common.switchAgency')}</DropdownMenuLabel>
                       {memberships.map((entry) => (
                         <DropdownMenuItem
                           key={entry.organization.id}

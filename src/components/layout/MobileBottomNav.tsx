@@ -150,7 +150,7 @@ export function MobileBottomNav({ onOpenCreate, moneyBadgeCount = 0 }: MobileBot
                 </span>
               ) : null}
             </span>
-            <span className="truncate">{t('nav.mobile.money', { defaultValue: 'Money' })}</span>
+            <span className="truncate">Money</span>
           </Link>
         ) : null}
 

@@ -16,13 +16,7 @@ import { Link } from 'react-router-dom'
 import { customerDetailPath, paths, rentalDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { Button, Skeleton } from '@/components/ui'
-import {
-  RENTAL_SORTS,
-  type RentalDeskView,
-  type RentalPaymentFilter,
-  type RentalSort,
-  type RentalStatusFilter,
-} from '@/features/rentals/api'
+import { RENTAL_SORTS, type RentalDeskView, type RentalSort } from '@/features/rentals/api'
 import type { RentalFilters } from '@/features/rentals/components/RentalToolbar'
 import { useVehicleThumbnails } from '@/features/vehicles/queries'
 import { formatDate, formatTime } from '@/lib/datetime/format'
@@ -344,21 +338,21 @@ export function MobileRentalsBoard({
     if (outNow.length > 0) {
       result.push({
         id: 'out-now',
-        label: t('workspace.extra.rentalsUi.outNow', { defaultValue: 'Out now' }),
+        label: 'Out now',
         items: outNow,
       })
     }
     if (startingSoon.length > 0) {
       result.push({
         id: 'starting-soon',
-        label: t('workspace.extra.rentalsUi.startingSoon', { defaultValue: 'Starting soon' }),
+        label: 'Starting soon',
         items: startingSoon,
       })
     }
     if (others.length > 0) {
       result.push({
         id: 'others',
-        label: t('workspace.extra.rentalsUi.otherRentals', { defaultValue: 'Rentals' }),
+        label: 'Rentals',
         items: others,
       })
     }
@@ -371,7 +365,7 @@ export function MobileRentalsBoard({
       <div className="flex items-center justify-end gap-2">
         <Link
           to={paths.calendar}
-          aria-label={t('nav.calendar', { defaultValue: 'Calendar' })}
+          aria-label={t('nav.items.calendar')}
           className="bg-surface border-line/60 text-ink flex size-10 items-center justify-center rounded-full border shadow-sm"
         >
           <CalendarDays className="size-[19px]" aria-hidden="true" />
@@ -403,9 +397,7 @@ export function MobileRentalsBoard({
           type="search"
           value={searchDraft}
           onChange={(event) => setSearchDraft(event.target.value)}
-          placeholder={t('workspace.extra.rentalsUi.searchRentalsPlaceholder', {
-            defaultValue: 'Name, plate or RNT number',
-          })}
+          placeholder="Name, plate or RNT number"
           className="text-ink placeholder:text-ink-subtle min-w-0 flex-1 bg-transparent text-[16px] focus:outline-none"
         />
         {searchDraft ? (
@@ -432,7 +424,7 @@ export function MobileRentalsBoard({
               : 'text-ink-muted font-medium',
           )}
         >
-          {t('workspace.extra.rentalsUi.tabActive', { defaultValue: 'Active' })}
+          Active
           {activeSegment === 'active' ? ` · ${total}` : ''}
         </button>
         <button
@@ -445,7 +437,7 @@ export function MobileRentalsBoard({
               : 'text-ink-muted font-medium',
           )}
         >
-          {t('workspace.extra.rentalsUi.tabUpcoming', { defaultValue: 'Upcoming' })}
+          Upcoming
           {activeSegment === 'upcoming' ? ` · ${total}` : ''}
         </button>
         <button
@@ -458,7 +450,7 @@ export function MobileRentalsBoard({
               : 'text-ink-muted font-medium',
           )}
         >
-          {t('workspace.extra.rentalsUi.tabPast', { defaultValue: 'Past' })}
+          Past
         </button>
       </div>
 
@@ -639,7 +631,7 @@ export function MobileRentalsBoard({
                             onFilterChange({ status: 'live', overdueOnly: !filters.overdueOnly })
                           } else {
                             onFilterChange({
-                              status: chip.value as RentalStatusFilter,
+                              status: chip.value,
                               overdueOnly: false,
                             })
                           }
@@ -661,24 +653,18 @@ export function MobileRentalsBoard({
 
               {/* Money chips */}
               <div className="space-y-2.5">
-                <p className="text-ink text-[15px] font-semibold">
-                  {t('nav.mobile.money', { defaultValue: 'Money' })}
-                </p>
+                <p className="text-ink text-[15px] font-semibold">Money</p>
                 <div className="flex flex-wrap gap-2">
                   {(
                     [
-                      { value: 'any', label: t('common.all', { defaultValue: 'Any' }) },
+                      { value: 'any', label: t('common.all') },
                       {
                         value: 'outstanding',
-                        label: t('workspace.extra.rentalsUi.owesMoney', {
-                          defaultValue: 'Owes money',
-                        }),
+                        label: 'Owes money',
                       },
                       {
                         value: 'settled',
-                        label: t('workspace.extra.rentalsUi.fullyPaid', {
-                          defaultValue: 'Fully paid',
-                        }),
+                        label: 'Fully paid',
                       },
                     ] as const
                   ).map((chip) => {
@@ -687,9 +673,7 @@ export function MobileRentalsBoard({
                       <button
                         key={chip.value}
                         type="button"
-                        onClick={() =>
-                          onFilterChange({ payment: chip.value as RentalPaymentFilter })
-                        }
+                        onClick={() => onFilterChange({ payment: chip.value })}
                         className={cn(
                           'inline-flex h-[34px] items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-medium transition-colors',
                           selected
@@ -751,10 +735,7 @@ export function MobileRentalsBoard({
               onClick={() => setFilterSheetOpen(false)}
               className="bg-brand-600 mt-2 flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold text-white"
             >
-              {t('workspace.extra.rentalsUi.showRentalsCount', {
-                count: total,
-                defaultValue: `Show ${total} rental${total === 1 ? '' : 's'}`,
-              })}
+              {`Show ${total} rental${total === 1 ? '' : 's'}`}
             </button>
           </div>
         </div>

@@ -1,8 +1,24 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  ArrowLeft,
+  Bell,
+  Building2,
+  ChevronRight,
+  CreditCard,
+  FileSignature,
+  Globe2,
+  Info,
+  Palette,
+  ReceiptText,
+  Sparkles,
+  Users,
+} from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+
+import { paths } from '@/app/routes/paths'
 
 import {
   Alert,
@@ -57,6 +73,7 @@ import {
 } from '@/lib/i18n/regions'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { getAppName } from '@/lib/config/env'
+import { useIsDesktop } from '@/lib/utils/use-is-desktop'
 
 const SECTION_IDS = [
   'general',
@@ -113,8 +130,10 @@ export function SettingsPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [isTermsDirty, setIsTermsDirty] = useState(false)
   const [isInvoiceDirty, setIsInvoiceDirty] = useState(false)
+  const isDesktop = useIsDesktop()
 
   const hash = location.hash.replace('#', '')
+  const hasSelectedHash = Boolean(hash) && isSectionId(hash)
   const activeSection: SectionId = isSectionId(hash) ? hash : 'general'
 
   const selectSection = useCallback(
@@ -343,12 +362,185 @@ export function SettingsPage() {
     />
   ) : null
 
+  if (!isDesktop && !hasSelectedHash) {
+    const mobileGroups: ReadonlyArray<{
+      title: string
+      rows: ReadonlyArray<{
+        label: string
+        value?: string
+        icon: typeof Building2
+        section?: SectionId
+        to?: string
+      }>
+    }> = [
+      {
+        title: 'Agency',
+        rows: [
+          {
+            label: t('workspace.settings.sections.general'),
+            value: organization.name,
+            icon: Building2,
+            section: 'general',
+          },
+          {
+            label: t('workspace.settings.sections.branding'),
+            value: 'Logo & colours',
+            icon: Palette,
+            section: 'branding',
+          },
+          {
+            label: t('workspace.settings.sections.contract'),
+            value: 'Terms & clauses',
+            icon: FileSignature,
+            section: 'contract',
+          },
+          {
+            label: t('workspace.settings.sections.invoices'),
+            value: 'Templates & tax',
+            icon: ReceiptText,
+            section: 'invoices',
+          },
+        ],
+      },
+      {
+        title: 'Preferences',
+        rows: [
+          {
+            label: t('workspace.settings.sections.regional'),
+            value: `${organization.default_currency} · ${organization.locale}`,
+            icon: Globe2,
+            section: 'regional',
+          },
+          {
+            label: t('workspace.settings.sections.appearance'),
+            value: 'Theme',
+            icon: Sparkles,
+            section: 'appearance',
+          },
+          {
+            label: t('workspace.settings.sections.notifications'),
+            icon: Bell,
+            section: 'notifications',
+          },
+        ],
+      },
+      {
+        title: 'Access & billing',
+        rows: [
+          {
+            label: t('nav.items.team'),
+            icon: Users,
+            to: paths.team,
+          },
+          {
+            label: t('nav.items.billing'),
+            icon: CreditCard,
+            to: paths.billing,
+          },
+        ],
+      },
+      {
+        title: 'System',
+        rows: [
+          {
+            label: t('workspace.settings.sections.about'),
+            value: getAppName(),
+            icon: Info,
+            section: 'about',
+          },
+        ],
+      },
+    ]
+
+    return (
+      <div className="space-y-4 pb-6">
+        <div className="pt-1">
+          <Link
+            to={paths.more}
+            className="text-brand-600 inline-flex items-center gap-1.5 text-[16px] font-medium"
+          >
+            <ArrowLeft className="size-[18px] rtl:rotate-180" aria-hidden="true" />
+            <span>{t('common.more')}</span>
+          </Link>
+        </div>
+
+        <div className="px-1">
+          <h1 className="text-ink text-[32px] leading-[1.15] font-bold tracking-[-0.025em]">
+            {t('workspace.settings.title')}
+          </h1>
+        </div>
+
+        {mobileGroups.map((group) => (
+          <section key={group.title} className="space-y-2">
+            <p className="text-ink-subtle px-1 text-[13px] font-semibold tracking-[0.52px] uppercase">
+              {group.title}
+            </p>
+            <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[18px]">
+              {group.rows.map((row) => {
+                const RowIcon = row.icon
+                const content = (
+                  <>
+                    <div className="bg-surface-inset text-ink-muted flex size-9 shrink-0 items-center justify-center rounded-[10px]">
+                      <RowIcon className="size-[18px]" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-ink truncate text-[16px] font-medium">{row.label}</p>
+                    </div>
+                    {row.value ? (
+                      <span className="text-ink-muted max-w-[140px] truncate text-[14px]">
+                        {row.value}
+                      </span>
+                    ) : null}
+                    <ChevronRight className="text-ink-subtle size-4 shrink-0 rtl:rotate-180" />
+                  </>
+                )
+                return row.to ? (
+                  <Link
+                    key={row.label}
+                    to={row.to}
+                    className="active:bg-surface-muted flex min-h-[54px] items-center gap-3 px-4 py-3"
+                  >
+                    {content}
+                  </Link>
+                ) : (
+                  <button
+                    key={row.label}
+                    type="button"
+                    onClick={() => row.section && selectSection(row.section)}
+                    className="active:bg-surface-muted flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-start"
+                  >
+                    {content}
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('workspace.settings.title')}
-        description={t('workspace.settings.description', { org: organization.name })}
-      />
+      {!isDesktop && hasSelectedHash ? (
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => void navigate({ hash: '' }, { replace: true })}
+            className="text-brand-600 inline-flex items-center gap-1.5 text-[16px] font-medium"
+          >
+            <ArrowLeft className="size-[18px] rtl:rotate-180" aria-hidden="true" />
+            <span>{t('workspace.settings.title')}</span>
+          </button>
+        </div>
+      ) : null}
+
+      <div className={isDesktop ? undefined : 'hidden'}>
+        <PageHeader
+          title={t('workspace.settings.title')}
+          description={t('workspace.settings.description', { org: organization.name })}
+        />
+      </div>
 
       {!canEdit ? (
         <Alert tone="info" title={t('workspace.settings.viewOnlyTitle')}>

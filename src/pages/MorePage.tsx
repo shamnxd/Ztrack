@@ -360,7 +360,7 @@ export function MorePage() {
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
-              <DropdownMenuLabel>{t('nav.switchAgency')}</DropdownMenuLabel>
+              <DropdownMenuLabel>{t('common.switchAgency')}</DropdownMenuLabel>
               {memberships.map((entry) => (
                 <DropdownMenuItem
                   key={entry.organization.id}
@@ -437,7 +437,7 @@ export function MorePage() {
       {/* Quick preferences */}
       <section className="space-y-2">
         <p className="text-ink-subtle px-1 text-[12px] font-semibold tracking-wider uppercase">
-          {t('nav.mobile.preferences', { defaultValue: 'Preferences' })}
+          Preferences
         </p>
         <div className="mobile-v2-card divide-line divide-y overflow-hidden">
           <button
@@ -453,7 +453,7 @@ export function MorePage() {
               )}
             </span>
             <span className="text-ink flex-1 text-[15.5px] font-semibold">
-              {t('settings.appearance.title', { defaultValue: 'Appearance' })}
+              {t('workspace.settings.sections.appearance')}
             </span>
             <span className="text-ink-subtle text-[14px]">
               {themePreference === 'dark' ? t('common.themeDark') : t('common.themeLight')}

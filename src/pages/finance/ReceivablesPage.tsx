@@ -28,6 +28,8 @@ import {
   sumByCurrency,
 } from '@/features/finance/domain'
 import { useOverpayments, useReceivables, useReceivablesPage } from '@/features/finance/queries'
+import { MobileMoneyHub } from '@/features/finance/components/MobileMoneyHub'
+import { useIsDesktop } from '@/lib/utils/use-is-desktop'
 import { PaymentDialog } from '@/features/rentals/components/PaymentDialog'
 import { RentalStatusBadge } from '@/features/rentals/components/RentalBadges'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
@@ -113,6 +115,20 @@ export function ReceivablesPage() {
     )
     return { total, bucket1to30, bucket31to60, bucket61Plus }
   }, [rows, now])
+
+  const isDesktop = useIsDesktop()
+
+  if (!isDesktop) {
+    return (
+      <MobileMoneyHub
+        rows={rows}
+        isLoading={receivablesQuery.isLoading}
+        canCollect={canCollect}
+        locale={locale}
+        now={now}
+      />
+    )
+  }
 
   return (
     <div className="space-y-6">

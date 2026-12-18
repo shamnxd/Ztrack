@@ -43,6 +43,12 @@ import { QuickDriverDialog } from '@/features/rentals/components/QuickDriverDial
 import { QuoteSummary } from '@/features/rentals/components/QuoteSummary'
 import { VehiclePicker } from '@/features/rentals/components/VehiclePicker'
 import {
+  MobileRentalNewWizard,
+  type MobileConfirmedRentalSummary,
+  type MobileWizardStep,
+} from '@/features/rentals/components/MobileRentalNewWizard'
+import { useIsDesktop } from '@/lib/utils/use-is-desktop'
+import {
   baseRentalLine,
   billableDays,
   calculateDefaultAllowedKm,
@@ -170,6 +176,7 @@ export function RentalNewPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const createRental = useCreateRental()
+  const isDesktop = useIsDesktop()
 
   const zone = organization.time_zone
   const locale = activeLocale || organization.locale
@@ -181,6 +188,11 @@ export function RentalNewPage() {
   // Arriving from the board with a slot chosen, the period is already answered,
   // so the flow opens on the vehicle — where its availability is re-checked.
   const [step, setStep] = useState<Step>(prefill.startsAt ? 'vehicle' : 'period')
+  const [mobileStep, setMobileStep] = useState<MobileWizardStep>(
+    prefill.startsAt ? 'vehicle' : 'when',
+  )
+  const [confirmedMobileSummary, setConfirmedMobileSummary] =
+    useState<MobileConfirmedRentalSummary | null>(null)
 
   // Opening dates default to the current date and time, returning three days later
   // at the same time of day — typed in the agency's own zone.
@@ -729,12 +741,151 @@ export function RentalNewPage() {
         )
       }
 
-      void navigate(rentalDetailPath(rental.id))
+      if (!isDesktop) {
+        setConfirmedMobileSummary({
+          id: rental.id,
+          reference: rental.reference,
+          totalMinor: quote.totalMinor,
+          advanceMinor,
+          advanceMethodLabel,
+          vehicleLabel: `${vehicle.make} ${vehicle.model}`.trim(),
+          customerName: renter.display_name,
+          customerPhone: renter.phone ?? null,
+          hasLicense: Boolean(renter.has_driver_license),
+          startsAtIso: startsAt.toISOString(),
+          endsAtIso: endsAt.toISOString(),
+        })
+      } else {
+        void navigate(rentalDetailPath(rental.id))
+      }
     } catch (error) {
       toast.error(t('workspace.extra.rentalOps.couldNotBookToast'), toErrorMessage(error))
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  if (!isDesktop) {
+    return (
+      <>
+        <MobileRentalNewWizard
+          step={mobileStep}
+          onStepChange={setMobileStep}
+          confirmedSummary={confirmedMobileSummary}
+          locale={locale}
+          timeZone={zone}
+          currency={currency}
+          compliance={compliance}
+          startsAtLocal={startsAtLocal}
+          endsAtLocal={endsAtLocal}
+          startsAt={startsAt}
+          endsAt={endsAt}
+          days={days}
+          returnGraceMinutes={returnGraceMinutes}
+          periodIsValid={periodIsValid}
+          onChangeStartLocal={(val) => {
+            setStartsAtLocal(val)
+            setDaysDraft(null)
+          }}
+          onChangeEndLocal={(val) => {
+            setEndsAtLocal(val)
+            setDaysDraft(null)
+          }}
+          onSetCalendarDates={(startYmd, endYmd) => {
+            const sTime = startsAtLocal.slice(11, 16) || '09:00'
+            const eTime = endsAtLocal.slice(11, 16) || sTime
+            setStartsAtLocal(`${startYmd}T${sTime}`)
+            setEndsAtLocal(`${endYmd}T${eTime}`)
+            setDaysDraft(null)
+          }}
+          pickupLocation={pickupLocation}
+          returnLocation={returnLocation}
+          onChangePickupLocation={setPickupLocation}
+          onChangeReturnLocation={setReturnLocation}
+          vehicle={vehicle}
+          onSelectVehicle={(nextVehicle) => {
+            setVehicle(nextVehicle)
+            setHasTouchedRate(false)
+            setHasTouchedMonthlyRate(false)
+            setDailyRate(minorToDecimalString(nextVehicle.daily_rate_minor, currency))
+            if (
+              nextVehicle.monthly_rate_minor !== null &&
+              nextVehicle.monthly_rate_minor !== undefined &&
+              nextVehicle.monthly_rate_minor > 0
+            ) {
+              setMonthlyRate(minorToDecimalString(nextVehicle.monthly_rate_minor, currency))
+            }
+          }}
+          vehicleExpiredAlerts={vehicleExpiredAlerts}
+          ackExpiredVehicle={ackExpiredVehicle}
+          onAckExpiredVehicle={setAckExpiredVehicle}
+          renter={renter}
+          onSelectRenter={setRenter}
+          assignedDriver={assignedDriver}
+          onSelectAssignedDriver={selectAssignedDriver}
+          onClearAssignedDriver={clearAssignedDriver}
+          canCreateCustomer={canCreateCustomer}
+          canCreateDriver={canCreateDriver}
+          onOpenQuickCustomer={() => setQuickCustomerOpen(true)}
+          onOpenQuickDriver={() => setQuickDriverOpen(true)}
+          underageIssues={underageIssues}
+          assignedDriverConflictMessage={
+            assignedDriverConflict
+              ? `Driver is already assigned to ${assignedDriverConflict.reference}.`
+              : null
+          }
+          ratePlan={ratePlan}
+          dailyRate={dailyRate}
+          onChangeDailyRate={(val) => {
+            setHasTouchedRate(true)
+            setDailyRate(val)
+          }}
+          monthlyRate={monthlyRate}
+          onChangeMonthlyRate={(val) => {
+            setHasTouchedMonthlyRate(true)
+            setMonthlyRate(val)
+          }}
+          deposit={deposit}
+          onChangeDeposit={(val) => {
+            setHasTouchedDeposit(true)
+            setDeposit(val)
+          }}
+          quoteLines={lines}
+          quoteTotalMinor={quote.totalMinor}
+          quoteSubtotalMinor={quote.subtotalMinor}
+          quoteTaxMinor={quote.taxMinor}
+          taxLabel={taxLabel}
+          taxRateBps={taxRateBps}
+          depositMinor={depositMinor}
+          canRecordPayment={canRecordPayment}
+          advanceAmount={advanceAmount}
+          onChangeAdvanceAmount={setAdvanceAmount}
+          advanceMinor={advanceMinor}
+          advanceError={advanceError}
+          advanceMethod={advanceMethod}
+          onChangeAdvanceMethod={setAdvanceMethod}
+          notes={notes}
+          onChangeNotes={setNotes}
+          canLeaveWhen={canLeavePeriod}
+          canLeaveVehicle={canLeaveVehicle}
+          canLeaveCustomer={canLeavePeople}
+          canLeaveReview={canLeavePricing && canLeavePeriod && canLeaveVehicle && canLeavePeople}
+          isSubmitting={isSubmitting || createRental.isPending}
+          onSubmit={(confirm) => void submit(confirm)}
+          onNavigateDone={(id) => void navigate(rentalDetailPath(id))}
+        />
+        <QuickCustomerDialog
+          open={quickCustomerOpen}
+          onOpenChange={setQuickCustomerOpen}
+          onCreated={(customer) => setRenter(customer)}
+        />
+        <QuickDriverDialog
+          open={quickDriverOpen}
+          onOpenChange={setQuickDriverOpen}
+          onCreated={selectAssignedDriver}
+        />
+      </>
+    )
   }
 
   return (

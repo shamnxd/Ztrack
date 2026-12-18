@@ -207,9 +207,7 @@ export function NotificationsPage() {
                         onClick={() => markRead.mutate(notification.fingerprint)}
                         className="bg-surface-inset text-ink-muted inline-flex h-8 items-center rounded-[10px] px-3 text-[13px] font-medium disabled:opacity-50"
                       >
-                        {t('workspace.extra.calendarOverview.notifMarkReadBtn', {
-                          defaultValue: 'Mark read',
-                        })}
+                        Mark read
                       </button>
                     ) : null}
                     {isDismissable(notification) && notification.dismissed_at === null ? (
@@ -340,19 +338,13 @@ export function NotificationsPage() {
               to={paths.settings}
               className="bg-brand-50 text-brand-700 mt-5 inline-flex h-10 items-center rounded-[12px] px-4 text-[14px] font-semibold"
             >
-              {t('nav.mobile.notificationSettings', { defaultValue: 'Notification settings' })}
+              Notification settings
             </Link>
           </div>
         ) : (
           <div className="space-y-4">
-            {renderMobileGroup(
-              t('common.today', { defaultValue: 'Today' }),
-              groupedMobile.todayRows,
-            )}
-            {renderMobileGroup(
-              t('nav.mobile.earlier', { defaultValue: 'Earlier' }),
-              groupedMobile.earlierRows,
-            )}
+            {renderMobileGroup(t('workspace.overview.today'), groupedMobile.todayRows)}
+            {renderMobileGroup('Earlier', groupedMobile.earlierRows)}
           </div>
         )}
       </div>

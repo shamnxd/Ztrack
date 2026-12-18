@@ -62,15 +62,15 @@ export function MobileCreateSheet({ open, onOpenChange }: MobileCreateSheetProps
   const primaryTiles: readonly QuickTile[] = [
     {
       label: t('workspace.overview.newRental'),
-      subtitle: t('nav.mobile.bookVehicle', { defaultValue: 'Book a vehicle' }),
+      subtitle: 'Book a vehicle',
       to: paths.rentalNew,
       icon: KeyRound,
       hero: true,
       visible: !isSubscriptionExpired && can(role, 'rentals.create', overrides),
     },
     {
-      label: t('workspace.extra.rentalOps.recordPayment', { defaultValue: 'Record payment' }),
-      subtitle: t('nav.mobile.rentOrDeposit', { defaultValue: 'Rent or deposit' }),
+      label: t('workspace.extra.rentalsUi.recordPayment'),
+      subtitle: 'Rent or deposit',
       to: paths.receivables,
       icon: CreditCard,
       visible:
@@ -79,15 +79,15 @@ export function MobileCreateSheet({ open, onOpenChange }: MobileCreateSheetProps
         isPlanFeatureEnabled(planLimits, 'accounts_receivable'),
     },
     {
-      label: t('workspace.extra.customers.newBtn', { defaultValue: 'Add customer' }),
-      subtitle: t('nav.mobile.withLicenceAndId', { defaultValue: 'With licence & ID' }),
+      label: t('workspace.extra.peopleAndSettingsUi.addCustomer'),
+      subtitle: 'With licence & ID',
       to: paths.customerNew,
       icon: UserPlus,
       visible: !isSubscriptionExpired && can(role, 'customers.create', overrides),
     },
     {
-      label: t('workspace.extra.fleet.addVehicle', { defaultValue: 'Add vehicle' }),
-      subtitle: t('nav.mobile.ratesAndDocuments', { defaultValue: 'Rates & documents' }),
+      label: t('workspace.extra.fleetOpsUi.addVehicle'),
+      subtitle: 'Rates & documents',
       to: paths.vehicleNew,
       icon: CarFront,
       visible: !isSubscriptionExpired && can(role, 'vehicles.create', overrides),
@@ -111,7 +111,7 @@ export function MobileCreateSheet({ open, onOpenChange }: MobileCreateSheetProps
       visible: !isSubscriptionExpired && can(role, 'rentals.view', overrides),
     },
     {
-      label: t('nav.mobile.recordCost', { defaultValue: 'Record a cost' }),
+      label: 'Record a cost',
       to: paths.expenseNew,
       icon: Banknote,
       visible:
@@ -120,7 +120,7 @@ export function MobileCreateSheet({ open, onOpenChange }: MobileCreateSheetProps
         isPlanFeatureEnabled(planLimits, 'expenses'),
     },
     {
-      label: t('nav.mobile.logTollOrFine', { defaultValue: 'Log toll or fine' }),
+      label: 'Log toll or fine',
       to: paths.tollsFinesNew,
       icon: ReceiptText,
       visible:
@@ -138,7 +138,7 @@ export function MobileCreateSheet({ open, onOpenChange }: MobileCreateSheetProps
         isPlanFeatureEnabled(planLimits, 'non_revenue_movements'),
     },
     {
-      label: t('nav.mobile.maintenanceJob', { defaultValue: 'Maintenance job' }),
+      label: 'Maintenance job',
       to: paths.maintenanceNew,
       icon: Wrench,
       visible:
@@ -147,7 +147,7 @@ export function MobileCreateSheet({ open, onOpenChange }: MobileCreateSheetProps
         isPlanFeatureEnabled(planLimits, 'maintenance'),
     },
     {
-      label: t('nav.mobile.invoice', { defaultValue: 'Invoice' }),
+      label: 'Invoice',
       to: paths.invoiceNew,
       icon: Receipt,
       visible:

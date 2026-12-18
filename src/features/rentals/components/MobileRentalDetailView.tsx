@@ -174,12 +174,10 @@ export function MobileRentalDetailView({
   const taxPct = rental.tax_rate_bps > 0 ? ` · GST ${rental.tax_rate_bps / 100}%` : ''
   const contractStatusLine =
     rental.contract_signed_at || board?.contract_signed_at
-      ? t('workspace.extra.rentalsUi.contractSignedPdf', { defaultValue: 'Signed · PDF' })
+      ? 'Signed · PDF'
       : board?.contract_status === 'issued'
-        ? t('workspace.extra.rentalsUi.contractSent', {
-            defaultValue: 'Issued · awaiting signature',
-          })
-        : t('workspace.extra.rentalsUi.contractDraft', { defaultValue: 'View & issue agreement' })
+        ? 'Issued · awaiting signature'
+        : 'View & issue agreement'
 
   const showPrimaryBar =
     canLifecyclePrimary ||
@@ -354,22 +352,20 @@ export function MobileRentalDetailView({
       {/* Financial summary card */}
       <div className="mobile-v2-card space-y-2.5 rounded-[18px] p-4">
         <div className="flex items-center justify-between text-[15px]">
-          <span className="text-ink-muted">{t('common.total', { defaultValue: 'Total' })}</span>
+          <span className="text-ink-muted">{t('workspace.ui.total')}</span>
           <span data-numeric="" className="text-ink font-medium">
             {money(rental.total_minor)}
           </span>
         </div>
         <div className="flex items-center justify-between text-[15px]">
-          <span className="text-ink-muted">
-            {t('workspace.extra.financeUi.paid', { defaultValue: 'Paid' })}
-          </span>
+          <span className="text-ink-muted">{t('workspace.ui.statusPaid')}</span>
           <span data-numeric="" className="text-success-700 dark:text-success-400 font-semibold">
             {money(rental.amount_paid_minor)}
           </span>
         </div>
         <div className="border-line flex items-center justify-between border-t pt-2.5">
           <span className="text-ink text-[15px] font-semibold">
-            {t('workspace.extra.financeUi.balanceDue', { defaultValue: 'Balance due' })}
+            {t('workspace.extra.financeUi.balanceDueCol')}
           </span>
           <span
             data-numeric=""
@@ -418,9 +414,7 @@ export function MobileRentalDetailView({
             <ReceiptText className="size-[19px]" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-ink text-[16px] font-semibold">
-              {t('workspace.extra.rentalOps.charges', { defaultValue: 'Charges' })}
-            </p>
+            <p className="text-ink text-[16px] font-semibold">Charges</p>
             <p className="text-ink-muted truncate text-[13.5px]">
               {rental.billable_days ?? 1} days · {lineCount} line{lineCount === 1 ? '' : 's'}
               {taxPct}
@@ -457,11 +451,7 @@ export function MobileRentalDetailView({
             <FileSignature className="size-[19px]" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-ink text-[16px] font-semibold">
-              {t('workspace.extra.rentalsUi.agreementAndDocs', {
-                defaultValue: 'Agreement & documents',
-              })}
-            </p>
+            <p className="text-ink text-[16px] font-semibold">Agreement &amp; documents</p>
             <p className="text-ink-muted truncate text-[13.5px]">{contractStatusLine}</p>
           </div>
           <ChevronRight className="text-ink-subtle size-4 shrink-0 rtl:rotate-180" />
@@ -476,11 +466,7 @@ export function MobileRentalDetailView({
             <Camera className="size-[19px]" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-ink text-[16px] font-semibold">
-              {t('workspace.extra.rentalsUi.photosAndInspection', {
-                defaultValue: 'Photos, drivers & handover',
-              })}
-            </p>
+            <p className="text-ink text-[16px] font-semibold">Photos, drivers &amp; handover</p>
             <p className="text-ink-muted truncate text-[13.5px]">
               Condition photos, odometer & drivers
             </p>
