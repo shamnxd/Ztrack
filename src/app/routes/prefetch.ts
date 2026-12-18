@@ -25,6 +25,7 @@ const ROUTE_PREFETCHERS: Partial<Record<string, () => Promise<unknown>>> = {
   [paths.financing]: () => import('@/pages/financing/FinancingPage'),
   [paths.reports]: () => import('@/pages/reports/ReportsPage'),
   [paths.notifications]: () => import('@/pages/notifications/NotificationsPage'),
+  [paths.more]: () => import('@/pages/MorePage'),
   [paths.team]: () => import('@/pages/team/TeamPage'),
   [paths.billing]: () => import('@/pages/billing/BillingPage'),
   [paths.support]: () => import('@/pages/support/SupportPage'),

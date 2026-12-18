@@ -38,6 +38,9 @@ const AppShell = lazyWithRetry(() =>
 const OverviewPage = lazyWithRetry(() =>
   import('@/pages/OverviewPage').then((module) => ({ default: module.OverviewPage })),
 )
+const MorePage = lazyWithRetry(() =>
+  import('@/pages/MorePage').then((module) => ({ default: module.MorePage })),
+)
 const SettingsPage = lazyWithRetry(() =>
   import('@/pages/SettingsPage').then((module) => ({ default: module.SettingsPage })),
 )
@@ -450,6 +453,7 @@ export function AppRouter() {
               <Route element={<RequireOrganization />}>
                 <Route element={<AppShell />}>
                   <Route path={paths.overview} element={<OverviewPage />} />
+                  <Route path={paths.more} element={<MorePage />} />
                   <Route path={paths.settings} element={<SettingsPage />} />
 
                   {/* Fleet. Creation is gated separately from viewing, so staff

@@ -74,6 +74,7 @@ export const paths = {
   reports: '/reports',
 
   notifications: '/notifications',
+  more: '/more',
   team: '/team',
   billing: '/billing',
   support: '/support',

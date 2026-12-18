@@ -30,8 +30,12 @@ const TEST_MEMBER = {
   permission_overrides: null,
 } as unknown as OrganizationMember
 
-function renderBottomNav(initialPath: string = paths.overview, planLimits: PlanLimits = {}) {
-  const onOpenMore = vi.fn()
+function renderBottomNav(
+  initialPath: string = paths.overview,
+  planLimits: PlanLimits = {},
+  moneyBadgeCount = 0,
+) {
+  const onOpenCreate = vi.fn()
   const value: WorkspaceContextValue = {
     status: 'ready',
     memberships: [
@@ -48,11 +52,11 @@ function renderBottomNav(initialPath: string = paths.overview, planLimits: PlanL
   }
 
   return {
-    onOpenMore,
+    onOpenCreate,
     ...render(
       <MemoryRouter initialEntries={[initialPath]}>
         <WorkspaceContext.Provider value={value}>
-          <MobileBottomNav onOpenMore={onOpenMore} />
+          <MobileBottomNav onOpenCreate={onOpenCreate} moneyBadgeCount={moneyBadgeCount} />
         </WorkspaceContext.Provider>
       </MemoryRouter>,
     ),
@@ -60,21 +64,18 @@ function renderBottomNav(initialPath: string = paths.overview, planLimits: PlanL
 }
 
 describe('MobileBottomNav', () => {
-  it('renders Home, Rentals, Calendar, Vehicles, More and the New rental CTA', async () => {
+  it('renders Home, Rentals, center Create trigger, Money with badge, and More', async () => {
     const user = userEvent.setup()
-    const { onOpenMore } = renderBottomNav(paths.overview)
+    const { onOpenCreate } = renderBottomNav(paths.overview, {}, 3)
 
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Rentals' })).toHaveAttribute('href', paths.rentals)
-    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', paths.calendar)
-    expect(screen.getByRole('link', { name: 'Vehicles' })).toHaveAttribute('href', paths.vehicles)
-    expect(screen.getByRole('link', { name: 'New rental' })).toHaveAttribute(
-      'href',
-      paths.rentalNew,
-    )
+    expect(screen.getByRole('link', { name: /Money/i })).toHaveAttribute('href', paths.receivables)
+    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'More' })).toHaveAttribute('href', paths.more)
 
-    await user.click(screen.getByRole('button', { name: 'More navigation' }))
-    expect(onOpenMore).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    expect(onOpenCreate).toHaveBeenCalledTimes(1)
   })
 
   it('hides on the rental wizard and rental detail pages so sticky bars own the bottom edge', () => {
