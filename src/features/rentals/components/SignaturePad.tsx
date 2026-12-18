@@ -309,7 +309,9 @@ function smoothInteriorPass(points: ReadonlyArray<SignaturePoint>): ReadonlyArra
   return smoothed
 }
 
-function smoothInteriorPoints(points: ReadonlyArray<SignaturePoint>): ReadonlyArray<SignaturePoint> {
+function smoothInteriorPoints(
+  points: ReadonlyArray<SignaturePoint>,
+): ReadonlyArray<SignaturePoint> {
   return smoothInteriorPass(smoothInteriorPass(points))
 }
 
