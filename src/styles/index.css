@@ -32,34 +32,34 @@
 
 @theme {
   /* ---- Surfaces & structure -------------------------------------------- */
-  --color-canvas: #f4f5f7;
-  --color-canvas-sunken: #e6e8ec;
+  --color-canvas: #f2f2f7;
+  --color-canvas-sunken: #e5e5ea;
   --color-surface: #ffffff;
-  --color-surface-muted: #f7f8fa;
-  --color-surface-inset: #eef0f3;
+  --color-surface-muted: #f9f9fb;
+  --color-surface-inset: #f2f2f7;
   --color-sidebar: #ffffff;
 
-  --color-line: #e6e8ec;
-  --color-line-strong: #d1d5de;
+  --color-line: #e5e5ea;
+  --color-line-strong: #d1d1d6;
 
   /* ---- Text ------------------------------------------------------------- */
-  --color-ink: #0e1525;
-  --color-ink-muted: #4b5565;
-  --color-ink-subtle: #697386;
+  --color-ink: #1c1c1e;
+  --color-ink-muted: #525257;
+  --color-ink-subtle: #6b6b70;
   --color-ink-inverse: #ffffff;
   --color-ink-on-brand: #ffffff;
 
-  /* ---- Brand: cobalt blue ------------------------------------------------ */
-  --color-brand-50: #ebf0fc;
-  --color-brand-100: #d9e4fb;
-  --color-brand-200: #b8cdf8;
-  --color-brand-300: #8badf3;
-  --color-brand-400: #5a87eb;
-  --color-brand-500: #3b6cf0;
-  --color-brand-600: #2a5bd7;
-  --color-brand-700: #1e46b0;
-  --color-brand-800: #18388d;
-  --color-brand-900: #112661;
+  /* ---- Brand: system blue ------------------------------------------------ */
+  --color-brand-50: #eef5ff;
+  --color-brand-100: #ddebff;
+  --color-brand-200: #bcd8ff;
+  --color-brand-300: #8cbcff;
+  --color-brand-400: #4f9aff;
+  --color-brand-500: #1a7fff;
+  --color-brand-600: #0077ed;
+  --color-brand-700: #0071e3;
+  --color-brand-800: #0058b0;
+  --color-brand-900: #003a75;
 
   /* The "on" state of a switch is green on iOS, not the brand blue. */
   --color-toggle-on: #34c759;
@@ -121,10 +121,10 @@
   --radius-2xl: 1.375rem;
 
   /* ---- Elevation ------------------------------------------------------- */
-  --shadow-raised: 0 1px 2px rgb(14 21 37 / 0.04), 0 4px 14px rgb(14 21 37 / 0.05);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 8px -2px rgb(0 0 0 / 0.06);
   --shadow-overlay:
-    0 0 0 0.5px rgb(14 21 37 / 0.06), 0 12px 32px -8px rgb(14 21 37 / 0.18),
-    0 4px 10px -4px rgb(14 21 37 / 0.08);
+    0 0 0 0.5px rgb(0 0 0 / 0.06), 0 12px 32px -8px rgb(0 0 0 / 0.18),
+    0 4px 10px -4px rgb(0 0 0 / 0.08);
 }
 
 @layer base {
@@ -135,32 +135,32 @@
    */
   :root[data-theme='dark'] {
     color-scheme: dark;
-    --color-canvas: #0b0d12;
-    --color-canvas-sunken: #07080c;
-    --color-surface: #161a22;
-    --color-surface-muted: #1b202b;
-    --color-surface-inset: #232935;
-    --color-sidebar: #11141b;
+    --color-canvas: #000000;
+    --color-canvas-sunken: #0d0d0f;
+    --color-surface: #1c1c1e;
+    --color-surface-muted: #232325;
+    --color-surface-inset: #2c2c2e;
+    --color-sidebar: #141416;
 
-    --color-line: #262c38;
-    --color-line-strong: #343c4d;
+    --color-line: #38383a;
+    --color-line-strong: #48484a;
 
-    --color-ink: #f2f4f8;
-    --color-ink-muted: #aab2c0;
-    --color-ink-subtle: #8b95a7;
+    --color-ink: #f5f5f7;
+    --color-ink-muted: #aeaeb2;
+    --color-ink-subtle: #98989d;
     --color-ink-inverse: #ffffff;
     --color-ink-on-brand: #ffffff;
 
-    --color-brand-50: #132245;
-    --color-brand-100: #192d5c;
-    --color-brand-200: #223e80;
-    --color-brand-300: #2e53a8;
-    --color-brand-400: #4c78e0;
-    --color-brand-500: #6a8ef5;
-    --color-brand-600: #3b6cf0;
-    --color-brand-700: #2a5bd7;
-    --color-brand-800: #93b2f9;
-    --color-brand-900: #0d1833;
+    --color-brand-50: #0a2138;
+    --color-brand-100: #0d2b4a;
+    --color-brand-200: #143d68;
+    --color-brand-300: #1f5a96;
+    --color-brand-400: #3d8ef0;
+    --color-brand-500: #409cff;
+    --color-brand-600: #3395ff;
+    --color-brand-700: #0a84ff;
+    --color-brand-800: #8cc4ff;
+    --color-brand-900: #0a2a4d;
 
     --color-toggle-on: #30d158;
 
@@ -197,6 +197,63 @@
     --shadow-overlay:
       0 0 0 0.5px rgb(255 255 255 / 0.08), 0 12px 32px -8px rgb(0 0 0 / 0.6),
       0 4px 10px -4px rgb(0 0 0 / 0.4);
+  }
+
+  /* ---- Mobile v2 UI opt-in overrides (Default theme light & dark) ---- */
+  :root[data-ui='v2']:not([data-theme-style]),
+  :root[data-ui='v2'][data-theme-style='default'] {
+    --color-canvas: #f4f5f7;
+    --color-canvas-sunken: #e6e8ec;
+    --color-surface-muted: #f7f8fa;
+    --color-surface-inset: #eef0f3;
+    --color-line: #e6e8ec;
+    --color-line-strong: #d1d5de;
+    --color-ink: #0e1525;
+    --color-ink-muted: #4b5565;
+    --color-ink-subtle: #697386;
+    --color-brand-50: #ebf0fc;
+    --color-brand-100: #d9e4fb;
+    --color-brand-200: #b8cdf8;
+    --color-brand-300: #8badf3;
+    --color-brand-400: #5a87eb;
+    --color-brand-500: #3b6cf0;
+    --color-brand-600: #2a5bd7;
+    --color-brand-700: #1e46b0;
+    --color-brand-800: #18388d;
+    --color-brand-900: #112661;
+    --color-chart-revenue: #2a5bd7;
+    --color-chart-expenses: #e56934;
+    --shadow-raised: 0 1px 2px rgb(14 21 37 / 0.04), 0 4px 14px rgb(14 21 37 / 0.05);
+    --shadow-overlay:
+      0 0 0 0.5px rgb(14 21 37 / 0.06), 0 12px 32px -8px rgb(14 21 37 / 0.18),
+      0 4px 10px -4px rgb(14 21 37 / 0.08);
+  }
+
+  :root[data-ui='v2'][data-theme='dark']:not([data-theme-style]),
+  :root[data-ui='v2'][data-theme='dark'][data-theme-style='default'] {
+    --color-canvas: #0b0d12;
+    --color-canvas-sunken: #07080c;
+    --color-surface: #161a22;
+    --color-surface-muted: #1b202b;
+    --color-surface-inset: #232935;
+    --color-sidebar: #11141b;
+    --color-line: #262c38;
+    --color-line-strong: #343c4d;
+    --color-ink: #f2f4f8;
+    --color-ink-muted: #aab2c0;
+    --color-ink-subtle: #8b95a7;
+    --color-brand-50: #132245;
+    --color-brand-100: #192d5c;
+    --color-brand-200: #223e80;
+    --color-brand-300: #2e53a8;
+    --color-brand-400: #4c78e0;
+    --color-brand-500: #6a8ef5;
+    --color-brand-600: #3b6cf0;
+    --color-brand-700: #2a5bd7;
+    --color-brand-800: #93b2f9;
+    --color-brand-900: #0d1833;
+    --color-chart-revenue: #5a87eb;
+    --color-chart-expenses: #fb923c;
   }
 
   /* ---- Chroma iOS — Light ---------------------------------------------- */
@@ -753,4 +810,13 @@
   border-top-left-radius: 28px;
   border-top-right-radius: 28px;
   box-shadow: 0 -10px 30px rgb(14 21 37 / 0.18);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

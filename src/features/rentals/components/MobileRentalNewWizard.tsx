@@ -3,33 +3,53 @@ import {
   ArrowLeft,
   CarFront,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Info,
+  Gauge,
+  Landmark,
   MapPin,
   MessageCircle,
   Pencil,
+  PlusCircle,
   Search,
   Shield,
+  ShieldCheck,
   UserPlus,
   Wallet,
+  X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { paths } from '@/app/routes/paths'
-import { Button, Input, Skeleton, Textarea } from '@/components/ui'
+import { Alert, Button, Field, Input, Select, Skeleton, Textarea } from '@/components/ui'
 import { DriverLicenceBadge } from '@/features/customers/components/CustomerBadges'
 import { useCustomerList } from '@/features/customers/queries'
+import {
+  type AgreementMetaDraft,
+  type CommissionDraftState,
+  computeCommissionBreakdown,
+} from '@/features/rentals/commission'
+import { AddChargeForm } from '@/features/rentals/components/AddChargeForm'
+import { AgreementMetaFields } from '@/features/rentals/components/AgreementMetaFields'
+import { CommissionFields } from '@/features/rentals/components/CommissionFields'
 import { DriverPicker } from '@/features/rentals/components/DriverPicker'
-import { describeDayRounding, type QuoteLine } from '@/features/rentals/pricing'
+import { GracePeriodField } from '@/features/rentals/components/GracePeriodField'
+import {
+  calculateMonthlyHireMinor,
+  describeDayRounding,
+  formatTaxRate,
+  type QuoteLine,
+} from '@/features/rentals/pricing'
 import { useAvailableVehicles } from '@/features/rentals/queries'
 import { useVehicleList, useVehicleThumbnails } from '@/features/vehicles/queries'
 import type { ComplianceOptions } from '@/lib/compliance/expiry'
-import { formatDate, formatTime } from '@/lib/datetime/format'
+import { formatDate, formatDateTime } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { matchesArabicSearch } from '@/lib/i18n/arabic'
-import { formatMoney } from '@/lib/money/money'
+import { formatCurrencyZeroPlaceholder, formatMoney, getCurrencySymbol } from '@/lib/money/money'
+import { shouldSplitIndiaGst } from '@/lib/money/tax'
 import { cn } from '@/lib/utils/cn'
 import type {
   CustomerDirectoryEntry,
@@ -59,16 +79,26 @@ export interface MobileRentalNewWizardProps {
   step: MobileWizardStep
   onStepChange: (step: MobileWizardStep) => void
   confirmedSummary: MobileConfirmedRentalSummary | null
+  quotePrefill: {
+    readonly quotationNumber: string
+    readonly recipientName: string
+    readonly vehicleModel: string | null
+  } | null
   locale: string
   timeZone: string
   currency: string
+  countryCode: string | null
   compliance: ComplianceOptions
   startsAtLocal: string
   endsAtLocal: string
   startsAt: Date | null
   endsAt: Date | null
   days: number
+  daysDraft: string | null
+  onChangeDaysDraft: (value: string) => void
+  onBlurDaysDraft: () => void
   returnGraceMinutes: number
+  onChangeReturnGrace: (minutes: number) => void
   periodIsValid: boolean
   onChangeStartLocal: (value: string) => void
   onChangeEndLocal: (value: string) => void
@@ -79,6 +109,7 @@ export interface MobileRentalNewWizardProps {
   onChangeReturnLocation: (value: string) => void
   vehicle: VehicleFleetEntry | null
   onSelectVehicle: (vehicle: VehicleFleetEntry) => void
+  prefillVehicleLost: boolean
   vehicleExpiredAlerts: readonly string[]
   ackExpiredVehicle: boolean
   onAckExpiredVehicle: (checked: boolean) => void
@@ -87,6 +118,9 @@ export interface MobileRentalNewWizardProps {
   assignedDriver: Driver | null
   onSelectAssignedDriver: (driver: Driver) => void
   onClearAssignedDriver: () => void
+  driverDailyRate: string
+  driverDailyRateMinor: number
+  onChangeDriverDailyRate: (value: string) => void
   canCreateCustomer: boolean
   canCreateDriver: boolean
   onOpenQuickCustomer: () => void
@@ -94,26 +128,66 @@ export interface MobileRentalNewWizardProps {
   underageIssues: readonly string[]
   assignedDriverConflictMessage: string | null
   ratePlan: RentalRatePlan
+  ratePlanOptions: ReadonlyArray<{ readonly value: RentalRatePlan; readonly label: string }>
+  onChangeRatePlan: (plan: RentalRatePlan) => void
   dailyRate: string
+  dailyRateMinor: number
   onChangeDailyRate: (value: string) => void
   monthlyRate: string
+  monthlyRateMinor: number
+  monthlyDays: number
   onChangeMonthlyRate: (value: string) => void
   deposit: string
   onChangeDeposit: (value: string) => void
+  taxEnabled: boolean
+  taxPercent: string
+  onChangeTaxPercent: (value: string) => void
+  onChangeTaxLabel: (value: string) => void
+  kmsAllowedDraft: string | null
+  kmsAllowedInput: string
+  kmsAllowedError: string | null
+  resolvedKmsAllowed: number | null
+  defaultAllowedKm: number
+  onChangeKmsAllowedDraft: (value: string | null) => void
+  excessKmRateInput: string
+  excessKmRateError: string | null
+  resolvedExcessKmRateMinor: number
+  onChangeExcessKmRateDraft: (value: string) => void
   quoteLines: readonly QuoteLine[]
+  lockedPrefixCount: number
+  maxDiscountMinor: number
+  onAddExtraLine: (line: QuoteLine) => void
+  onRemoveExtraLine: (quoteLineIndex: number) => void
   quoteTotalMinor: number
   quoteSubtotalMinor: number
   quoteTaxMinor: number
   taxLabel: string
   taxRateBps: number
   depositMinor: number
+  hasCommissionPricing: boolean
+  commissionDraft: CommissionDraftState
+  onChangeCommissionDraft: (next: CommissionDraftState) => void
+  hasBilingualAgreement: boolean
+  agreementMeta: AgreementMetaDraft
+  onChangeAgreementMeta: (next: AgreementMetaDraft) => void
   canRecordPayment: boolean
+  methodOptions: ReadonlyArray<{ readonly value: PaymentMethod; readonly label: string }>
   advanceAmount: string
   onChangeAdvanceAmount: (value: string) => void
   advanceMinor: number
   advanceError: string | null
   advanceMethod: PaymentMethod
   onChangeAdvanceMethod: (method: PaymentMethod) => void
+  advanceReference: string
+  onChangeAdvanceReference: (value: string) => void
+  onPayFullTotal: () => void
+  onClearAdvance: () => void
+  conflicts: ReadonlyArray<{
+    readonly rental_id: string
+    readonly reference: string
+    readonly starts_at: string
+    readonly ends_at: string
+  }>
   notes: string
   onChangeNotes: (value: string) => void
   canLeaveWhen: boolean
@@ -146,16 +220,22 @@ export function MobileRentalNewWizard({
   step,
   onStepChange,
   confirmedSummary,
+  quotePrefill,
   locale,
   timeZone,
   currency,
+  countryCode,
   compliance,
   startsAtLocal,
   endsAtLocal,
   startsAt,
   endsAt,
   days,
+  daysDraft,
+  onChangeDaysDraft,
+  onBlurDaysDraft,
   returnGraceMinutes,
+  onChangeReturnGrace,
   periodIsValid,
   onChangeStartLocal,
   onChangeEndLocal,
@@ -166,6 +246,7 @@ export function MobileRentalNewWizard({
   onChangeReturnLocation,
   vehicle,
   onSelectVehicle,
+  prefillVehicleLost,
   vehicleExpiredAlerts,
   ackExpiredVehicle,
   onAckExpiredVehicle,
@@ -174,29 +255,70 @@ export function MobileRentalNewWizard({
   assignedDriver,
   onSelectAssignedDriver,
   onClearAssignedDriver,
+  driverDailyRate,
+  driverDailyRateMinor,
+  onChangeDriverDailyRate,
   canCreateCustomer,
   canCreateDriver,
   onOpenQuickCustomer,
   onOpenQuickDriver,
   underageIssues,
   assignedDriverConflictMessage,
+  ratePlan,
+  ratePlanOptions,
+  onChangeRatePlan,
   dailyRate,
+  dailyRateMinor,
   onChangeDailyRate,
+  monthlyRate,
+  monthlyRateMinor,
+  monthlyDays,
+  onChangeMonthlyRate,
   deposit,
   onChangeDeposit,
+  taxEnabled,
+  taxPercent,
+  onChangeTaxPercent,
+  onChangeTaxLabel,
+  kmsAllowedDraft,
+  kmsAllowedInput,
+  kmsAllowedError,
+  resolvedKmsAllowed,
+  defaultAllowedKm,
+  onChangeKmsAllowedDraft,
+  excessKmRateInput,
+  excessKmRateError,
+  resolvedExcessKmRateMinor,
+  onChangeExcessKmRateDraft,
   quoteLines,
+  lockedPrefixCount,
+  maxDiscountMinor,
+  onAddExtraLine,
+  onRemoveExtraLine,
   quoteTotalMinor,
   quoteTaxMinor,
   taxLabel,
   taxRateBps,
   depositMinor,
+  hasCommissionPricing,
+  commissionDraft,
+  onChangeCommissionDraft,
+  hasBilingualAgreement,
+  agreementMeta,
+  onChangeAgreementMeta,
   canRecordPayment,
+  methodOptions,
   advanceAmount,
   onChangeAdvanceAmount,
   advanceMinor,
   advanceError,
   advanceMethod,
   onChangeAdvanceMethod,
+  advanceReference,
+  onChangeAdvanceReference,
+  onPayFullTotal,
+  onClearAdvance,
+  conflicts,
   notes,
   onChangeNotes,
   canLeaveWhen,
@@ -217,6 +339,7 @@ export function MobileRentalNewWizard({
   const [calMonthZero, setCalMonthZero] = useState(initialMonthZero)
   const [selectingEnd, setSelectingEnd] = useState(false)
   const [showLocationsEditor, setShowLocationsEditor] = useState(false)
+  const [showGraceEditor, setShowGraceEditor] = useState(false)
 
   // Step 2 vehicle filter
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
@@ -229,7 +352,25 @@ export function MobileRentalNewWizard({
 
   // Step 4 inline toggles
   const [showPricingEditor, setShowPricingEditor] = useState(false)
+  const [showChargesEditor, setShowChargesEditor] = useState(false)
+  const [showDistanceEditor, setShowDistanceEditor] = useState(false)
+  const [showCommissionEditor, setShowCommissionEditor] = useState(false)
+  const [showAgreementEditor, setShowAgreementEditor] = useState(false)
   const [collectAdvanceToggle, setCollectAdvanceToggle] = useState(advanceMinor > 0)
+
+  const commissionBreakdown = useMemo(
+    () =>
+      hasCommissionPricing
+        ? computeCommissionBreakdown(commissionDraft, days, currency, quoteTotalMinor, monthlyDays)
+        : null,
+    [hasCommissionPricing, commissionDraft, days, currency, quoteTotalMinor, monthlyDays],
+  )
+  const dayUnit = (count: number) =>
+    count === 1
+      ? t('workspace.extra.rentalOps.daySingle')
+      : t('workspace.extra.rentalOps.dayPlural')
+  const ratePlanLabel =
+    ratePlanOptions.find((option) => option.value === ratePlan)?.label ?? ratePlan
 
   useEffect(() => {
     const timer = setTimeout(() => setCustSearch(custDraft), 250)
@@ -296,7 +437,7 @@ export function MobileRentalNewWizard({
     return (
       <div className="space-y-6 pb-8 pt-6">
         <div className="flex flex-col items-center px-4 text-center">
-          <div className="flex size-[84px] items-center justify-center rounded-full bg-[#e6f4ee] text-[#127a55] dark:bg-success-500/20 dark:text-success-300">
+          <div className="bg-positive-50 text-positive-700 flex size-[84px] items-center justify-center rounded-full">
             <Check className="size-11 stroke-[2.5]" aria-hidden="true" />
           </div>
           <h1 className="text-ink mt-5 text-[28px] font-bold tracking-[-0.02em]">
@@ -323,10 +464,7 @@ export function MobileRentalNewWizard({
           {confirmedSummary.advanceMinor > 0 ? (
             <div className="flex items-center justify-between py-3.5 text-[15px]">
               <span className="text-ink-muted">Advance received</span>
-              <span
-                data-numeric=""
-                className="text-success-700 dark:text-success-400 font-semibold"
-              >
+              <span data-numeric="" className="text-positive-700 font-semibold">
                 {money(confirmedSummary.advanceMinor)} · {confirmedSummary.advanceMethodLabel}
               </span>
             </div>
@@ -340,7 +478,7 @@ export function MobileRentalNewWizard({
         </div>
 
         {!confirmedSummary.hasLicense ? (
-          <div className="bg-[#fcf2e1] text-[#a9620a] dark:bg-caution-500/15 dark:text-caution-200 flex items-center gap-2.5 rounded-[14px] px-4 py-3 text-[14px]">
+          <div className="bg-caution-50 text-caution-700 flex items-center gap-2.5 rounded-[14px] px-4 py-3 text-[14px]">
             <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
             <span>
               Add {confirmedSummary.customerName.split(' ')[0]}&apos;s driving licence before
@@ -355,7 +493,7 @@ export function MobileRentalNewWizard({
               href={waHref}
               target="_blank"
               rel="noreferrer"
-              className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[15px] bg-[#128c5a] text-[17px] font-semibold text-white shadow-sm"
+              className="bg-positive-600 flex h-[52px] w-full items-center justify-center gap-2 rounded-[15px] text-[17px] font-semibold text-white shadow-sm"
             >
               <MessageCircle className="size-5" aria-hidden="true" />
               <span>Send agreement on WhatsApp</span>
@@ -401,7 +539,7 @@ export function MobileRentalNewWizard({
       <div className="space-y-2 pt-1">
         <div className="flex items-center justify-between">
           {currentIdx === 0 ? (
-            <Link to={paths.rentals} className="text-brand-600 text-[16px] font-medium">
+            <Link to={paths.rentals} className="text-brand-800 text-[16px] font-medium">
               {t('common.cancel')}
             </Link>
           ) : (
@@ -412,7 +550,7 @@ export function MobileRentalNewWizard({
                 if (prev) onStepChange(prev)
               }}
               aria-label={t('workspace.extra.rentalsUi.previousBtn')}
-              className="text-brand-600 inline-flex items-center gap-1 text-[16px] font-medium"
+              className="text-brand-800 inline-flex items-center gap-1 text-[16px] font-medium"
             >
               <ArrowLeft className="size-5 rtl:rotate-180" aria-hidden="true" />
               <span>Back</span>
@@ -438,6 +576,20 @@ export function MobileRentalNewWizard({
         </div>
       </div>
 
+      {quotePrefill ? (
+        <Alert
+          tone="info"
+          title={t('workspace.extra.quotations.prefillBannerTitle', {
+            number: quotePrefill.quotationNumber,
+          })}
+        >
+          {t('workspace.extra.quotations.prefillBannerDesc', {
+            recipient: quotePrefill.recipientName,
+            vehicle: quotePrefill.vehicleModel ?? t('workspace.extra.quotations.anyVehicle'),
+          })}
+        </Alert>
+      ) : null}
+
       {/* STEP 1 · WHEN IS IT? */}
       {step === 'when' ? (
         <div className="space-y-3.5">
@@ -448,51 +600,57 @@ export function MobileRentalNewWizard({
           {/* Pick-up & Return dual interactive boxes */}
           <div className="grid grid-cols-2 gap-2.5">
             <div
+              onClick={() => setSelectingEnd(false)}
               className={cn(
-                'bg-surface rounded-[14px] border px-3.5 py-2.5 transition-colors',
-                !selectingEnd ? 'border-brand-600 border-2' : 'border-line',
+                'mobile-v2-card cursor-pointer space-y-1.5 rounded-[16px] border px-3 py-2.5 transition-colors',
+                !selectingEnd ? 'border-brand-600 ring-brand-600/20 ring-1' : 'border-line/70',
               )}
             >
-              <p className="text-ink-subtle text-[12px] font-medium">Pick-up</p>
-              <p className="text-ink mt-0.5 text-[15px] font-semibold">
-                {startsAt
-                  ? `${formatDate(startsAt, { locale, timeZone })} · ${formatTime(startsAt, { locale, timeZone })}`
-                  : 'Select'}
+              <p className="text-ink-subtle text-[11.5px] font-semibold uppercase tracking-[0.4px]">
+                Pick-up
               </p>
-              <input
-                type="time"
-                aria-label="Pick-up time"
-                value={startsAtLocal.slice(11, 16)}
-                onChange={(e) => {
-                  const tVal = e.target.value
-                  if (tVal) onChangeStartLocal(`${startYmd}T${tVal}`)
-                }}
-                className="text-brand-600 mt-1 w-full bg-transparent text-[13px] font-medium focus:outline-none"
-              />
+              <p className="text-ink truncate text-[14px] font-semibold">
+                {startsAt ? formatDate(startsAt, { locale, timeZone }) : 'Select date'}
+              </p>
+              <div onClick={(e) => e.stopPropagation()}>
+                <Input
+                  type="time"
+                  aria-label="Pick-up time"
+                  value={startsAtLocal.slice(11, 16)}
+                  onChange={(e) => {
+                    const tVal = e.target.value
+                    if (tVal) onChangeStartLocal(`${startYmd}T${tVal}`)
+                  }}
+                  className="bg-surface-inset/70 border-line/70 text-brand-800 h-9 rounded-[10px] text-[13px] font-semibold sm:h-9"
+                />
+              </div>
             </div>
 
             <div
+              onClick={() => setSelectingEnd(true)}
               className={cn(
-                'bg-surface rounded-[14px] border px-3.5 py-2.5 transition-colors',
-                selectingEnd ? 'border-brand-600 border-2' : 'border-line',
+                'mobile-v2-card cursor-pointer space-y-1.5 rounded-[16px] border px-3 py-2.5 transition-colors',
+                selectingEnd ? 'border-brand-600 ring-brand-600/20 ring-1' : 'border-line/70',
               )}
             >
-              <p className="text-ink-subtle text-[12px] font-medium">Return</p>
-              <p className="text-ink mt-0.5 text-[15px] font-semibold">
-                {endsAt
-                  ? `${formatDate(endsAt, { locale, timeZone })} · ${formatTime(endsAt, { locale, timeZone })}`
-                  : 'Select'}
+              <p className="text-ink-subtle text-[11.5px] font-semibold uppercase tracking-[0.4px]">
+                Return
               </p>
-              <input
-                type="time"
-                aria-label="Return time"
-                value={endsAtLocal.slice(11, 16)}
-                onChange={(e) => {
-                  const tVal = e.target.value
-                  if (tVal) onChangeEndLocal(`${endYmd}T${tVal}`)
-                }}
-                className="text-brand-600 mt-1 w-full bg-transparent text-[13px] font-medium focus:outline-none"
-              />
+              <p className="text-ink truncate text-[14px] font-semibold">
+                {endsAt ? formatDate(endsAt, { locale, timeZone }) : 'Select date'}
+              </p>
+              <div onClick={(e) => e.stopPropagation()}>
+                <Input
+                  type="time"
+                  aria-label="Return time"
+                  value={endsAtLocal.slice(11, 16)}
+                  onChange={(e) => {
+                    const tVal = e.target.value
+                    if (tVal) onChangeEndLocal(`${endYmd}T${tVal}`)
+                  }}
+                  className="bg-surface-inset/70 border-line/70 text-brand-800 h-9 rounded-[10px] text-[13px] font-semibold sm:h-9"
+                />
+              </div>
             </div>
           </div>
 
@@ -560,9 +718,9 @@ export function MobileRentalNewWizard({
                     className={cn(
                       'flex h-10 items-center justify-center text-[15px] font-medium transition-colors',
                       isStart || isEnd
-                        ? 'bg-brand-600 rounded-full font-bold text-white'
+                        ? 'bg-brand-600 text-ink-on-brand rounded-full font-bold'
                         : inRange
-                          ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200 rounded-lg'
+                          ? 'bg-brand-50 text-brand-800 rounded-lg'
                           : 'text-ink hover:bg-surface-inset rounded-full',
                     )}
                   >
@@ -573,18 +731,73 @@ export function MobileRentalNewWizard({
             </div>
           </div>
 
-          {/* Billing rule info */}
-          {periodIsValid && startsAt && endsAt ? (
-            <div className="bg-[#ebf0fc] text-[#1e46b0] dark:bg-brand-500/15 dark:text-brand-200 flex items-start gap-2.5 rounded-[14px] px-3.5 py-3 text-[14px]">
-              <Info className="mt-0.5 size-[18px] shrink-0" aria-hidden="true" />
-              <p>
-                <span className="font-bold">
-                  {days} {days === 1 ? 'day' : 'days'}.
-                </span>{' '}
-                {describeDayRounding(startsAt, endsAt, returnGraceMinutes)}
-              </p>
+          {/* Billing rule + duration & grace period */}
+          <div className="mobile-v2-card space-y-3 rounded-[18px] p-3.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-ink text-[15px] font-semibold">
+                  {t('workspace.extra.rentalOps.numberOfDaysLabel')}
+                </p>
+                {periodIsValid && startsAt && endsAt ? (
+                  <p className="text-ink-muted text-[12.5px] leading-snug">
+                    {describeDayRounding(startsAt, endsAt, returnGraceMinutes)}
+                  </p>
+                ) : (
+                  <p className="text-critical-600 text-[12.5px]">
+                    {t('workspace.extra.rentalsUi.returnAfterCollection')}
+                  </p>
+                )}
+              </div>
+              <div className="w-28 shrink-0">
+                <Input
+                  type="number"
+                  min={1}
+                  max={3650}
+                  numeric
+                  aria-label={t('workspace.extra.rentalOps.numberOfDaysLabel')}
+                  suffix={dayUnit(days > 0 ? days : 1)}
+                  value={daysDraft ?? (days > 0 ? String(days) : '')}
+                  onChange={(e) => onChangeDaysDraft(e.target.value)}
+                  onBlur={onBlurDaysDraft}
+                  className="font-semibold"
+                />
+              </div>
             </div>
-          ) : null}
+
+            <div className="border-line border-t pt-2.5">
+              <button
+                type="button"
+                onClick={() => setShowGraceEditor((v) => !v)}
+                className="flex w-full items-center justify-between text-start text-[13.5px]"
+              >
+                <span className="text-ink-muted font-medium">
+                  {t('workspace.extra.rentalOps.gracePeriodLabel')}:{' '}
+                  <span className="text-ink font-semibold">
+                    {returnGraceMinutes > 0
+                      ? `${returnGraceMinutes} min`
+                      : t('workspace.extra.rentalOps.graceNoneOption')}
+                  </span>
+                </span>
+                <ChevronDown
+                  className={cn(
+                    'text-ink-subtle size-4 transition-transform',
+                    showGraceEditor && 'rotate-180',
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+              {showGraceEditor ? (
+                <div className="mt-2.5">
+                  <GracePeriodField
+                    label={t('workspace.extra.rentalOps.gracePeriodLabel')}
+                    hint={t('workspace.extra.rentalOps.gracePeriodRentalHint')}
+                    value={returnGraceMinutes}
+                    onChange={onChangeReturnGrace}
+                  />
+                </div>
+              ) : null}
+            </div>
+          </div>
 
           {/* Pick-up / return location row */}
           <div className="mobile-v2-card rounded-[18px] p-3.5">
@@ -622,12 +835,12 @@ export function MobileRentalNewWizard({
             ) : null}
           </div>
 
-          <div className="from-surface-canvas via-surface-canvas fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t to-transparent px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="from-canvas via-canvas fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t to-transparent px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <button
               type="button"
               disabled={!canLeaveWhen}
               onClick={() => onStepChange('vehicle')}
-              className="bg-brand-600 flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold text-white disabled:opacity-50"
+              className="bg-brand-600 text-ink-on-brand flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold disabled:opacity-50"
             >
               {t('workspace.extra.rentalOps.continueBtn')}
             </button>
@@ -672,7 +885,7 @@ export function MobileRentalNewWizard({
                   className={cn(
                     'h-[34px] shrink-0 rounded-full border px-3.5 text-[14px] font-medium transition-colors',
                     selected
-                      ? 'border-ink bg-ink text-surface'
+                      ? 'border-brand-600 bg-brand-600 text-ink-on-brand'
                       : 'border-line bg-surface text-ink-muted',
                   )}
                 >
@@ -682,8 +895,14 @@ export function MobileRentalNewWizard({
             })}
           </div>
 
+          {prefillVehicleLost ? (
+            <Alert tone="caution" title={t('workspace.extra.rentalOps.vehicleNoLongerFree')}>
+              {t('workspace.extra.rentalOps.vehicleNoLongerFreeBody')}
+            </Alert>
+          ) : null}
+
           {vehicle && vehicleExpiredAlerts.length > 0 ? (
-            <div className="bg-critical-100 text-critical-800 dark:bg-critical-500/15 dark:text-critical-200 space-y-2 rounded-[16px] p-3.5 text-[13.5px]">
+            <div className="bg-critical-50 text-critical-700 space-y-2 rounded-[16px] p-3.5 text-[13.5px]">
               <p className="font-semibold">
                 {vehicle.make} {vehicle.model} has expired compliance documents:
               </p>
@@ -773,12 +992,12 @@ export function MobileRentalNewWizard({
             </div>
           )}
 
-          <div className="from-surface-canvas via-surface-canvas fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t to-transparent px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="from-canvas via-canvas fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t to-transparent px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <button
               type="button"
               disabled={!canLeaveVehicle}
               onClick={() => onStepChange('customer')}
-              className="bg-brand-600 flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold text-white disabled:opacity-50"
+              className="bg-brand-600 text-ink-on-brand flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold disabled:opacity-50"
             >
               {vehicle
                 ? `Continue with ${vehicle.make} ${vehicle.model}`
@@ -812,11 +1031,11 @@ export function MobileRentalNewWizard({
               onClick={onOpenQuickCustomer}
               className="mobile-v2-card flex min-h-[66px] w-full items-center gap-3 rounded-[18px] px-4 py-3 text-start"
             >
-              <div className="bg-[#ebf0fc] text-[#2a5bd7] dark:bg-brand-500/20 dark:text-brand-300 flex size-[42px] shrink-0 items-center justify-center rounded-full">
+              <div className="bg-brand-50 text-brand-800 flex size-[42px] shrink-0 items-center justify-center rounded-full">
                 <UserPlus className="size-5" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-brand-600 text-[16px] font-semibold">New customer</p>
+                <p className="text-brand-800 text-[16px] font-semibold">New customer</p>
                 <p className="text-ink-muted text-[13.5px]">Create customer profile</p>
               </div>
             </button>
@@ -846,10 +1065,10 @@ export function MobileRentalNewWizard({
                       onClick={() => onSelectRenter(cust)}
                       className={cn(
                         'flex min-h-[62px] w-full items-center gap-3 px-4 py-3 text-start transition-colors',
-                        selected && 'bg-[#ebf0fc] dark:bg-brand-500/15',
+                        selected && 'bg-brand-50',
                       )}
                     >
-                      <div className="bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200 flex size-[42px] shrink-0 items-center justify-center rounded-full text-[15px] font-semibold">
+                      <div className="bg-brand-50 text-brand-800 flex size-[42px] shrink-0 items-center justify-center rounded-full text-[15px] font-semibold">
                         {getInitials(cust.display_name)}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -864,7 +1083,7 @@ export function MobileRentalNewWizard({
                         </div>
                       </div>
                       {selected ? (
-                        <Check className="text-brand-600 size-5 shrink-0" aria-hidden="true" />
+                        <Check className="text-brand-800 size-5 shrink-0" aria-hidden="true" />
                       ) : null}
                     </button>
                   )
@@ -874,7 +1093,7 @@ export function MobileRentalNewWizard({
           </div>
 
           {renter && !renter.has_driver_license ? (
-            <div className="bg-[#fcf2e1] text-[#a9620a] dark:bg-caution-500/15 dark:text-caution-200 flex items-start gap-2.5 rounded-[14px] px-3.5 py-3 text-[13.5px]">
+            <div className="bg-caution-50 text-caution-700 flex items-start gap-2.5 rounded-[14px] px-3.5 py-3 text-[13.5px]">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>
                 {renter.display_name} has no licence on file. You can book now; add it before
@@ -884,13 +1103,13 @@ export function MobileRentalNewWizard({
           ) : null}
 
           {underageIssues.length > 0 ? (
-            <div className="bg-critical-100 text-critical-700 rounded-[14px] px-3.5 py-3 text-[13.5px]">
+            <div className="bg-critical-50 text-critical-700 rounded-[14px] px-3.5 py-3 text-[13.5px]">
               {underageIssues.join(' ')}
             </div>
           ) : null}
 
           {assignedDriverConflictMessage ? (
-            <div className="bg-critical-100 text-critical-700 rounded-[14px] px-3.5 py-3 text-[13.5px]">
+            <div className="bg-critical-50 text-critical-700 rounded-[14px] px-3.5 py-3 text-[13.5px]">
               {assignedDriverConflictMessage}
             </div>
           ) : null}
@@ -918,8 +1137,10 @@ export function MobileRentalNewWizard({
               >
                 <span
                   className={cn(
-                    'block size-6 rounded-full bg-white shadow transition-transform',
-                    showDriverSection ? 'translate-x-5.5 rtl:-translate-x-5.5' : 'translate-x-0.5',
+                    'block size-6 rounded-full shadow transition-transform',
+                    showDriverSection
+                      ? 'bg-ink-on-brand translate-x-5.5 rtl:-translate-x-5.5'
+                      : 'bg-surface translate-x-0.5',
                   )}
                 />
               </button>
@@ -938,7 +1159,7 @@ export function MobileRentalNewWizard({
                   <button
                     type="button"
                     onClick={onOpenQuickDriver}
-                    className="text-brand-600 text-[13.5px] font-semibold"
+                    className="text-brand-800 text-[13.5px] font-semibold"
                   >
                     + Add new driver
                   </button>
@@ -947,12 +1168,12 @@ export function MobileRentalNewWizard({
             ) : null}
           </div>
 
-          <div className="from-surface-canvas via-surface-canvas fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t to-transparent px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="from-canvas via-canvas fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t to-transparent px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <button
               type="button"
               disabled={!canLeaveCustomer}
               onClick={() => onStepChange('review')}
-              className="bg-brand-600 flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold text-white disabled:opacity-50"
+              className="bg-brand-600 text-ink-on-brand flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold disabled:opacity-50"
             >
               {t('workspace.extra.rentalOps.continueBtn')}
             </button>
@@ -985,7 +1206,7 @@ export function MobileRentalNewWizard({
                 {vehicle?.make} {vehicle?.model}
               </p>
               <p className="identifier text-ink-muted truncate text-[13px]">
-                {vehicle?.registration_plate}
+                {vehicle?.registration_plate} · {days} {dayUnit(days)} ({ratePlanLabel})
               </p>
               {startsAt && endsAt ? (
                 <p className="text-ink mt-0.5 truncate text-[13.5px]">
@@ -997,7 +1218,7 @@ export function MobileRentalNewWizard({
             <button
               type="button"
               onClick={() => onStepChange('vehicle')}
-              className="text-brand-600 shrink-0 text-[15px] font-medium"
+              className="text-brand-800 shrink-0 text-[15px] font-medium"
             >
               Edit
             </button>
@@ -1005,7 +1226,7 @@ export function MobileRentalNewWizard({
 
           {/* Customer Summary */}
           <div className="mobile-v2-card flex items-center gap-3 rounded-[20px] px-4 py-3.5">
-            <div className="bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200 flex size-[42px] shrink-0 items-center justify-center rounded-full text-[15px] font-semibold">
+            <div className="bg-brand-50 text-brand-800 flex size-[42px] shrink-0 items-center justify-center rounded-full text-[15px] font-semibold">
               {renter ? getInitials(renter.display_name) : 'C'}
             </div>
             <div className="min-w-0 flex-1">
@@ -1013,29 +1234,31 @@ export function MobileRentalNewWizard({
                 {renter?.display_name ?? 'Customer'}
               </p>
               <p className="text-ink-muted truncate text-[13.5px]">
-                {assignedDriver ? `Driver: ${assignedDriver.full_name}` : 'Renter & driver'}
+                {assignedDriver
+                  ? `Driver: ${assignedDriver.full_name}${driverDailyRateMinor > 0 ? ` (${money(driverDailyRateMinor)}/d)` : ''}`
+                  : 'Renter & driver'}
                 {pickupLocation ? ` · ${pickupLocation}` : ''}
               </p>
             </div>
             <button
               type="button"
               onClick={() => onStepChange('customer')}
-              className="text-brand-600 shrink-0 text-[15px] font-medium"
+              className="text-brand-800 shrink-0 text-[15px] font-medium"
             >
               Edit
             </button>
           </div>
 
-          {/* Price Card */}
+          {/* Price Card (Rate plan, rates, driver rate, deposit, tax, line items) */}
           <div className="space-y-1.5 pt-1">
             <div className="flex items-center justify-between px-1">
               <p className="text-ink-subtle text-[13px] font-semibold tracking-[0.52px] uppercase">
-                Price
+                {t('workspace.extra.rentalsUi.stepPricing')}
               </p>
               <button
                 type="button"
                 onClick={() => setShowPricingEditor((v) => !v)}
-                className="text-brand-600 inline-flex items-center gap-1 text-[13.5px] font-medium"
+                className="text-brand-800 inline-flex items-center gap-1 text-[13.5px] font-medium"
               >
                 <Pencil className="size-3.5" aria-hidden="true" />
                 <span>{showPricingEditor ? 'Done' : 'Adjust'}</span>
@@ -1044,38 +1267,141 @@ export function MobileRentalNewWizard({
 
             <div className="mobile-v2-card space-y-2.5 rounded-[20px] px-4 py-3.5">
               {showPricingEditor ? (
-                <div className="border-line grid grid-cols-2 gap-3 border-b pb-3">
-                  <label className="space-y-1">
-                    <span className="text-ink-subtle text-[12px] font-medium">
-                      Daily rate ({currency})
-                    </span>
-                    <Input
-                      type="text"
-                      inputMode="decimal"
-                      value={dailyRate}
-                      onChange={(e) => onChangeDailyRate(e.target.value)}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-ink-subtle text-[12px] font-medium">
-                      Deposit ({currency})
-                    </span>
-                    <Input
-                      type="text"
-                      inputMode="decimal"
-                      value={deposit}
-                      onChange={(e) => onChangeDeposit(e.target.value)}
-                    />
-                  </label>
+                <div className="border-line space-y-3 border-b pb-3.5">
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label={t('workspace.extra.rentalOps.rentalType')}>
+                      <Select
+                        value={ratePlan}
+                        onChange={(e) => onChangeRatePlan(e.target.value as RentalRatePlan)}
+                        options={ratePlanOptions}
+                      />
+                    </Field>
+                    {ratePlan === 'monthly' ? (
+                      <Field
+                        label={t('workspace.extra.rentalOps.monthlyRateLabel')}
+                        required={dailyRateMinor <= 0}
+                      >
+                        <Input
+                          value={monthlyRate}
+                          inputMode="decimal"
+                          prefix={getCurrencySymbol(currency, locale)}
+                          placeholder={formatCurrencyZeroPlaceholder(currency)}
+                          onChange={(e) => onChangeMonthlyRate(e.target.value)}
+                        />
+                      </Field>
+                    ) : (
+                      <Field label={t('workspace.extra.rentalOps.dailyRateLabel')} required>
+                        <Input
+                          value={dailyRate}
+                          inputMode="decimal"
+                          prefix={getCurrencySymbol(currency, locale)}
+                          placeholder={formatCurrencyZeroPlaceholder(currency)}
+                          onChange={(e) => onChangeDailyRate(e.target.value)}
+                        />
+                      </Field>
+                    )}
+                  </div>
+
+                  {ratePlan === 'monthly' ? (
+                    <p className="text-ink-subtle text-[12px] leading-snug">
+                      {monthlyRateMinor > 0
+                        ? t('workspace.extra.rentalOps.monthlyRateCalcHint', {
+                            days: Math.max(days, 1),
+                            dayUnit: dayUnit(Math.max(days, 1)),
+                            baseDays: monthlyDays,
+                            amount: money(
+                              calculateMonthlyHireMinor(
+                                Math.max(days, 1),
+                                monthlyRateMinor,
+                                monthlyDays,
+                              ),
+                            ),
+                          })
+                        : t('workspace.extra.rentalOps.monthlyRateFallbackHint', {
+                            baseDays: monthlyDays,
+                            dailyRate: money(dailyRateMinor),
+                          })}
+                    </p>
+                  ) : null}
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label={t('workspace.extra.rentalOps.depositLabel')}>
+                      <Input
+                        value={deposit}
+                        inputMode="decimal"
+                        prefix={getCurrencySymbol(currency, locale)}
+                        placeholder={formatCurrencyZeroPlaceholder(currency)}
+                        onChange={(e) => onChangeDeposit(e.target.value)}
+                      />
+                    </Field>
+                    {assignedDriver ? (
+                      <Field label={t('workspace.extra.rentalOps.driverChargeLabel', { currency })}>
+                        <Input
+                          value={driverDailyRate}
+                          inputMode="decimal"
+                          prefix={getCurrencySymbol(currency, locale)}
+                          placeholder={formatCurrencyZeroPlaceholder(currency)}
+                          onChange={(e) => onChangeDriverDailyRate(e.target.value)}
+                        />
+                      </Field>
+                    ) : null}
+                    {taxEnabled ? (
+                      <Field
+                        label={t('workspace.extra.rentalOps.taxRateLabel')}
+                        hint={t('workspace.extra.rentalOps.appliedAsHint', {
+                          rate: formatTaxRate(taxRateBps),
+                        })}
+                      >
+                        <Input
+                          value={taxPercent}
+                          inputMode="decimal"
+                          placeholder="0"
+                          onChange={(e) => onChangeTaxPercent(e.target.value)}
+                        />
+                      </Field>
+                    ) : null}
+                  </div>
+
+                  {taxEnabled ? (
+                    <Field
+                      label={t('workspace.extra.rentalOps.whatTaxCalled')}
+                      hint={
+                        shouldSplitIndiaGst({
+                          countryCode,
+                          taxLabel: taxLabel || 'GST',
+                        })
+                          ? t('workspace.extra.rentalOps.taxSplitIndiaHint')
+                          : t('workspace.extra.rentalOps.taxCustomHint')
+                      }
+                    >
+                      <Input
+                        value={taxLabel}
+                        onChange={(e) => onChangeTaxLabel(e.target.value)}
+                        maxLength={40}
+                      />
+                    </Field>
+                  ) : null}
                 </div>
               ) : null}
 
               {quoteLines.map((line, i) => (
-                <div key={i} className="flex items-center justify-between text-[15px]">
-                  <span className="text-ink-muted">{line.description}</span>
-                  <span data-numeric="" className="text-ink font-semibold">
-                    {money(line.amountMinor)}
-                  </span>
+                <div key={i} className="flex items-center justify-between gap-2 text-[15px]">
+                  <span className="text-ink-muted min-w-0 flex-1 truncate">{line.description}</span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span data-numeric="" className="text-ink font-semibold">
+                      {money(line.amountMinor)}
+                    </span>
+                    {i >= lockedPrefixCount ? (
+                      <button
+                        type="button"
+                        onClick={() => onRemoveExtraLine(i)}
+                        aria-label={`Remove ${line.description}`}
+                        className="text-ink-subtle hover:text-critical-600 rounded p-0.5"
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               ))}
 
@@ -1103,22 +1429,227 @@ export function MobileRentalNewWizard({
                   <span>Refundable deposit {money(depositMinor)}, held separately</span>
                 </p>
               ) : null}
+
+              {quoteTotalMinor < 0 ? (
+                <Alert
+                  tone="critical"
+                  title={t('workspace.extra.rentalOps.quoteTotalNegativeTitle')}
+                >
+                  {t('workspace.extra.rentalOps.quoteTotalNegativeBody')}
+                </Alert>
+              ) : null}
             </div>
           </div>
+
+          {/* Add Extra Charge or Discount */}
+          <div className="mobile-v2-card rounded-[18px] p-3.5">
+            <button
+              type="button"
+              onClick={() => setShowChargesEditor((v) => !v)}
+              className="flex w-full items-center gap-3 text-start"
+            >
+              <div className="bg-brand-50 text-brand-800 flex size-9 shrink-0 items-center justify-center rounded-[10px]">
+                <PlusCircle className="size-[18px]" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-ink text-[15.5px] font-semibold">Extra charges &amp; discount</p>
+                <p className="text-ink-muted truncate text-[13px]">
+                  {quoteLines.length > lockedPrefixCount
+                    ? `${quoteLines.length - lockedPrefixCount} extra line${quoteLines.length - lockedPrefixCount === 1 ? '' : 's'} added`
+                    : 'Delivery fee, baby seat, GPS or discount'}
+                </p>
+              </div>
+              <ChevronDown
+                className={cn(
+                  'text-ink-subtle size-4 shrink-0 transition-transform',
+                  showChargesEditor && 'rotate-180',
+                )}
+              />
+            </button>
+            {showChargesEditor ? (
+              <div className="border-line mt-3 border-t pt-3">
+                <AddChargeForm
+                  currency={currency}
+                  locale={locale}
+                  maxDiscountMinor={maxDiscountMinor}
+                  onAdd={onAddExtraLine}
+                />
+              </div>
+            ) : null}
+          </div>
+
+          {/* Allowed KM & Excess KM Rate */}
+          <div className="mobile-v2-card rounded-[18px] p-3.5">
+            <button
+              type="button"
+              onClick={() => setShowDistanceEditor((v) => !v)}
+              className="flex w-full items-center gap-3 text-start"
+            >
+              <div className="bg-surface-inset text-ink-muted flex size-9 shrink-0 items-center justify-center rounded-[10px]">
+                <Gauge className="size-[18px]" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-ink text-[15.5px] font-semibold">
+                  {t('workspace.extra.rentalOps.allowedKm')}
+                </p>
+                <p data-numeric="" className="text-ink-muted truncate text-[13px]">
+                  {resolvedKmsAllowed !== null
+                    ? `${resolvedKmsAllowed.toLocaleString(locale)} KM${
+                        resolvedExcessKmRateMinor > 0
+                          ? ` · Excess ${money(resolvedExcessKmRateMinor)}/KM`
+                          : ''
+                      }`
+                    : t('workspace.extra.rentalOps.unlimitedNotSet')}
+                </p>
+              </div>
+              <ChevronDown
+                className={cn(
+                  'text-ink-subtle size-4 shrink-0 transition-transform',
+                  showDistanceEditor && 'rotate-180',
+                )}
+              />
+            </button>
+            {showDistanceEditor ? (
+              <div className="border-line mt-3 space-y-3 border-t pt-3">
+                {kmsAllowedDraft !== null ? (
+                  <button
+                    type="button"
+                    onClick={() => onChangeKmsAllowedDraft(null)}
+                    className="text-brand-800 text-[12.5px] font-semibold"
+                  >
+                    {t('workspace.extra.rentalOps.resetToDefault', {
+                      limit: defaultAllowedKm.toLocaleString(locale),
+                    })}
+                  </button>
+                ) : null}
+                <div className="grid grid-cols-2 gap-3">
+                  <Field
+                    label={t('workspace.extra.rentalOps.allowedKm')}
+                    {...(kmsAllowedError ? { error: kmsAllowedError } : {})}
+                  >
+                    <Input
+                      type="number"
+                      min={0}
+                      value={kmsAllowedInput}
+                      placeholder={t('workspace.extra.rentalOps.allowedKmExample')}
+                      onChange={(e) => onChangeKmsAllowedDraft(e.target.value)}
+                    />
+                  </Field>
+                  <Field
+                    label={t('workspace.extra.rentalOps.excessKmRateShort', { currency })}
+                    {...(excessKmRateError ? { error: excessKmRateError } : {})}
+                  >
+                    <Input
+                      inputMode="decimal"
+                      prefix={getCurrencySymbol(currency, locale)}
+                      value={excessKmRateInput}
+                      placeholder={formatCurrencyZeroPlaceholder(currency)}
+                      onChange={(e) => onChangeExcessKmRateDraft(e.target.value)}
+                    />
+                  </Field>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Agent / Partner Commission */}
+          {hasCommissionPricing ? (
+            <div className="mobile-v2-card rounded-[18px] p-3.5">
+              <button
+                type="button"
+                onClick={() => setShowCommissionEditor((v) => !v)}
+                className="flex w-full items-center gap-3 text-start"
+              >
+                <div className="bg-surface-inset text-ink-muted flex size-9 shrink-0 items-center justify-center rounded-[10px]">
+                  <Landmark className="size-[18px]" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-ink text-[15.5px] font-semibold">
+                    {t('workspace.extra.rentalOps.agentCommissionInternal')}
+                  </p>
+                  <p data-numeric="" className="text-ink-muted truncate text-[13px]">
+                    {commissionBreakdown && commissionBreakdown.totalCommissionMinor > 0
+                      ? `${money(commissionBreakdown.totalCommissionMinor)}${commissionDraft.payeeName ? ` · ${commissionDraft.payeeName}` : ''}`
+                      : 'Optional partner / agent payout'}
+                  </p>
+                </div>
+                <ChevronDown
+                  className={cn(
+                    'text-ink-subtle size-4 shrink-0 transition-transform',
+                    showCommissionEditor && 'rotate-180',
+                  )}
+                />
+              </button>
+              {showCommissionEditor ? (
+                <div className="border-line mt-3 border-t pt-3">
+                  <CommissionFields
+                    value={commissionDraft}
+                    onChange={onChangeCommissionDraft}
+                    days={days}
+                    currency={currency}
+                    locale={locale}
+                    customerTotalMinor={quoteTotalMinor}
+                    monthlyDays={monthlyDays}
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Bilingual Agreement Coverage Options */}
+          {hasBilingualAgreement ? (
+            <div className="mobile-v2-card rounded-[18px] p-3.5">
+              <button
+                type="button"
+                onClick={() => setShowAgreementEditor((v) => !v)}
+                className="flex w-full items-center gap-3 text-start"
+              >
+                <div className="bg-surface-inset text-ink-muted flex size-9 shrink-0 items-center justify-center rounded-[10px]">
+                  <ShieldCheck className="size-[18px]" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-ink text-[15.5px] font-semibold">
+                    {t('workspace.extra.rentalOps.agreeCoverageOptions')}
+                  </p>
+                  <p className="text-ink-muted truncate text-[13px]">
+                    {t('workspace.extra.rentalOps.agreeCoverageOptionsDesc')}
+                  </p>
+                </div>
+                <ChevronDown
+                  className={cn(
+                    'text-ink-subtle size-4 shrink-0 transition-transform',
+                    showAgreementEditor && 'rotate-180',
+                  )}
+                />
+              </button>
+              {showAgreementEditor ? (
+                <div className="border-line mt-3 border-t pt-3">
+                  <AgreementMetaFields
+                    value={agreementMeta}
+                    onChange={onChangeAgreementMeta}
+                    currency={currency}
+                    hideMileageFields
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           {/* Collect advance switch card */}
           {canRecordPayment ? (
             <div className="mobile-v2-card space-y-3 rounded-[18px] p-3.5">
               <div className="flex items-center gap-3">
-                <div className="bg-[#e6f4ee] text-[#127a55] dark:bg-success-500/20 dark:text-success-300 flex size-9 shrink-0 items-center justify-center rounded-[10px]">
+                <div className="bg-positive-50 text-positive-700 flex size-9 shrink-0 items-center justify-center rounded-[10px]">
                   <Wallet className="size-[19px]" aria-hidden="true" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-ink text-[15.5px] font-semibold">Collect advance now</p>
+                  <p className="text-ink text-[15.5px] font-semibold">
+                    {t('workspace.extra.rentalOps.advanceTitle')}
+                  </p>
                   <p className="text-ink-muted text-[13px]">
                     {collectAdvanceToggle && advanceMinor > 0
-                      ? `${money(advanceMinor)} · ${advanceMethod}`
-                      : 'Record an upfront payment with reservation'}
+                      ? `${money(advanceMinor)} · ${methodOptions.find((m) => m.value === advanceMethod)?.label ?? advanceMethod}`
+                      : t('workspace.extra.rentalOps.advanceHint')}
                   </p>
                 </div>
                 <button
@@ -1128,16 +1659,16 @@ export function MobileRentalNewWizard({
                   onClick={() => {
                     const next = !collectAdvanceToggle
                     setCollectAdvanceToggle(next)
-                    if (!next) onChangeAdvanceAmount('')
+                    if (!next) onClearAdvance()
                   }}
                   className={cn(
                     'relative h-7 w-12 shrink-0 rounded-full transition-colors',
-                    collectAdvanceToggle ? 'bg-[#127a55]' : 'bg-surface-inset',
+                    collectAdvanceToggle ? 'bg-positive-600' : 'bg-surface-inset',
                   )}
                 >
                   <span
                     className={cn(
-                      'block size-6 rounded-full bg-white shadow transition-transform',
+                      'bg-surface block size-6 rounded-full shadow transition-transform',
                       collectAdvanceToggle
                         ? 'translate-x-5.5 rtl:-translate-x-5.5'
                         : 'translate-x-0.5',
@@ -1147,10 +1678,32 @@ export function MobileRentalNewWizard({
               </div>
 
               {collectAdvanceToggle ? (
-                <div className="border-line space-y-2.5 border-t pt-3">
+                <div className="border-line space-y-3 border-t pt-3">
+                  {quoteTotalMinor > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={onPayFullTotal}
+                        className="border-line bg-surface-muted text-ink hover:border-brand-500 hover:text-brand-800 rounded-full border px-3 py-1 text-[12px] font-semibold transition-colors"
+                      >
+                        {t('workspace.extra.rentalOps.payFullTotal')}
+                      </button>
+                      {advanceAmount ? (
+                        <button
+                          type="button"
+                          onClick={onClearAdvance}
+                          className="text-ink-muted hover:text-ink px-2 py-1 text-[12px] font-medium"
+                        >
+                          {t('workspace.extra.rentalOps.clearBtn')}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   <Input
                     type="text"
                     inputMode="decimal"
+                    prefix={getCurrencySymbol(currency, locale)}
                     value={advanceAmount}
                     onChange={(e) => onChangeAdvanceAmount(e.target.value)}
                     placeholder={`Amount (${currency})`}
@@ -1158,26 +1711,48 @@ export function MobileRentalNewWizard({
                   {advanceError ? (
                     <p className="text-critical-600 text-[12.5px]">{advanceError}</p>
                   ) : null}
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {(['cash', 'online', 'card', 'bank_transfer'] as const).map((m) => (
+                  <div className="flex flex-wrap gap-1.5">
+                    {methodOptions.map((m) => (
                       <button
-                        key={m}
+                        key={m.value}
                         type="button"
-                        onClick={() => onChangeAdvanceMethod(m)}
+                        onClick={() => onChangeAdvanceMethod(m.value)}
                         className={cn(
-                          'h-9 rounded-[10px] border text-[12.5px] font-medium capitalize transition-colors',
-                          advanceMethod === m
-                            ? 'border-brand-600 bg-[#ebf0fc] text-brand-700 dark:bg-brand-500/20 dark:text-brand-200'
+                          'h-9 rounded-[10px] border px-3 text-[12.5px] font-medium transition-colors',
+                          advanceMethod === m.value
+                            ? 'border-brand-600 bg-brand-50 text-brand-800'
                             : 'border-line bg-surface text-ink-muted',
                         )}
                       >
-                        {m === 'bank_transfer' ? 'Bank' : m}
+                        {m.label}
                       </button>
                     ))}
                   </div>
+                  <Field label={t('workspace.extra.rentalOps.receiptReference')}>
+                    <Input
+                      value={advanceReference}
+                      maxLength={80}
+                      placeholder={t('workspace.extra.rentalOps.receiptReferencePlaceholder')}
+                      onChange={(e) => onChangeAdvanceReference(e.target.value)}
+                    />
+                  </Field>
                 </div>
               ) : null}
             </div>
+          ) : null}
+
+          {conflicts.length > 0 ? (
+            <Alert tone="critical" title={t('workspace.extra.rentalOps.vehicleCommittedElsewhere')}>
+              {conflicts.map((conflict) => (
+                <p key={conflict.rental_id}>
+                  {t('workspace.extra.rentalOps.conflictHoldsFromTo', {
+                    reference: conflict.reference,
+                    from: formatDateTime(new Date(conflict.starts_at), { locale, timeZone }),
+                    to: formatDateTime(new Date(conflict.ends_at), { locale, timeZone }),
+                  })}
+                </p>
+              ))}
+            </Alert>
           ) : null}
 
           {/* Notes */}
@@ -1202,12 +1777,12 @@ export function MobileRentalNewWizard({
           </div>
 
           {/* Sticky Confirm CTA */}
-          <div className="from-surface-canvas via-surface-canvas fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t to-transparent px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="from-canvas via-canvas fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t to-transparent px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <button
               type="button"
               disabled={!canLeaveReview || isSubmitting}
               onClick={() => onSubmit(true)}
-              className="bg-brand-600 flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold text-white disabled:opacity-50"
+              className="bg-brand-600 text-ink-on-brand flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold disabled:opacity-50"
             >
               {isSubmitting ? 'Creating...' : `Confirm rental · ${money(quoteTotalMinor)}`}
             </button>

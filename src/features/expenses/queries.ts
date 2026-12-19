@@ -123,12 +123,13 @@ export function useExpense(expenseId: string | undefined) {
   })
 }
 
-export function useExpenseSummary(from: string, to: string) {
+export function useExpenseSummary(from: string, to: string, enabled = true) {
   const organization = useOrganization()
 
   return useQuery({
     queryKey: expenseKeys.summary(organization.id, from, to),
     queryFn: () => fetchExpenseSummary(organization.id, from, to),
+    enabled,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   })

@@ -73,7 +73,7 @@ import {
 } from '@/lib/i18n/regions'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { getAppName } from '@/lib/config/env'
-import { useIsDesktop } from '@/lib/utils/use-is-desktop'
+import { useIsMobileV2 } from '@/lib/utils/use-is-desktop'
 
 const SECTION_IDS = [
   'general',
@@ -130,7 +130,7 @@ export function SettingsPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [isTermsDirty, setIsTermsDirty] = useState(false)
   const [isInvoiceDirty, setIsInvoiceDirty] = useState(false)
-  const isDesktop = useIsDesktop()
+  const isMobileV2 = useIsMobileV2()
 
   const hash = location.hash.replace('#', '')
   const hasSelectedHash = Boolean(hash) && isSectionId(hash)
@@ -362,7 +362,7 @@ export function SettingsPage() {
     />
   ) : null
 
-  if (!isDesktop && !hasSelectedHash) {
+  if (isMobileV2 && !hasSelectedHash) {
     const mobileGroups: ReadonlyArray<{
       title: string
       rows: ReadonlyArray<{
@@ -453,52 +453,52 @@ export function SettingsPage() {
     ]
 
     return (
-      <div className="space-y-4 pb-6">
+      <div className="space-y-3.5 pb-6">
         <div className="pt-1">
           <Link
             to={paths.more}
-            className="text-brand-600 inline-flex items-center gap-1.5 text-[16px] font-medium"
+            className="text-brand-800 inline-flex items-center gap-1.5 text-[14px] font-medium"
           >
-            <ArrowLeft className="size-[18px] rtl:rotate-180" aria-hidden="true" />
+            <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
             <span>{t('common.more')}</span>
           </Link>
         </div>
 
         <div className="px-1">
-          <h1 className="text-ink text-[32px] leading-[1.15] font-bold tracking-[-0.025em]">
+          <h1 className="text-ink text-[24px] leading-tight font-bold tracking-[-0.02em]">
             {t('workspace.settings.title')}
           </h1>
         </div>
 
         {mobileGroups.map((group) => (
-          <section key={group.title} className="space-y-2">
-            <p className="text-ink-subtle px-1 text-[13px] font-semibold tracking-[0.52px] uppercase">
+          <section key={group.title} className="space-y-1.5">
+            <p className="text-ink-subtle px-1 text-[11px] font-semibold tracking-[0.5px] uppercase">
               {group.title}
             </p>
-            <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[18px]">
+            <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[16px]">
               {group.rows.map((row) => {
                 const RowIcon = row.icon
                 const content = (
                   <>
-                    <div className="bg-surface-inset text-ink-muted flex size-9 shrink-0 items-center justify-center rounded-[10px]">
-                      <RowIcon className="size-[18px]" aria-hidden="true" />
+                    <div className="bg-surface-inset text-ink-muted flex size-8 shrink-0 items-center justify-center rounded-[9px]">
+                      <RowIcon className="size-4" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-ink truncate text-[16px] font-medium">{row.label}</p>
+                      <p className="text-ink truncate text-[13.5px] font-semibold">{row.label}</p>
                     </div>
                     {row.value ? (
-                      <span className="text-ink-muted max-w-[140px] truncate text-[14px]">
+                      <span className="text-ink-muted max-w-[140px] truncate text-[12px]">
                         {row.value}
                       </span>
                     ) : null}
-                    <ChevronRight className="text-ink-subtle size-4 shrink-0 rtl:rotate-180" />
+                    <ChevronRight className="text-ink-subtle size-3.5 shrink-0 rtl:rotate-180" />
                   </>
                 )
                 return row.to ? (
                   <Link
                     key={row.label}
                     to={row.to}
-                    className="active:bg-surface-muted flex min-h-[54px] items-center gap-3 px-4 py-3"
+                    className="active:bg-surface-muted flex min-h-[50px] items-center gap-2.5 px-3.5 py-2.5"
                   >
                     {content}
                   </Link>
@@ -507,7 +507,7 @@ export function SettingsPage() {
                     key={row.label}
                     type="button"
                     onClick={() => row.section && selectSection(row.section)}
-                    className="active:bg-surface-muted flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-start"
+                    className="active:bg-surface-muted flex min-h-[50px] w-full items-center gap-2.5 px-3.5 py-2.5 text-start"
                   >
                     {content}
                   </button>
@@ -521,21 +521,21 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      {!isDesktop && hasSelectedHash ? (
+    <div className={isMobileV2 ? 'space-y-5 lg:space-y-6' : 'space-y-6'}>
+      {isMobileV2 && hasSelectedHash ? (
         <div className="pt-1">
           <button
             type="button"
             onClick={() => void navigate({ hash: '' }, { replace: true })}
-            className="text-brand-600 inline-flex items-center gap-1.5 text-[16px] font-medium"
+            className="text-brand-800 inline-flex items-center gap-1.5 text-[14px] font-medium"
           >
-            <ArrowLeft className="size-[18px] rtl:rotate-180" aria-hidden="true" />
+            <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
             <span>{t('workspace.settings.title')}</span>
           </button>
         </div>
       ) : null}
 
-      <div className={isDesktop ? undefined : 'hidden'}>
+      <div className={isMobileV2 ? 'hidden' : undefined}>
         <PageHeader
           title={t('workspace.settings.title')}
           description={t('workspace.settings.description', { org: organization.name })}
@@ -553,7 +553,9 @@ export function SettingsPage() {
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[12rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <SettingsNav sections={sections} activeId={activeSection} onSelect={selectSection} />
+        <div className={isMobileV2 ? 'hidden lg:block' : undefined}>
+          <SettingsNav sections={sections} activeId={activeSection} onSelect={selectSection} />
+        </div>
 
         {/* A settings form is read line by line, not scanned across: past about
             720px the label and its control drift apart and the eye loses the
@@ -984,6 +986,7 @@ interface SectionProps {
  * it, and unmounting a form is the quickest way to lose it.
  */
 function Section({ id, isActive, title, description, children }: SectionProps) {
+  const isMobileV2 = useIsMobileV2()
   return (
     <section
       id={`settings-${id}`}
@@ -991,9 +994,25 @@ function Section({ id, isActive, title, description, children }: SectionProps) {
       hidden={!isActive}
       className={isActive ? 'space-y-5' : undefined}
     >
-      <div className="space-y-1">
-        <h2 className="text-[1.0625rem] leading-6 font-semibold tracking-tight">{title}</h2>
-        <p className="text-ink-muted max-w-2xl text-[0.8125rem] leading-5">{description}</p>
+      <div className={isMobileV2 ? 'space-y-1 px-0.5' : 'space-y-1'}>
+        <h2
+          className={
+            isMobileV2
+              ? 'text-[22px] leading-tight font-bold tracking-[-0.02em] lg:text-[1.0625rem] lg:leading-6 lg:font-semibold lg:tracking-tight'
+              : 'text-[1.0625rem] leading-6 font-semibold tracking-tight'
+          }
+        >
+          {title}
+        </h2>
+        <p
+          className={
+            isMobileV2
+              ? 'text-ink-muted max-w-2xl text-[12.5px] leading-5 lg:text-[0.8125rem]'
+              : 'text-ink-muted max-w-2xl text-[0.8125rem] leading-5'
+          }
+        >
+          {description}
+        </p>
       </div>
 
       {children}

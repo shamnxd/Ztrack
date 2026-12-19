@@ -24,6 +24,7 @@ import {
   useDateTimeFormatPreferences,
 } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
+import { useUiExperience } from '@/lib/theme/theme'
 import { cn } from '@/lib/utils/cn'
 
 import { controlBaseClasses, controlStateClasses } from './control-styles'
@@ -163,6 +164,7 @@ export const TemporalInput = forwardRef<HTMLInputElement, TemporalInputProps>(
     forwardedRef,
   ) {
     const { t, locale } = useAppTranslation()
+    const isV2 = useUiExperience() === 'v2'
     const prefs: { dateFormat: DateFormatPattern; timeFormat: TimeFormatPattern } =
       useDateTimeFormatPreferences()
 
@@ -497,6 +499,7 @@ export const TemporalInput = forwardRef<HTMLInputElement, TemporalInputProps>(
             <DropdownMenu.Content
               align="end"
               sideOffset={6}
+              collisionPadding={isV2 ? 12 : undefined}
               onCloseAutoFocus={(event) => {
                 event.preventDefault()
                 textInputRef.current?.focus()
@@ -507,218 +510,517 @@ export const TemporalInput = forwardRef<HTMLInputElement, TemporalInputProps>(
                   event.stopPropagation()
                 }
               }}
-              className="bg-surface border-line-strong shadow-overlay overlay-enter z-[70] w-[18.5rem] max-w-[calc(100vw-1.5rem)] rounded-lg border p-3 text-xs outline-none"
+              className={cn(
+                'bg-surface overlay-enter z-[70] max-w-[calc(100vw-1.5rem)] border text-xs outline-none',
+                isV2
+                  ? 'border-line/80 w-[19.25rem] rounded-[18px] p-3.5 shadow-[var(--shadow-overlay)]'
+                  : 'border-line-strong shadow-overlay w-[18.5rem] rounded-lg p-3',
+              )}
             >
-              {kind !== 'time' ? (
-                <div>
-                  <div className="mb-2 flex items-center justify-between gap-1">
-                    <button
-                      type="button"
-                      onClick={() => stepMonth(-1)}
-                      aria-label={t('workspace.extra.fleetOpsUi.pickerPrevMonth')}
-                      className="hover:bg-surface-muted text-ink flex size-7 items-center justify-center rounded-md"
-                    >
-                      <ChevronLeft className="size-4" aria-hidden="true" />
-                    </button>
-                    <span className="text-ink font-semibold">{monthHeaderLabel}</span>
-                    <button
-                      type="button"
-                      onClick={() => stepMonth(1)}
-                      aria-label={t('workspace.extra.fleetOpsUi.pickerNextMonth')}
-                      className="hover:bg-surface-muted text-ink flex size-7 items-center justify-center rounded-md"
-                    >
-                      <ChevronRight className="size-4" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  <div className="mb-2 flex items-center justify-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setViewYear((y) => y - 1)}
-                      className="border-line hover:bg-surface-muted text-ink-muted rounded border px-2 py-0.5 text-[0.6875rem]"
-                    >
-                      -1y
-                    </button>
-                    <span className="text-ink-subtle text-[0.6875rem] tabular-nums">
-                      {viewYear}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setViewYear((y) => y + 1)}
-                      className="border-line hover:bg-surface-muted text-ink-muted rounded border px-2 py-0.5 text-[0.6875rem]"
-                    >
-                      +1y
-                    </button>
-                  </div>
-
-                  <div className="text-ink-subtle mb-1 grid grid-cols-7 text-center text-[0.6875rem] font-medium">
-                    {weekdayHeaders.map((w, idx) => (
-                      <span key={idx} className="py-1">
-                        {w}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-7 gap-0.5">
-                    {calendarCells.map((cell) => {
-                      const isSelected = Boolean(selectedDateParts) && cell.iso === activeDateIso
-                      const isToday = cell.iso === todayInfo.dateIso
-                      return (
+              {isV2 ? (
+                <>
+                  {kind !== 'time' ? (
+                    <div>
+                      <div className="mb-2 flex items-center justify-between gap-1">
                         <button
-                          key={cell.iso}
                           type="button"
-                          disabled={cell.disabled}
-                          aria-label={formatIsoDate(cell.iso, cell.iso, prefs.dateFormat)}
-                          onClick={() => selectCalendarDay(cell.iso)}
-                          className={cn(
-                            'flex h-8 w-full items-center justify-center rounded-md text-xs tabular-nums transition-colors',
-                            cell.disabled && 'text-ink-subtle/35 cursor-not-allowed line-through',
-                            !cell.disabled &&
-                              !isSelected &&
-                              (cell.inCurrentMonth
-                                ? 'text-ink hover:bg-surface-muted'
-                                : 'text-ink-subtle hover:bg-surface-muted'),
-                            isToday && !isSelected && 'border-brand-500/60 border font-semibold',
-                            isSelected && 'bg-brand-600 font-semibold text-white',
-                          )}
+                          onClick={() => stepMonth(-1)}
+                          aria-label={t('workspace.extra.fleetOpsUi.pickerPrevMonth')}
+                          className="bg-surface-inset/75 hover:bg-surface-inset text-ink flex size-8 items-center justify-center rounded-full transition-colors"
                         >
-                          {cell.day}
+                          <ChevronLeft className="size-4" aria-hidden="true" />
                         </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              ) : null}
-
-              {kind === 'datetime-local' || kind === 'time' ? (
-                <div
-                  className={cn(
-                    kind !== 'time' && 'border-line mt-2.5 border-t pt-2.5',
-                    'space-y-2',
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-muted font-medium">
-                      {prefs.timeFormat === '12h' ? '12h' : '24h'}
-                    </span>
-                    {prefs.timeFormat === '12h' ? (
-                      <div className="border-line bg-surface-muted inline-flex rounded-md border p-0.5">
+                        <span className="text-ink text-[14px] font-bold tracking-[-0.01em]">
+                          {monthHeaderLabel}
+                        </span>
                         <button
                           type="button"
-                          onClick={() => toggleAmPm(false)}
-                          className={cn(
-                            'rounded px-2 py-0.5 text-[0.6875rem] font-semibold',
-                            !isPm ? 'bg-brand-600 text-white' : 'text-ink-muted',
-                          )}
+                          onClick={() => stepMonth(1)}
+                          aria-label={t('workspace.extra.fleetOpsUi.pickerNextMonth')}
+                          className="bg-surface-inset/75 hover:bg-surface-inset text-ink flex size-8 items-center justify-center rounded-full transition-colors"
                         >
-                          AM
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleAmPm(true)}
-                          className={cn(
-                            'rounded px-2 py-0.5 text-[0.6875rem] font-semibold',
-                            isPm ? 'bg-brand-600 text-white' : 'text-ink-muted',
-                          )}
-                        >
-                          PM
+                          <ChevronRight className="size-4" aria-hidden="true" />
                         </button>
                       </div>
-                    ) : null}
-                  </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="border-line bg-surface-inset max-h-36 overflow-y-auto rounded-md border p-1">
-                      {(prefs.timeFormat === '12h'
-                        ? [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-                        : Array.from({ length: 24 }, (_, h) => h)
-                      ).map((hVal) => {
-                        const isHourSelected =
-                          prefs.timeFormat === '12h' ? activeHour12 === hVal : activeHour === hVal
-                        const target24 =
-                          prefs.timeFormat === '12h' ? (isPm ? (hVal % 12) + 12 : hVal % 12) : hVal
-                        return (
-                          <button
-                            key={hVal}
-                            type="button"
-                            aria-label={`Hour ${pad2(hVal)}`}
-                            onClick={() => selectHour24(target24)}
-                            className={cn(
-                              'block w-full rounded px-2 py-1 text-center tabular-nums',
-                              isHourSelected
-                                ? 'bg-brand-600 font-semibold text-white'
-                                : 'text-ink hover:bg-surface-muted',
-                            )}
-                          >
-                            {pad2(hVal)}
-                          </button>
-                        )
-                      })}
-                    </div>
-
-                    <div className="border-line bg-surface-inset max-h-36 overflow-y-auto rounded-md border p-1">
-                      {Array.from({ length: 60 }, (_, m) => m).map((mVal) => (
+                      <div className="mb-2 flex items-center justify-center gap-1.5">
                         <button
-                          key={mVal}
                           type="button"
-                          aria-label={`Minute ${pad2(mVal)}`}
-                          onClick={() => selectMinute(mVal)}
-                          className={cn(
-                            'block w-full rounded px-2 py-1 text-center tabular-nums',
-                            activeMinute === mVal
-                              ? 'bg-brand-600 font-semibold text-white'
-                              : 'text-ink hover:bg-surface-muted',
-                          )}
+                          onClick={() => setViewYear((y) => y - 1)}
+                          className="bg-surface-inset/70 hover:bg-surface-inset text-ink-muted rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors"
                         >
-                          {pad2(mVal)}
+                          -1y
                         </button>
-                      ))}
+                        <span className="text-ink-subtle text-[11.5px] font-semibold tabular-nums">
+                          {viewYear}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setViewYear((y) => y + 1)}
+                          className="bg-surface-inset/70 hover:bg-surface-inset text-ink-muted rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors"
+                        >
+                          +1y
+                        </button>
+                      </div>
+
+                      <div className="text-ink-subtle mb-1 grid grid-cols-7 text-center text-[11px] font-semibold uppercase">
+                        {weekdayHeaders.map((w, idx) => (
+                          <span key={idx} className="py-1">
+                            {w}
+                          </span>
+                        ))}
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-1">
+                        {calendarCells.map((cell) => {
+                          const isSelected =
+                            Boolean(selectedDateParts) && cell.iso === activeDateIso
+                          const isToday = cell.iso === todayInfo.dateIso
+                          return (
+                            <button
+                              key={cell.iso}
+                              type="button"
+                              disabled={cell.disabled}
+                              aria-label={formatIsoDate(cell.iso, cell.iso, prefs.dateFormat)}
+                              onClick={() => selectCalendarDay(cell.iso)}
+                              className={cn(
+                                'mx-auto flex size-8 items-center justify-center rounded-full text-[13px] font-medium tabular-nums transition-colors',
+                                cell.disabled &&
+                                  'text-ink-subtle/30 cursor-not-allowed line-through',
+                                !cell.disabled &&
+                                  !isSelected &&
+                                  (cell.inCurrentMonth
+                                    ? 'text-ink hover:bg-surface-inset'
+                                    : 'text-ink-subtle/60 hover:bg-surface-inset'),
+                                isToday &&
+                                  !isSelected &&
+                                  'text-brand-800 ring-brand-600/60 font-semibold ring-1',
+                                isSelected &&
+                                  'bg-brand-600 text-ink-on-brand font-semibold shadow-xs',
+                              )}
+                            >
+                              {cell.day}
+                            </button>
+                          )
+                        })}
+                      </div>
                     </div>
-                  </div>
-                </div>
-              ) : null}
+                  ) : null}
 
-              <div className="border-line mt-2.5 flex items-center justify-between gap-2 border-t pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const now = todayIsoLocal()
-                    const nextIso = buildCanonicalTemporal(kind, now.dateIso, now.hour, now.minute)
-                    setIsEditingText(false)
-                    emitCanonicalChange(nextIso)
-                    if (kind === 'date') setOpen(false)
-                  }}
-                  className="text-brand-600 hover:underline font-medium"
-                >
-                  {kind === 'date'
-                    ? t('workspace.extra.calendarOverview.today')
-                    : t('workspace.extra.fleetOpsUi.pickerNow')}
-                </button>
+                  {kind === 'datetime-local' || kind === 'time' ? (
+                    <div
+                      className={cn(
+                        kind !== 'time' && 'border-line mt-3 border-t pt-3',
+                        'space-y-2.5',
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <Clock className="text-ink-subtle size-3.5" aria-hidden="true" />
+                          <span className="text-ink text-[12px] font-semibold">Time</span>
+                          <span
+                            data-numeric=""
+                            className="bg-brand-50 text-brand-800 rounded-full px-2 py-0.5 text-[11.5px] font-semibold tabular-nums"
+                          >
+                            {prefs.timeFormat === '12h'
+                              ? `${pad2(activeHour12)}:${pad2(activeMinute)} ${isPm ? 'PM' : 'AM'}`
+                              : `${pad2(activeHour)}:${pad2(activeMinute)}`}
+                          </span>
+                        </div>
+                        {prefs.timeFormat === '12h' ? (
+                          <div className="bg-surface-inset inline-flex rounded-[9px] p-0.5">
+                            <button
+                              type="button"
+                              onClick={() => toggleAmPm(false)}
+                              className={cn(
+                                'rounded-[7px] px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                                !isPm
+                                  ? 'bg-brand-600 text-ink-on-brand shadow-xs'
+                                  : 'text-ink-muted',
+                              )}
+                            >
+                              AM
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleAmPm(true)}
+                              className={cn(
+                                'rounded-[7px] px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                                isPm
+                                  ? 'bg-brand-600 text-ink-on-brand shadow-xs'
+                                  : 'text-ink-muted',
+                              )}
+                            >
+                              PM
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
 
-                <div className="flex items-center gap-2">
-                  {!required && canonicalIso ? (
+                      <div className="grid grid-cols-4 gap-1">
+                        {[0, 15, 30, 45].map((presetMin) => {
+                          const active = activeMinute === presetMin
+                          return (
+                            <button
+                              key={presetMin}
+                              type="button"
+                              onClick={() => selectMinute(presetMin)}
+                              className={cn(
+                                'rounded-full border py-1 text-[11.5px] font-semibold tabular-nums transition-colors',
+                                active
+                                  ? 'border-brand-600 bg-brand-50 text-brand-800'
+                                  : 'border-line/70 bg-surface-inset/60 text-ink-muted hover:bg-surface-inset',
+                              )}
+                            >
+                              :{pad2(presetMin)}
+                            </button>
+                          )
+                        })}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <p className="text-ink-subtle mb-1 text-center text-[10.5px] font-semibold tracking-wider uppercase">
+                            Hour
+                          </p>
+                          <div className="border-line/70 bg-surface-inset/60 no-scrollbar max-h-36 space-y-0.5 overflow-y-auto rounded-[12px] border p-1">
+                            {(prefs.timeFormat === '12h'
+                              ? [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+                              : Array.from({ length: 24 }, (_, h) => h)
+                            ).map((hVal) => {
+                              const isHourSelected =
+                                prefs.timeFormat === '12h'
+                                  ? activeHour12 === hVal
+                                  : activeHour === hVal
+                              const target24 =
+                                prefs.timeFormat === '12h'
+                                  ? isPm
+                                    ? (hVal % 12) + 12
+                                    : hVal % 12
+                                  : hVal
+                              return (
+                                <button
+                                  key={hVal}
+                                  type="button"
+                                  aria-label={`Hour ${pad2(hVal)}`}
+                                  onClick={() => selectHour24(target24)}
+                                  className={cn(
+                                    'block h-8 w-full rounded-[8px] px-2 text-center text-[13px] tabular-nums transition-colors',
+                                    isHourSelected
+                                      ? 'bg-brand-600 text-ink-on-brand font-semibold shadow-xs'
+                                      : 'text-ink hover:bg-surface',
+                                  )}
+                                >
+                                  {pad2(hVal)}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+
+                        <div>
+                          <p className="text-ink-subtle mb-1 text-center text-[10.5px] font-semibold tracking-wider uppercase">
+                            Min
+                          </p>
+                          <div className="border-line/70 bg-surface-inset/60 no-scrollbar max-h-36 space-y-0.5 overflow-y-auto rounded-[12px] border p-1">
+                            {Array.from({ length: 60 }, (_, m) => m).map((mVal) => (
+                              <button
+                                key={mVal}
+                                type="button"
+                                aria-label={`Minute ${pad2(mVal)}`}
+                                onClick={() => selectMinute(mVal)}
+                                className={cn(
+                                  'block h-8 w-full rounded-[8px] px-2 text-center text-[13px] tabular-nums transition-colors',
+                                  activeMinute === mVal
+                                    ? 'bg-brand-600 text-ink-on-brand font-semibold shadow-xs'
+                                    : 'text-ink hover:bg-surface',
+                                )}
+                              >
+                                {pad2(mVal)}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <div className="border-line mt-3 flex items-center justify-between gap-2 border-t pt-2.5">
                     <button
                       type="button"
                       onClick={() => {
+                        const now = todayIsoLocal()
+                        const nextIso = buildCanonicalTemporal(
+                          kind,
+                          now.dateIso,
+                          now.hour,
+                          now.minute,
+                        )
                         setIsEditingText(false)
-                        emitCanonicalChange('')
-                        setOpen(false)
+                        emitCanonicalChange(nextIso)
+                        if (kind === 'date') setOpen(false)
                       }}
-                      className="text-ink-muted hover:text-ink inline-flex items-center gap-0.5"
+                      className="bg-brand-50 text-brand-800 rounded-full px-3 py-1 text-[12px] font-semibold transition-colors"
                     >
-                      <X className="size-3" aria-hidden="true" />
-                      {t('workspace.extra.fleetOpsUi.pickerClear')}
+                      {kind === 'date'
+                        ? t('workspace.extra.calendarOverview.today')
+                        : t('workspace.extra.fleetOpsUi.pickerNow')}
                     </button>
+
+                    <div className="flex items-center gap-1.5">
+                      {!required && canonicalIso ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsEditingText(false)
+                            emitCanonicalChange('')
+                            setOpen(false)
+                          }}
+                          className="text-ink-muted hover:text-ink inline-flex items-center gap-0.5 rounded-full px-2.5 py-1 text-[12px] font-medium"
+                        >
+                          <X className="size-3" aria-hidden="true" />
+                          {t('workspace.extra.fleetOpsUi.pickerClear')}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => setOpen(false)}
+                        className="bg-brand-600 text-ink-on-brand rounded-full px-3.5 py-1 text-[12px] font-semibold shadow-xs transition-colors"
+                      >
+                        {t('workspace.extra.fleetOpsUi.pickerDone')}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {kind !== 'time' ? (
+                    <div>
+                      <div className="mb-2 flex items-center justify-between gap-1">
+                        <button
+                          type="button"
+                          onClick={() => stepMonth(-1)}
+                          aria-label={t('workspace.extra.fleetOpsUi.pickerPrevMonth')}
+                          className="hover:bg-surface-muted text-ink flex size-7 items-center justify-center rounded-md"
+                        >
+                          <ChevronLeft className="size-4" aria-hidden="true" />
+                        </button>
+                        <span className="text-ink font-semibold">{monthHeaderLabel}</span>
+                        <button
+                          type="button"
+                          onClick={() => stepMonth(1)}
+                          aria-label={t('workspace.extra.fleetOpsUi.pickerNextMonth')}
+                          className="hover:bg-surface-muted text-ink flex size-7 items-center justify-center rounded-md"
+                        >
+                          <ChevronRight className="size-4" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <div className="mb-2 flex items-center justify-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewYear((y) => y - 1)}
+                          className="border-line hover:bg-surface-muted text-ink-muted rounded border px-2 py-0.5 text-[0.6875rem]"
+                        >
+                          -1y
+                        </button>
+                        <span className="text-ink-subtle text-[0.6875rem] tabular-nums">
+                          {viewYear}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setViewYear((y) => y + 1)}
+                          className="border-line hover:bg-surface-muted text-ink-muted rounded border px-2 py-0.5 text-[0.6875rem]"
+                        >
+                          +1y
+                        </button>
+                      </div>
+
+                      <div className="text-ink-subtle mb-1 grid grid-cols-7 text-center text-[0.6875rem] font-medium">
+                        {weekdayHeaders.map((w, idx) => (
+                          <span key={idx} className="py-1">
+                            {w}
+                          </span>
+                        ))}
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-0.5">
+                        {calendarCells.map((cell) => {
+                          const isSelected =
+                            Boolean(selectedDateParts) && cell.iso === activeDateIso
+                          const isToday = cell.iso === todayInfo.dateIso
+                          return (
+                            <button
+                              key={cell.iso}
+                              type="button"
+                              disabled={cell.disabled}
+                              aria-label={formatIsoDate(cell.iso, cell.iso, prefs.dateFormat)}
+                              onClick={() => selectCalendarDay(cell.iso)}
+                              className={cn(
+                                'flex h-8 w-full items-center justify-center rounded-md text-xs tabular-nums transition-colors',
+                                cell.disabled &&
+                                  'text-ink-subtle/35 cursor-not-allowed line-through',
+                                !cell.disabled &&
+                                  !isSelected &&
+                                  (cell.inCurrentMonth
+                                    ? 'text-ink hover:bg-surface-muted'
+                                    : 'text-ink-subtle hover:bg-surface-muted'),
+                                isToday &&
+                                  !isSelected &&
+                                  'border-brand-500/60 border font-semibold',
+                                isSelected && 'bg-brand-600 font-semibold text-white',
+                              )}
+                            >
+                              {cell.day}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
                   ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setOpen(false)}
-                    className="bg-brand-600 rounded px-2.5 py-1 font-medium text-white"
-                  >
-                    {t('workspace.extra.fleetOpsUi.pickerDone')}
-                  </button>
-                </div>
-              </div>
+
+                  {kind === 'datetime-local' || kind === 'time' ? (
+                    <div
+                      className={cn(
+                        kind !== 'time' && 'border-line mt-2.5 border-t pt-2.5',
+                        'space-y-2',
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-ink-muted font-medium">
+                          {prefs.timeFormat === '12h' ? '12h' : '24h'}
+                        </span>
+                        {prefs.timeFormat === '12h' ? (
+                          <div className="border-line bg-surface-muted inline-flex rounded-md border p-0.5">
+                            <button
+                              type="button"
+                              onClick={() => toggleAmPm(false)}
+                              className={cn(
+                                'rounded px-2 py-0.5 text-[0.6875rem] font-semibold',
+                                !isPm ? 'bg-brand-600 text-white' : 'text-ink-muted',
+                              )}
+                            >
+                              AM
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleAmPm(true)}
+                              className={cn(
+                                'rounded px-2 py-0.5 text-[0.6875rem] font-semibold',
+                                isPm ? 'bg-brand-600 text-white' : 'text-ink-muted',
+                              )}
+                            >
+                              PM
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="border-line bg-surface-inset max-h-36 overflow-y-auto rounded-md border p-1">
+                          {(prefs.timeFormat === '12h'
+                            ? [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+                            : Array.from({ length: 24 }, (_, h) => h)
+                          ).map((hVal) => {
+                            const isHourSelected =
+                              prefs.timeFormat === '12h'
+                                ? activeHour12 === hVal
+                                : activeHour === hVal
+                            const target24 =
+                              prefs.timeFormat === '12h'
+                                ? isPm
+                                  ? (hVal % 12) + 12
+                                  : hVal % 12
+                                : hVal
+                            return (
+                              <button
+                                key={hVal}
+                                type="button"
+                                aria-label={`Hour ${pad2(hVal)}`}
+                                onClick={() => selectHour24(target24)}
+                                className={cn(
+                                  'block w-full rounded px-2 py-1 text-center tabular-nums',
+                                  isHourSelected
+                                    ? 'bg-brand-600 font-semibold text-white'
+                                    : 'text-ink hover:bg-surface-muted',
+                                )}
+                              >
+                                {pad2(hVal)}
+                              </button>
+                            )
+                          })}
+                        </div>
+
+                        <div className="border-line bg-surface-inset max-h-36 overflow-y-auto rounded-md border p-1">
+                          {Array.from({ length: 60 }, (_, m) => m).map((mVal) => (
+                            <button
+                              key={mVal}
+                              type="button"
+                              aria-label={`Minute ${pad2(mVal)}`}
+                              onClick={() => selectMinute(mVal)}
+                              className={cn(
+                                'block w-full rounded px-2 py-1 text-center tabular-nums',
+                                activeMinute === mVal
+                                  ? 'bg-brand-600 font-semibold text-white'
+                                  : 'text-ink hover:bg-surface-muted',
+                              )}
+                            >
+                              {pad2(mVal)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <div className="border-line mt-2.5 flex items-center justify-between gap-2 border-t pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const now = todayIsoLocal()
+                        const nextIso = buildCanonicalTemporal(
+                          kind,
+                          now.dateIso,
+                          now.hour,
+                          now.minute,
+                        )
+                        setIsEditingText(false)
+                        emitCanonicalChange(nextIso)
+                        if (kind === 'date') setOpen(false)
+                      }}
+                      className="text-brand-600 hover:underline font-medium"
+                    >
+                      {kind === 'date'
+                        ? t('workspace.extra.calendarOverview.today')
+                        : t('workspace.extra.fleetOpsUi.pickerNow')}
+                    </button>
+
+                    <div className="flex items-center gap-2">
+                      {!required && canonicalIso ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsEditingText(false)
+                            emitCanonicalChange('')
+                            setOpen(false)
+                          }}
+                          className="text-ink-muted hover:text-ink inline-flex items-center gap-0.5"
+                        >
+                          <X className="size-3" aria-hidden="true" />
+                          {t('workspace.extra.fleetOpsUi.pickerClear')}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => setOpen(false)}
+                        className="bg-brand-600 rounded px-2.5 py-1 font-medium text-white"
+                      >
+                        {t('workspace.extra.fleetOpsUi.pickerDone')}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>

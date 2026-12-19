@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
+import { useUiExperience } from '@/lib/theme/theme'
+
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)'
 
 function subscribe(callback: () => void) {
@@ -31,4 +33,15 @@ function getServerSnapshot() {
  */
 export function useIsDesktop(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+}
+
+/**
+ * Returns `true` only on mobile viewports (`< 1024px`) when the user has opted
+ * into the Mobile v2 UI experience (`uiExperience === 'v2'`). Classic `main`
+ * remains the default so existing users are completely unaffected.
+ */
+export function useIsMobileV2(): boolean {
+  const isDesktop = useIsDesktop()
+  const ui = useUiExperience()
+  return !isDesktop && ui === 'v2'
 }

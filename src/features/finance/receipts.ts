@@ -177,11 +177,12 @@ export const receiptKeys = {
     ['organization', organizationId, 'finance', 'receipts', 'paged', query] as const,
 }
 
-export function useReceiptsPage(query: Omit<ReceiptsPageQuery, 'organizationId'>) {
+export function useReceiptsPage(query: Omit<ReceiptsPageQuery, 'organizationId'>, enabled = true) {
   const organization = useOrganization()
   return useQuery({
     queryKey: receiptKeys.paged(organization.id, query),
     queryFn: () => fetchReceiptsPage({ ...query, organizationId: organization.id }),
+    enabled,
     placeholderData: keepPreviousData,
   })
 }

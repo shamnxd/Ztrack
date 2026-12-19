@@ -1,8 +1,8 @@
-import { AlertTriangle, ArrowDownLeft, Banknote, Clock, RotateCcw } from 'lucide-react'
+import { AlertTriangle, ArrowDownLeft, ArrowLeft, Banknote, Clock, RotateCcw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { rentalDetailPath } from '@/app/routes/paths'
+import { paths, rentalDetailPath } from '@/app/routes/paths'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import {
   Badge,
@@ -29,7 +29,7 @@ import {
 } from '@/features/finance/domain'
 import { useOverpayments, useReceivables, useReceivablesPage } from '@/features/finance/queries'
 import { MobileMoneyHub } from '@/features/finance/components/MobileMoneyHub'
-import { useIsDesktop } from '@/lib/utils/use-is-desktop'
+import { useIsMobileV2 } from '@/lib/utils/use-is-desktop'
 import { PaymentDialog } from '@/features/rentals/components/PaymentDialog'
 import { RentalStatusBadge } from '@/features/rentals/components/RentalBadges'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
@@ -116,12 +116,13 @@ export function ReceivablesPage() {
     return { total, bucket1to30, bucket31to60, bucket61Plus }
   }, [rows, now])
 
-  const isDesktop = useIsDesktop()
+  const isMobileV2 = useIsMobileV2()
 
-  if (!isDesktop) {
+  if (isMobileV2 && searchParams.get('view') !== 'receivables') {
     return (
       <MobileMoneyHub
         rows={rows}
+        overpayments={overpaymentRows}
         isLoading={receivablesQuery.isLoading}
         canCollect={canCollect}
         locale={locale}
@@ -132,6 +133,18 @@ export function ReceivablesPage() {
 
   return (
     <div className="space-y-6">
+      {isMobileV2 ? (
+        <div className="pt-1">
+          <Link
+            to={paths.receivables}
+            className="text-brand-800 inline-flex items-center gap-1.5 text-[14px] font-medium"
+          >
+            <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true" />
+            <span>{t('nav.groups.finance')}</span>
+          </Link>
+        </div>
+      ) : null}
+
       <PageHeader
         title={t('workspace.pages.receivablesTitle')}
         description={t('workspace.pages.receivablesDesc')}

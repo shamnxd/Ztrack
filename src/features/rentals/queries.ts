@@ -42,6 +42,7 @@ import {
   fetchPeriodConflicts,
   fetchRental,
   fetchRentalBoardEntry,
+  fetchRentalStatusCounts,
   fetchReusableContractSignatures,
   retainDeposit,
   setRentalCommission,
@@ -103,6 +104,8 @@ export const rentalKeys = {
     ['organization', organizationId, 'rentals', 'photos', rentalId] as const,
   summary: (organizationId: string, day: string) =>
     ['organization', organizationId, 'rentals', 'summary', day] as const,
+  statusCounts: (organizationId: string) =>
+    ['organization', organizationId, 'rentals', 'status-counts'] as const,
   usage: (organizationId: string, rentalId: string) =>
     ['organization', organizationId, 'rentals', 'usage', rentalId] as const,
   deleteImpact: (organizationId: string, rentalId: string) =>
@@ -182,6 +185,17 @@ export function useRentalSummary(dayStart: string, dayEnd: string) {
     queryKey: rentalKeys.summary(organization.id, dayStart),
     queryFn: () => fetchRentalSummary(organization.id, dayStart, dayEnd),
     staleTime: 30_000,
+  })
+}
+
+export function useRentalStatusCounts(enabled = true) {
+  const organization = useOrganization()
+
+  return useQuery({
+    queryKey: rentalKeys.statusCounts(organization.id),
+    queryFn: () => fetchRentalStatusCounts(organization.id),
+    enabled,
+    staleTime: 20_000,
   })
 }
 

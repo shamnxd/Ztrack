@@ -8,6 +8,7 @@ import {
   THEME_STYLES,
   setThemePreference,
   setThemeStyle,
+  setUiExperience,
   useForceLightTheme,
 } from '@/lib/theme/theme'
 
@@ -23,6 +24,7 @@ describe('AppearanceSection & theme state', () => {
     window.localStorage.clear()
     setThemePreference('light')
     setThemeStyle('default')
+    setUiExperience('classic')
   })
 
   afterEach(() => {
@@ -30,6 +32,7 @@ describe('AppearanceSection & theme state', () => {
     window.localStorage.clear()
     setThemePreference('light')
     setThemeStyle('default')
+    setUiExperience('classic')
   })
 
   it('renders all four distinct themes and colour modes with Ztrack Default selected initially', () => {
@@ -131,5 +134,35 @@ describe('AppearanceSection & theme state', () => {
     )
     expect(container.querySelector('svg')).not.toBeNull()
     expect(container.firstElementChild?.className).toContain('bg-surface')
+  })
+
+  it('defaults to Classic UI and toggles Mobile v2 UI with reset and forced-light restore', async () => {
+    const user = userEvent.setup()
+    render(<AppearanceSection />)
+
+    const classicRadio = screen.getByRole('radio', { name: /^Classic UI$/i })
+    const v2Radio = screen.getByRole('radio', { name: /^Mobile v2 UI$/i })
+
+    expect(classicRadio).toHaveAttribute('aria-checked', 'true')
+    expect(v2Radio).toHaveAttribute('aria-checked', 'false')
+    expect(document.documentElement.dataset.ui).toBeUndefined()
+
+    await user.click(v2Radio)
+
+    expect(v2Radio).toHaveAttribute('aria-checked', 'true')
+    expect(document.documentElement.dataset.ui).toBe('v2')
+    expect(window.localStorage.getItem('ztrack.ui')).toBe('v2')
+
+    const { unmount } = render(<ForcedLightHarness />)
+    expect(document.documentElement.dataset.ui).toBeUndefined()
+
+    unmount()
+    expect(document.documentElement.dataset.ui).toBe('v2')
+
+    await user.click(screen.getByRole('button', { name: /Reset to Ztrack Default/i }))
+
+    expect(classicRadio).toHaveAttribute('aria-checked', 'true')
+    expect(document.documentElement.dataset.ui).toBeUndefined()
+    expect(window.localStorage.getItem('ztrack.ui')).toBe('classic')
   })
 })

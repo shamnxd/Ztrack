@@ -67,7 +67,7 @@ export function CustomerNewPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto min-w-0 max-w-4xl space-y-6">
       <div>
         <Link
           to={paths.customers}

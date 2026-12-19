@@ -90,6 +90,9 @@ export interface MobileRentalDetailViewProps {
   onSelectTab: (tab: MobileRentalTabId) => void
   onRunPrimary: () => void
   onOpenPayment: (intent: 'charge' | 'refund-deposit') => void
+  canCreateInvoice: boolean
+  canCreateToll: boolean
+  onAddCharge: () => void
   onExtend: () => void
   onSubstitute: () => void
   onSwap: () => void
@@ -144,9 +147,12 @@ export function MobileRentalDetailView({
   isActionsOpen,
   onOpenActions,
   onSelectTab,
+  onAddCharge,
   onRunPrimary,
   onOpenPayment,
   onExtend,
+  canCreateInvoice,
+  canCreateToll,
   onSubstitute,
   onSwap,
   onEditAgreement,
@@ -194,7 +200,7 @@ export function MobileRentalDetailView({
       <div className="flex items-center justify-between pt-1">
         <Link
           to={paths.rentals}
-          className="text-brand-600 inline-flex items-center gap-1.5 text-[16px] font-medium"
+          className="text-brand-800 inline-flex items-center gap-1.5 text-[16px] font-medium"
         >
           <ArrowLeft className="size-[18px] rtl:rotate-180" aria-hidden="true" />
           <span>{t('workspace.pages.rentalsTitle')}</span>
@@ -207,7 +213,7 @@ export function MobileRentalDetailView({
               target="_blank"
               rel="noreferrer"
               aria-label="WhatsApp"
-              className="bg-surface border-line/60 flex size-10 items-center justify-center rounded-full border text-[#127a55] shadow-sm"
+              className="bg-surface border-line/60 text-positive-700 flex size-10 items-center justify-center rounded-full border shadow-sm"
             >
               <MessageCircle className="size-[19px]" aria-hidden="true" />
             </a>
@@ -227,7 +233,7 @@ export function MobileRentalDetailView({
 
       {/* Block / warning alerts */}
       {checkOutBlockedByMovement && openMovementOperator ? (
-        <div className="bg-caution-100 text-caution-900 dark:bg-caution-500/15 dark:text-caution-200 flex items-start gap-2.5 rounded-[16px] p-3.5 text-[13.5px]">
+        <div className="bg-caution-50 text-caution-700 flex items-start gap-2.5 rounded-[16px] p-3.5 text-[13.5px]">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1 space-y-1">
             <p className="font-semibold">
@@ -246,7 +252,7 @@ export function MobileRentalDetailView({
           </div>
         </div>
       ) : nextAction && !nextActionAvailable && nextActionReason ? (
-        <div className="bg-caution-100 text-caution-900 dark:bg-caution-500/15 dark:text-caution-200 rounded-[16px] p-3.5 text-[13.5px]">
+        <div className="bg-caution-50 text-caution-700 rounded-[16px] p-3.5 text-[13.5px]">
           <p className="font-semibold">
             {t('workspace.extra.rentalOps.cannotActionYet', {
               action: nextActionLabel.toLowerCase(),
@@ -290,7 +296,7 @@ export function MobileRentalDetailView({
 
       {/* Customer card */}
       <div className="mobile-v2-card flex items-center gap-3 rounded-[18px] p-3.5">
-        <div className="bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200 flex size-11 shrink-0 items-center justify-center rounded-full text-[14px] font-bold">
+        <div className="bg-brand-50 text-brand-800 flex size-11 shrink-0 items-center justify-center rounded-full text-[14px] font-bold">
           {getInitials(customerName)}
         </div>
         <Link to={customerDetailPath(rental.customer_id)} className="min-w-0 flex-1">
@@ -314,7 +320,7 @@ export function MobileRentalDetailView({
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`WhatsApp ${customerName}`}
-                className="bg-[#e6f5ee] text-[#127a55] dark:bg-success-500/20 dark:text-success-200 flex size-9 items-center justify-center rounded-full"
+                className="bg-positive-50 text-positive-700 flex size-9 items-center justify-center rounded-full"
               >
                 <MessageCircle className="size-4" aria-hidden="true" />
               </a>
@@ -359,7 +365,7 @@ export function MobileRentalDetailView({
         </div>
         <div className="flex items-center justify-between text-[15px]">
           <span className="text-ink-muted">{t('workspace.ui.statusPaid')}</span>
-          <span data-numeric="" className="text-success-700 dark:text-success-400 font-semibold">
+          <span data-numeric="" className="text-positive-700 font-semibold">
             {money(rental.amount_paid_minor)}
           </span>
         </div>
@@ -371,9 +377,7 @@ export function MobileRentalDetailView({
             data-numeric=""
             className={cn(
               'text-[18px] font-bold',
-              rental.balance_due_minor > 0
-                ? 'text-critical-600 dark:text-critical-400'
-                : 'text-success-700 dark:text-success-400',
+              rental.balance_due_minor > 0 ? 'text-critical-600' : 'text-positive-700',
             )}
           >
             {money(rental.balance_due_minor)}
@@ -394,7 +398,7 @@ export function MobileRentalDetailView({
               <button
                 type="button"
                 onClick={() => onOpenPayment('charge')}
-                className="text-brand-600 text-[15px] font-semibold"
+                className="text-brand-800 text-[15px] font-semibold"
               >
                 {t('workspace.extra.financeUi.collect', { defaultValue: 'Collect' })}
               </button>
@@ -477,14 +481,14 @@ export function MobileRentalDetailView({
 
       {/* Fixed Bottom Action Bar */}
       {showPrimaryBar ? (
-        <div className="from-surface-canvas via-surface-canvas fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t to-transparent px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="from-canvas via-canvas fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t to-transparent px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center gap-2.5">
             {canLifecyclePrimary && nextAction ? (
               <button
                 type="button"
                 disabled={checkOutBlockedByMovement || isPendingPrimary}
                 onClick={onRunPrimary}
-                className="bg-brand-600 flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[15px] text-[17px] font-semibold text-white shadow-sm disabled:opacity-50"
+                className="bg-brand-600 text-ink-on-brand flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[15px] text-[17px] font-semibold shadow-sm disabled:opacity-50"
               >
                 <Check className="size-5" aria-hidden="true" />
                 <span>{nextActionLabel}</span>
@@ -493,7 +497,7 @@ export function MobileRentalDetailView({
               <button
                 type="button"
                 onClick={() => onOpenPayment('charge')}
-                className="bg-brand-600 flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[15px] text-[17px] font-semibold text-white shadow-sm"
+                className="bg-brand-600 text-ink-on-brand flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[15px] text-[17px] font-semibold shadow-sm"
               >
                 <Wallet className="size-5" aria-hidden="true" />
                 <span>{t('workspace.extra.rentalsUi.recordPayment')}</span>
@@ -502,7 +506,7 @@ export function MobileRentalDetailView({
               <button
                 type="button"
                 onClick={() => onOpenPayment('refund-deposit')}
-                className="bg-brand-600 flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[15px] text-[17px] font-semibold text-white shadow-sm"
+                className="bg-brand-600 text-ink-on-brand flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[15px] text-[17px] font-semibold shadow-sm"
               >
                 <RotateCcw className="size-5" aria-hidden="true" />
                 <span>{t('workspace.extra.rentalsUi.refundDeposit')}</span>
@@ -529,7 +533,7 @@ export function MobileRentalDetailView({
                 type="button"
                 onClick={() => onOpenActions(true)}
                 aria-label={t('workspace.extra.rentalsUi.moreActions')}
-                className="bg-[#ebf0fc] text-[#2a5bd7] dark:bg-brand-500/20 dark:text-brand-200 flex size-[52px] shrink-0 items-center justify-center rounded-[15px]"
+                className="bg-brand-50 text-brand-800 flex size-[52px] shrink-0 items-center justify-center rounded-[15px]"
               >
                 <MoreHorizontal className="size-[22px]" aria-hidden="true" />
               </button>
@@ -542,7 +546,7 @@ export function MobileRentalDetailView({
       {isActionsOpen ? (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="fixed inset-0 bg-[#0a0e19]/45"
+            className="fixed inset-0 bg-black/45"
             aria-hidden="true"
             onClick={() => onOpenActions(false)}
           />
@@ -576,7 +580,7 @@ export function MobileRentalDetailView({
                     }}
                     className="flex min-h-[58px] w-full items-center gap-3 px-4 py-3 text-start"
                   >
-                    <Wallet className="text-brand-600 size-[21px] shrink-0" aria-hidden="true" />
+                    <Wallet className="text-brand-800 size-[21px] shrink-0" aria-hidden="true" />
                     <div className="min-w-0 flex-1">
                       <p className="text-ink text-[16px] font-semibold">
                         {t('workspace.extra.rentalsUi.recordPayment')}
@@ -615,7 +619,7 @@ export function MobileRentalDetailView({
                     type="button"
                     onClick={() => {
                       onOpenActions(false)
-                      onSelectTab('charges')
+                      onAddCharge()
                     }}
                     className="flex min-h-[58px] w-full items-center gap-3 px-4 py-3 text-start"
                   >
@@ -625,6 +629,40 @@ export function MobileRentalDetailView({
                       <p className="text-ink-muted text-[13.5px]">Fuel, damage, extra km, toll</p>
                     </div>
                   </button>
+                ) : null}
+
+                {canCreateInvoice ? (
+                  <Link
+                    to={`${paths.invoiceNew}?rentalId=${rental.id}`}
+                    onClick={() => onOpenActions(false)}
+                    className="flex min-h-[58px] w-full items-center gap-3 px-4 py-3 text-start"
+                  >
+                    <ReceiptText
+                      className="text-ink-muted size-[21px] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-ink text-[16px] font-semibold">Create invoice</p>
+                      <p className="text-ink-muted text-[13.5px]">Tax invoice from charges</p>
+                    </div>
+                  </Link>
+                ) : null}
+
+                {canCreateToll ? (
+                  <Link
+                    to={`${paths.tollsFinesNew}?rentalId=${rental.id}`}
+                    onClick={() => onOpenActions(false)}
+                    className="flex min-h-[58px] w-full items-center gap-3 px-4 py-3 text-start"
+                  >
+                    <AlertTriangle
+                      className="text-ink-muted size-[21px] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-ink text-[16px] font-semibold">Log toll or fine</p>
+                      <p className="text-ink-muted text-[13.5px]">Attach Salik or violation</p>
+                    </div>
+                  </Link>
                 ) : null}
 
                 {canRecordPayment && actionState('refund-deposit').available ? (

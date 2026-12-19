@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { cn } from '@/lib/utils/cn'
+import { useIsMobileV2 } from '@/lib/utils/use-is-desktop'
 
 export interface ListToolbarProps {
   /** Committed search string from URL or state. */
@@ -43,6 +44,7 @@ export function ListToolbar({
   className,
 }: ListToolbarProps) {
   const { t } = useAppTranslation()
+  const isV2 = useIsMobileV2()
   const filtersId = useId()
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [searchDraft, setSearchDraft] = useState(search)
@@ -78,7 +80,7 @@ export function ListToolbar({
             onChange={(e) => setSearchDraft(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label={searchAriaLabel ?? searchPlaceholder}
-            className="ps-9"
+            className={cn('ps-9', isV2 && 'rounded-[12px] lg:rounded-md')}
           />
         </div>
 

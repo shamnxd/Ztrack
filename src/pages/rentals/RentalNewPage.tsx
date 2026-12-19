@@ -47,7 +47,7 @@ import {
   type MobileConfirmedRentalSummary,
   type MobileWizardStep,
 } from '@/features/rentals/components/MobileRentalNewWizard'
-import { useIsDesktop } from '@/lib/utils/use-is-desktop'
+import { useIsMobileV2 } from '@/lib/utils/use-is-desktop'
 import {
   baseRentalLine,
   billableDays,
@@ -176,7 +176,7 @@ export function RentalNewPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const createRental = useCreateRental()
-  const isDesktop = useIsDesktop()
+  const isMobileV2 = useIsMobileV2()
 
   const zone = organization.time_zone
   const locale = activeLocale || organization.locale
@@ -502,7 +502,10 @@ export function RentalNewPage() {
   }
 
   const prefillVehicleLost =
-    prefillResolved && prefill.vehicleId !== null && vehicle === null && step === 'vehicle'
+    prefillResolved &&
+    prefill.vehicleId !== null &&
+    vehicle === null &&
+    (isMobileV2 ? mobileStep === 'vehicle' : step === 'vehicle')
 
   const conflictsQuery = usePeriodConflicts(
     vehicle?.vehicle_id ?? null,
@@ -741,7 +744,7 @@ export function RentalNewPage() {
         )
       }
 
-      if (!isDesktop) {
+      if (isMobileV2) {
         setConfirmedMobileSummary({
           id: rental.id,
           reference: rental.reference,
@@ -765,26 +768,47 @@ export function RentalNewPage() {
     }
   }
 
-  if (!isDesktop) {
+  if (isMobileV2) {
     return (
       <>
         <MobileRentalNewWizard
           step={mobileStep}
           onStepChange={setMobileStep}
           confirmedSummary={confirmedMobileSummary}
+          quotePrefill={quotePrefill}
           locale={locale}
           timeZone={zone}
           currency={currency}
+          countryCode={organization.country_code}
           compliance={compliance}
           startsAtLocal={startsAtLocal}
           endsAtLocal={endsAtLocal}
           startsAt={startsAt}
           endsAt={endsAt}
           days={days}
+          daysDraft={daysDraft}
+          onChangeDaysDraft={(raw) => {
+            setDaysDraft(raw)
+            const trimmed = raw.trim()
+            if (!/^\d+$/.test(trimmed)) return
+            const count = Number.parseInt(trimmed, 10)
+            if (count >= 1 && count <= 3650 && startsAt) {
+              setEndsAtLocal(toDateTimeLocalValue(addDaysInTimeZone(startsAt, zone, count), zone))
+            }
+          }}
+          onBlurDaysDraft={() => setDaysDraft(null)}
           returnGraceMinutes={returnGraceMinutes}
+          onChangeReturnGrace={setReturnGraceDraft}
           periodIsValid={periodIsValid}
           onChangeStartLocal={(val) => {
             setStartsAtLocal(val)
+            const nextStartsAt = fromDateTimeLocalValue(val, zone)
+            if (nextStartsAt) {
+              const targetDays = Math.max(days > 0 ? days : 3, 1)
+              setEndsAtLocal(
+                toDateTimeLocalValue(addDaysInTimeZone(nextStartsAt, zone, targetDays), zone),
+              )
+            }
             setDaysDraft(null)
           }}
           onChangeEndLocal={(val) => {
@@ -805,17 +829,21 @@ export function RentalNewPage() {
           vehicle={vehicle}
           onSelectVehicle={(nextVehicle) => {
             setVehicle(nextVehicle)
-            setHasTouchedRate(false)
-            setHasTouchedMonthlyRate(false)
-            setDailyRate(minorToDecimalString(nextVehicle.daily_rate_minor, currency))
-            if (
-              nextVehicle.monthly_rate_minor !== null &&
-              nextVehicle.monthly_rate_minor !== undefined &&
-              nextVehicle.monthly_rate_minor > 0
-            ) {
-              setMonthlyRate(minorToDecimalString(nextVehicle.monthly_rate_minor, currency))
+            setAckExpiredVehicle(false)
+            if (!hasTouchedRate) {
+              setDailyRate(minorToDecimalString(nextVehicle.daily_rate_minor, currency))
+            }
+            if (!hasTouchedMonthlyRate) {
+              setMonthlyRate(
+                nextVehicle.monthly_rate_minor !== null &&
+                  nextVehicle.monthly_rate_minor !== undefined &&
+                  nextVehicle.monthly_rate_minor > 0
+                  ? minorToDecimalString(nextVehicle.monthly_rate_minor, currency)
+                  : '',
+              )
             }
           }}
+          prefillVehicleLost={prefillVehicleLost}
           vehicleExpiredAlerts={vehicleExpiredAlerts}
           ackExpiredVehicle={ackExpiredVehicle}
           onAckExpiredVehicle={setAckExpiredVehicle}
@@ -824,6 +852,9 @@ export function RentalNewPage() {
           assignedDriver={assignedDriver}
           onSelectAssignedDriver={selectAssignedDriver}
           onClearAssignedDriver={clearAssignedDriver}
+          driverDailyRate={driverDailyRate}
+          driverDailyRateMinor={driverDailyRateMinor}
+          onChangeDriverDailyRate={setDriverDailyRate}
           canCreateCustomer={canCreateCustomer}
           canCreateDriver={canCreateDriver}
           onOpenQuickCustomer={() => setQuickCustomerOpen(true)}
@@ -831,16 +862,27 @@ export function RentalNewPage() {
           underageIssues={underageIssues}
           assignedDriverConflictMessage={
             assignedDriverConflict
-              ? `Driver is already assigned to ${assignedDriverConflict.reference}.`
+              ? t('workspace.extra.rentalOps.driverAssignedToConflict', {
+                  name: assignedDriver?.full_name ?? '',
+                  reference: assignedDriverConflict.reference,
+                  plateSuffix: assignedDriverConflict.vehicle_plate
+                    ? ` (${assignedDriverConflict.vehicle_plate})`
+                    : '',
+                })
               : null
           }
           ratePlan={ratePlan}
+          ratePlanOptions={ratePlanOptions}
+          onChangeRatePlan={setRatePlanDraft}
           dailyRate={dailyRate}
+          dailyRateMinor={dailyRateMinor}
           onChangeDailyRate={(val) => {
             setHasTouchedRate(true)
             setDailyRate(val)
           }}
           monthlyRate={monthlyRate}
+          monthlyRateMinor={monthlyRateMinor}
+          monthlyDays={mileageDefaults.monthlyDays}
           onChangeMonthlyRate={(val) => {
             setHasTouchedMonthlyRate(true)
             setMonthlyRate(val)
@@ -850,20 +892,68 @@ export function RentalNewPage() {
             setHasTouchedDeposit(true)
             setDeposit(val)
           }}
+          taxEnabled={taxEnabled}
+          taxPercent={taxPercent}
+          onChangeTaxPercent={(val) => {
+            setHasTouchedTax(true)
+            setTaxPercent(val)
+          }}
+          onChangeTaxLabel={setTaxLabel}
+          kmsAllowedDraft={kmsAllowedDraft}
+          kmsAllowedInput={kmsAllowedInput}
+          kmsAllowedError={kmsAllowedError}
+          resolvedKmsAllowed={resolvedKmsAllowed}
+          defaultAllowedKm={defaultAllowedKm}
+          onChangeKmsAllowedDraft={setKmsAllowedDraft}
+          excessKmRateInput={excessKmRateInput}
+          excessKmRateError={excessKmRateError}
+          resolvedExcessKmRateMinor={resolvedExcessKmRateMinor}
+          onChangeExcessKmRateDraft={setExcessKmRateDraft}
           quoteLines={lines}
+          lockedPrefixCount={lockedPrefixCount}
+          maxDiscountMinor={Math.max(
+            quote.subtotalMinor + quote.extrasMinor - quote.discountMinor,
+            0,
+          )}
+          onAddExtraLine={(line) => setExtraLines((current) => [...current, line])}
+          onRemoveExtraLine={(index) =>
+            setExtraLines((current) =>
+              current.filter((_, position) => position !== index - lockedPrefixCount),
+            )
+          }
           quoteTotalMinor={quote.totalMinor}
           quoteSubtotalMinor={quote.subtotalMinor}
           quoteTaxMinor={quote.taxMinor}
           taxLabel={taxLabel}
           taxRateBps={taxRateBps}
           depositMinor={depositMinor}
+          hasCommissionPricing={hasCommissionPricing}
+          commissionDraft={effectiveCommissionDraft}
+          onChangeCommissionDraft={(next) => {
+            if (next.mode !== effectiveCommissionDraft.mode) {
+              setHasTouchedCommissionMode(true)
+            }
+            setCommissionDraft(next)
+          }}
+          hasBilingualAgreement={hasBilingualAgreement}
+          agreementMeta={agreementMeta}
+          onChangeAgreementMeta={setAgreementMeta}
           canRecordPayment={canRecordPayment}
+          methodOptions={methodOptions}
           advanceAmount={advanceAmount}
           onChangeAdvanceAmount={setAdvanceAmount}
           advanceMinor={advanceMinor}
           advanceError={advanceError}
           advanceMethod={advanceMethod}
           onChangeAdvanceMethod={setAdvanceMethod}
+          advanceReference={advanceReference}
+          onChangeAdvanceReference={setAdvanceReference}
+          onPayFullTotal={() => setAdvanceAmount(minorToDecimalString(quote.totalMinor, currency))}
+          onClearAdvance={() => {
+            setAdvanceAmount('')
+            setAdvanceReference('')
+          }}
+          conflicts={conflicts}
           notes={notes}
           onChangeNotes={setNotes}
           canLeaveWhen={canLeavePeriod}

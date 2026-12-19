@@ -35,7 +35,7 @@ import {
 import { useComplianceOptions } from '@/features/workspace/useOrganizationSettings'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
-import { useIsDesktop } from '@/lib/utils/use-is-desktop'
+import { useIsMobileV2 } from '@/lib/utils/use-is-desktop'
 
 function isSort(value: string): value is CustomerSort {
   return value in CUSTOMER_SORTS
@@ -56,7 +56,7 @@ export function CustomersPage() {
   const compliance = useComplianceOptions()
   const [searchParams, setSearchParams] = useSearchParams()
   const [isImportOpen, setIsImportOpen] = useState(false)
-  const isDesktop = useIsDesktop()
+  const isMobileV2 = useIsMobileV2()
 
   const filters: CustomerFilters = useMemo(() => {
     const sort = searchParams.get('sort') ?? 'name'
@@ -157,7 +157,7 @@ export function CustomersPage() {
   const isFiltered = activeFilterCount > 0 || filters.search.length > 0
   const hasAnyCustomers = total > 0 || (kpis?.total ?? 0) > 0 || isFiltered
 
-  if (!isDesktop) {
+  if (isMobileV2) {
     return (
       <div className="space-y-4">
         <MobileCustomersBoard

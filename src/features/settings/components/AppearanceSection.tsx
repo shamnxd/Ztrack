@@ -1,4 +1,4 @@
-import { Check, Moon, RotateCcw, Sun } from 'lucide-react'
+import { Check, LayoutTemplate, Moon, RotateCcw, Smartphone, Sun } from 'lucide-react'
 
 import { Button, Card, CardBody, CardHeader } from '@/components/ui'
 import { useAppTranslation } from '@/lib/i18n/i18n'
@@ -6,10 +6,13 @@ import {
   THEME_STYLES,
   type ThemePreference,
   type ThemeStyleDefinition,
+  type UiExperience,
   setThemePreference,
   setThemeStyle,
+  setUiExperience,
   useThemePreference,
   useThemeStyle,
+  useUiExperience,
 } from '@/lib/theme/theme'
 import { cn } from '@/lib/utils/cn'
 
@@ -33,22 +36,46 @@ const MODE_OPTIONS: readonly {
   },
 ]
 
+const UI_EXPERIENCE_OPTIONS: readonly {
+  id: UiExperience
+  label: string
+  badge?: string
+  description: string
+  icon: typeof LayoutTemplate
+}[] = [
+  {
+    id: 'classic',
+    label: 'Classic UI',
+    badge: 'Default',
+    description: 'The current Ztrack layout and navigation across mobile and desktop.',
+    icon: LayoutTemplate,
+  },
+  {
+    id: 'v2',
+    label: 'Mobile v2 UI',
+    badge: 'New',
+    description:
+      'Redesigned phone navigation, floating dock, streamlined hubs, and updated mobile views.',
+    icon: Smartphone,
+  },
+]
+
 const VIVID_TILE_SWATCHES = ['#16a34a', '#f97316', '#0ea5e9', '#6d4aff'] as const
 
 /**
- * Workspace appearance settings: Light / Dark colour mode and a choice of four
- * visually distinct themes (`Ztrack` default, `Chroma iOS`, `Volt Carbon`, and
- * `Mono Dispatch`). Changes apply immediately across sidebar icons, cards,
- * KPI tiles, charts, and controls.
+ * Workspace appearance settings: Light / Dark colour mode, four workspace themes,
+ * and an opt-in Mobile UI layout toggle (`Classic` default vs `Mobile v2 UI`).
  */
 export function AppearanceSection() {
   const { t } = useAppTranslation()
   const mode = useThemePreference()
   const activeStyle = useThemeStyle()
-  const isCustomised = mode !== 'light' || activeStyle !== 'default'
+  const activeUi = useUiExperience()
+  const isCustomised = mode !== 'light' || activeStyle !== 'default' || activeUi !== 'classic'
 
   const resetDefaults = () => {
     setThemeStyle('default', { syncRecommendedMode: true })
+    setUiExperience('classic')
   }
 
   return (
@@ -143,6 +170,80 @@ export function AppearanceSection() {
                     </span>
                     <span className="text-ink-muted mt-0.5 block text-[0.75rem] leading-4">
                       {description}
+                    </span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="Mobile interface"
+          description="Choose between the classic mobile layout or the new opt-in Mobile v2 design. Desktop layout stays unchanged."
+        />
+        <CardBody>
+          <div
+            role="radiogroup"
+            aria-label="Mobile interface"
+            className="grid gap-3 sm:grid-cols-2"
+          >
+            {UI_EXPERIENCE_OPTIONS.map((option) => {
+              const isSelected = activeUi === option.id
+              const Icon = option.icon
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  aria-label={option.label}
+                  onClick={() => setUiExperience(option.id)}
+                  className={cn(
+                    'flex items-start gap-3 rounded-lg border p-3.5 text-start transition-all outline-none',
+                    'focus-visible:ring-brand-500 focus-visible:ring-2',
+                    isSelected
+                      ? 'border-brand-600 bg-brand-50/40 ring-brand-500/20 ring-2'
+                      : 'border-line bg-surface hover:bg-surface-muted',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border',
+                      isSelected
+                        ? 'border-brand-600 bg-brand-600 text-ink-on-brand'
+                        : 'border-line bg-surface-inset text-ink-muted',
+                    )}
+                  >
+                    <Icon className="size-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5">
+                        <span className="text-ink text-[0.875rem] font-semibold">
+                          {option.label}
+                        </span>
+                        {option.badge ? (
+                          <span
+                            className={cn(
+                              'rounded px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase',
+                              isSelected
+                                ? 'bg-brand-600 text-ink-on-brand'
+                                : 'bg-surface-inset text-ink-subtle',
+                            )}
+                          >
+                            {option.badge}
+                          </span>
+                        ) : null}
+                      </span>
+                      {isSelected ? (
+                        <Check className="text-brand-700 size-4 shrink-0" aria-hidden="true" />
+                      ) : null}
+                    </span>
+                    <span className="text-ink-muted mt-0.5 block text-[0.75rem] leading-4">
+                      {option.description}
                     </span>
                   </span>
                 </button>

@@ -1,8 +1,5 @@
 import {
-  ArrowDownLeft,
   ArrowRightLeft,
-  ArrowUpRight,
-  Banknote,
   CalendarRange,
   CarFront,
   Check,
@@ -12,17 +9,13 @@ import {
   CreditCard,
   FileSignature,
   FileSpreadsheet,
-  FileText,
-  Landmark,
   Languages,
   LifeBuoy,
   LogOut,
   MapPinned,
   Moon,
-  Receipt,
   ReceiptText,
   Settings,
-  ShieldCheck,
   Sun,
   TrendingUp,
   UserCheck,
@@ -226,65 +219,6 @@ export function MorePage() {
       isPlanFeatureEnabled(planLimits, row.planFeature),
   )
 
-  const moneyRows = (
-    [
-      {
-        label: t('nav.items.invoices'),
-        to: paths.invoices,
-        icon: FileText,
-        permission: 'invoices.view',
-        planFeature: 'invoices',
-      },
-      {
-        label: t('nav.items.receipts'),
-        to: paths.receipts,
-        icon: Receipt,
-        permission: 'payments.view',
-        planFeature: 'finance_receipts',
-      },
-      {
-        label: t('nav.items.receivables'),
-        to: paths.receivables,
-        icon: ArrowDownLeft,
-        permission: 'payments.view',
-        planFeature: 'accounts_receivable',
-      },
-      {
-        label: t('nav.items.deposits'),
-        to: paths.deposits,
-        icon: ShieldCheck,
-        permission: 'payments.view',
-        planFeature: 'security_deposits',
-      },
-      {
-        label: t('nav.items.expenses'),
-        to: paths.expenses,
-        icon: Banknote,
-        permission: 'expenses.view',
-        planFeature: 'expenses',
-      },
-      {
-        label: t('nav.items.payables'),
-        to: paths.payables,
-        icon: ArrowUpRight,
-        permission: 'payables.view',
-        planFeature: 'accounts_payable',
-      },
-      {
-        label: t('nav.items.financing'),
-        to: paths.financing,
-        icon: Landmark,
-        permission: 'financing.view',
-        planFeature: 'financing',
-      },
-    ] satisfies readonly MoreRow[]
-  ).filter(
-    (row) =>
-      !isSubscriptionExpired &&
-      can(role, row.permission, overrides) &&
-      isPlanFeatureEnabled(planLimits, row.planFeature),
-  )
-
   const businessRows = (
     [
       {
@@ -330,8 +264,8 @@ export function MorePage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4.5 pb-6">
-      <h1 className="text-ink px-1 text-[32px] font-bold tracking-[-0.025em] leading-[1.15]">
+    <div className="mx-auto max-w-2xl space-y-4 pb-6">
+      <h1 className="text-ink px-1 text-[24px] leading-tight font-bold tracking-[-0.02em]">
         {t('common.more')}
       </h1>
 
@@ -369,7 +303,7 @@ export function MorePage() {
                   <OrganizationAvatar organization={entry.organization} size="sm" />
                   <span className="min-w-0 flex-1 truncate">{entry.organization.name}</span>
                   {entry.organization.id === organization.id ? (
-                    <Check className="text-brand-600 size-4 shrink-0" aria-hidden="true" />
+                    <Check className="text-brand-800 size-4 shrink-0" aria-hidden="true" />
                   ) : null}
                 </DropdownMenuItem>
               ))}
@@ -412,7 +346,7 @@ export function MorePage() {
                 onTouchStart={() => prefetchRoute(item.to)}
                 className="flex flex-col items-center gap-1.5"
               >
-                <span className="mobile-v2-card text-brand-600 flex size-13 items-center justify-center rounded-[16px]">
+                <span className="mobile-v2-card text-brand-800 flex size-13 items-center justify-center rounded-[16px]">
                   <Icon className="size-5.5" aria-hidden="true" />
                 </span>
                 <span className="text-ink-muted max-w-full truncate text-center text-[12px] font-medium">
@@ -428,44 +362,43 @@ export function MorePage() {
         title={t('nav.groups.dispatch', { defaultValue: 'Operations' })}
         rows={operationsRows}
       />
-      <MoreSection title={t('nav.groups.finance', { defaultValue: 'Money' })} rows={moneyRows} />
       <MoreSection
         title={t('nav.groups.agency', { defaultValue: 'Business' })}
         rows={businessRows}
       />
 
       {/* Quick preferences */}
-      <section className="space-y-2">
-        <p className="text-ink-subtle px-1 text-[12px] font-semibold tracking-wider uppercase">
+      <section className="space-y-1.5">
+        <p className="text-ink-subtle px-1 text-[11px] font-semibold tracking-wider uppercase">
           Preferences
         </p>
-        <div className="mobile-v2-card divide-line divide-y overflow-hidden">
+        <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[16px]">
           <button
             type="button"
             onClick={() => setThemePreference(themePreference === 'dark' ? 'light' : 'dark')}
-            className="hover:bg-surface-muted flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-start transition-colors"
+            className="hover:bg-surface-muted flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2 text-start transition-colors"
           >
-            <span className="bg-surface-muted text-brand-600 flex size-9 shrink-0 items-center justify-center rounded-[10px]">
+            <span className="bg-surface-muted text-brand-800 flex size-8 shrink-0 items-center justify-center rounded-[9px]">
               {themePreference === 'dark' ? (
-                <Sun className="size-4.5" aria-hidden="true" />
+                <Sun className="size-4" aria-hidden="true" />
               ) : (
-                <Moon className="size-4.5" aria-hidden="true" />
+                <Moon className="size-4" aria-hidden="true" />
               )}
             </span>
-            <span className="text-ink flex-1 text-[15.5px] font-semibold">
+            <span className="text-ink flex-1 text-[13.5px] font-semibold">
               {t('workspace.settings.sections.appearance')}
             </span>
-            <span className="text-ink-subtle text-[14px]">
+            <span className="text-ink-subtle text-[12.5px]">
               {themePreference === 'dark' ? t('common.themeDark') : t('common.themeLight')}
             </span>
           </button>
 
-          <div className="flex min-h-13 items-center justify-between gap-3 px-4 py-2">
-            <div className="flex items-center gap-3">
-              <span className="bg-surface-muted text-brand-600 flex size-9 shrink-0 items-center justify-center rounded-[10px]">
-                <Languages className="size-4.5" aria-hidden="true" />
+          <div className="flex min-h-11 items-center justify-between gap-2.5 px-3.5 py-2">
+            <div className="flex items-center gap-2.5">
+              <span className="bg-surface-muted text-brand-800 flex size-8 shrink-0 items-center justify-center rounded-[9px]">
+                <Languages className="size-4" aria-hidden="true" />
               </span>
-              <span className="text-ink text-[15.5px] font-semibold">
+              <span className="text-ink text-[13.5px] font-semibold">
                 {t('common.language', { defaultValue: 'Language' })}
               </span>
             </div>
@@ -475,17 +408,17 @@ export function MorePage() {
       </section>
 
       {/* Sign out */}
-      <div className="mobile-v2-card divide-line divide-y overflow-hidden">
+      <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[16px]">
         <button
           type="button"
           disabled={signingOut}
           onClick={handleSignOut}
-          className="hover:bg-surface-muted text-critical-600 flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-start transition-colors disabled:opacity-50"
+          className="hover:bg-surface-muted text-critical-600 flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2 text-start transition-colors disabled:opacity-50"
         >
-          <span className="bg-critical-50 text-critical-600 flex size-9 shrink-0 items-center justify-center rounded-[10px]">
-            <LogOut className="size-4.5" aria-hidden="true" />
+          <span className="bg-critical-50 text-critical-600 flex size-8 shrink-0 items-center justify-center rounded-[9px]">
+            <LogOut className="size-4" aria-hidden="true" />
           </span>
-          <span className="flex-1 text-[15.5px] font-semibold">{t('common.signOut')}</span>
+          <span className="flex-1 text-[13.5px] font-semibold">{t('common.signOut')}</span>
         </button>
       </div>
     </div>
@@ -501,11 +434,11 @@ function MoreSection({
 }) {
   if (rows.length === 0) return null
   return (
-    <section className="space-y-2">
-      <p className="text-ink-subtle px-1 text-[12px] font-semibold tracking-wider uppercase">
+    <section className="space-y-1.5">
+      <p className="text-ink-subtle px-1 text-[11px] font-semibold tracking-wider uppercase">
         {title}
       </p>
-      <div className="mobile-v2-card divide-line divide-y overflow-hidden">
+      <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[16px]">
         {rows.map((row) => {
           const Icon = row.icon
           return (
@@ -513,22 +446,22 @@ function MoreSection({
               key={row.to}
               to={row.to}
               onTouchStart={() => prefetchRoute(row.to)}
-              className="hover:bg-surface-muted flex min-h-13 items-center gap-3 px-4 py-2.5 transition-colors"
+              className="hover:bg-surface-muted flex min-h-11 items-center gap-2.5 px-3.5 py-2 transition-colors"
             >
-              <span className="bg-surface-muted text-ink-muted flex size-9 shrink-0 items-center justify-center rounded-[10px]">
-                <Icon className="size-4.5" aria-hidden="true" />
+              <span className="bg-surface-muted text-ink-muted flex size-8 shrink-0 items-center justify-center rounded-[9px]">
+                <Icon className="size-4" aria-hidden="true" />
               </span>
-              <span className="text-ink min-w-0 flex-1 truncate text-[15.5px] font-semibold">
+              <span className="text-ink min-w-0 flex-1 truncate text-[13.5px] font-semibold">
                 {row.label}
               </span>
               {row.badgeCount && row.badgeCount > 0 ? (
                 <span
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold',
+                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold',
                     row.badgeTone === 'critical'
                       ? 'bg-critical-50 text-critical-700'
                       : row.badgeTone === 'info'
-                        ? 'bg-brand-50 text-brand-700'
+                        ? 'bg-brand-50 text-brand-800'
                         : 'bg-caution-50 text-caution-700',
                   )}
                 >
@@ -547,7 +480,7 @@ function MoreSection({
                 </span>
               ) : null}
               <ChevronRight
-                className="text-ink-subtle size-4 shrink-0 rtl:rotate-180"
+                className="text-ink-subtle size-3.5 shrink-0 rtl:rotate-180"
                 aria-hidden="true"
               />
             </Link>

@@ -60,7 +60,7 @@ import { useAppTranslation } from '@/lib/i18n/i18n'
 import { getCountryName } from '@/lib/i18n/regions'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import { useIsDesktop } from '@/lib/utils/use-is-desktop'
+import { useIsMobileV2 } from '@/lib/utils/use-is-desktop'
 
 /**
  * The customer profile.
@@ -98,7 +98,7 @@ export function CustomerDetailPage() {
   const [isEditingNotes, setIsEditingNotes] = useState(false)
   const [notesDraft, setNotesDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const isDesktop = useIsDesktop()
+  const isMobileV2 = useIsMobileV2()
 
   const customerQuery = useCustomer(customerId)
   const usageQuery = useCustomerUsage(customerId)
@@ -160,7 +160,7 @@ export function CustomerDetailPage() {
 
   return (
     <div className="min-w-0 space-y-6">
-      {!isDesktop ? (
+      {isMobileV2 ? (
         <div className="space-y-4">
           {/* Mobile top nav */}
           <div className="flex items-center justify-between pt-1">
@@ -169,7 +169,7 @@ export function CustomerDetailPage() {
               <div className="flex items-center gap-2">
                 <Link
                   to={customerEditPath(customer.customer_id)}
-                  className="bg-surface border-line/60 text-brand-600 inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold shadow-sm"
+                  className="bg-surface border-line/60 text-brand-800 inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold shadow-sm"
                 >
                   <Pencil className="size-3.5" aria-hidden="true" />
                   <span>{t('common.edit')}</span>
@@ -190,7 +190,7 @@ export function CustomerDetailPage() {
 
           {/* Centered Profile Hero (16 · Customer detail) */}
           <div className="flex flex-col items-center pt-1 text-center">
-            <div className="bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200 flex size-[68px] items-center justify-center rounded-full text-[22px] font-bold">
+            <div className="bg-brand-50 text-brand-800 flex size-[68px] items-center justify-center rounded-full text-[22px] font-bold">
               {initials}
             </div>
             <h1 className="text-ink mt-3 text-[24px] font-bold tracking-[-0.02em]">
@@ -223,7 +223,7 @@ export function CustomerDetailPage() {
                     : 'pointer-events-none flex flex-col items-center gap-1.5 opacity-40'
                 }
               >
-                <span className="bg-surface border-line/60 text-brand-600 flex size-11 items-center justify-center rounded-full border shadow-sm">
+                <span className="bg-surface border-line/60 text-brand-800 flex size-11 items-center justify-center rounded-full border shadow-sm">
                   <Phone className="size-5" aria-hidden="true" />
                 </span>
                 <span className="text-ink-muted text-[12px] font-medium">Call</span>
@@ -240,7 +240,7 @@ export function CustomerDetailPage() {
                     : 'pointer-events-none flex flex-col items-center gap-1.5 opacity-40'
                 }
               >
-                <span className="bg-surface border-line/60 flex size-11 items-center justify-center rounded-full border text-[#127a55] shadow-sm">
+                <span className="bg-surface border-line/60 text-positive-700 flex size-11 items-center justify-center rounded-full border shadow-sm">
                   <MessageCircle className="size-5" aria-hidden="true" />
                 </span>
                 <span className="text-ink-muted text-[12px] font-medium">WhatsApp</span>
@@ -255,14 +255,14 @@ export function CustomerDetailPage() {
                     : 'pointer-events-none flex flex-col items-center gap-1.5 opacity-40'
                 }
               >
-                <span className="bg-surface border-line/60 text-brand-600 flex size-11 items-center justify-center rounded-full border shadow-sm">
+                <span className="bg-surface border-line/60 text-brand-800 flex size-11 items-center justify-center rounded-full border shadow-sm">
                   <Mail className="size-5" aria-hidden="true" />
                 </span>
                 <span className="text-ink-muted text-[12px] font-medium">Email</span>
               </a>
 
               <Link to={paths.rentalNew} className="flex flex-col items-center gap-1.5">
-                <span className="bg-surface border-line/60 text-brand-600 flex size-11 items-center justify-center rounded-full border shadow-sm">
+                <span className="bg-surface border-line/60 text-brand-800 flex size-11 items-center justify-center rounded-full border shadow-sm">
                   <Plus className="size-5" aria-hidden="true" />
                 </span>
                 <span className="text-ink-muted text-[12px] font-medium">New rental</span>
@@ -274,7 +274,7 @@ export function CustomerDetailPage() {
           {customer.outstanding_minor &&
           customer.outstanding_minor > 0 &&
           customer.outstanding_currency ? (
-            <div className="flex items-center justify-between gap-3 rounded-[16px] bg-[#fcebea] px-4 py-3 text-[#c3352b] dark:bg-critical-500/20 dark:text-critical-200">
+            <div className="bg-critical-50 text-critical-700 flex items-center justify-between gap-3 rounded-[16px] px-4 py-3">
               <div>
                 <p className="text-[12.5px] font-semibold">Overdue balance</p>
                 <p data-numeric="" className="text-[18px] font-bold">
@@ -285,7 +285,7 @@ export function CustomerDetailPage() {
               </div>
               <Link
                 to={paths.receivables}
-                className="rounded-full bg-[#c3352b] px-4 py-1.5 text-[14px] font-semibold text-white"
+                className="bg-critical-600 rounded-full px-4 py-1.5 text-[14px] font-semibold text-white"
               >
                 Collect
               </Link>
@@ -333,7 +333,7 @@ export function CustomerDetailPage() {
         </Alert>
       ) : null}
 
-      {isDesktop ? (
+      {!isMobileV2 ? (
         <PageHeaderRow
           icon={Icon}
           name={customer.display_name}
@@ -677,12 +677,20 @@ function customerNotes(customer: { notes?: string | null }): string {
 
 function BackLink() {
   const { t } = useAppTranslation()
+  const isMobileV2 = useIsMobileV2()
   return (
     <Link
       to={paths.customers}
-      className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
+      className={
+        isMobileV2
+          ? 'text-brand-800 lg:text-ink-muted lg:hover:text-ink inline-flex items-center gap-1.5 text-[14px] font-medium lg:text-[0.8125rem] lg:font-normal'
+          : 'text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]'
+      }
     >
-      <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+      <ArrowLeft
+        className={isMobileV2 ? 'size-4 lg:size-3.5 rtl:rotate-180' : 'size-3.5 rtl:rotate-180'}
+        aria-hidden="true"
+      />
       {t('nav.items.customers')}
     </Link>
   )

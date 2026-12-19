@@ -8,6 +8,7 @@ import { Input, useToast } from '@/components/ui'
 import { financeKeys } from '@/features/finance/queries'
 import { receiptKeys } from '@/features/finance/receipts'
 import { useRecordPayment } from '@/features/rentals/queries'
+import { useOrganization } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import {
   formatMoney,
@@ -17,11 +18,11 @@ import {
 } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import { cn } from '@/lib/utils/cn'
-import { useOrganization } from '@/features/workspace/workspace-context'
 import type { PaymentMethod, PaymentPurpose, RentalBoardEntry } from '@/types/database'
 
 export interface MobileRecordPaymentSheetProps {
   rental: RentalBoardEntry
+  intent?: 'charge' | 'refund-charge'
   locale: string
   onClose: () => void
 }
@@ -46,6 +47,7 @@ const METHODS: ReadonlyArray<{
 
 export function MobileRecordPaymentSheet({
   rental,
+  intent = 'charge',
   locale,
   onClose,
 }: MobileRecordPaymentSheetProps) {
@@ -55,10 +57,15 @@ export function MobileRecordPaymentSheet({
   const toast = useToast()
   const recordPayment = useRecordPayment(rental.id)
 
+  const isRefund = intent === 'refund-charge'
+  const initialAmountMinor = isRefund
+    ? Math.abs(rental.balance_due_minor)
+    : Math.max(rental.balance_due_minor, 0)
+
   const [mode, setMode] = useState<'full' | 'part' | 'deposit'>('full')
   const [purpose, setPurpose] = useState<PaymentPurpose>('rental_charge')
   const [amountInput, setAmountInput] = useState(() =>
-    minorToDecimalString(Math.max(rental.balance_due_minor, 0), rental.currency),
+    minorToDecimalString(initialAmountMinor, rental.currency),
   )
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [reference, setReference] = useState('')
@@ -101,8 +108,8 @@ export function MobileRecordPaymentSheet({
     try {
       await recordPayment.mutateAsync({
         amountMinor: parsedAmountMinor,
-        direction: 'inbound',
-        purpose,
+        direction: isRefund ? 'outbound' : 'inbound',
+        purpose: isRefund ? 'rental_charge' : purpose,
         method,
         paidAt: new Date(`${paidDate}T12:00:00Z`).toISOString(),
         reference: reference.trim() || null,
@@ -110,14 +117,16 @@ export function MobileRecordPaymentSheet({
       })
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: financeKeys.receivables(organization.id) }),
+        queryClient.invalidateQueries({ queryKey: financeKeys.overpayments(organization.id) }),
         queryClient.invalidateQueries({ queryKey: financeKeys.deposits(organization.id) }),
         queryClient.invalidateQueries({ queryKey: receiptKeys.all(organization.id) }),
       ])
       setReceiptResult({
         amountMinor: parsedAmountMinor,
         method,
-        newBalanceMinor:
-          purpose === 'rental_charge'
+        newBalanceMinor: isRefund
+          ? Math.min(rental.balance_due_minor + parsedAmountMinor, 0)
+          : purpose === 'rental_charge'
             ? Math.max(rental.balance_due_minor - parsedAmountMinor, 0)
             : rental.balance_due_minor,
       })
@@ -130,27 +139,27 @@ export function MobileRecordPaymentSheet({
 
   return (
     <div className="fixed inset-0 z-50 lg:hidden">
-      <div className="fixed inset-0 bg-[#0a0e19]/45" aria-hidden="true" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/45" aria-hidden="true" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={t('workspace.extra.rentalsUi.recordPayment')}
+        aria-label={isRefund ? 'Refund overpayment' : t('workspace.extra.rentalsUi.recordPayment')}
         className="mobile-v2-sheet fixed inset-x-0 bottom-0 flex max-h-[92vh] flex-col rounded-t-[28px] px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
       >
         <div className="mx-auto mb-3 h-[5px] w-[38px] rounded-full bg-black/15 dark:bg-white/20" />
 
         {receiptResult ? (
-          /* 19 · Payment received */
           <div className="flex flex-col items-center space-y-5 overflow-y-auto pt-4 pb-2">
-            <div className="flex size-[76px] items-center justify-center rounded-full bg-[#e6f4ee] text-[#127a55] dark:bg-success-500/20 dark:text-success-300">
+            <div className="bg-positive-50 text-positive-700 flex size-[76px] items-center justify-center rounded-full">
               <Check className="size-10 stroke-[2.5]" aria-hidden="true" />
             </div>
             <div className="text-center">
               <h2 className="text-ink text-[26px] font-bold tracking-[-0.02em]">
-                {money(receiptResult.amountMinor)} received
+                {money(receiptResult.amountMinor)} {isRefund ? 'refunded' : 'received'}
               </h2>
               <p className="text-ink-muted mt-1 text-[15px]">
-                from {rental.customer_name} · {receiptResult.method.replace('_', ' ')}
+                {isRefund ? 'to' : 'from'} {rental.customer_name} ·{' '}
+                {receiptResult.method.replace('_', ' ')}
               </p>
             </div>
 
@@ -165,14 +174,12 @@ export function MobileRecordPaymentSheet({
                   data-numeric=""
                   className={cn(
                     'font-semibold',
-                    receiptResult.newBalanceMinor === 0
-                      ? 'text-success-700 dark:text-success-400'
-                      : 'text-ink',
+                    receiptResult.newBalanceMinor === 0 ? 'text-positive-700' : 'text-ink',
                   )}
                 >
                   {receiptResult.newBalanceMinor === 0
-                    ? '0 · fully paid'
-                    : money(receiptResult.newBalanceMinor)}
+                    ? '0 · fully settled'
+                    : money(Math.abs(receiptResult.newBalanceMinor))}
                 </span>
               </div>
               {rental.deposit_held_minor > 0 ? (
@@ -197,18 +204,17 @@ export function MobileRecordPaymentSheet({
               <button
                 type="button"
                 onClick={onClose}
-                className="bg-brand-600 flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold text-white"
+                className="bg-brand-600 text-ink-on-brand flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold"
               >
                 Done
               </button>
             </div>
           </div>
         ) : (
-          /* 18 · Record payment sheet */
           <div className="flex-1 space-y-4 overflow-y-auto pb-2">
             <div className="flex items-center justify-between">
               <h2 className="text-ink text-[20px] font-bold">
-                {t('workspace.extra.rentalsUi.recordPayment')}
+                {isRefund ? 'Refund overpayment' : t('workspace.extra.rentalsUi.recordPayment')}
               </h2>
               <button
                 type="button"
@@ -220,9 +226,8 @@ export function MobileRecordPaymentSheet({
               </button>
             </div>
 
-            {/* Customer identity pill */}
             <div className="bg-surface-inset/70 flex items-center gap-3 rounded-[14px] px-3.5 py-2.5">
-              <div className="bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200 flex size-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold">
+              <div className="bg-brand-50 text-brand-800 flex size-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold">
                 {getInitials(rental.customer_name)}
               </div>
               <div className="min-w-0 flex-1">
@@ -230,12 +235,14 @@ export function MobileRecordPaymentSheet({
                   {rental.customer_name}
                 </p>
                 <p className="text-ink-muted truncate text-[13px]">
-                  {rental.reference} · {money(rental.balance_due_minor)} due
+                  {rental.reference} ·{' '}
+                  {isRefund
+                    ? `${money(Math.abs(rental.balance_due_minor))} overpaid`
+                    : `${money(rental.balance_due_minor)} due`}
                 </p>
               </div>
             </div>
 
-            {/* Large centered Amount input */}
             <div className="space-y-3 py-1 text-center">
               <div className="flex items-center justify-center gap-1.5">
                 <span className="text-ink-subtle text-[26px] font-semibold">{currencySymbol}</span>
@@ -250,49 +257,52 @@ export function MobileRecordPaymentSheet({
                 />
               </div>
 
-              <div className="flex items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => selectQuickMode('full')}
-                  className={cn(
-                    'h-[34px] rounded-full border px-3.5 text-[13.5px] font-medium transition-colors',
-                    mode === 'full'
-                      ? 'border-ink bg-ink text-surface'
-                      : 'border-line bg-surface text-ink-muted',
-                  )}
-                >
-                  Full balance
-                </button>
-                <button
-                  type="button"
-                  onClick={() => selectQuickMode('part')}
-                  className={cn(
-                    'h-[34px] rounded-full border px-3.5 text-[13.5px] font-medium transition-colors',
-                    mode === 'part'
-                      ? 'border-ink bg-ink text-surface'
-                      : 'border-line bg-surface text-ink-muted',
-                  )}
-                >
-                  Part
-                </button>
-                <button
-                  type="button"
-                  onClick={() => selectQuickMode('deposit')}
-                  className={cn(
-                    'h-[34px] rounded-full border px-3.5 text-[13.5px] font-medium transition-colors',
-                    mode === 'deposit'
-                      ? 'border-ink bg-ink text-surface'
-                      : 'border-line bg-surface text-ink-muted',
-                  )}
-                >
-                  Deposit
-                </button>
-              </div>
+              {!isRefund ? (
+                <div className="flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => selectQuickMode('full')}
+                    className={cn(
+                      'h-[34px] rounded-full border px-3.5 text-[13.5px] font-medium transition-colors',
+                      mode === 'full'
+                        ? 'border-brand-600 bg-brand-600 text-ink-on-brand'
+                        : 'border-line bg-surface text-ink-muted',
+                    )}
+                  >
+                    Full balance
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectQuickMode('part')}
+                    className={cn(
+                      'h-[34px] rounded-full border px-3.5 text-[13.5px] font-medium transition-colors',
+                      mode === 'part'
+                        ? 'border-brand-600 bg-brand-600 text-ink-on-brand'
+                        : 'border-line bg-surface text-ink-muted',
+                    )}
+                  >
+                    Part
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectQuickMode('deposit')}
+                    className={cn(
+                      'h-[34px] rounded-full border px-3.5 text-[13.5px] font-medium transition-colors',
+                      mode === 'deposit'
+                        ? 'border-brand-600 bg-brand-600 text-ink-on-brand'
+                        : 'border-line bg-surface text-ink-muted',
+                    )}
+                  >
+                    Deposit
+                  </button>
+                </div>
+              ) : null}
             </div>
 
-            {/* Paid by grid */}
             <div className="space-y-2">
-              <p className="text-ink-subtle text-[13px] font-semibold">Paid by</p>
+              <p className="text-ink-subtle text-[13px] font-semibold">
+                {isRefund ? 'Refund via' : 'Paid by'}
+              </p>
               <div className="grid grid-cols-4 gap-2">
                 {METHODS.map((item) => {
                   const Icon = item.icon
@@ -305,7 +315,7 @@ export function MobileRecordPaymentSheet({
                       className={cn(
                         'flex flex-col items-center justify-center gap-1 rounded-[14px] border py-2.5 text-[13px] font-medium transition-colors',
                         selected
-                          ? 'border-brand-600 bg-[#ebf0fc] text-brand-700 dark:bg-brand-500/20 dark:text-brand-200'
+                          ? 'border-brand-600 bg-brand-50 text-brand-800'
                           : 'border-line bg-surface text-ink-muted',
                       )}
                     >
@@ -317,7 +327,6 @@ export function MobileRecordPaymentSheet({
               </div>
             </div>
 
-            {/* Reference & Date */}
             <div className="grid grid-cols-[minmax(0,1fr)_130px] gap-2.5">
               <label className="space-y-1">
                 <span className="text-ink-subtle text-[12px] font-medium">
@@ -343,9 +352,13 @@ export function MobileRecordPaymentSheet({
               type="button"
               disabled={parsedAmountMinor <= 0 || recordPayment.isPending}
               onClick={() => void handleSubmit()}
-              className="bg-brand-600 flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold text-white disabled:opacity-50"
+              className="bg-brand-600 text-ink-on-brand flex h-[52px] w-full items-center justify-center rounded-[15px] text-[17px] font-semibold disabled:opacity-50"
             >
-              {recordPayment.isPending ? 'Recording...' : `Record ${money(parsedAmountMinor)}`}
+              {recordPayment.isPending
+                ? 'Saving...'
+                : isRefund
+                  ? `Refund ${money(parsedAmountMinor)}`
+                  : `Record ${money(parsedAmountMinor)}`}
             </button>
           </div>
         )}

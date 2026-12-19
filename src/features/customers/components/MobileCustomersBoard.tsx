@@ -103,7 +103,7 @@ export function MobileCustomersBoard({
       <div className="flex items-center justify-between pt-1">
         <Link
           to={paths.more}
-          className="text-brand-600 inline-flex items-center gap-1.5 text-[16px] font-medium"
+          className="text-brand-800 inline-flex items-center gap-1.5 text-[16px] font-medium"
         >
           <ArrowLeft className="size-[18px] rtl:rotate-180" aria-hidden="true" />
           <span>{t('common.more')}</span>
@@ -130,9 +130,9 @@ export function MobileCustomersBoard({
         ) : null}
       </div>
 
-      {/* Large Title */}
+      {/* Compact Title */}
       <div className="px-1">
-        <h1 className="text-ink text-[32px] leading-[1.15] font-bold tracking-[-0.025em]">
+        <h1 className="text-ink text-[24px] leading-tight font-bold tracking-[-0.02em]">
           {t('workspace.pages.customersTitle')}
         </h1>
       </div>
@@ -189,7 +189,9 @@ export function MobileCustomersBoard({
               }}
               className={cn(
                 'inline-flex h-[34px] shrink-0 items-center gap-1 rounded-full border px-3.5 text-[14px] font-medium transition-colors',
-                active ? 'border-ink bg-ink text-surface' : 'border-line bg-surface text-ink-muted',
+                active
+                  ? 'border-brand-600 bg-brand-600 text-ink-on-brand'
+                  : 'border-line bg-surface text-ink-muted',
               )}
             >
               <span>{chip.label}</span>
@@ -237,7 +239,7 @@ export function MobileCustomersBoard({
               {canCreate ? (
                 <Link
                   to={paths.customerNew}
-                  className="bg-brand-600 mt-4 inline-flex h-10 items-center rounded-[12px] px-4 text-[14px] font-semibold text-white"
+                  className="bg-brand-600 text-ink-on-brand mt-4 inline-flex h-10 items-center rounded-[12px] px-4 text-[14px] font-semibold"
                 >
                   {t('workspace.extra.peopleAndSettingsUi.addCustomer')}
                 </Link>
@@ -249,23 +251,25 @@ export function MobileCustomersBoard({
         <div className="space-y-3.5">
           {alphabetGroups.map((group) => (
             <section key={group.letter} className="space-y-1.5">
-              <p className="text-ink-subtle px-1 text-[13px] font-semibold">{group.letter}</p>
-              <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[18px]">
+              <p className="text-ink-subtle px-1 text-[11px] font-semibold uppercase">
+                {group.letter}
+              </p>
+              <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[16px]">
                 {group.rows.map((customer) => (
                   <Link
                     key={customer.customer_id}
                     to={customerDetailPath(customer.customer_id)}
-                    className="active:bg-surface-muted flex min-h-[62px] items-center gap-3 px-4 py-3 transition-colors"
+                    className="active:bg-surface-muted flex min-h-[52px] items-center gap-2.5 px-3.5 py-2.5 transition-colors"
                   >
-                    <div className="bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200 flex size-[42px] shrink-0 items-center justify-center rounded-full text-[15px] font-semibold">
+                    <div className="bg-brand-50 text-brand-800 flex size-9 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold">
                       {getInitials(customer.display_name)}
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="text-ink truncate text-[16px] font-semibold">
+                      <p className="text-ink truncate text-[13.5px] font-semibold">
                         {customer.display_name}
                       </p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13px]">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px]">
                         <span className="text-ink-muted truncate">
                           {customer.phone ?? 'No phone'}
                           {customer.rental_count > 0
@@ -282,18 +286,18 @@ export function MobileCustomersBoard({
                       customer.outstanding_currency ? (
                         <span
                           data-numeric=""
-                          className="text-critical-600 dark:text-critical-400 text-[14px] font-semibold"
+                          className="text-critical-600 text-[13px] font-semibold"
                         >
                           {formatMoney(customer.outstanding_minor, customer.outstanding_currency, {
                             locale,
                           })}
                         </span>
                       ) : customer.active_rental_id ? (
-                        <span className="bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200 rounded-full px-2.5 py-0.5 text-[12px] font-semibold">
+                        <span className="bg-brand-50 text-brand-800 rounded-full px-2 py-0.5 text-[11px] font-semibold">
                           Renting
                         </span>
                       ) : null}
-                      <ChevronRight className="text-ink-subtle size-4 shrink-0 rtl:rotate-180" />
+                      <ChevronRight className="text-ink-subtle size-3.5 shrink-0 rtl:rotate-180" />
                     </div>
                   </Link>
                 ))}

@@ -28,12 +28,15 @@
 
   var preference = 'light'
   var style = 'default'
+  var ui = 'classic'
   if (!forceLight) {
     try {
       var stored = window.localStorage.getItem('ztrack.theme')
       if (stored === 'dark' || stored === 'light') preference = stored
       var storedStyle = window.localStorage.getItem('ztrack.theme-style')
       if (storedStyle && themeColors[storedStyle]) style = storedStyle
+      var storedUi = window.localStorage.getItem('ztrack.ui')
+      if (storedUi === 'v2') ui = 'v2'
     } catch {
       // Storage unavailable: keep defaults.
     }
@@ -43,6 +46,11 @@
   var effectiveStyle = forceLight ? 'default' : style
   document.documentElement.dataset.theme = effectiveMode
   document.documentElement.dataset.themeStyle = effectiveStyle
+  if (!forceLight && ui === 'v2') {
+    document.documentElement.dataset.ui = 'v2'
+  } else {
+    delete document.documentElement.dataset.ui
+  }
   var themeColor = document.querySelector('meta[name="theme-color"]')
   if (themeColor) themeColor.setAttribute('content', themeColors[effectiveStyle][effectiveMode])
 

@@ -18,10 +18,11 @@ import { MobileRentalsBoard } from '@/features/rentals/components/MobileRentalsB
 import { RentalSummary } from '@/features/rentals/components/RentalSummary'
 import { RentalTable } from '@/features/rentals/components/RentalTable'
 import { RentalToolbar, type RentalFilters } from '@/features/rentals/components/RentalToolbar'
-import { useRentalList, useRentalSummary } from '@/features/rentals/queries'
+import { useRentalList, useRentalStatusCounts, useRentalSummary } from '@/features/rentals/queries'
 import { useOrganization, usePermission } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { addDaysInTimeZone, startOfDayInTimeZone } from '@/lib/datetime/timezone'
+import { useIsMobileV2 } from '@/lib/utils/use-is-desktop'
 
 const STATUS_VALUES: readonly string[] = [
   'draft',
@@ -50,6 +51,8 @@ export function RentalsPage() {
   const canCreate = usePermission('rentals.create')
   const [searchParams, setSearchParams] = useSearchParams()
   const [now] = useState(() => new Date())
+  const isMobileV2 = useIsMobileV2()
+  const defaultStatus: RentalFilters['status'] = isMobileV2 ? 'all' : 'live'
 
   // The agency's day, not the browser's.
   const day = useMemo(() => {
@@ -65,19 +68,19 @@ export function RentalsPage() {
 
   const filters: RentalFilters = useMemo(() => {
     const sort = searchParams.get('sort') ?? 'starting'
-    const status = searchParams.get('status') ?? 'live'
+    const status = searchParams.get('status') ?? defaultStatus
     const payment = searchParams.get('payment') ?? 'any'
 
     return {
       search: searchParams.get('q') ?? '',
       sort: isRentalSort(sort) ? sort : 'starting',
-      status: STATUS_VALUES.includes(status) ? (status as RentalFilters['status']) : 'live',
+      status: STATUS_VALUES.includes(status) ? (status as RentalFilters['status']) : defaultStatus,
       payment: ['any', 'outstanding', 'settled'].includes(payment)
         ? (payment as RentalPaymentFilter)
         : 'any',
       overdueOnly: searchParams.get('overdue') === '1',
     }
-  }, [searchParams])
+  }, [searchParams, defaultStatus])
 
   const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
 
@@ -112,7 +115,7 @@ export function RentalsPage() {
           else params.set('sort', patch.sort)
         }
         if (patch.status !== undefined) {
-          if (patch.status === 'live') params.delete('status')
+          if (patch.status === defaultStatus) params.delete('status')
           else params.set('status', patch.status)
         }
         if (patch.payment !== undefined) {
@@ -125,7 +128,7 @@ export function RentalsPage() {
         }
       })
     },
-    [updateParams],
+    [updateParams, defaultStatus],
   )
 
   const selectTile = useCallback(
@@ -167,6 +170,7 @@ export function RentalsPage() {
   })
 
   const summaryQuery = useRentalSummary(day.start, day.end)
+  const statusCountsQuery = useRentalStatusCounts(isMobileV2)
 
   const rentals = listQuery.data?.rows ?? []
   const total = listQuery.data?.total ?? 0
@@ -174,7 +178,7 @@ export function RentalsPage() {
   const serialStart = (page - 1) * (listQuery.data?.pageSize ?? 25) + 1
 
   const activeFilterCount =
-    (filters.status !== 'live' ? 1 : 0) +
+    (filters.status !== defaultStatus ? 1 : 0) +
     (filters.payment !== 'any' ? 1 : 0) +
     (filters.overdueOnly ? 1 : 0)
 
@@ -190,13 +194,17 @@ export function RentalsPage() {
         0
       : false)
 
-  return (
-    <div>
-      {/* Mobile v2 Rentals Board + Filter Sheet */}
-      <div className="space-y-4 lg:hidden">
+  const activeMobileTab = searchParams.get('tab')
+  const showRentalsMobilePagination =
+    pageCount > 1 && activeMobileTab !== 'agreements' && activeMobileTab !== 'quotations'
+
+  if (isMobileV2) {
+    return (
+      <div className="space-y-4">
         <MobileRentalsBoard
           rentals={rentals}
           total={total}
+          statusCounts={statusCountsQuery.data}
           isLoading={listQuery.isPending}
           isError={listQuery.isError}
           error={listQuery.error}
@@ -214,8 +222,8 @@ export function RentalsPage() {
           dayStartIso={day.start}
           dayEndIso={day.end}
         />
-        {pageCount > 1 ? (
-          <div className="mobile-v2-card overflow-hidden rounded-[18px]">
+        {showRentalsMobilePagination ? (
+          <div className="mobile-v2-card overflow-hidden rounded-[16px]">
             <ListPagination
               page={page}
               pageCount={pageCount}
@@ -228,117 +236,118 @@ export function RentalsPage() {
           </div>
         ) : null}
       </div>
+    )
+  }
 
-      {/* Desktop Rentals Board */}
-      <div className="hidden space-y-6 lg:block">
-        <PageHeader
-          title={t('workspace.pages.rentalsTitle')}
-          description={t('workspace.pages.rentalsDesc')}
-          actions={
-            canCreate ? (
-              <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.rentalNew}>
-                {t('nav.mobile.newRental')}
-              </ButtonLink>
-            ) : null
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t('workspace.pages.rentalsTitle')}
+        description={t('workspace.pages.rentalsDesc')}
+        actions={
+          canCreate ? (
+            <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.rentalNew}>
+              {t('nav.mobile.newRental')}
+            </ButtonLink>
+          ) : null
+        }
+      />
+
+      {/* Four zeros are not a summary. Both the day's tiles and the filters
+            appear once there is a contract for them to describe. */}
+      {hasAnyRentals || isFiltered ? (
+        <RentalSummary
+          summary={summaryQuery.data}
+          isLoading={summaryQuery.isPending}
+          active={activeTile}
+          onSelect={selectTile}
+          onClear={clearTile}
+        />
+      ) : null}
+
+      {hasAnyRentals || isFiltered ? (
+        <RentalToolbar
+          filters={filters}
+          onChange={handleFilterChange}
+          activeFilterCount={activeFilterCount}
+          onClearAll={clearAll}
+        />
+      ) : null}
+
+      <Card className="overflow-hidden">
+        {listQuery.isError ? (
+          <ErrorState error={listQuery.error} onRetry={() => void listQuery.refetch()} />
+        ) : listQuery.isPending ? (
+          <>
+            <RentalTable
+              rentals={[]}
+              locale={activeLocale}
+              timeZone={organization.time_zone}
+              isLoading
+            />
+            <RentalCardList
+              rentals={[]}
+              locale={activeLocale}
+              timeZone={organization.time_zone}
+              isLoading
+            />
+          </>
+        ) : rentals.length === 0 ? (
+          isFiltered ? (
+            <EmptyState
+              icon={SearchX}
+              title={t('workspace.extra.rentalsUi.noMatchingTitle')}
+              description={t('workspace.extra.rentalsUi.noMatchingDesc')}
+              action={
+                <Button variant="secondary" size="sm" onClick={clearAll}>
+                  {t('workspace.ui.clearFilters')}
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={FileSignature}
+              title={t('workspace.extra.rentalsUi.emptyRentalsTitle')}
+              description={t('workspace.extra.rentalsUi.emptyRentalsDesc')}
+              action={
+                canCreate ? (
+                  <ButtonLink variant="primary" to={paths.rentalNew}>
+                    {t('nav.mobile.newRental')}
+                  </ButtonLink>
+                ) : (
+                  <p className="text-ink-subtle text-[0.8125rem]">
+                    Ask a manager or administrator to open a contract.
+                  </p>
+                )
+              }
+            />
+          )
+        ) : (
+          <>
+            <RentalTable
+              rentals={rentals}
+              locale={activeLocale}
+              timeZone={organization.time_zone}
+              serialStart={serialStart}
+            />
+            <RentalCardList
+              rentals={rentals}
+              locale={activeLocale}
+              timeZone={organization.time_zone}
+            />
+          </>
+        )}
+
+        <ListPagination
+          page={page}
+          pageCount={pageCount}
+          total={total}
+          noun="contract"
+          onPageChange={(next) =>
+            updateParams((params) => params.set('page', String(next)), { resetPage: false })
           }
         />
-
-        {/* Four zeros are not a summary. Both the day's tiles and the filters
-            appear once there is a contract for them to describe. */}
-        {hasAnyRentals || isFiltered ? (
-          <RentalSummary
-            summary={summaryQuery.data}
-            isLoading={summaryQuery.isPending}
-            active={activeTile}
-            onSelect={selectTile}
-            onClear={clearTile}
-          />
-        ) : null}
-
-        {hasAnyRentals || isFiltered ? (
-          <RentalToolbar
-            filters={filters}
-            onChange={handleFilterChange}
-            activeFilterCount={activeFilterCount}
-            onClearAll={clearAll}
-          />
-        ) : null}
-
-        <Card className="overflow-hidden">
-          {listQuery.isError ? (
-            <ErrorState error={listQuery.error} onRetry={() => void listQuery.refetch()} />
-          ) : listQuery.isPending ? (
-            <>
-              <RentalTable
-                rentals={[]}
-                locale={activeLocale}
-                timeZone={organization.time_zone}
-                isLoading
-              />
-              <RentalCardList
-                rentals={[]}
-                locale={activeLocale}
-                timeZone={organization.time_zone}
-                isLoading
-              />
-            </>
-          ) : rentals.length === 0 ? (
-            isFiltered ? (
-              <EmptyState
-                icon={SearchX}
-                title={t('workspace.extra.rentalsUi.noMatchingTitle')}
-                description={t('workspace.extra.rentalsUi.noMatchingDesc')}
-                action={
-                  <Button variant="secondary" size="sm" onClick={clearAll}>
-                    {t('workspace.ui.clearFilters')}
-                  </Button>
-                }
-              />
-            ) : (
-              <EmptyState
-                icon={FileSignature}
-                title={t('workspace.extra.rentalsUi.emptyRentalsTitle')}
-                description={t('workspace.extra.rentalsUi.emptyRentalsDesc')}
-                action={
-                  canCreate ? (
-                    <ButtonLink variant="primary" to={paths.rentalNew}>
-                      {t('nav.mobile.newRental')}
-                    </ButtonLink>
-                  ) : (
-                    <p className="text-ink-subtle text-[0.8125rem]">
-                      Ask a manager or administrator to open a contract.
-                    </p>
-                  )
-                }
-              />
-            )
-          ) : (
-            <>
-              <RentalTable
-                rentals={rentals}
-                locale={activeLocale}
-                timeZone={organization.time_zone}
-                serialStart={serialStart}
-              />
-              <RentalCardList
-                rentals={rentals}
-                locale={activeLocale}
-                timeZone={organization.time_zone}
-              />
-            </>
-          )}
-
-          <ListPagination
-            page={page}
-            pageCount={pageCount}
-            total={total}
-            noun="contract"
-            onPageChange={(next) =>
-              updateParams((params) => params.set('page', String(next)), { resetPage: false })
-            }
-          />
-        </Card>
-      </div>
+      </Card>
     </div>
   )
 }

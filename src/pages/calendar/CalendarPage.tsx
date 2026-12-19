@@ -23,6 +23,7 @@ import {
 import {
   DayOperationsList,
   DayOperationsStrip,
+  RangeAgendaList,
   type DayGroup,
 } from '@/features/calendar/components/DayOperations'
 import { FleetTimeline, type DragProposal } from '@/features/calendar/components/FleetTimeline'
@@ -60,6 +61,8 @@ import {
   toDateTimeLocalValue,
   toIsoDateInTimeZone,
 } from '@/lib/datetime/timezone'
+import { cn } from '@/lib/utils/cn'
+import { useIsMobileV2 } from '@/lib/utils/use-is-desktop'
 import type { RentalScheduleEntry, RentalStatus, VehicleFleetEntry } from '@/types/database'
 
 /**
@@ -103,6 +106,7 @@ function useClock(intervalMs = 30_000): Date {
 
 export function CalendarPage() {
   const { t, locale: activeLocale } = useAppTranslation()
+  const isMobileV2 = useIsMobileV2()
   const organization = useOrganization()
   const compliance = useComplianceOptions()
   const { data: settings } = useOrganizationSettings()
@@ -214,11 +218,15 @@ export function CalendarPage() {
 
   // ---------------------------------------------------------- the day panel
 
+  const explicitDateParam = searchParams.get('date')
   const selectedDay = useMemo(() => {
+    if (isMobileV2 && explicitDateParam) {
+      return startOfDayInTimeZone(anchor, timeZone)
+    }
     const today = startOfDayInTimeZone(now, timeZone)
     const withinRange = today >= range.start && today < range.end
     return withinRange ? today : range.start
-  }, [now, timeZone, range])
+  }, [isMobileV2, explicitDateParam, anchor, now, timeZone, range])
 
   const selectedDayEnd = useMemo(
     () => addDaysInTimeZone(selectedDay, timeZone, 1),
@@ -392,269 +400,298 @@ export function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      {/* Mobile v2 Calendar View (07 · Rentals calendar view) */}
-      <div className="space-y-4 lg:hidden">
-        <MobileCalendarBoard
-          grid={grid}
-          view={view}
-          onViewChange={setView}
-          selectedDay={selectedDay}
-          selectedDayIso={toIsoDateInTimeZone(selectedDay, timeZone)}
-          isTodayInRange={isTodayInRange}
-          rangeLabel={rangeLabel}
-          onAnchorChange={setAnchor}
-          onStep={step}
-          onToday={goToday}
-          vehicles={visibleVehicles}
-          rentalsByVehicle={rentalsByVehicle}
-          dimmedRentalIds={dimmedAgainst}
-          isLoading={isLoading}
-          canCreate={canCreate}
-          showAvailability={showAvailability}
-          onToggleAvailability={() => setShowAvailability((open) => !open)}
-          onOpenRental={setQuickView}
-          onSelectEmptyRow={selectSlotRange}
-          locale={locale}
-          timeZone={timeZone}
-          now={now}
-        />
+      {isMobileV2 ? (
+        /* Mobile v2 Calendar View (07 · Rentals calendar view) */
+        <div className="space-y-4">
+          <MobileCalendarBoard
+            anchor={anchor}
+            selectedDay={selectedDay}
+            selectedDayIso={toIsoDateInTimeZone(selectedDay, timeZone)}
+            todayIso={todayIso}
+            firstDayOfWeek={firstDayOfWeek}
+            onAnchorChange={setAnchor}
+            onToday={goToday}
+            vehicles={visibleVehicles}
+            rentals={mobileRentals}
+            operations={mobileOperations}
+            thumbnails={thumbnails}
+            search={search}
+            onSearchChange={setSearch}
+            isLoading={isLoading}
+            canCreate={canCreate}
+            showAvailability={showAvailability}
+            onToggleAvailability={() => setShowAvailability((open) => !open)}
+            onOpenRental={setQuickView}
+            onSelectEmptyRow={selectSlotRange}
+            locale={locale}
+            timeZone={timeZone}
+            now={now}
+          />
 
-        {showAvailability ? (
-          <Card className="rounded-[18px]">
-            <CardHeader
-              title={t('workspace.extra.calendarOverview.findFreeVehicle')}
-              description={t('workspace.extra.calendarOverview.findFreeVehicleDesc')}
-            />
-            <CardBody>
-              <AvailabilitySearch
-                vehicles={wholeFleet}
-                locale={locale}
-                timeZone={timeZone}
-                compliance={compliance}
-                canCreate={canCreate}
-                onStartRental={startRental}
-                returnGraceMinutes={returnGraceMinutes}
-                initialStartsAt={toDateTimeLocalValue(selectedDay, timeZone).slice(0, 11) + '09:00'}
-                initialEndsAt={
-                  toDateTimeLocalValue(addDaysInTimeZone(selectedDay, timeZone, 3), timeZone).slice(
-                    0,
-                    11,
-                  ) + '09:00'
+          {showAvailability ? (
+            <Card className="rounded-[18px]">
+              <CardHeader
+                title={t('workspace.extra.calendarOverview.findFreeVehicle')}
+                description={t('workspace.extra.calendarOverview.findFreeVehicleDesc')}
+              />
+              <CardBody>
+                <AvailabilitySearch
+                  vehicles={wholeFleet}
+                  locale={locale}
+                  timeZone={timeZone}
+                  compliance={compliance}
+                  canCreate={canCreate}
+                  onStartRental={startRental}
+                  returnGraceMinutes={returnGraceMinutes}
+                  initialStartsAt={
+                    toDateTimeLocalValue(selectedDay, timeZone).slice(0, 11) + '09:00'
+                  }
+                  initialEndsAt={
+                    toDateTimeLocalValue(
+                      addDaysInTimeZone(selectedDay, timeZone, 3),
+                      timeZone,
+                    ).slice(0, 11) + '09:00'
+                  }
+                />
+              </CardBody>
+            </Card>
+          ) : null}
+
+          {hasError ? (
+            <Card>
+              <ErrorState
+                error={scheduleQuery.error ?? fleetQuery.error}
+                onRetry={() => {
+                  void scheduleQuery.refetch()
+                  void fleetQuery.refetch()
+                }}
+              />
+            </Card>
+          ) : null}
+        </div>
+      ) : (
+        /* Classic Calendar Board */
+        <div className="space-y-6">
+          <PageHeader
+            title={t('workspace.pages.calendarTitle')}
+            description={t('workspace.pages.calendarDesc')}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  leadingIcon={<CalendarSearch />}
+                  onClick={() => setShowAvailability((open) => !open)}
+                  aria-expanded={showAvailability}
+                >
+                  {t('workspace.extra.calendarOverview.findFreeVehicle')}
+                </Button>
+                {canCreate ? (
+                  <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.rentalNew}>
+                    {t('workspace.extra.calendarOverview.newRental')}
+                  </ButtonLink>
+                ) : null}
+              </div>
+            }
+          />
+
+          <p ref={announceRef} className="sr-only" role="status" aria-live="polite" />
+
+          <DayOperationsStrip
+            operations={operations}
+            freeVehicleCount={freeQuery.data?.length ?? null}
+            active={activeGroup}
+            onSelect={(group) => updateParams((params) => params.set('focus', group))}
+            onClear={() => updateParams((params) => params.delete('focus'))}
+            isLoading={isLoading}
+          />
+
+          <p className="text-ink-subtle -mt-2 text-xs">
+            {isTodayInRange
+              ? t('workspace.extra.calendarOverview.today')
+              : formatDate(selectedDay, { locale, timeZone })}{' '}
+            · {formatTimeZoneLabel(organization.time_zone)}
+          </p>
+
+          {showAvailability ? (
+            <Card>
+              <CardHeader
+                title={t('workspace.extra.calendarOverview.findFreeVehicle')}
+                description={t('workspace.extra.calendarOverview.findFreeVehicleDesc')}
+              />
+              <CardBody>
+                <AvailabilitySearch
+                  vehicles={wholeFleet}
+                  locale={locale}
+                  timeZone={timeZone}
+                  compliance={compliance}
+                  canCreate={canCreate}
+                  onStartRental={startRental}
+                  returnGraceMinutes={returnGraceMinutes}
+                  initialStartsAt={
+                    toDateTimeLocalValue(selectedDay, timeZone).slice(0, 11) + '09:00'
+                  }
+                  initialEndsAt={
+                    toDateTimeLocalValue(
+                      addDaysInTimeZone(selectedDay, timeZone, 3),
+                      timeZone,
+                    ).slice(0, 11) + '09:00'
+                  }
+                />
+              </CardBody>
+            </Card>
+          ) : null}
+
+          <CalendarToolbar
+            view={view}
+            onViewChange={setView}
+            rangeLabel={rangeLabel}
+            anchorIso={range.anchorIso}
+            onAnchorChange={(isoDate) =>
+              updateParams((params) => {
+                if (isoDate) params.set('date', isoDate)
+              })
+            }
+            onStep={step}
+            onToday={goToday}
+            isToday={isTodayInRange && searchParams.get('date') === null}
+            filters={filters}
+            onFiltersChange={changeFilters}
+            availableMakes={availableMakes}
+            search={search}
+            onSearchChange={setSearch}
+            matchCount={searchMatchIds?.size ?? null}
+          />
+
+          {hasError ? (
+            <Card>
+              <ErrorState
+                error={scheduleQuery.error ?? fleetQuery.error}
+                onRetry={() => {
+                  void scheduleQuery.refetch()
+                  void fleetQuery.refetch()
+                }}
+              />
+            </Card>
+          ) : null}
+
+          {rentals.length >= 1000 ? (
+            <Alert tone="caution" title={t('workspace.extra.calendarOverview.windowFullTitle')}>
+              {t('workspace.extra.calendarOverview.windowFullDesc')}
+            </Alert>
+          ) : null}
+
+          {vehicles.length >= 1000 ? (
+            <Alert
+              tone="caution"
+              title={t('workspace.extra.calendarOverview.showingFirstVehiclesTitle')}
+            >
+              {t('workspace.extra.calendarOverview.showingFirstVehiclesDesc')}
+            </Alert>
+          ) : null}
+
+          {/* The timeline. Below the large breakpoint a Gantt chart answers nothing,
+              so the same day is served as a worklist instead. */}
+          <Card className="hidden overflow-hidden lg:block">
+            {isLoading ? (
+              <div className="space-y-px p-4">
+                {Array.from({ length: 8 }).map((_, index) => (
+                  <div key={index} className="flex items-center gap-3 py-2">
+                    <Skeleton className="h-8 w-52" />
+                    <Skeleton className="h-6 flex-1" />
+                  </div>
+                ))}
+              </div>
+            ) : visibleVehicles.length === 0 ? (
+              <EmptyState
+                icon={CarFront}
+                title={
+                  activeGroup === 'free'
+                    ? t('workspace.extra.calendarOverview.nothingFreeToday')
+                    : t('workspace.extra.calendarOverview.noVehiclesToSchedule')
+                }
+                description={
+                  activeGroup === 'free'
+                    ? t('workspace.extra.calendarOverview.everyVehicleCommitted')
+                    : t('workspace.extra.calendarOverview.addVehiclePrompt')
+                }
+                action={
+                  activeGroup === 'free' ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => updateParams((params) => params.delete('focus'))}
+                    >
+                      {t('workspace.extra.calendarOverview.showWholeFleet')}
+                    </Button>
+                  ) : (
+                    <ButtonLink variant="primary" to={paths.vehicleNew}>
+                      {t('workspace.extra.calendarOverview.addVehicle')}
+                    </ButtonLink>
+                  )
                 }
               />
-            </CardBody>
-          </Card>
-        ) : null}
-
-        {hasError ? (
-          <Card>
-            <ErrorState
-              error={scheduleQuery.error ?? fleetQuery.error}
-              onRetry={() => {
-                void scheduleQuery.refetch()
-                void fleetQuery.refetch()
-              }}
-            />
-          </Card>
-        ) : null}
-
-        {range.dayCount === 1 && !isLoading ? (
-          <Card className="overflow-hidden rounded-[18px]">
-            <CardHeader
-              title={
-                isTodayInRange
-                  ? t('workspace.extra.calendarOverview.today')
-                  : formatDate(selectedDay, { locale, timeZone })
-              }
-              description={t('workspace.extra.calendarOverview.pickupsReturnsOutDesc')}
-            />
-            <DayOperationsList
-              operations={mobileOperations}
-              locale={locale}
-              timeZone={timeZone}
-              onOpen={setQuickView}
-            />
-          </Card>
-        ) : null}
-      </div>
-
-      {/* Desktop Calendar Board */}
-      <div className="hidden space-y-6 lg:block">
-        <PageHeader
-          title={t('workspace.pages.calendarTitle')}
-          description={t('workspace.pages.calendarDesc')}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="secondary"
-                leadingIcon={<CalendarSearch />}
-                onClick={() => setShowAvailability((open) => !open)}
-                aria-expanded={showAvailability}
-              >
-                {t('workspace.extra.calendarOverview.findFreeVehicle')}
-              </Button>
-              {canCreate ? (
-                <ButtonLink variant="primary" leadingIcon={<Plus />} to={paths.rentalNew}>
-                  {t('workspace.extra.calendarOverview.newRental')}
-                </ButtonLink>
-              ) : null}
-            </div>
-          }
-        />
-
-        <p ref={announceRef} className="sr-only" role="status" aria-live="polite" />
-
-        <DayOperationsStrip
-          operations={operations}
-          freeVehicleCount={freeQuery.data?.length ?? null}
-          active={activeGroup}
-          onSelect={(group) => updateParams((params) => params.set('focus', group))}
-          onClear={() => updateParams((params) => params.delete('focus'))}
-          isLoading={isLoading}
-        />
-
-        <p className="text-ink-subtle -mt-2 text-xs">
-          {isTodayInRange
-            ? t('workspace.extra.calendarOverview.today')
-            : formatDate(selectedDay, { locale, timeZone })}{' '}
-          · {formatTimeZoneLabel(organization.time_zone)}
-        </p>
-
-        {showAvailability ? (
-          <Card>
-            <CardHeader
-              title={t('workspace.extra.calendarOverview.findFreeVehicle')}
-              description={t('workspace.extra.calendarOverview.findFreeVehicleDesc')}
-            />
-            <CardBody>
-              <AvailabilitySearch
-                vehicles={wholeFleet}
+            ) : (
+              <FleetTimeline
+                grid={grid}
+                vehicles={visibleVehicles}
+                thumbnails={thumbnails}
+                rentalsByVehicle={rentalsByVehicle}
                 locale={locale}
-                timeZone={timeZone}
+                now={now}
                 compliance={compliance}
+                focusedRentalId={quickView?.id ?? null}
+                dimmedRentalIds={dimmedAgainst}
+                isRefreshing={isRefreshing}
                 canCreate={canCreate}
-                onStartRental={startRental}
-                returnGraceMinutes={returnGraceMinutes}
-                initialStartsAt={toDateTimeLocalValue(selectedDay, timeZone).slice(0, 11) + '09:00'}
-                initialEndsAt={
-                  toDateTimeLocalValue(addDaysInTimeZone(selectedDay, timeZone, 3), timeZone).slice(
-                    0,
-                    11,
-                  ) + '09:00'
-                }
+                canReschedule={canReschedule}
+                onOpenRental={setQuickView}
+                onSelectRange={selectSlotRange}
+                onProposeMove={proposeMove}
               />
-            </CardBody>
+            )}
           </Card>
-        ) : null}
 
-        <CalendarToolbar
-          view={view}
-          onViewChange={setView}
-          rangeLabel={rangeLabel}
-          anchorIso={range.anchorIso}
-          onAnchorChange={(isoDate) =>
-            updateParams((params) => {
-              if (isoDate) params.set('date', isoDate)
-            })
-          }
-          onStep={step}
-          onToday={goToday}
-          isToday={isTodayInRange && searchParams.get('date') === null}
-          filters={filters}
-          onFiltersChange={changeFilters}
-          availableMakes={availableMakes}
-          search={search}
-          onSearchChange={setSearch}
-          matchCount={searchMatchIds?.size ?? null}
-        />
-
-        {hasError ? (
-          <Card>
-            <ErrorState
-              error={scheduleQuery.error ?? fleetQuery.error}
-              onRetry={() => {
-                void scheduleQuery.refetch()
-                void fleetQuery.refetch()
-              }}
-            />
-          </Card>
-        ) : null}
-
-        {rentals.length >= 1000 ? (
-          <Alert tone="caution" title={t('workspace.extra.calendarOverview.windowFullTitle')}>
-            {t('workspace.extra.calendarOverview.windowFullDesc')}
-          </Alert>
-        ) : null}
-
-        {vehicles.length >= 1000 ? (
-          <Alert
-            tone="caution"
-            title={t('workspace.extra.calendarOverview.showingFirstVehiclesTitle')}
-          >
-            {t('workspace.extra.calendarOverview.showingFirstVehiclesDesc')}
-          </Alert>
-        ) : null}
-
-        <Card className="overflow-hidden">
-          {isLoading ? (
-            <div className="space-y-px p-4">
-              {Array.from({ length: 8 }).map((_, index) => (
-                <div key={index} className="flex items-center gap-3 py-2">
-                  <Skeleton className="h-8 w-52" />
-                  <Skeleton className="h-6 flex-1" />
-                </div>
-              ))}
-            </div>
-          ) : visibleVehicles.length === 0 ? (
-            <EmptyState
-              icon={CarFront}
+          <Card className={cn('overflow-hidden lg:hidden')}>
+            <CardHeader
               title={
-                activeGroup === 'free'
-                  ? t('workspace.extra.calendarOverview.nothingFreeToday')
-                  : t('workspace.extra.calendarOverview.noVehiclesToSchedule')
+                range.dayCount === 1
+                  ? isTodayInRange
+                    ? t('workspace.extra.calendarOverview.today')
+                    : formatDate(selectedDay, { locale, timeZone })
+                  : rangeLabel
               }
               description={
-                activeGroup === 'free'
-                  ? t('workspace.extra.calendarOverview.everyVehicleCommitted')
-                  : t('workspace.extra.calendarOverview.addVehiclePrompt')
-              }
-              action={
-                activeGroup === 'free' ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => updateParams((params) => params.delete('focus'))}
-                  >
-                    {t('workspace.extra.calendarOverview.showWholeFleet')}
-                  </Button>
-                ) : (
-                  <ButtonLink variant="primary" to={paths.vehicleNew}>
-                    {t('workspace.extra.calendarOverview.addVehicle')}
-                  </ButtonLink>
-                )
+                range.dayCount === 1
+                  ? t('workspace.extra.calendarOverview.pickupsReturnsOutDesc')
+                  : t('workspace.extra.calendarOverview.dayByDaySchedule')
               }
             />
-          ) : (
-            <FleetTimeline
-              grid={grid}
-              vehicles={visibleVehicles}
-              thumbnails={thumbnails}
-              rentalsByVehicle={rentalsByVehicle}
-              locale={locale}
-              now={now}
-              compliance={compliance}
-              focusedRentalId={quickView?.id ?? null}
-              dimmedRentalIds={dimmedAgainst}
-              isRefreshing={isRefreshing}
-              canCreate={canCreate}
-              canReschedule={canReschedule}
-              onOpenRental={setQuickView}
-              onSelectRange={selectSlotRange}
-              onProposeMove={proposeMove}
-            />
-          )}
-        </Card>
-      </div>
+            {isLoading ? (
+              <div className="space-y-2 p-4">
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <Skeleton key={index} className="h-10 w-full" />
+                ))}
+              </div>
+            ) : range.dayCount === 1 ? (
+              <DayOperationsList
+                operations={mobileOperations}
+                locale={locale}
+                timeZone={timeZone}
+                onOpen={setQuickView}
+              />
+            ) : (
+              <RangeAgendaList
+                days={grid.days}
+                rentals={mobileRentals}
+                locale={locale}
+                timeZone={timeZone}
+                now={now}
+                onOpen={setQuickView}
+              />
+            )}
+          </Card>
+        </div>
+      )}
 
       {quickView ? (
         <RentalQuickView

@@ -58,6 +58,7 @@ import { toIsoDateInTimeZone } from '@/lib/datetime/timezone'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
+import { useIsMobileV2 } from '@/lib/utils/use-is-desktop'
 import type { FinancingInstallmentStatus, FinancingPayment } from '@/types/database'
 
 /**
@@ -72,6 +73,7 @@ import type { FinancingInstallmentStatus, FinancingPayment } from '@/types/datab
  */
 export function FinancingDetailPage() {
   const { t, locale: activeLocale } = useAppTranslation()
+  const isMobileV2 = useIsMobileV2()
   const { financingId } = useParams<{ financingId: string }>()
   const organization = useOrganization()
   const navigate = useNavigate()
@@ -149,9 +151,16 @@ export function FinancingDetailPage() {
       <div>
         <Link
           to={paths.financing}
-          className="text-ink-subtle hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem] transition-colors"
+          className={
+            isMobileV2
+              ? 'text-brand-800 lg:text-ink-subtle lg:hover:text-ink inline-flex items-center gap-1.5 text-[14px] font-medium transition-colors lg:text-[0.8125rem] lg:font-normal'
+              : 'text-ink-subtle hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem] transition-colors'
+          }
         >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          <ArrowLeft
+            className={isMobileV2 ? 'size-4 lg:size-3.5 rtl:rotate-180' : 'size-3.5'}
+            aria-hidden="true"
+          />
           {t('workspace.extra.opsFinancingDeep.allFinancingBackLink')}
         </Link>
       </div>

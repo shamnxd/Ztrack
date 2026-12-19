@@ -58,7 +58,7 @@ function vehicleStatusTone(status: string): { label: string; className: string; 
   if (status === 'rented') {
     return {
       label: 'Rented',
-      className: 'bg-brand-50 text-brand-700',
+      className: 'bg-brand-50 text-brand-800',
       dot: 'bg-brand-600',
     }
   }
@@ -90,7 +90,7 @@ function rentalStatusTone(
   if (status === 'active') {
     return {
       label: 'Active',
-      className: 'bg-brand-50 text-brand-700',
+      className: 'bg-brand-50 text-brand-800',
       dot: 'bg-brand-600',
     }
   }
@@ -239,7 +239,7 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
           <button
             type="button"
             onClick={onClose}
-            className="text-brand-600 shrink-0 text-[16px] font-medium"
+            className="text-brand-800 shrink-0 text-[16px] font-medium"
           >
             {t('common.cancel')}
           </button>
@@ -286,7 +286,7 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
               <button
                 type="button"
                 onClick={clearRecent}
-                className="text-brand-600 text-[13px] font-medium"
+                className="text-brand-800 text-[13px] font-medium"
               >
                 {t('common.clear', { defaultValue: 'Clear' })}
               </button>
@@ -317,7 +317,7 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
               <Link
                 to={paths.vehicles}
                 onClick={handleSelectResult}
-                className="text-brand-600 text-[14px] font-medium"
+                className="text-brand-800 text-[14px] font-medium"
               >
                 {`See all ${vehicleTotal}`}
               </Link>
@@ -333,14 +333,14 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
                     className="hover:bg-surface-muted flex items-center gap-3 px-4 py-3 transition-colors"
                   >
                     <div className="bg-surface-inset flex h-9.5 w-12.5 shrink-0 items-center justify-center rounded-[11px]">
-                      <CarFront className="text-brand-600 size-5" aria-hidden="true" />
+                      <CarFront className="text-brand-800 size-5" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-ink truncate text-[15.5px] font-semibold">
                         {[vehicle.make, vehicle.model].filter(Boolean).join(' ')}
                       </p>
                       <p className="text-ink-muted truncate text-[13.5px]">
-                        <span className="text-brand-600 font-semibold">
+                        <span className="text-brand-800 font-semibold">
                           {vehicle.registration_plate}
                         </span>
                         {vehicle.model_year ? ` · ${vehicle.model_year}` : ''}
@@ -372,7 +372,7 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
               <Link
                 to={paths.rentals}
                 onClick={handleSelectResult}
-                className="text-brand-600 text-[14px] font-medium"
+                className="text-brand-800 text-[14px] font-medium"
               >
                 {`See all ${rentalTotal}`}
               </Link>
@@ -422,7 +422,7 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
               <Link
                 to={paths.customers}
                 onClick={handleSelectResult}
-                className="text-brand-600 text-[14px] font-medium"
+                className="text-brand-800 text-[14px] font-medium"
               >
                 {`See all ${customerTotal}`}
               </Link>
@@ -435,7 +435,7 @@ function SearchResultsBody({ onClose }: { readonly onClose: () => void }) {
                   onClick={handleSelectResult}
                   className="hover:bg-surface-muted flex items-center gap-3 px-4 py-3 transition-colors"
                 >
-                  <div className="bg-brand-50 text-brand-700 flex size-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold">
+                  <div className="bg-brand-50 text-brand-800 flex size-9 shrink-0 items-center justify-center rounded-full text-[13px] font-bold">
                     {initialsFrom(customer.display_name || '?')}
                   </div>
                   <div className="min-w-0 flex-1">

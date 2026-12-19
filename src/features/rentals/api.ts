@@ -260,6 +260,43 @@ export interface RentalSummary {
   readonly outstanding: number
 }
 
+export interface RentalStatusCounts {
+  readonly all: number
+  readonly active: number
+  readonly reserved: number
+  readonly draft: number
+  readonly completed: number
+}
+
+export async function fetchRentalStatusCounts(organizationId: string): Promise<RentalStatusCounts> {
+  const supabase = getSupabaseClient()
+  const base = () =>
+    supabase
+      .from('rental_board')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+
+  const [all, active, reserved, draft, completed] = await Promise.all([
+    base(),
+    base().eq('status', 'active'),
+    base().eq('status', 'reserved'),
+    base().eq('status', 'draft'),
+    base().eq('status', 'completed'),
+  ])
+
+  for (const result of [all, active, reserved, draft, completed]) {
+    if (result.error) throw toAppError(result.error)
+  }
+
+  return {
+    all: all.count ?? 0,
+    active: active.count ?? 0,
+    reserved: reserved.count ?? 0,
+    draft: draft.count ?? 0,
+    completed: completed.count ?? 0,
+  }
+}
+
 /**
  * What the desk has to deal with today.
  *

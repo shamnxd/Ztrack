@@ -210,11 +210,13 @@ export function VehicleForm({
               aria-hidden="true"
             />
           }
-          className="w-full justify-between sm:w-auto"
+          className="h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal sm:h-9 sm:min-h-0 sm:w-auto sm:py-0 sm:whitespace-nowrap"
         >
-          {showMore
-            ? t('workspace.extra.fleetOpsUi.hideMoreDetails')
-            : t('workspace.extra.fleetOpsUi.moreVehicleDetails')}
+          <span className="min-w-0 flex-1 sm:flex-none">
+            {showMore
+              ? t('workspace.extra.fleetOpsUi.hideMoreDetails')
+              : t('workspace.extra.fleetOpsUi.moreVehicleDetails')}
+          </span>
         </Button>
       </div>
 

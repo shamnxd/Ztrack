@@ -45,26 +45,26 @@ function statusPillConfig(status: VehicleStatus) {
     case 'available':
       return {
         label: 'Free',
-        cls: 'bg-[#e6f5ee] text-[#127a55] dark:bg-success-500/20 dark:text-success-200',
-        dotCls: 'bg-[#127a55]',
+        cls: 'bg-positive-50 text-positive-700',
+        dotCls: 'bg-positive-600',
       }
     case 'rented':
       return {
         label: 'On rent',
-        cls: 'bg-[#ebf0fc] text-[#1e46b0] dark:bg-brand-500/20 dark:text-brand-200',
-        dotCls: 'bg-[#2a5bd7]',
+        cls: 'bg-brand-50 text-brand-800',
+        dotCls: 'bg-brand-600',
       }
     case 'reserved':
       return {
         label: 'Reserved',
-        cls: 'bg-[#ebf0fc] text-[#1e46b0] dark:bg-brand-500/20 dark:text-brand-200',
-        dotCls: 'bg-[#2a5bd7]',
+        cls: 'bg-brand-50 text-brand-800',
+        dotCls: 'bg-brand-600',
       }
     case 'maintenance':
       return {
         label: 'Service',
-        cls: 'bg-[#fcf2e1] text-[#a9620a] dark:bg-caution-500/20 dark:text-caution-200',
-        dotCls: 'bg-[#a9620a]',
+        cls: 'bg-caution-50 text-caution-700',
+        dotCls: 'bg-caution-600',
       }
     case 'unavailable':
       return {
@@ -128,7 +128,7 @@ export function MobileVehiclesBoard({
       <div className="flex items-center justify-between pt-1">
         <Link
           to={paths.more}
-          className="text-brand-600 inline-flex items-center gap-1.5 text-[16px] font-medium"
+          className="text-brand-800 inline-flex items-center gap-1.5 text-[16px] font-medium"
         >
           <ArrowLeft className="size-[18px] rtl:rotate-180" aria-hidden="true" />
           <span>{t('common.more')}</span>
@@ -155,9 +155,9 @@ export function MobileVehiclesBoard({
         ) : null}
       </div>
 
-      {/* Large Title */}
+      {/* Page Title */}
       <div className="px-1">
-        <h1 className="text-ink text-[32px] leading-[1.15] font-bold tracking-[-0.025em]">
+        <h1 className="text-ink text-[24px] leading-tight font-bold tracking-[-0.02em]">
           {t('workspace.pages.vehiclesTitle')}
         </h1>
       </div>
@@ -198,7 +198,9 @@ export function MobileVehiclesBoard({
               }}
               className={cn(
                 'inline-flex h-[34px] shrink-0 items-center gap-1 rounded-full border px-3.5 text-[14px] font-medium transition-colors',
-                active ? 'border-ink bg-ink text-surface' : 'border-line bg-surface text-ink-muted',
+                active
+                  ? 'border-brand-600 bg-brand-600 text-ink-on-brand'
+                  : 'border-line bg-surface text-ink-muted',
               )}
             >
               <span>{chip.label}</span>
@@ -247,7 +249,7 @@ export function MobileVehiclesBoard({
               {canCreate ? (
                 <Link
                   to={paths.vehicleNew}
-                  className="bg-brand-600 mt-4 inline-flex h-10 items-center rounded-[12px] px-4 text-[14px] font-semibold text-white"
+                  className="bg-brand-600 text-ink-on-brand mt-4 inline-flex h-10 items-center rounded-[12px] px-4 text-[14px] font-semibold"
                 >
                   {t('workspace.extra.fleetOpsUi.addVehicle')}
                 </Link>
@@ -256,7 +258,7 @@ export function MobileVehiclesBoard({
           )}
         </div>
       ) : (
-        <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[18px]">
+        <div className="mobile-v2-card divide-line divide-y overflow-hidden rounded-[16px]">
           {vehicles.map((vehicle) => {
             const thumbUrl = thumbnails.get(vehicle.vehicle_id)
             const pill = statusPillConfig(vehicle.effective_status)
@@ -266,9 +268,9 @@ export function MobileVehiclesBoard({
               <Link
                 key={vehicle.vehicle_id}
                 to={vehicleDetailPath(vehicle.vehicle_id)}
-                className="active:bg-surface-muted flex min-h-[70px] items-center gap-3 px-4 py-3 transition-colors"
+                className="active:bg-surface-muted flex min-h-[56px] items-center gap-2.5 px-3.5 py-2.5 transition-colors"
               >
-                <div className="bg-surface-inset flex h-[46px] w-16 shrink-0 items-center justify-center overflow-hidden rounded-[12px]">
+                <div className="bg-surface-inset flex h-10 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px]">
                   {thumbUrl ? (
                     <img
                       src={thumbUrl}
@@ -277,20 +279,20 @@ export function MobileVehiclesBoard({
                       loading="lazy"
                     />
                   ) : (
-                    <CarFront className="text-ink-subtle size-6" aria-hidden="true" />
+                    <CarFront className="text-ink-subtle size-5" aria-hidden="true" />
                   )}
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <p className="text-ink truncate text-[16px] leading-5 font-semibold">
+                  <p className="text-ink truncate text-[13.5px] leading-tight font-semibold">
                     {vehicle.make} {vehicle.model}
                   </p>
-                  <p className="text-ink-muted mt-0.5 truncate text-[13.5px]">
+                  <p className="text-ink-muted mt-0.5 truncate text-[12px]">
                     <span className="identifier">{vehicle.registration_plate}</span> ·{' '}
                     {formatMoney(vehicle.daily_rate_minor, vehicle.currency, { locale })}/d
                   </p>
                   {compState.needsAttention ? (
-                    <p className="text-critical-600 dark:text-critical-400 mt-0.5 text-[12px] font-medium">
+                    <p className="text-critical-600 dark:text-critical-400 mt-0.5 text-[11px] font-medium">
                       {compState.overall === 'expired' ? 'Doc expired' : 'Doc due soon'}
                     </p>
                   ) : null}
@@ -298,7 +300,7 @@ export function MobileVehiclesBoard({
 
                 <span
                   className={cn(
-                    'inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold',
+                    'inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold',
                     pill.cls,
                   )}
                 >
@@ -306,7 +308,7 @@ export function MobileVehiclesBoard({
                   {pill.label}
                 </span>
 
-                <ChevronRight className="text-ink-subtle size-4 shrink-0 rtl:rotate-180" />
+                <ChevronRight className="text-ink-subtle size-3.5 shrink-0 rtl:rotate-180" />
               </Link>
             )
           })}

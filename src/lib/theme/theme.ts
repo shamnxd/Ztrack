@@ -2,6 +2,7 @@ import { useLayoutEffect, useSyncExternalStore } from 'react'
 
 export type ThemePreference = 'light' | 'dark'
 export type ThemeStyle = 'default' | 'vivid' | 'volt' | 'mono'
+export type UiExperience = 'classic' | 'v2'
 
 export interface ThemeStyleSwatches {
   readonly canvas: string
@@ -184,6 +185,10 @@ export function isThemeStyle(value: string | null): value is ThemeStyle {
   return value === 'default' || value === 'vivid' || value === 'volt' || value === 'mono'
 }
 
+export function isUiExperience(value: string | null): value is UiExperience {
+  return value === 'classic' || value === 'v2'
+}
+
 export function getThemeStyleDefinition(style: ThemeStyle): ThemeStyleDefinition {
   return STYLE_BY_ID[style]
 }
@@ -191,9 +196,11 @@ export function getThemeStyleDefinition(style: ThemeStyle): ThemeStyleDefinition
 /** Read before the app loads by public/theme-init.js; keep the two in step. */
 const STORAGE_KEY = 'ztrack.theme'
 const STORAGE_STYLE_KEY = 'ztrack.theme-style'
+const STORAGE_UI_KEY = 'ztrack.ui'
 
 const listeners = new Set<() => void>()
 const styleListeners = new Set<() => void>()
+const uiListeners = new Set<() => void>()
 let forcedLightCount = 0
 
 function readPreference(): ThemePreference {
@@ -216,22 +223,38 @@ function readStyle(): ThemeStyle {
   return 'default'
 }
 
+function readUiExperience(): UiExperience {
+  try {
+    const stored = window.localStorage.getItem(STORAGE_UI_KEY)
+    if (isUiExperience(stored)) return stored
+  } catch {
+    // Storage unavailable: keep classic default.
+  }
+  return 'classic'
+}
+
 let current: ThemePreference = typeof window === 'undefined' ? 'light' : readPreference()
 let currentStyle: ThemeStyle = typeof window === 'undefined' ? 'default' : readStyle()
+let currentUi: UiExperience = typeof window === 'undefined' ? 'classic' : readUiExperience()
 
-function applyMode(mode: ThemePreference, style: ThemeStyle) {
+function applyMode(mode: ThemePreference, style: ThemeStyle, ui: UiExperience) {
   document.documentElement.dataset.theme = mode
   document.documentElement.dataset.themeStyle = style
+  if (ui === 'v2') {
+    document.documentElement.dataset.ui = 'v2'
+  } else {
+    delete document.documentElement.dataset.ui
+  }
   const themeColor = STYLE_BY_ID[style].swatches[mode].canvas
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor)
 }
 
 function applyEffectiveTheme() {
   if (forcedLightCount > 0) {
-    applyMode('light', 'default')
+    applyMode('light', 'default', 'classic')
     return
   }
-  applyMode(current, currentStyle)
+  applyMode(current, currentStyle, currentUi)
 }
 
 if (typeof document !== 'undefined') {
@@ -274,6 +297,17 @@ export function setThemeStyle(style: ThemeStyle, options?: { syncRecommendedMode
   styleListeners.forEach((listener) => listener())
 }
 
+export function setUiExperience(experience: UiExperience) {
+  currentUi = experience
+  try {
+    window.localStorage.setItem(STORAGE_UI_KEY, experience)
+  } catch {
+    // The choice still applies for this visit.
+  }
+  applyEffectiveTheme()
+  uiListeners.forEach((listener) => listener())
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener)
   const handleStorage = (event: StorageEvent) => {
@@ -306,6 +340,22 @@ function subscribeStyle(listener: () => void) {
   }
 }
 
+function subscribeUi(listener: () => void) {
+  uiListeners.add(listener)
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_UI_KEY) {
+      currentUi = readUiExperience()
+      applyEffectiveTheme()
+      listener()
+    }
+  }
+  window.addEventListener('storage', handleStorage)
+  return () => {
+    uiListeners.delete(listener)
+    window.removeEventListener('storage', handleStorage)
+  }
+}
+
 export function useThemePreference(): ThemePreference {
   return useSyncExternalStore(
     subscribe,
@@ -319,6 +369,14 @@ export function useThemeStyle(): ThemeStyle {
     subscribeStyle,
     () => currentStyle,
     () => 'default',
+  )
+}
+
+export function useUiExperience(): UiExperience {
+  return useSyncExternalStore(
+    subscribeUi,
+    () => currentUi,
+    () => 'classic',
   )
 }
 

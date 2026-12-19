@@ -135,7 +135,7 @@ export function CustomerForm({
   )
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="space-y-6" noValidate>
+    <form onSubmit={(event) => void submit(event)} className="min-w-0 space-y-6" noValidate>
       {formError ? <Alert tone="critical">{formError}</Alert> : null}
 
       {/* Contact details are a hint, never a bar: families and companies
@@ -214,11 +214,13 @@ export function CustomerForm({
               aria-hidden="true"
             />
           }
-          className="w-full justify-between sm:w-auto"
+          className="h-auto min-h-11 w-full justify-between py-2 text-start whitespace-normal sm:h-9 sm:min-h-0 sm:w-auto sm:py-0 sm:whitespace-nowrap"
         >
-          {showMore
-            ? t('workspace.extra.fleetPeopleDeep.hideMoreCustomerDetails')
-            : t('workspace.extra.fleetPeopleDeep.showMoreCustomerDetails')}
+          <span className="min-w-0 flex-1 sm:flex-none">
+            {showMore
+              ? t('workspace.extra.fleetPeopleDeep.hideMoreCustomerDetails')
+              : t('workspace.extra.fleetPeopleDeep.showMoreCustomerDetails')}
+          </span>
         </Button>
       </div>
 

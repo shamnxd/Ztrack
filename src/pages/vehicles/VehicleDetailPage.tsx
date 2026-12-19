@@ -72,6 +72,7 @@ import {
 import { formatDate, formatDateTime } from '@/lib/datetime/format'
 import { formatMoney } from '@/lib/money/money'
 import { toErrorMessage } from '@/lib/supabase/errors'
+import { useIsMobileV2 } from '@/lib/utils/use-is-desktop'
 import type { VehicleOperationalStatus } from '@/types/database'
 
 /**
@@ -84,6 +85,7 @@ import type { VehicleOperationalStatus } from '@/types/database'
  */
 export function VehicleDetailPage() {
   const { t, locale: activeLocale } = useAppTranslation()
+  const isMobileV2 = useIsMobileV2()
   const { vehicleId } = useParams<{ vehicleId: string }>()
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
@@ -308,7 +310,13 @@ export function VehicleDetailPage() {
           <Card>
             <div className="flex flex-col gap-5 p-5 sm:flex-row">
               <div className="sm:w-64">
-                <div className="border-line bg-surface-inset aspect-[4/3] overflow-hidden rounded-md border">
+                <div
+                  className={
+                    isMobileV2
+                      ? 'border-line bg-surface-inset aspect-[4/3] overflow-hidden rounded-[14px] border lg:rounded-md'
+                      : 'border-line bg-surface-inset aspect-[4/3] overflow-hidden rounded-md border'
+                  }
+                >
                   <VehicleThumbnail
                     url={primaryUrl}
                     make={vehicle.make}
@@ -722,20 +730,29 @@ export function VehicleDetailPage() {
 
 function BackLink() {
   const { t } = useAppTranslation()
+  const isMobileV2 = useIsMobileV2()
   return (
     <Link
       to={paths.vehicles}
-      className="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]"
+      className={
+        isMobileV2
+          ? 'text-brand-800 lg:text-ink-muted lg:hover:text-ink inline-flex items-center gap-1.5 text-[14px] font-medium lg:text-[0.8125rem] lg:font-normal'
+          : 'text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[0.8125rem]'
+      }
     >
-      <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden="true" />
+      <ArrowLeft
+        className={isMobileV2 ? 'size-4 lg:size-3.5 rtl:rotate-180' : 'size-3.5 rtl:rotate-180'}
+        aria-hidden="true"
+      />
       {t('nav.items.vehicles')}
     </Link>
   )
 }
 
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+  const isMobileV2 = useIsMobileV2()
   return (
-    <div className="px-5 py-3">
+    <div className={isMobileV2 ? 'px-4 py-3 sm:px-5' : 'px-5 py-3'}>
       <dt className="eyebrow">{label}</dt>
       <dd data-numeric="" className="text-ink mt-1 text-[0.8125rem]">
         {children}

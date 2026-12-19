@@ -25,7 +25,7 @@ import {
   usePlanFeature,
 } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
-import { useIsDesktop } from '@/lib/utils/use-is-desktop'
+import { useIsMobileV2 } from '@/lib/utils/use-is-desktop'
 import type { VehicleStatus } from '@/types/database'
 
 const STATUS_VALUES: readonly VehicleStatus[] = [
@@ -63,7 +63,7 @@ export function VehiclesPage() {
   const distanceUnit = useDistanceUnit()
   const [searchParams, setSearchParams] = useSearchParams()
   const [isImportOpen, setIsImportOpen] = useState(false)
-  const isDesktop = useIsDesktop()
+  const isMobileV2 = useIsMobileV2()
 
   const filters: FleetFilters = useMemo(() => {
     const sort = searchParams.get('sort') ?? 'newest'
@@ -201,7 +201,7 @@ export function VehiclesPage() {
     </div>
   ) : null
 
-  if (!isDesktop) {
+  if (isMobileV2) {
     return (
       <div className="space-y-4">
         <MobileVehiclesBoard

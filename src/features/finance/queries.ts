@@ -118,11 +118,12 @@ export function useOverpayments() {
   })
 }
 
-export function useDepositLedger() {
+export function useDepositLedger(enabled = true) {
   const organization = useOrganization()
   return useQuery({
     queryKey: financeKeys.deposits(organization.id),
     queryFn: () => fetchDepositLedger(organization.id),
+    enabled,
     staleTime: 20_000,
   })
 }

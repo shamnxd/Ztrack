@@ -27,6 +27,7 @@ import { formatDate, formatDateTime, parseIsoDate } from '@/lib/datetime/format'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { formatMoney } from '@/lib/money/money'
 import { cn } from '@/lib/utils/cn'
+import { useIsMobileV2 } from '@/lib/utils/use-is-desktop'
 import type { NotificationRow, NotificationScope } from '@/types/database'
 
 /**
@@ -44,6 +45,7 @@ import type { NotificationRow, NotificationScope } from '@/types/database'
 
 export function NotificationsPage() {
   const { t, locale: activeLocale } = useAppTranslation()
+  const isMobileV2 = useIsMobileV2()
   const organization = useOrganization()
   const locale = activeLocale || organization.locale
   const [scope, setScope] = useState<NotificationScope>('active')
@@ -232,238 +234,238 @@ export function NotificationsPage() {
 
   return (
     <>
-      {/* Mobile v2 layout (`04 · Notifications` & `20 · Notifications · empty`) */}
-      <div className="space-y-4 pb-4 lg:hidden">
-        <div className="flex h-11 items-center justify-between">
-          <Link
-            to={paths.overview}
-            className="text-brand-600 -ms-1.5 inline-flex items-center gap-0.5 text-[16px] font-medium"
-          >
-            <ChevronLeft className="size-5 rtl:rotate-180" aria-hidden="true" />
-            <span>{t('nav.mobile.home')}</span>
-          </Link>
-          {count > 0 ? (
-            <button
-              type="button"
-              disabled={markAllRead.isPending}
-              onClick={() => markAllRead.mutate()}
-              className="text-brand-600 text-[15px] font-medium disabled:opacity-50"
-            >
-              {t('workspace.extra.calendarOverview.notifMarkAllRead')}
-            </button>
-          ) : null}
-        </div>
-
-        <h1 className="text-ink px-0.5 text-[32px] font-bold tracking-[-0.025em] leading-[1.15]">
-          {t('workspace.pages.notificationsTitle')}
-        </h1>
-
-        <div
-          role="tablist"
-          aria-label={t('workspace.extra.calendarOverview.notifViewAria')}
-          className="bg-surface-inset grid grid-cols-3 gap-0.5 rounded-[11px] p-0.5"
-        >
-          {[
-            { id: 'active' as const, label: t('workspace.extra.calendarOverview.notifTabAll') },
-            {
-              id: 'attention' as const,
-              label:
-                count > 0
-                  ? `${t('workspace.extra.calendarOverview.notifTabAttention')} · ${count}`
-                  : t('workspace.extra.calendarOverview.notifTabAttention'),
-            },
-            { id: 'all' as const, label: t('workspace.extra.calendarOverview.notifTabHistory') },
-          ].map((entry) => {
-            const active = scope === entry.id || (entry.id === 'active' && scope === 'unread')
-            return (
-              <button
-                key={entry.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setScope(entry.id)
-                  setPage(0)
-                }}
-                className={cn(
-                  'truncate rounded-[9px] px-2 py-1.5 text-[13px] transition-all',
-                  active
-                    ? 'bg-surface text-ink shadow-raised font-semibold'
-                    : 'text-ink-muted font-medium',
-                )}
-              >
-                {entry.label}
-              </button>
-            )
-          })}
-        </div>
-
-        {showEmailNotice && page === 0 ? (
-          <div className="mobile-v2-card overflow-hidden">
-            <ul className="list-none">
-              <EmailVerificationNotificationItem
-                email={emailVerification.email}
-                onVerifyClick={() => setVerifyDialogOpen(true)}
-              />
-            </ul>
-          </div>
-        ) : null}
-
-        {feed.isError ? (
-          <div className="mobile-v2-card overflow-hidden">
-            <ErrorState
-              error={feed.error}
-              title={t('workspace.extra.calendarOverview.notifLoadError')}
-              onRetry={() => void feed.refetch()}
-            />
-          </div>
-        ) : feed.isPending ? (
-          <div className="space-y-3">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton key={index} className="h-20 w-full rounded-[18px]" />
-            ))}
-          </div>
-        ) : rows.length === 0 && !showEmailNotice ? (
-          <div className="mobile-v2-card px-6 py-12 text-center">
-            <div className="bg-surface-inset text-ink-subtle mx-auto mb-3.5 flex size-14 items-center justify-center rounded-full">
-              <BellOff className="size-6" aria-hidden="true" />
-            </div>
-            <p className="text-ink text-[18px] font-bold">
-              {tab.empty[0] || "You're all caught up"}
-            </p>
-            <p className="text-ink-muted mx-auto mt-1.5 max-w-[260px] text-[14px] leading-relaxed">
-              {tab.empty[1]}
-            </p>
+      {isMobileV2 ? (
+        <div className="space-y-4 pb-4">
+          <div className="flex h-11 items-center justify-between">
             <Link
-              to={paths.settings}
-              className="bg-brand-50 text-brand-700 mt-5 inline-flex h-10 items-center rounded-[12px] px-4 text-[14px] font-semibold"
+              to={paths.overview}
+              className="text-brand-600 -ms-1.5 inline-flex items-center gap-0.5 text-[16px] font-medium"
             >
-              Notification settings
+              <ChevronLeft className="size-5 rtl:rotate-180" aria-hidden="true" />
+              <span>{t('nav.mobile.home')}</span>
             </Link>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {renderMobileGroup(t('workspace.overview.today'), groupedMobile.todayRows)}
-            {renderMobileGroup('Earlier', groupedMobile.earlierRows)}
-          </div>
-        )}
-      </div>
-
-      {/* Desktop layout preserved */}
-      <div className="hidden space-y-6 lg:block">
-        <PageHeader
-          title={t('workspace.pages.notificationsTitle')}
-          description={t('workspace.pages.notificationsDesc')}
-          actions={
-            count > 0 ? (
-              <Button
-                variant="secondary"
+            {count > 0 ? (
+              <button
+                type="button"
+                disabled={markAllRead.isPending}
                 onClick={() => markAllRead.mutate()}
-                isLoading={markAllRead.isPending}
+                className="text-brand-600 text-[15px] font-medium disabled:opacity-50"
               >
                 {t('workspace.extra.calendarOverview.notifMarkAllRead')}
-              </Button>
-            ) : undefined
-          }
-        />
+              </button>
+            ) : null}
+          </div>
 
-        <Card>
-          <CardHeader
-            title={tab.label}
-            description={
-              feed.isPending || feed.isError
-                ? undefined
-                : t('workspace.extra.calendarOverview.notifItemsCount', {
-                    count: total,
-                    unit: total === 1 ? 'item' : 'items',
-                  })
-            }
-            actions={
-              <div
-                role="tablist"
-                aria-label={t('workspace.extra.calendarOverview.notifViewAria')}
-                className="border-line flex flex-wrap gap-0.5 rounded-md border p-0.5"
-              >
-                {tabs.map((entry) => (
-                  <button
-                    key={entry.scope}
-                    type="button"
-                    role="tab"
-                    aria-selected={entry.scope === scope}
-                    onClick={() => {
-                      setScope(entry.scope)
-                      setPage(0)
-                    }}
-                    className={cn(
-                      'rounded-[5px] px-2.5 py-1 text-[0.8125rem] transition-colors outline-none',
-                      'focus-visible:ring-brand-500 focus-visible:ring-2',
-                      entry.scope === scope
-                        ? 'bg-surface-inset text-ink font-medium'
-                        : 'text-ink-muted hover:text-ink',
-                    )}
-                  >
-                    {entry.label}
-                  </button>
-                ))}
+          <h1 className="text-ink px-0.5 text-[32px] font-bold tracking-[-0.025em] leading-[1.15]">
+            {t('workspace.pages.notificationsTitle')}
+          </h1>
+
+          <div
+            role="tablist"
+            aria-label={t('workspace.extra.calendarOverview.notifViewAria')}
+            className="bg-surface-inset grid grid-cols-3 gap-0.5 rounded-[11px] p-0.5"
+          >
+            {[
+              { id: 'active' as const, label: t('workspace.extra.calendarOverview.notifTabAll') },
+              {
+                id: 'attention' as const,
+                label:
+                  count > 0
+                    ? `${t('workspace.extra.calendarOverview.notifTabAttention')} · ${count}`
+                    : t('workspace.extra.calendarOverview.notifTabAttention'),
+              },
+              { id: 'all' as const, label: t('workspace.extra.calendarOverview.notifTabHistory') },
+            ].map((entry) => {
+              const active = scope === entry.id || (entry.id === 'active' && scope === 'unread')
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setScope(entry.id)
+                    setPage(0)
+                  }}
+                  className={cn(
+                    'truncate rounded-[9px] px-2 py-1.5 text-[13px] transition-all',
+                    active
+                      ? 'bg-surface text-ink shadow-raised font-semibold'
+                      : 'text-ink-muted font-medium',
+                  )}
+                >
+                  {entry.label}
+                </button>
+              )
+            })}
+          </div>
+
+          {showEmailNotice && page === 0 ? (
+            <div className="mobile-v2-card overflow-hidden">
+              <ul className="list-none">
+                <EmailVerificationNotificationItem
+                  email={emailVerification.email}
+                  onVerifyClick={() => setVerifyDialogOpen(true)}
+                />
+              </ul>
+            </div>
+          ) : null}
+
+          {feed.isError ? (
+            <div className="mobile-v2-card overflow-hidden">
+              <ErrorState
+                error={feed.error}
+                title={t('workspace.extra.calendarOverview.notifLoadError')}
+                onRetry={() => void feed.refetch()}
+              />
+            </div>
+          ) : feed.isPending ? (
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <Skeleton key={index} className="h-20 w-full rounded-[18px]" />
+              ))}
+            </div>
+          ) : rows.length === 0 && !showEmailNotice ? (
+            <div className="mobile-v2-card px-6 py-12 text-center">
+              <div className="bg-surface-inset text-ink-subtle mx-auto mb-3.5 flex size-14 items-center justify-center rounded-full">
+                <BellOff className="size-6" aria-hidden="true" />
               </div>
+              <p className="text-ink text-[18px] font-bold">
+                {tab.empty[0] || "You're all caught up"}
+              </p>
+              <p className="text-ink-muted mx-auto mt-1.5 max-w-[260px] text-[14px] leading-relaxed">
+                {tab.empty[1]}
+              </p>
+              <Link
+                to={paths.settings}
+                className="bg-brand-50 text-brand-700 mt-5 inline-flex h-10 items-center rounded-[12px] px-4 text-[14px] font-semibold"
+              >
+                Notification settings
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {renderMobileGroup(t('workspace.overview.today'), groupedMobile.todayRows)}
+              {renderMobileGroup('Earlier', groupedMobile.earlierRows)}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <PageHeader
+            title={t('workspace.pages.notificationsTitle')}
+            description={t('workspace.pages.notificationsDesc')}
+            actions={
+              count > 0 ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => markAllRead.mutate()}
+                  isLoading={markAllRead.isPending}
+                >
+                  {t('workspace.extra.calendarOverview.notifMarkAllRead')}
+                </Button>
+              ) : undefined
             }
           />
-          <CardBody className="p-0">
-            <NotificationList
-              notifications={rows}
-              isLoading={feed.isPending}
-              error={feed.error}
-              onRetry={() => void feed.refetch()}
-              locale={locale}
-              timeZone={organization.time_zone}
-              emptyTitle={tab.empty[0]}
-              emptyDescription={tab.empty[1]}
-              busyFingerprint={typeof busy === 'string' ? busy : null}
-              leadingNotice={
-                showEmailNotice && page === 0 ? (
-                  <EmailVerificationNotificationItem
-                    email={emailVerification.email}
-                    onVerifyClick={() => setVerifyDialogOpen(true)}
-                  />
-                ) : undefined
-              }
-              onMarkRead={(fingerprint) => markRead.mutate(fingerprint)}
-              onDismiss={(fingerprint) => dismiss.mutate(fingerprint)}
-              onSnooze={(fingerprint, until) => snooze.mutate({ fingerprint, until })}
-            />
 
-            {total > NOTIFICATIONS_PAGE_SIZE ? (
-              <div className="border-line flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
-                <p className="text-ink-subtle text-[0.75rem]">
-                  {t('workspace.extra.calendarOverview.notifRangeOfTotal', {
-                    start: page * NOTIFICATIONS_PAGE_SIZE + 1,
-                    end: Math.min((page + 1) * NOTIFICATIONS_PAGE_SIZE, total),
-                    total,
-                  })}
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={page === 0 || feed.isFetching}
-                    onClick={() => setPage((value) => value - 1)}
-                  >
-                    {t('workspace.extra.calendarOverview.notifNewer')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={(page + 1) * NOTIFICATIONS_PAGE_SIZE >= total || feed.isFetching}
-                    onClick={() => setPage((value) => value + 1)}
-                  >
-                    {t('workspace.extra.calendarOverview.notifOlder')}
-                  </Button>
+          <Card>
+            <CardHeader
+              title={tab.label}
+              description={
+                feed.isPending || feed.isError
+                  ? undefined
+                  : t('workspace.extra.calendarOverview.notifItemsCount', {
+                      count: total,
+                      unit: total === 1 ? 'item' : 'items',
+                    })
+              }
+              actions={
+                <div
+                  role="tablist"
+                  aria-label={t('workspace.extra.calendarOverview.notifViewAria')}
+                  className="border-line flex flex-wrap gap-0.5 rounded-md border p-0.5"
+                >
+                  {tabs.map((entry) => (
+                    <button
+                      key={entry.scope}
+                      type="button"
+                      role="tab"
+                      aria-selected={entry.scope === scope}
+                      onClick={() => {
+                        setScope(entry.scope)
+                        setPage(0)
+                      }}
+                      className={cn(
+                        'rounded-[5px] px-2.5 py-1 text-[0.8125rem] transition-colors outline-none',
+                        'focus-visible:ring-brand-500 focus-visible:ring-2',
+                        entry.scope === scope
+                          ? 'bg-surface-inset text-ink font-medium'
+                          : 'text-ink-muted hover:text-ink',
+                      )}
+                    >
+                      {entry.label}
+                    </button>
+                  ))}
                 </div>
-              </div>
-            ) : null}
-          </CardBody>
-        </Card>
-      </div>
+              }
+            />
+            <CardBody className="p-0">
+              <NotificationList
+                notifications={rows}
+                isLoading={feed.isPending}
+                error={feed.error}
+                onRetry={() => void feed.refetch()}
+                locale={locale}
+                timeZone={organization.time_zone}
+                emptyTitle={tab.empty[0]}
+                emptyDescription={tab.empty[1]}
+                busyFingerprint={typeof busy === 'string' ? busy : null}
+                leadingNotice={
+                  showEmailNotice && page === 0 ? (
+                    <EmailVerificationNotificationItem
+                      email={emailVerification.email}
+                      onVerifyClick={() => setVerifyDialogOpen(true)}
+                    />
+                  ) : undefined
+                }
+                onMarkRead={(fingerprint) => markRead.mutate(fingerprint)}
+                onDismiss={(fingerprint) => dismiss.mutate(fingerprint)}
+                onSnooze={(fingerprint, until) => snooze.mutate({ fingerprint, until })}
+              />
+
+              {total > NOTIFICATIONS_PAGE_SIZE ? (
+                <div className="border-line flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+                  <p className="text-ink-subtle text-[0.75rem]">
+                    {t('workspace.extra.calendarOverview.notifRangeOfTotal', {
+                      start: page * NOTIFICATIONS_PAGE_SIZE + 1,
+                      end: Math.min((page + 1) * NOTIFICATIONS_PAGE_SIZE, total),
+                      total,
+                    })}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={page === 0 || feed.isFetching}
+                      onClick={() => setPage((value) => value - 1)}
+                    >
+                      {t('workspace.extra.calendarOverview.notifNewer')}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={(page + 1) * NOTIFICATIONS_PAGE_SIZE >= total || feed.isFetching}
+                      onClick={() => setPage((value) => value + 1)}
+                    >
+                      {t('workspace.extra.calendarOverview.notifOlder')}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </CardBody>
+          </Card>
+        </div>
+      )}
 
       <VerifyEmailDialog
         open={verifyDialogOpen}
