@@ -5,6 +5,7 @@ import {
   CarFront,
   ChevronRight,
   CreditCard,
+  FileText,
   IdCard,
   KeyRound,
   Receipt,
@@ -89,6 +90,15 @@ export function MobileCreateSheet({ open, onOpenChange }: MobileCreateSheetProps
   ].filter((item) => item.visible)
 
   const moreActions: readonly ActionItem[] = [
+    {
+      label: 'Create quotation',
+      to: paths.quotationNew,
+      icon: FileText,
+      visible:
+        !isSubscriptionExpired &&
+        can(role, 'rentals.create', overrides) &&
+        isPlanFeatureEnabled(planLimits, 'quotations'),
+    },
     {
       label: 'Create invoice',
       to: paths.invoiceNew,

@@ -4,7 +4,6 @@ import {
   CarFront,
   Check,
   FileSignature,
-  Plus,
   Search,
   SearchX,
   SlidersHorizontal,
@@ -445,19 +444,6 @@ export function MobileRentalsBoard({
                 <span className="bg-brand-600 border-surface absolute end-1.5 top-1.5 size-2 rounded-full border" />
               ) : null}
             </button>
-          ) : null}
-          {canCreate ? (
-            <Link
-              to={boardTab === 'quotations' ? paths.quotationNew : paths.rentalNew}
-              aria-label={
-                boardTab === 'quotations'
-                  ? t('workspace.extra.quotations.newQuotation')
-                  : t('nav.mobile.newRental')
-              }
-              className="bg-brand-600 text-ink-on-brand flex size-9 items-center justify-center rounded-full shadow-sm"
-            >
-              <Plus className="size-[18px]" aria-hidden="true" />
-            </Link>
           ) : null}
         </div>
       </div>

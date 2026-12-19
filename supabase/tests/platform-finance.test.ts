@@ -302,5 +302,16 @@ describe('platform admin finance: partners, expenses, account balances, and refu
         ),
       ),
     ).rejects.toThrow(/locked through/i)
+
+    // Deferred balance constraint trigger must be SECURITY DEFINER so COMMIT-time checks do not fail as `authenticated`.
+    const [triggerFn] = await db.asServiceRole(admin.userId, (session) =>
+      session.sql<{ prosecdef: boolean }>(
+        `select p.prosecdef
+           from pg_proc p
+           join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'app' and p.proname = 'assert_platform_journal_balanced'`,
+      ),
+    )
+    expect(triggerFn?.prosecdef).toBe(true)
   }, 60_000)
 })
