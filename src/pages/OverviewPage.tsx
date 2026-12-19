@@ -948,22 +948,9 @@ function MobileV2Overview({
                 <Skeleton className="h-9 w-full" />
               </div>
             ) : todayMovements.length === 0 ? (
-              <div className="flex items-center justify-between gap-2.5 px-3.5 py-3">
-                <div className="min-w-0">
-                  <p className="text-ink text-[13px] font-semibold">No pickups or returns today</p>
-                  <p className="text-ink-subtle text-[11.5px]">
-                    Schedule a rental or open calendar
-                  </p>
-                </div>
-                {canCreateRentals ? (
-                  <Link
-                    to={paths.rentalNew}
-                    className="bg-brand-600 text-ink-on-brand inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[12px] font-semibold"
-                  >
-                    <Plus className="size-3.5" aria-hidden="true" />
-                    {t('workspace.overview.newRental')}
-                  </Link>
-                ) : null}
+              <div className="px-3.5 py-3">
+                <p className="text-ink text-[13px] font-semibold">No pickups or returns today</p>
+                <p className="text-ink-subtle text-[11.5px]">Schedule a rental or open calendar</p>
               </div>
             ) : (
               <>
