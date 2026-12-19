@@ -22,11 +22,12 @@ export function CustomerNewPage() {
   const attachDocument = useAttachInitialCustomerDocument()
   const [error, setError] = useState<string | null>(null)
   const [savedCustomer, setSavedCustomer] = useState<Customer | null>(null)
-  const [savedDocument, setSavedDocument] = useState<CustomerDocument | null>(null)
+  const [savedDocuments, setSavedDocuments] = useState<Record<string, CustomerDocument>>({})
 
   const handleSubmit = async (
     values: CustomerFormValues,
     initialDocument?: InitialCustomerDocumentPayload,
+    additionalDocuments?: readonly InitialCustomerDocumentPayload[],
   ) => {
     setError(null)
     try {
@@ -35,28 +36,42 @@ export function CustomerNewPage() {
         setSavedCustomer(customer)
       }
 
-      if (initialDocument) {
-        const result = await attachDocument.mutateAsync({
-          customerId: customer.id,
-          values: initialDocument.values,
-          file: initialDocument.file,
-          existingDocument: savedDocument,
-        })
-        setSavedDocument(result.document)
+      const documentsToAttach = [
+        ...(initialDocument ? [initialDocument] : []),
+        ...(additionalDocuments ?? []),
+      ]
 
-        if (result.uploadError) {
-          toast.error(
-            'Customer saved, but scan upload failed',
-            `${toErrorMessage(result.uploadError)} You can attach the scan from their profile.`,
-          )
-          void navigate(customerDetailPath(customer.id), { replace: true })
-          return
+      let anyUploadError: unknown = null
+      if (documentsToAttach.length > 0) {
+        const nextSaved = { ...savedDocuments }
+        for (const docPayload of documentsToAttach) {
+          const docKey = `${docPayload.values.documentType}:${docPayload.values.documentNumber}`
+          const result = await attachDocument.mutateAsync({
+            customerId: customer.id,
+            values: docPayload.values,
+            file: docPayload.file,
+            existingDocument: nextSaved[docKey] ?? null,
+          })
+          nextSaved[docKey] = result.document
+          if (result.uploadError && !anyUploadError) {
+            anyUploadError = result.uploadError
+          }
         }
+        setSavedDocuments(nextSaved)
+      }
+
+      if (anyUploadError) {
+        toast.error(
+          'Customer saved, but scan upload failed',
+          `${toErrorMessage(anyUploadError)} You can attach the scan from their profile.`,
+        )
+        void navigate(customerDetailPath(customer.id), { replace: true })
+        return
       }
 
       toast.success(
         'Customer added',
-        initialDocument
+        documentsToAttach.length > 0
           ? `${customer.display_name} and identification details are now on file.`
           : `${customer.display_name} is now on file.`,
       )
@@ -109,7 +124,9 @@ export function CustomerNewPage() {
         submitLabel={t('common.add')}
         isSubmitting={create.isPending || attachDocument.isPending}
         currentCustomerId={savedCustomer?.id}
-        onSubmit={(values, initialDocument) => void handleSubmit(values, initialDocument)}
+        onSubmit={(values, initialDocument, additionalDocuments) =>
+          void handleSubmit(values, initialDocument, additionalDocuments)
+        }
         onCancel={() => void navigate(paths.customers)}
       />
     </div>

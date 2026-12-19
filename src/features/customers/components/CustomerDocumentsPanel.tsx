@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Download, FileText, IdCard, Paperclip, Plus, Trash2, Upload } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useContext, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 
 import {
@@ -25,12 +25,19 @@ import {
   evaluateCompliance,
 } from '@/lib/compliance/expiry'
 import { formatDate, parseIsoDate } from '@/lib/datetime/format'
+import { WorkspaceContext } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { getCountryName, listCountries } from '@/lib/i18n/regions'
 import { toErrorMessage } from '@/lib/supabase/errors'
-import type { CustomerDocument } from '@/types/database'
+import type { CustomerDocument, CustomerDocumentType, CustomerType } from '@/types/database'
 
-import { DOCUMENT_TYPE_LABELS, DOCUMENT_TYPE_OPTIONS } from '../identity'
+import {
+  documentHasIssuingCountry,
+  documentHasValidityDates,
+  getCorporateCustomerLabels,
+  getDocumentTypeLabel,
+  getDocumentTypeOptions,
+} from '../identity'
 import { DOCUMENT_MIME_TYPES, signDocumentUrl } from '../documents'
 import {
   useCreateCustomerDocument,
@@ -50,6 +57,7 @@ import { SensitiveValue } from './SensitiveValue'
 export interface CustomerDocumentsPanelProps {
   organizationId: string
   customerId: string
+  customerType?: CustomerType
   compliance: ComplianceOptions
   locale: string
   canEdit: boolean
@@ -69,6 +77,7 @@ export interface CustomerDocumentsPanelProps {
 export function CustomerDocumentsPanel({
   organizationId,
   customerId,
+  customerType = 'individual',
   compliance,
   locale,
   canEdit,
@@ -77,6 +86,8 @@ export function CustomerDocumentsPanel({
   const { t } = useAppTranslation()
   const toast = useToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const countryCode = useContext(WorkspaceContext)?.organization?.country_code ?? null
+  const corporateLabels = useMemo(() => getCorporateCustomerLabels(countryCode), [countryCode])
 
   const [isAdding, setIsAdding] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<CustomerDocument | null>(null)
@@ -102,8 +113,16 @@ export function CustomerDocumentsPanel({
     }
   }
 
+  const corporateDocs = documents.filter(
+    (entry) => entry.document_type === 'company_registration' || entry.document_type === 'tax_id',
+  )
   const licences = documents.filter((entry) => entry.document_type === 'driver_license')
-  const identity = documents.filter((entry) => entry.document_type !== 'driver_license')
+  const identity = documents.filter(
+    (entry) =>
+      entry.document_type !== 'driver_license' &&
+      entry.document_type !== 'company_registration' &&
+      entry.document_type !== 'tax_id',
+  )
 
   return (
     <>
@@ -159,6 +178,10 @@ export function CustomerDocumentsPanel({
           <div className="divide-line divide-y">
             {[
               {
+                label: 'Company registration & tax IDs',
+                entries: corporateDocs,
+              },
+              {
                 label: t('workspace.extra.fleetPeopleDeep.drivingLicenceHeading'),
                 entries: licences,
               },
@@ -177,13 +200,14 @@ export function CustomerDocumentsPanel({
                       const expiry = document.expires_on
                         ? parseIsoDate(document.expires_on, compliance.timeZone)
                         : null
+                      const docTypeLabel = getDocumentTypeLabel(document.document_type, countryCode)
 
                       return (
                         <li key={document.id} className="px-4 py-3.5 sm:px-5">
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0 flex-1 space-y-1">
                               <p className="text-ink text-[0.8125rem] font-medium break-words">
-                                {DOCUMENT_TYPE_LABELS[document.document_type]}
+                                {docTypeLabel}
                                 {document.issuing_country ? (
                                   <span className="text-ink-muted ms-2 font-normal">
                                     {getCountryName(document.issuing_country, locale)}
@@ -191,11 +215,19 @@ export function CustomerDocumentsPanel({
                                 ) : null}
                               </p>
 
+                              {document.holder_name ? (
+                                <p className="text-ink-muted text-[0.75rem] break-words">
+                                  {corporateLabels.authorizedPersonLabel}:{' '}
+                                  <span className="text-ink font-medium">
+                                    {document.holder_name}
+                                  </span>
+                                </p>
+                              ) : null}
+
                               <SensitiveValue
                                 value={document.document_number}
                                 label={t('workspace.extra.fleetPeopleDeep.docNumberLower', {
-                                  docType:
-                                    DOCUMENT_TYPE_LABELS[document.document_type].toLowerCase(),
+                                  docType: docTypeLabel.toLowerCase(),
                                 })}
                               />
 
@@ -260,8 +292,7 @@ export function CustomerDocumentsPanel({
                                   aria-label={t(
                                     'workspace.extra.fleetPeopleDeep.deleteDocTypeAria',
                                     {
-                                      docType:
-                                        DOCUMENT_TYPE_LABELS[document.document_type].toLowerCase(),
+                                      docType: docTypeLabel.toLowerCase(),
                                     },
                                   )}
                                 >
@@ -321,6 +352,8 @@ export function CustomerDocumentsPanel({
         open={isAdding}
         onOpenChange={setIsAdding}
         organizationId={organizationId}
+        customerType={customerType}
+        countryCode={countryCode}
         isPending={create.isPending}
         onSubmit={(values) =>
           create.mutate(values, {
@@ -362,27 +395,43 @@ interface AddDocumentDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   organizationId: string
+  customerType: CustomerType
+  countryCode: string | null
   isPending: boolean
   onSubmit: (values: CustomerDocumentFormValues) => void
 }
 
-function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocumentDialogProps) {
+function AddDocumentDialog({
+  open,
+  onOpenChange,
+  customerType,
+  countryCode,
+  isPending,
+  onSubmit,
+}: AddDocumentDialogProps) {
   const { t, locale: activeLocale } = useAppTranslation()
   const countries = listCountries(activeLocale)
+  const docOptions = useMemo(() => getDocumentTypeOptions(countryCode, 'all'), [countryCode])
+  const corporateLabels = useMemo(() => getCorporateCustomerLabels(countryCode), [countryCode])
+  const defaultDocType = customerType === 'company' ? 'company_registration' : 'passport'
 
   const {
     control,
     register,
+    setValue,
     handleSubmit,
     reset,
     formState: { errors },
   } = useForm<CustomerDocumentFormInput, unknown, CustomerDocumentFormValues>({
     resolver: zodResolver(customerDocumentSchema),
-    defaultValues: emptyDocumentForm(),
+    defaultValues: emptyDocumentForm(defaultDocType),
   })
 
   const documentType = useWatch({ control, name: 'documentType' })
   const isLicence = documentType === 'driver_license'
+  const hasCountryField = documentHasIssuingCountry(documentType, countryCode)
+  const hasValidityFields = documentHasValidityDates(documentType, countryCode)
+  const showHolderField = customerType === 'company' && documentType !== 'company_registration'
 
   const submit = handleSubmit((values) => onSubmit(values))
 
@@ -391,7 +440,7 @@ function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocum
       open={open}
       onOpenChange={(next) => {
         onOpenChange(next)
-        if (!next) reset(emptyDocumentForm())
+        if (!next) reset(emptyDocumentForm(defaultDocType))
       }}
     >
       <DialogContent
@@ -409,24 +458,53 @@ function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocum
         }
       >
         <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className={hasCountryField ? 'grid gap-4 sm:grid-cols-2' : 'grid gap-4'}>
             <Field label={t('workspace.extra.fleetPeopleDeep.docTypeLabel')} required>
-              <Select options={DOCUMENT_TYPE_OPTIONS} {...register('documentType')} />
-            </Field>
-
-            <Field
-              label={t('workspace.extra.fleetPeopleDeep.issuingCountryLabel')}
-              error={errors.issuingCountry?.message}
-            >
               <Select
-                options={[
-                  { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
-                  ...countries,
-                ]}
-                {...register('issuingCountry')}
+                options={docOptions}
+                {...register('documentType', {
+                  onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                    const nextType = event.target.value as CustomerDocumentType
+                    if (!documentHasIssuingCountry(nextType, countryCode)) {
+                      setValue('issuingCountry', '')
+                    }
+                    if (!documentHasValidityDates(nextType, countryCode)) {
+                      setValue('issuedOn', '')
+                      setValue('expiresOn', '')
+                    }
+                    if (nextType !== 'driver_license') {
+                      setValue('licenseClasses', '')
+                    }
+                  },
+                })}
               />
             </Field>
+
+            {hasCountryField ? (
+              <Field
+                label={t('workspace.extra.fleetPeopleDeep.issuingCountryLabel')}
+                error={errors.issuingCountry?.message}
+              >
+                <Select
+                  options={[
+                    { value: '', label: t('workspace.extra.fleetPeopleDeep.notRecordedOption') },
+                    ...countries,
+                  ]}
+                  {...register('issuingCountry')}
+                />
+              </Field>
+            ) : null}
           </div>
+
+          {showHolderField ? (
+            <Field label={corporateLabels.authorizedPersonLabel} error={errors.holderName?.message}>
+              <Input
+                autoComplete="name"
+                placeholder={corporateLabels.authorizedPersonPlaceholder}
+                {...register('holderName')}
+              />
+            </Field>
+          ) : null}
 
           <Field
             label={t('workspace.extra.fleetPeopleDeep.docNumberLabel')}
@@ -441,21 +519,23 @@ function AddDocumentDialog({ open, onOpenChange, isPending, onSubmit }: AddDocum
             />
           </Field>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label={t('workspace.extra.fleetPeopleDeep.issuedOn')}
-              error={errors.issuedOn?.message}
-            >
-              <Input type="date" {...register('issuedOn')} />
-            </Field>
+          {hasValidityFields ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label={t('workspace.extra.fleetPeopleDeep.issuedOn')}
+                error={errors.issuedOn?.message}
+              >
+                <Input type="date" {...register('issuedOn')} />
+              </Field>
 
-            <Field
-              label={t('workspace.extra.fleetPeopleDeep.expiresOn')}
-              error={errors.expiresOn?.message}
-            >
-              <Input type="date" {...register('expiresOn')} />
-            </Field>
-          </div>
+              <Field
+                label={t('workspace.extra.fleetPeopleDeep.expiresOn')}
+                error={errors.expiresOn?.message}
+              >
+                <Input type="date" {...register('expiresOn')} />
+              </Field>
+            </div>
+          ) : null}
 
           {isLicence ? (
             <Field

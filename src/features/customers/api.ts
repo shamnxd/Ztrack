@@ -268,6 +268,7 @@ interface CustomerWritePayload {
   last_name: string | null
   company_name: string | null
   name_ar: string | null
+  tax_identifier: string | null
   email: string | null
   phone: string | null
   secondary_phone: string | null
@@ -290,6 +291,7 @@ function toRow(values: CustomerFormValues): CustomerWritePayload {
     last_name: values.lastName,
     company_name: values.companyName,
     name_ar: values.nameAr,
+    tax_identifier: values.taxIdentifier ?? null,
     email: values.email,
     phone: values.phone,
     secondary_phone: values.secondaryPhone,
@@ -485,6 +487,7 @@ export async function createCustomerDocument(
       issued_on: values.issuedOn,
       expires_on: values.expiresOn,
       license_classes: values.licenseClasses,
+      holder_name: values.holderName ?? null,
       notes: values.notes,
     })
     .select('*')

@@ -9,6 +9,7 @@ import {
   Plus,
   RefreshCw,
   Send,
+  Share2,
   Trash2,
   Wallet,
 } from 'lucide-react'
@@ -34,6 +35,8 @@ import {
   ListPagination,
   ListToolbar,
   PageHeader,
+  PdfShareDialog,
+  type PdfShareTarget,
   Select,
   SkeletonTable,
   useToast,
@@ -47,7 +50,7 @@ import {
   unappliedCreditsByRentalMap,
 } from '@/features/finance/domain'
 import { buildInvoicePdfData } from '@/features/finance/invoice-data'
-import { downloadInvoicePdf } from '@/features/finance/invoice-pdf'
+import { downloadInvoicePdf, shareInvoicePdf } from '@/features/finance/invoice-pdf'
 import { resolveInvoiceTemplatePrefs } from '@/features/finance/invoice-presets'
 import {
   INVOICE_STATUS_LABELS,
@@ -109,6 +112,8 @@ export function InvoicesPage() {
   const [collectRental, setCollectRental] = useState<RentalBoardEntry | null>(null)
   const [syncingId, setSyncingId] = useState<string | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [sharingId, setSharingId] = useState<string | null>(null)
+  const [shareTarget, setShareTarget] = useState<PdfShareTarget | null>(null)
 
   const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
   const setPage = (nextPage: number) => {
@@ -327,41 +332,43 @@ export function InvoicesPage() {
     }
   }
 
+  const prepareInvoicePdfData = async (inv: InvoiceRecord) => {
+    const customer = customerMap.get(inv.customer_id) ?? null
+    const rental = inv.rental_id ? (rentalMap.get(inv.rental_id) ?? null) : null
+    const unappliedCredits = inv.rental_id ? (unappliedCreditsByRental.get(inv.rental_id) ?? 0) : 0
+    const rec = reconcileInvoiceWithRental(inv, rental ?? undefined, unappliedCredits)
+    const rentalLineItems =
+      inv.document_type === 'tax_invoice' && inv.rental_id
+        ? await fetchRentalLineItems(inv.rental_id).catch(() => [])
+        : []
+    const templatePrefs = resolveInvoiceTemplatePrefs(settings, organization.id)
+    return buildInvoicePdfData({
+      invoice: inv,
+      organization,
+      customer,
+      customerNameFallback:
+        customer?.display_name ?? t('workspace.extra.financePagesDeep.customerFallbackName'),
+      rental,
+      rentalLineItems,
+      livePaidMinor:
+        inv.document_type === 'tax_invoice' && inv.status !== 'draft' && inv.status !== 'voided'
+          ? rec.livePaidMinor
+          : null,
+      liveDueMinor:
+        inv.document_type === 'tax_invoice' && inv.status !== 'draft' && inv.status !== 'voided'
+          ? rec.liveDueMinor
+          : null,
+      templatePrefs,
+      logoUrl: logoUrl ?? null,
+      signatureUrl,
+      sealUrl,
+    })
+  }
+
   const handleDownloadPdf = async (inv: InvoiceRecord) => {
     setDownloadingId(inv.id)
     try {
-      const customer = customerMap.get(inv.customer_id) ?? null
-      const rental = inv.rental_id ? (rentalMap.get(inv.rental_id) ?? null) : null
-      const unappliedCredits = inv.rental_id
-        ? (unappliedCreditsByRental.get(inv.rental_id) ?? 0)
-        : 0
-      const rec = reconcileInvoiceWithRental(inv, rental ?? undefined, unappliedCredits)
-      const rentalLineItems =
-        inv.document_type === 'tax_invoice' && inv.rental_id
-          ? await fetchRentalLineItems(inv.rental_id).catch(() => [])
-          : []
-      const templatePrefs = resolveInvoiceTemplatePrefs(settings, organization.id)
-      const data = buildInvoicePdfData({
-        invoice: inv,
-        organization,
-        customer,
-        customerNameFallback:
-          customer?.display_name ?? t('workspace.extra.financePagesDeep.customerFallbackName'),
-        rental,
-        rentalLineItems,
-        livePaidMinor:
-          inv.document_type === 'tax_invoice' && inv.status !== 'draft' && inv.status !== 'voided'
-            ? rec.livePaidMinor
-            : null,
-        liveDueMinor:
-          inv.document_type === 'tax_invoice' && inv.status !== 'draft' && inv.status !== 'voided'
-            ? rec.liveDueMinor
-            : null,
-        templatePrefs,
-        logoUrl: logoUrl ?? null,
-        signatureUrl,
-        sealUrl,
-      })
+      const data = await prepareInvoicePdfData(inv)
       await downloadInvoicePdf(data)
     } catch (cause) {
       toast.error(
@@ -370,6 +377,28 @@ export function InvoicesPage() {
       )
     } finally {
       setDownloadingId(null)
+    }
+  }
+
+  const handleShareInvoice = async (inv: InvoiceRecord) => {
+    setSharingId(inv.id)
+    try {
+      const data = await prepareInvoicePdfData(inv)
+      const fallbackTarget = await shareInvoicePdf(data, {
+        amountLabel: formatMoney(inv.total_minor, inv.currency, { locale }),
+        documentLabel: INVOICE_TYPE_LABELS[inv.document_type],
+        onView: () => setPreviewing(inv),
+      })
+      if (fallbackTarget) {
+        setShareTarget(fallbackTarget)
+      }
+    } catch (cause) {
+      toast.error(
+        t('workspace.extra.financePagesDeep.couldNotDownloadPdfToast'),
+        toErrorMessage(cause),
+      )
+    } finally {
+      setSharingId(null)
     }
   }
 
@@ -749,6 +778,17 @@ export function InvoicesPage() {
                             </Button>
                           )}
 
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={t('common.share')}
+                            title={t('common.share')}
+                            isLoading={sharingId === inv.id}
+                            onClick={() => void handleShareInvoice(inv)}
+                          >
+                            <Share2 className="size-3.5" aria-hidden="true" />
+                          </Button>
+
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button
@@ -767,6 +807,13 @@ export function InvoicesPage() {
                               <DropdownMenuItem onSelect={() => setPreviewing(inv)}>
                                 <Eye aria-hidden="true" />
                                 {t('workspace.extra.financeUi.preview')}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                disabled={sharingId === inv.id}
+                                onSelect={() => void handleShareInvoice(inv)}
+                              >
+                                <Share2 aria-hidden="true" />
+                                {t('common.share')}
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 disabled={downloadingId === inv.id}
@@ -958,64 +1005,85 @@ export function InvoicesPage() {
                       )}
                     </div>
 
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={t('workspace.extra.financePagesDeep.moreActionsNamedAria', {
-                            number: inv.invoice_number,
-                          })}
-                          className="size-8 p-0"
-                        >
-                          <MoreHorizontal className="size-4" aria-hidden="true" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setPreviewing(inv)}>
-                          <Eye aria-hidden="true" />
-                          {t('workspace.extra.financeUi.preview')}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={downloadingId === inv.id}
-                          onSelect={() => void handleDownloadPdf(inv)}
-                        >
-                          <Download aria-hidden="true" />
-                          {t('workspace.extra.financePagesDeep.downloadPdfBtn')}
-                        </DropdownMenuItem>
-                        {canSync && canCollect ? (
-                          <DropdownMenuItem onSelect={() => void syncFromContract(inv)}>
-                            <RefreshCw aria-hidden="true" />
-                            {t('workspace.extra.financeUi.syncWithContract')}
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t('common.share')}
+                        title={t('common.share')}
+                        isLoading={sharingId === inv.id}
+                        onClick={() => void handleShareInvoice(inv)}
+                      >
+                        <Share2 className="size-3.5" aria-hidden="true" />
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={t('workspace.extra.financePagesDeep.moreActionsNamedAria', {
+                              number: inv.invoice_number,
+                            })}
+                            className="size-8 p-0"
+                          >
+                            <MoreHorizontal className="size-4" aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setPreviewing(inv)}>
+                            <Eye aria-hidden="true" />
+                            {t('workspace.extra.financeUi.preview')}
                           </DropdownMenuItem>
-                        ) : null}
-                        {canUpdate &&
-                        inv.status === 'issued' &&
-                        inv.document_type === 'tax_invoice' &&
-                        (!inv.rental_id || (rental && rental.balance_due_minor <= 0)) &&
-                        (canCollect || canSync) ? (
-                          <DropdownMenuItem onSelect={() => void quickStatus(inv, 'paid')}>
-                            <CheckCircle2 aria-hidden="true" />
-                            {t('workspace.extra.financeUi.markPaid')}
+                          <DropdownMenuItem
+                            disabled={sharingId === inv.id}
+                            onSelect={() => void handleShareInvoice(inv)}
+                          >
+                            <Share2 aria-hidden="true" />
+                            {t('common.share')}
                           </DropdownMenuItem>
-                        ) : null}
-                        {canUpdate ? (
-                          <DropdownMenuItem onSelect={() => void navigate(invoiceEditPath(inv.id))}>
-                            <Pencil aria-hidden="true" />
-                            {t('workspace.extra.financePagesDeep.editBtn')}
+                          <DropdownMenuItem
+                            disabled={downloadingId === inv.id}
+                            onSelect={() => void handleDownloadPdf(inv)}
+                          >
+                            <Download aria-hidden="true" />
+                            {t('workspace.extra.financePagesDeep.downloadPdfBtn')}
                           </DropdownMenuItem>
-                        ) : null}
-                        {canDelete ? (
-                          <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem tone="critical" onSelect={() => setDeleting(inv)}>
-                              <Trash2 aria-hidden="true" />
-                              {t('workspace.extra.financePagesDeep.deleteBtn')}
+                          {canSync && canCollect ? (
+                            <DropdownMenuItem onSelect={() => void syncFromContract(inv)}>
+                              <RefreshCw aria-hidden="true" />
+                              {t('workspace.extra.financeUi.syncWithContract')}
                             </DropdownMenuItem>
-                          </>
-                        ) : null}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                          ) : null}
+                          {canUpdate &&
+                          inv.status === 'issued' &&
+                          inv.document_type === 'tax_invoice' &&
+                          (!inv.rental_id || (rental && rental.balance_due_minor <= 0)) &&
+                          (canCollect || canSync) ? (
+                            <DropdownMenuItem onSelect={() => void quickStatus(inv, 'paid')}>
+                              <CheckCircle2 aria-hidden="true" />
+                              {t('workspace.extra.financeUi.markPaid')}
+                            </DropdownMenuItem>
+                          ) : null}
+                          {canUpdate ? (
+                            <DropdownMenuItem
+                              onSelect={() => void navigate(invoiceEditPath(inv.id))}
+                            >
+                              <Pencil aria-hidden="true" />
+                              {t('workspace.extra.financePagesDeep.editBtn')}
+                            </DropdownMenuItem>
+                          ) : null}
+                          {canDelete ? (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem tone="critical" onSelect={() => setDeleting(inv)}>
+                                <Trash2 aria-hidden="true" />
+                                {t('workspace.extra.financePagesDeep.deleteBtn')}
+                              </DropdownMenuItem>
+                            </>
+                          ) : null}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </div>
                 </li>
               )
@@ -1054,7 +1122,11 @@ export function InvoicesPage() {
             : null
         }
         onClose={() => setPreviewing(null)}
+        onShare={previewing ? () => void handleShareInvoice(previewing) : undefined}
+        isSharing={previewing ? sharingId === previewing.id : false}
       />
+
+      <PdfShareDialog target={shareTarget} onClose={() => setShareTarget(null)} />
 
       <ConfirmDialog
         open={deleting !== null}

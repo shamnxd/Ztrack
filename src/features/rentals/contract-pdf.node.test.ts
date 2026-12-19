@@ -746,4 +746,150 @@ describe('the contract PDF', () => {
     )
     expect(pdf.length).toBeGreaterThan(unmarkedPdf.length)
   }, 30_000)
+
+  it('keeps bilingual Page 1 and Page 2 on 2 pages with customer signature on both even with full Arabic details and logo', async () => {
+    const logoPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
+    const renterPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaGAAAAEEAIFw9selAAAAAElFTkSuQmCC'
+    const base = snapshot()
+    const richBilingual = snapshot({
+      agency: {
+        ...base.agency,
+        name: 'Al Noor Rent A Car LLC',
+        legal_name: 'Al Noor Rent A Car & Trading LLC',
+        name_ar: 'شركة النور لتأجير السيارات ش.م.م',
+        commercial_registration_no: 'CR-1284920',
+        address_line1: 'Building 42, Way 3015, Al Khuwair',
+        address_line2: 'Muscat Governorate',
+        address_ar: 'مبنى ٤٢، الخوير، محافظة مسقط، سلطنة عمان',
+        country_code: 'OM',
+        time_zone: 'Asia/Muscat',
+        agreement_template: 'bilingual_om',
+        bilingual_agreement_enabled: true,
+      },
+      renter: {
+        ...base.renter,
+        display_name: 'Mohammed Salim Al Harthi',
+        name_ar: 'محمد سالم الحارثي',
+        address_line1: 'Villa 18, Street 12, Bawshar',
+        address_line2: 'PO Box 412, PC 130',
+        city: 'Muscat',
+      },
+      drivers: [
+        {
+          ...base.drivers[0]!,
+          display_name: 'Mohammed Salim Al Harthi',
+          name_ar: 'محمد سالم الحارثي',
+        },
+        {
+          ...base.drivers[1]!,
+          display_name: 'Khalid Nasser Al Balushi',
+          name_ar: 'خالد ناصر البلوشي',
+        },
+      ],
+      rental: {
+        ...base.rental,
+        pickup_location: 'Muscat International Airport Terminal 1',
+        return_location: 'Al Khuwair Main Office',
+        notes: 'Deliver with full tank and spare key; child seat provided.',
+        delivered_by: 'Hassan',
+        collected_by: 'Yousuf',
+      },
+      handover: {
+        ...base.handover,
+        pickup_condition_notes: 'Minor scuff on rear bumper corner noted at handover.',
+      },
+    })
+
+    const pdf = await render(richBilingual, {
+      logoUrl: logoPng,
+      renterSignatureUrl: renterPng,
+      signedAt: '2028-04-03T10:30:00.000Z',
+    })
+    const raw = pdf.toString('latin1')
+    const pageMatches = [...raw.matchAll(/\/Type\s*\/Page\b[\s\S]*?\/Contents\s+(\d+)\s+0\s+R/g)]
+    expect(pageMatches).toHaveLength(2)
+
+    const countPageImages = (objNum: string): number => {
+      const objPattern = new RegExp(`\\b${objNum}\\s+0\\s+obj[\\s\\S]*?stream\\r?\\n`)
+      const objMatch = objPattern.exec(raw)
+      if (!objMatch) return 0
+      const start = objMatch.index + objMatch[0].length
+      const end = raw.indexOf('endstream', start)
+      if (end === -1) return 0
+      const content = inflateSync(pdf.subarray(start, end)).toString('latin1')
+      return content.match(/\/(?:I|Im|Image)\d+\s+Do\b/g)?.length ?? 0
+    }
+
+    // Page 1 draws logo + renter signature (2 images); Page 2 draws renter signature (1 image)
+    expect(pageMatches.map((m) => countPageImages(m[1]!))).toEqual([2, 1])
+  }, 60_000)
+
+  it('draws the customer signature on Page 2 even when custom terms exceed a single Terms page', async () => {
+    const png1x1 =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaGAAAAEEAIFw9selAAAAAElFTkSuQmCC'
+    const base = snapshot()
+    const longEn = Array.from(
+      { length: 24 },
+      (_, idx) =>
+        `${idx + 1}. The renter agrees to comply with all agency operating terms, local traffic laws, and return inspections for clause ${idx + 1}.`,
+    ).join('\n')
+    const longAr = Array.from(
+      { length: 24 },
+      (_, idx) =>
+        `${idx + 1}. يوافق المستأجر على الالتزام بجميع شروط التشغيل وقوانين المرور المحلية وفحص الإرجاع للبند رقم ${idx + 1}.`,
+    ).join('\n')
+
+    const customTermsBilingual = snapshot({
+      agency: {
+        ...base.agency,
+        country_code: 'OM',
+        time_zone: 'Asia/Muscat',
+        agreement_template: 'bilingual_om',
+        bilingual_agreement_enabled: true,
+      },
+      terms: {
+        ...base.terms,
+        contract_terms: longEn,
+        contract_terms_ar: longAr,
+      },
+    })
+
+    const pdf = await render(customTermsBilingual, {
+      renterSignatureUrl: png1x1,
+      signedAt: '2028-04-03T10:30:00.000Z',
+    })
+
+    const raw = pdf.toString('latin1')
+    const pages = raw.match(/\/Type\s*\/Page\b/g)?.length ?? 0
+    expect(pages).toBeGreaterThanOrEqual(2)
+
+    const countImageDraws = (buf: Buffer): number[] => {
+      const r = buf.toString('latin1')
+      const counts: number[] = []
+      const streamPattern = /stream\r?\n/g
+      let match: RegExpExecArray | null
+      while ((match = streamPattern.exec(r)) !== null) {
+        const start = match.index + match[0].length
+        const end = r.indexOf('endstream', start)
+        if (end === -1) continue
+        try {
+          const content = inflateSync(buf.subarray(start, end)).toString('latin1')
+          const draws = content.match(/\/(?:I|Im|Image)\d+\s+Do\b/g)
+          if (content.includes('BT')) {
+            counts.push(draws ? draws.length : 0)
+          }
+        } catch {
+          continue
+        }
+      }
+      return counts
+    }
+
+    const draws = countImageDraws(pdf)
+    // Page 1 and Page 2 both have at least 1 customer signature draw
+    expect(draws[0]).toBeGreaterThanOrEqual(1)
+    expect(draws[1]).toBeGreaterThanOrEqual(1)
+  }, 60_000)
 })

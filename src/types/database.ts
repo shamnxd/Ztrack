@@ -73,15 +73,29 @@ export type TransmissionType = 'manual' | 'automatic'
 export type CustomerType = 'individual' | 'company'
 export type IdentityDocumentType = 'national_id' | 'passport' | 'residence_permit' | 'other'
 
-/** What a customer can present. Driving licences share the table with identity documents. */
+/** What a customer can present. Driving licences share the table with identity and company registration documents. */
 export type CustomerDocumentType =
-  'national_id' | 'passport' | 'residence_permit' | 'driver_license' | 'other'
+  | 'national_id'
+  | 'passport'
+  | 'residence_permit'
+  | 'driver_license'
+  | 'international_driving_permit'
+  | 'visa'
+  | 'company_registration'
+  | 'tax_id'
+  | 'authorization_letter'
+  | 'other'
 
 export const CUSTOMER_DOCUMENT_TYPES: readonly CustomerDocumentType[] = [
   'national_id',
   'passport',
   'residence_permit',
   'driver_license',
+  'international_driving_permit',
+  'visa',
+  'company_registration',
+  'tax_id',
+  'authorization_letter',
   'other',
 ]
 export type RentalStatus = 'draft' | 'reserved' | 'active' | 'completed' | 'cancelled'
@@ -580,6 +594,7 @@ type CustomerDocumentRow = {
   issued_on: string | null
   expires_on: string | null
   license_classes: string[] | null
+  holder_name?: string | null
   notes: string | null
   file_path: string | null
   file_name: string | null
@@ -644,6 +659,7 @@ type CustomerDirectoryRow = {
   outstanding_minor: number | null
   outstanding_currency: string | null
   name_search_normalized?: string | null
+  tax_identifier?: string | null
 }
 
 export type CustomerRentalSummaryRow = {

@@ -28,13 +28,15 @@ export function normalizeCustomerFormSubmission(
   values: CustomerFormValues,
   bilingualNames: boolean,
 ): CustomerFormValues {
+  const taxIdentifier = values.customerType === 'company' ? (values.taxIdentifier ?? null) : null
   if (!bilingualNames) {
-    return { ...values, nameAr: null }
+    return { ...values, nameAr: null, taxIdentifier }
   }
   return {
     ...values,
     lastName: values.customerType === 'individual' ? null : values.lastName,
     nameAr: values.nameAr ?? null,
+    taxIdentifier,
   }
 }
 
@@ -45,6 +47,7 @@ export function customerToFormInput(customer: {
   last_name: string | null
   company_name: string | null
   name_ar?: string | null
+  tax_identifier?: string | null
   email: string | null
   phone: string | null
   secondary_phone: string | null
@@ -65,6 +68,7 @@ export function customerToFormInput(customer: {
     lastName: customer.last_name ?? '',
     companyName: customer.company_name ?? '',
     nameAr: customer.name_ar ?? '',
+    taxIdentifier: customer.tax_identifier ?? '',
     email: customer.email ?? '',
     phone: customer.phone ?? '',
     secondaryPhone: customer.secondary_phone ?? '',

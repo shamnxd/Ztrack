@@ -8,16 +8,23 @@ import {
   validateCustomerImport,
 } from './csv'
 import {
+  documentHasIssuingCountry,
+  documentHasValidityDates,
   documentNumberKey,
   driverEligibility,
+  getCorporateCustomerLabels,
+  getDocumentTypeLabel,
+  getDocumentTypeOptions,
   maskDocumentNumber,
   normaliseDocumentNumber,
   phoneKey,
+  resolveCustomerRegionPreset,
 } from './identity'
 import {
   customerDocumentSchema,
   customerSchema,
   emptyCustomerForm,
+  emptyDocumentForm,
   emptyInitialDocumentDraft,
   parseInitialCustomerDocument,
 } from './schemas'
@@ -382,5 +389,69 @@ describe('customer CSV import', () => {
     const result = validate(buildCustomerImportTemplate())
     expect(result.validCount).toBe(1)
     expect(result.errorCount).toBe(0)
+  })
+})
+
+describe('corporate GCC and India support', () => {
+  it('adapts labels, validity visibility, and GCC/India document options', () => {
+    expect(resolveCustomerRegionPreset('OM')).toBe('gcc')
+    expect(resolveCustomerRegionPreset('AE')).toBe('gcc')
+    expect(resolveCustomerRegionPreset('IN')).toBe('india')
+    expect(resolveCustomerRegionPreset('PT')).toBe('global')
+
+    expect(getCorporateCustomerLabels('OM').taxIdentifierLabel).toBe('VAT / TRN number')
+    expect(getCorporateCustomerLabels('OM').crCardTitle).toBe('CR / Registration')
+    expect(getCorporateCustomerLabels('IN').taxIdentifierLabel).toBe('GSTIN')
+    expect(getCorporateCustomerLabels('IN').crCardTitle).toBe('Company registration')
+    expect(getCorporateCustomerLabels('IN').crNumberLabel).toBe('Registration number')
+
+    expect(getDocumentTypeLabel('tax_id', 'IN')).toBe('PAN Card')
+    expect(getDocumentTypeLabel('national_id', 'IN')).toBe('Aadhaar')
+    expect(getDocumentTypeLabel('national_id', 'OM')).toBe('Civil ID / Emirates ID / National ID')
+    expect(getDocumentTypeLabel('residence_permit', 'OM')).toBe('Resident ID / Iqama')
+    expect(getDocumentTypeLabel('visa', 'OM')).toBe('Visit / Entry visa')
+    expect(getDocumentTypeOptions('IN', 'person').map((o) => o.value)).toContain('tax_id')
+    expect(getDocumentTypeOptions('OM', 'person').map((o) => o.value)).toEqual(
+      expect.arrayContaining(['international_driving_permit', 'visa', 'authorization_letter']),
+    )
+    expect(getDocumentTypeOptions('IN', 'person').map((o) => o.value)).not.toContain(
+      'company_registration',
+    )
+
+    expect(documentHasValidityDates('company_registration', 'IN')).toBe(false)
+    expect(documentHasValidityDates('company_registration', 'OM')).toBe(false)
+    expect(documentHasValidityDates('tax_id', 'IN')).toBe(false)
+    expect(documentHasValidityDates('authorization_letter', 'OM')).toBe(false)
+    expect(documentHasValidityDates('national_id', 'IN')).toBe(false)
+    expect(documentHasIssuingCountry('national_id', 'IN')).toBe(false)
+    expect(documentHasValidityDates('national_id', 'OM')).toBe(true)
+    expect(documentHasValidityDates('visa', 'OM')).toBe(true)
+    expect(documentHasValidityDates('international_driving_permit', 'OM')).toBe(true)
+  })
+
+  it('validates company registration and authorized holder name on customer documents', () => {
+    const cr = customerDocumentSchema.parse({
+      ...emptyDocumentForm('company_registration'),
+      documentNumber: 'CR-123456',
+      issuingCountry: 'OM',
+    })
+    expect(cr.documentType).toBe('company_registration')
+    expect(cr.holderName).toBeNull()
+
+    const parsedAuth = parseInitialCustomerDocument({
+      ...emptyInitialDocumentDraft('national_id', 'OM'),
+      holderName: 'Salim Al Balushi',
+      documentNumber: '99887766',
+    })
+    expect(parsedAuth.kind).toBe('valid')
+    if (parsedAuth.kind === 'valid') {
+      expect(parsedAuth.values.holderName).toBe('Salim Al Balushi')
+    }
+
+    const holderWithoutNumber = parseInitialCustomerDocument({
+      ...emptyInitialDocumentDraft('national_id', 'OM'),
+      holderName: 'Salim Al Balushi',
+    })
+    expect(holderWithoutNumber.kind).toBe('error')
   })
 })

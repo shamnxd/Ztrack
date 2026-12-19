@@ -4,8 +4,10 @@ import { createElement, type ReactElement } from 'react'
 import {
   downloadPdfBlob,
   openPdfBlobForPrint,
+  type PdfShareTarget,
   resolveSafeImageForPdf,
   resolveSafeLogoForPdf,
+  sharePdfBlob,
 } from '@/lib/pdf/pdf-assets'
 
 import { invoiceFileName, type InvoicePdfData } from './invoice-data'
@@ -72,6 +74,47 @@ export async function downloadInvoicePdf(data: InvoicePdfData): Promise<void> {
 export async function openInvoicePdfForPrint(data: InvoicePdfData): Promise<void> {
   const blob = await renderInvoicePdf(data)
   openPdfBlobForPrint(blob, invoiceFileName(data))
+}
+
+/**
+ * Renders the invoice or credit note PDF and invokes the OS share sheet
+ * without downloading. Returns a `PdfShareTarget` when direct file sharing is
+ * unavailable so the UI can show the fallback share dialog.
+ */
+export async function shareInvoicePdf(
+  data: InvoicePdfData,
+  options: {
+    readonly amountLabel: string
+    readonly documentLabel: string
+    readonly onView?: () => void
+  },
+): Promise<PdfShareTarget | null> {
+  const blob = await renderInvoicePdf(data)
+  const fileName = invoiceFileName(data)
+  const title = `${options.documentLabel} ${data.invoiceNumber}`
+  const shareText = [
+    title,
+    options.amountLabel,
+    data.customer.displayName,
+    data.rental?.reference ? `Contract ${data.rental.reference}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  const result = await sharePdfBlob(blob, fileName, { title, text: shareText })
+  if (result === 'unsupported') {
+    return {
+      blob,
+      fileName,
+      title,
+      description: `${options.amountLabel} · ${data.customer.displayName}`,
+      shareText,
+      recipientPhone: data.customer.phone,
+      recipientEmail: data.customer.email,
+      onView: options.onView,
+    }
+  }
+  return null
 }
 
 export { invoiceFileName }

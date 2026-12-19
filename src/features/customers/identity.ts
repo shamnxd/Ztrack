@@ -60,23 +60,271 @@ export function maskDocumentNumber(value: string | null | undefined, visible = 4
   return `•••• ${tail}`
 }
 
+export type CustomerRegionPreset = 'gcc' | 'india' | 'global'
+
+const GCC_COUNTRY_CODES = new Set(['AE', 'BH', 'KW', 'OM', 'QA', 'SA'])
+
+export function resolveCustomerRegionPreset(
+  countryCode: string | null | undefined,
+): CustomerRegionPreset {
+  const code = countryCode?.trim().toUpperCase() ?? ''
+  if (code === 'IN') return 'india'
+  if (GCC_COUNTRY_CODES.has(code)) return 'gcc'
+  return 'global'
+}
+
 export const DOCUMENT_TYPE_LABELS: Record<CustomerDocumentType, string> = {
   national_id: 'National ID',
   passport: 'Passport',
   residence_permit: 'Residence permit',
   driver_license: 'Driving licence',
+  international_driving_permit: 'International driving permit (IDP)',
+  visa: 'Visa / Entry permit',
+  company_registration: 'CR / Company registration',
+  tax_id: 'Tax ID',
+  authorization_letter: 'Authorization letter / NOC',
   other: 'Other document',
+}
+
+const GCC_DOCUMENT_LABELS: Partial<Record<CustomerDocumentType, string>> = {
+  company_registration: 'CR / Registration',
+  national_id: 'Civil ID / Emirates ID / National ID',
+  residence_permit: 'Resident ID / Iqama',
+  visa: 'Visit / Entry visa',
+  tax_id: 'VAT / Tax certificate',
+  authorization_letter: 'Authorization letter / NOC',
+}
+
+const INDIA_DOCUMENT_LABELS: Partial<Record<CustomerDocumentType, string>> = {
+  company_registration: 'Company registration',
+  tax_id: 'PAN Card',
+  national_id: 'Aadhaar',
+  residence_permit: 'OCI / Residence permit',
+  visa: 'Visa',
+  authorization_letter: 'Authorization letter / NOC',
+}
+
+export function getDocumentTypeLabel(
+  type: CustomerDocumentType,
+  countryCode?: string | null,
+): string {
+  const preset = resolveCustomerRegionPreset(countryCode)
+  if (preset === 'gcc') return GCC_DOCUMENT_LABELS[type] ?? DOCUMENT_TYPE_LABELS[type]
+  if (preset === 'india') return INDIA_DOCUMENT_LABELS[type] ?? DOCUMENT_TYPE_LABELS[type]
+  return DOCUMENT_TYPE_LABELS[type]
+}
+
+export function documentHasValidityDates(
+  type: CustomerDocumentType,
+  countryCode?: string | null,
+): boolean {
+  if (
+    type === 'company_registration' ||
+    type === 'tax_id' ||
+    type === 'authorization_letter' ||
+    type === 'other'
+  ) {
+    return false
+  }
+  if (type === 'national_id' && resolveCustomerRegionPreset(countryCode) === 'india') {
+    return false
+  }
+  return true
+}
+
+export function documentHasIssuingCountry(
+  type: CustomerDocumentType,
+  countryCode?: string | null,
+): boolean {
+  if (type === 'tax_id' || type === 'authorization_letter' || type === 'other') {
+    return false
+  }
+  if (type === 'national_id' && resolveCustomerRegionPreset(countryCode) === 'india') {
+    return false
+  }
+  return true
+}
+
+export function getDocumentTypeOptions(
+  countryCode?: string | null,
+  scope: 'all' | 'person' | 'company' = 'all',
+): ReadonlyArray<{ value: CustomerDocumentType; label: string }> {
+  const preset = resolveCustomerRegionPreset(countryCode)
+  let order: readonly CustomerDocumentType[]
+
+  if (scope === 'company') {
+    order = ['company_registration', 'tax_id', 'authorization_letter', 'other']
+  } else if (scope === 'person') {
+    order =
+      preset === 'india'
+        ? [
+            'driver_license',
+            'tax_id',
+            'national_id',
+            'passport',
+            'international_driving_permit',
+            'authorization_letter',
+            'residence_permit',
+            'visa',
+            'other',
+          ]
+        : preset === 'gcc'
+          ? [
+              'national_id',
+              'residence_permit',
+              'passport',
+              'driver_license',
+              'international_driving_permit',
+              'visa',
+              'authorization_letter',
+              'tax_id',
+              'other',
+            ]
+          : [
+              'passport',
+              'national_id',
+              'residence_permit',
+              'driver_license',
+              'international_driving_permit',
+              'visa',
+              'authorization_letter',
+              'tax_id',
+              'other',
+            ]
+  } else {
+    order =
+      preset === 'india'
+        ? [
+            'driver_license',
+            'tax_id',
+            'national_id',
+            'passport',
+            'company_registration',
+            'international_driving_permit',
+            'authorization_letter',
+            'residence_permit',
+            'visa',
+            'other',
+          ]
+        : preset === 'gcc'
+          ? [
+              'national_id',
+              'residence_permit',
+              'passport',
+              'driver_license',
+              'international_driving_permit',
+              'visa',
+              'company_registration',
+              'tax_id',
+              'authorization_letter',
+              'other',
+            ]
+          : [
+              'passport',
+              'national_id',
+              'residence_permit',
+              'driver_license',
+              'international_driving_permit',
+              'visa',
+              'company_registration',
+              'tax_id',
+              'authorization_letter',
+              'other',
+            ]
+  }
+
+  return order.map((value) => ({
+    value,
+    label: getDocumentTypeLabel(value, countryCode),
+  }))
+}
+
+export interface CorporateCustomerLabels {
+  readonly taxIdentifierLabel: string
+  readonly taxIdentifierPlaceholder: string
+  readonly taxIdentifierHint: string
+  readonly crCardTitle: string
+  readonly crCardDescription: string
+  readonly crNumberLabel: string
+  readonly crNumberPlaceholder: string
+  readonly authorizedCardTitle: string
+  readonly authorizedCardDescription: string
+  readonly authorizedPersonLabel: string
+  readonly authorizedPersonPlaceholder: string
+}
+
+export function getCorporateCustomerLabels(countryCode?: string | null): CorporateCustomerLabels {
+  const preset = resolveCustomerRegionPreset(countryCode)
+  if (preset === 'gcc') {
+    return {
+      taxIdentifierLabel: 'VAT / TRN number',
+      taxIdentifierPlaceholder: 'e.g. OM1100000000 or 100000000000003',
+      taxIdentifierHint: 'Optional. Used on tax invoices for corporate billing.',
+      crCardTitle: 'CR / Registration',
+      crCardDescription:
+        'Optional. Enter the CR or commercial registration number and upload a copy now, or add it later on the customer profile.',
+      crNumberLabel: 'CR / Registration number',
+      crNumberPlaceholder: 'e.g. 1234567',
+      authorizedCardTitle: 'Authorized individual ID',
+      authorizedCardDescription:
+        'Optional. Upload the Civil ID, Emirates ID, Resident ID / Iqama, Passport, Visa, Driving licence, or Authorization letter of the authorized signatory or driver.',
+      authorizedPersonLabel: 'Authorized individual name',
+      authorizedPersonPlaceholder: 'Full name of authorized signatory or driver',
+    }
+  }
+  if (preset === 'india') {
+    return {
+      taxIdentifierLabel: 'GSTIN',
+      taxIdentifierPlaceholder: 'e.g. 27AABCU9603R1ZM',
+      taxIdentifierHint: 'Optional. Used on GST tax invoices for B2B rentals.',
+      crCardTitle: 'Company registration',
+      crCardDescription:
+        'Optional. Enter the CIN, Udyam, or company registration number and upload a copy now, or add it later on the customer profile.',
+      crNumberLabel: 'Registration number',
+      crNumberPlaceholder: 'e.g. U72900MH2020PTC123456',
+      authorizedCardTitle: 'Authorized individual ID',
+      authorizedCardDescription:
+        'Optional. Upload the PAN, Aadhaar, Driving licence, Passport, or Authorization letter of the authorized signatory or driver.',
+      authorizedPersonLabel: 'Authorized individual name',
+      authorizedPersonPlaceholder: 'Full name of authorized signatory or driver',
+    }
+  }
+  return {
+    taxIdentifierLabel: 'Tax / VAT ID',
+    taxIdentifierPlaceholder: 'Tax, VAT, or GST registration number',
+    taxIdentifierHint: 'Optional. Used on tax invoices for corporate billing.',
+    crCardTitle: 'CR / Company registration',
+    crCardDescription:
+      'Optional. Enter the company registration number and upload a copy now, or add it later on the customer profile.',
+    crNumberLabel: 'Registration number',
+    crNumberPlaceholder: 'Registration or CR number',
+    authorizedCardTitle: 'Authorized individual ID',
+    authorizedCardDescription:
+      'Optional. Upload the ID, driving licence, or authorization letter of the authorized individual signing or collecting on behalf of the company.',
+    authorizedPersonLabel: 'Authorized individual name',
+    authorizedPersonPlaceholder: 'Full name of authorized signatory or driver',
+  }
 }
 
 /**
  * Document types offered when adding identification.
  *
- * Country-neutral on purpose: an agency in Morocco, Portugal or Kenya sees the
- * same list. Which document a given country expects is a labelling and defaults
- * question for later configuration, not a rule to encode here.
+ * Country-neutral default list; see `getDocumentTypeOptions` for country-aware
+ * ordering and labels.
  */
 export const DOCUMENT_TYPE_OPTIONS = (
-  ['passport', 'national_id', 'residence_permit', 'driver_license', 'other'] as const
+  [
+    'passport',
+    'national_id',
+    'residence_permit',
+    'driver_license',
+    'international_driving_permit',
+    'visa',
+    'company_registration',
+    'tax_id',
+    'authorization_letter',
+    'other',
+  ] as const
 ).map((value) => ({ value, label: DOCUMENT_TYPE_LABELS[value] }))
 
 export function isDriverLicence(type: CustomerDocumentType): boolean {

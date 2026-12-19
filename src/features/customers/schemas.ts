@@ -3,7 +3,13 @@ import { z } from 'zod'
 import { normalizeUnicodeNumerals } from '@/lib/i18n/numerals'
 import { isCountryCode, isSupportedLocale } from '@/lib/i18n/regions'
 
-import { normaliseDocumentNumber } from './identity'
+import { CUSTOMER_DOCUMENT_TYPES } from '@/types/database'
+
+import {
+  documentHasIssuingCountry,
+  documentHasValidityDates,
+  normaliseDocumentNumber,
+} from './identity'
 
 /**
  * Customer and document validation.
@@ -95,6 +101,13 @@ export const customerSchema = z
       .max(160, 'Use 160 characters or fewer.')
       .optional()
       .transform((value) => (!value ? null : value)),
+    taxIdentifier: z
+      .string()
+      .trim()
+      .max(64, 'Use 64 characters or fewer.')
+      .nullable()
+      .optional()
+      .transform((value) => (!value ? null : value)),
 
     email: optionalEmail,
     phone: optionalPhone('Phone'),
@@ -179,6 +192,7 @@ export function emptyCustomerForm(): CustomerFormInput {
     lastName: '',
     companyName: '',
     nameAr: '',
+    taxIdentifier: '',
     email: '',
     phone: '',
     secondaryPhone: '',
@@ -201,13 +215,7 @@ export function emptyCustomerForm(): CustomerFormInput {
 
 export const customerDocumentSchema = z
   .object({
-    documentType: z.enum([
-      'national_id',
-      'passport',
-      'residence_permit',
-      'driver_license',
-      'other',
-    ]),
+    documentType: z.enum(CUSTOMER_DOCUMENT_TYPES),
     documentNumber: z
       .string()
       .trim()
@@ -231,6 +239,9 @@ export const customerDocumentSchema = z
               .slice(0, 20),
       )
       .nullable(),
+    holderName: optionalText(160)
+      .optional()
+      .transform((value) => value ?? null),
     notes: optionalText(2000),
   })
   .superRefine((values, ctx) => {
@@ -272,6 +283,7 @@ export function emptyDocumentForm(
     issuedOn: '',
     expiresOn: '',
     licenseClasses: '',
+    holderName: '',
     notes: '',
   }
 }
@@ -283,6 +295,7 @@ export interface InitialCustomerDocumentDraft {
   readonly issuedOn: string
   readonly expiresOn: string
   readonly licenseClasses: string
+  readonly holderName?: string
   readonly file: File | null
 }
 
@@ -297,6 +310,7 @@ export function emptyInitialDocumentDraft(
     issuedOn: '',
     expiresOn: '',
     licenseClasses: '',
+    holderName: '',
     file: null,
   }
 }
@@ -307,6 +321,7 @@ export function hasInitialDocumentInput(draft: InitialCustomerDocumentDraft): bo
     draft.issuedOn !== '' ||
     draft.expiresOn !== '' ||
     draft.licenseClasses.trim() !== '' ||
+    (draft.holderName?.trim() ?? '') !== '' ||
     draft.file !== null
   )
 }
@@ -330,6 +345,7 @@ export type InitialDocumentParseResult =
  */
 export function parseInitialCustomerDocument(
   draft: InitialCustomerDocumentDraft,
+  countryCode?: string | null,
 ): InitialDocumentParseResult {
   if (!hasInitialDocumentInput(draft)) {
     return { kind: 'none' }
@@ -343,15 +359,17 @@ export function parseInitialCustomerDocument(
     }
   }
 
-  const hasValidityAndCountry = draft.documentType !== 'other'
+  const hasCountry = documentHasIssuingCountry(draft.documentType, countryCode)
+  const hasValidity = documentHasValidityDates(draft.documentType, countryCode)
 
   const parsed = customerDocumentSchema.safeParse({
     documentType: draft.documentType,
     documentNumber: draft.documentNumber,
-    issuingCountry: hasValidityAndCountry ? draft.issuingCountry : '',
-    issuedOn: hasValidityAndCountry ? draft.issuedOn : '',
-    expiresOn: hasValidityAndCountry ? draft.expiresOn : '',
+    issuingCountry: hasCountry ? draft.issuingCountry : '',
+    issuedOn: hasValidity ? draft.issuedOn : '',
+    expiresOn: hasValidity ? draft.expiresOn : '',
     licenseClasses: draft.documentType === 'driver_license' ? draft.licenseClasses : '',
+    holderName: draft.holderName ?? '',
     notes: '',
   })
 
@@ -363,6 +381,7 @@ export function parseInitialCustomerDocument(
       rawField === 'issuedOn' ||
       rawField === 'expiresOn' ||
       rawField === 'licenseClasses' ||
+      rawField === 'holderName' ||
       rawField === 'documentType'
         ? rawField
         : 'documentNumber'

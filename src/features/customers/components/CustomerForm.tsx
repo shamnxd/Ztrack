@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ChevronDown } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 
 import {
@@ -14,10 +14,16 @@ import {
   Select,
   Textarea,
 } from '@/components/ui'
-import { usePlanFeature } from '@/features/workspace/workspace-context'
+import { WorkspaceContext, usePlanFeature } from '@/features/workspace/workspace-context'
 import { useAppTranslation } from '@/lib/i18n/i18n'
 import { SUPPORTED_LOCALES, listCountries } from '@/lib/i18n/regions'
 import { cn } from '@/lib/utils/cn'
+
+import {
+  getCorporateCustomerLabels,
+  getDocumentTypeOptions,
+  resolveCustomerRegionPreset,
+} from '../identity'
 
 import {
   CUSTOMER_TYPE_OPTIONS,
@@ -48,9 +54,15 @@ export interface CustomerFormProps {
   isSubmitting?: boolean
   /** Excluded from duplicate checks when editing, so a record cannot match itself. */
   currentCustomerId?: string
-  /** Shows the optional Driving licence & document upload card during creation. */
+  /** Shows the optional Driving licence & document upload card(s) during creation. */
   enableInitialDocument?: boolean
-  onSubmit: (values: CustomerFormValues, initialDocument?: InitialCustomerDocumentPayload) => void
+  /** Optional agency country code override (falls back to active organization country). */
+  countryCode?: string | null
+  onSubmit: (
+    values: CustomerFormValues,
+    initialDocument?: InitialCustomerDocumentPayload,
+    additionalDocuments?: readonly InitialCustomerDocumentPayload[],
+  ) => void
   onCancel: () => void
 }
 
@@ -69,10 +81,22 @@ export function CustomerForm({
   isSubmitting = false,
   currentCustomerId,
   enableInitialDocument = false,
+  countryCode: countryCodeProp,
   onSubmit,
   onCancel,
 }: CustomerFormProps) {
   const { t, locale: activeLocale } = useAppTranslation()
+  const workspace = useContext(WorkspaceContext)
+  const resolvedCountryCode = countryCodeProp ?? workspace?.organization?.country_code ?? null
+  const regionPreset = resolveCustomerRegionPreset(resolvedCountryCode)
+  const corporateLabels = useMemo(
+    () => getCorporateCustomerLabels(resolvedCountryCode),
+    [resolvedCountryCode],
+  )
+  const personDocOptions = useMemo(
+    () => getDocumentTypeOptions(resolvedCountryCode, 'person'),
+    [resolvedCountryCode],
+  )
   const bilingualNames = usePlanFeature('bilingual_arabic_agreement')
   const [formError, setFormError] = useState<string | null>(null)
   const [showMore, setShowMore] = useState(() => Boolean(defaultValues))
@@ -84,6 +108,28 @@ export function CustomerForm({
     message: string
   } | null>(null)
   const [docFileError, setDocFileError] = useState<string | null>(null)
+
+  const [crDraft, setCrDraft] = useState<InitialCustomerDocumentDraft>(() =>
+    emptyInitialDocumentDraft('company_registration', resolvedCountryCode ?? ''),
+  )
+  const [crFieldError, setCrFieldError] = useState<{
+    field: keyof InitialCustomerDocumentDraft
+    message: string
+  } | null>(null)
+  const [crFileError, setCrFileError] = useState<string | null>(null)
+
+  const [authorizedDraft, setAuthorizedDraft] = useState<InitialCustomerDocumentDraft>(() =>
+    emptyInitialDocumentDraft(
+      regionPreset === 'gcc' ? 'national_id' : 'driver_license',
+      resolvedCountryCode ?? '',
+    ),
+  )
+  const [authorizedFieldError, setAuthorizedFieldError] = useState<{
+    field: keyof InitialCustomerDocumentDraft
+    message: string
+  } | null>(null)
+  const [authorizedFileError, setAuthorizedFileError] = useState<string | null>(null)
+
   const countries = useMemo(() => listCountries(activeLocale), [activeLocale])
 
   const {
@@ -104,35 +150,79 @@ export function CustomerForm({
   const submit = handleSubmit(
     (values) => {
       const normalizedValues = normalizeCustomerFormSubmission(values, bilingualNames)
+      if (!enableInitialDocument) {
+        setFormError(null)
+        onSubmit(normalizedValues)
+        return
+      }
+
+      if (normalizedValues.customerType === 'company') {
+        if (crFileError || authorizedFileError) {
+          setFormError(crFileError ?? authorizedFileError)
+          return
+        }
+        const parsedCr = parseInitialCustomerDocument(crDraft, resolvedCountryCode)
+        if (parsedCr.kind === 'error') {
+          setCrFieldError({ field: parsedCr.field, message: parsedCr.message })
+          setFormError(parsedCr.message)
+          return
+        }
+        const parsedAuthorized = parseInitialCustomerDocument(authorizedDraft, resolvedCountryCode)
+        if (parsedAuthorized.kind === 'error') {
+          setAuthorizedFieldError({
+            field: parsedAuthorized.field,
+            message: parsedAuthorized.message,
+          })
+          setFormError(parsedAuthorized.message)
+          return
+        }
+
+        setCrFieldError(null)
+        setAuthorizedFieldError(null)
+        setFormError(null)
+        const payloads: InitialCustomerDocumentPayload[] = []
+        if (parsedCr.kind === 'valid') {
+          payloads.push({ values: parsedCr.values, file: parsedCr.file })
+        }
+        if (parsedAuthorized.kind === 'valid') {
+          payloads.push({ values: parsedAuthorized.values, file: parsedAuthorized.file })
+        }
+        onSubmit(normalizedValues, payloads[0], payloads.length > 1 ? payloads.slice(1) : undefined)
+        return
+      }
+
       if (docFileError) {
         setFormError(docFileError)
         return
       }
-      if (enableInitialDocument) {
-        const parsedDoc = parseInitialCustomerDocument(documentDraft)
-        if (parsedDoc.kind === 'error') {
-          setDocFieldError({ field: parsedDoc.field, message: parsedDoc.message })
-          setFormError(parsedDoc.message)
-          return
-        }
-        setDocFieldError(null)
-        setFormError(null)
-        onSubmit(
-          normalizedValues,
-          parsedDoc.kind === 'valid'
-            ? { values: parsedDoc.values, file: parsedDoc.file }
-            : undefined,
-        )
+      const parsedDoc = parseInitialCustomerDocument(documentDraft, resolvedCountryCode)
+      if (parsedDoc.kind === 'error') {
+        setDocFieldError({ field: parsedDoc.field, message: parsedDoc.message })
+        setFormError(parsedDoc.message)
         return
       }
+      setDocFieldError(null)
       setFormError(null)
-      onSubmit(normalizedValues)
+      onSubmit(
+        normalizedValues,
+        parsedDoc.kind === 'valid' ? { values: parsedDoc.values, file: parsedDoc.file } : undefined,
+      )
     },
     () => {
       setShowMore(true)
       setFormError(t('workspace.extra.fleetPeopleDeep.someFieldsNeedAttention'))
     },
   )
+
+  const duplicateProbeDocs = enableInitialDocument
+    ? (isCompany ? [crDraft, authorizedDraft] : [documentDraft])
+        .filter((draft) => draft.documentNumber.trim().length >= 2)
+        .map((draft) => ({
+          document_type: draft.documentType,
+          document_number: draft.documentNumber,
+          issuing_country: draft.issuingCountry || null,
+        }))
+    : []
 
   return (
     <form onSubmit={(event) => void submit(event)} className="min-w-0 space-y-6" noValidate>
@@ -143,17 +233,7 @@ export function CustomerForm({
       <DuplicateWarning
         email={email ?? ''}
         phone={phone ?? ''}
-        documents={
-          enableInitialDocument && documentDraft.documentNumber.trim().length >= 2
-            ? [
-                {
-                  document_type: documentDraft.documentType,
-                  document_number: documentDraft.documentNumber,
-                  issuing_country: documentDraft.issuingCountry || null,
-                },
-              ]
-            : undefined
-        }
+        documents={duplicateProbeDocs.length > 0 ? duplicateProbeDocs : undefined}
         excludeCustomerId={currentCustomerId}
       />
 
@@ -176,6 +256,22 @@ export function CustomerForm({
             errors={errors}
           />
 
+          {isCompany ? (
+            <Field
+              label={corporateLabels.taxIdentifierLabel}
+              error={errors.taxIdentifier?.message}
+              hint={corporateLabels.taxIdentifierHint}
+            >
+              <Input
+                autoComplete="off"
+                spellCheck={false}
+                className="identifier"
+                placeholder={corporateLabels.taxIdentifierPlaceholder}
+                {...register('taxIdentifier')}
+              />
+            </Field>
+          ) : null}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('workspace.settingsGeneral.phone')} error={errors.phone?.message}>
               <Input type="tel" autoComplete="tel" {...register('phone')} />
@@ -189,17 +285,60 @@ export function CustomerForm({
       </Card>
 
       {enableInitialDocument ? (
-        <InitialDocumentSection
-          draft={documentDraft}
-          onChange={(next) => {
-            setDocFieldError(null)
-            setDocumentDraft(next)
-          }}
-          fieldError={docFieldError}
-          fileError={docFileError}
-          onFileError={setDocFileError}
-          disabled={isSubmitting}
-        />
+        isCompany ? (
+          <>
+            <InitialDocumentSection
+              draft={crDraft}
+              onChange={(next) => {
+                setCrFieldError(null)
+                setCrDraft(next)
+              }}
+              fieldError={crFieldError}
+              fileError={crFileError}
+              onFileError={setCrFileError}
+              disabled={isSubmitting}
+              title={corporateLabels.crCardTitle}
+              description={corporateLabels.crCardDescription}
+              numberLabel={corporateLabels.crNumberLabel}
+              numberPlaceholder={corporateLabels.crNumberPlaceholder}
+              hideTypeSelect
+              countryCode={resolvedCountryCode}
+            />
+
+            <InitialDocumentSection
+              draft={authorizedDraft}
+              onChange={(next) => {
+                setAuthorizedFieldError(null)
+                setAuthorizedDraft(next)
+              }}
+              fieldError={authorizedFieldError}
+              fileError={authorizedFileError}
+              onFileError={setAuthorizedFileError}
+              disabled={isSubmitting}
+              title={corporateLabels.authorizedCardTitle}
+              description={corporateLabels.authorizedCardDescription}
+              documentTypeOptions={personDocOptions}
+              showHolderName
+              holderNameLabel={corporateLabels.authorizedPersonLabel}
+              holderNamePlaceholder={corporateLabels.authorizedPersonPlaceholder}
+              countryCode={resolvedCountryCode}
+            />
+          </>
+        ) : (
+          <InitialDocumentSection
+            draft={documentDraft}
+            onChange={(next) => {
+              setDocFieldError(null)
+              setDocumentDraft(next)
+            }}
+            fieldError={docFieldError}
+            fileError={docFileError}
+            onFileError={setDocFileError}
+            disabled={isSubmitting}
+            documentTypeOptions={personDocOptions}
+            countryCode={resolvedCountryCode}
+          />
+        )
       ) : null}
 
       <div>

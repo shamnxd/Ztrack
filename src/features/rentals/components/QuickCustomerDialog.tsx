@@ -16,6 +16,11 @@ import { normalizeCustomerFormSubmission } from '@/features/customers/components
 import { CustomerNameFields } from '@/features/customers/components/CustomerNameFields'
 import { DuplicateWarning } from '@/features/customers/components/DuplicateWarning'
 import { InitialDocumentSection } from '@/features/customers/components/InitialDocumentSection'
+import {
+  getCorporateCustomerLabels,
+  getDocumentTypeOptions,
+  resolveCustomerRegionPreset,
+} from '@/features/customers/identity'
 import { useAttachInitialCustomerDocument, useCreateCustomer } from '@/features/customers/queries'
 import {
   CUSTOMER_TYPE_OPTIONS,
@@ -25,7 +30,6 @@ import {
   customerSchema,
   emptyCustomerForm,
   emptyInitialDocumentDraft,
-  hasInitialDocumentInput,
   parseInitialCustomerDocument,
 } from '@/features/customers/schemas'
 import { useOrganization, usePlanFeature } from '@/features/workspace/workspace-context'
@@ -41,9 +45,16 @@ import type {
 
 function customerToDirectoryEntry(
   customer: Customer,
-  document?: CustomerDocument | null,
+  documents: readonly CustomerDocument[] = [],
 ): CustomerDirectoryEntry {
-  const isLicence = document?.document_type === 'driver_license'
+  const licence = documents.find((doc) => doc.document_type === 'driver_license') ?? null
+  const identityDocs = documents.filter((doc) => doc.document_type !== 'driver_license')
+  const earliestIdentityExpiry =
+    identityDocs
+      .map((doc) => doc.expires_on)
+      .filter((value): value is string => Boolean(value))
+      .sort()[0] ?? null
+
   return {
     customer_id: customer.id,
     organization_id: customer.organization_id,
@@ -66,18 +77,19 @@ function customerToDirectoryEntry(
     address_line2: customer.address_line2,
     preferred_locale: customer.preferred_locale,
     notes: customer.notes,
+    tax_identifier: customer.tax_identifier ?? null,
     created_at: customer.created_at,
     updated_at: customer.updated_at,
     archived_at: customer.archived_at,
-    identity_document_count: document && !isLicence ? 1 : 0,
-    document_count: document ? 1 : 0,
-    identity_expires_on: document && !isLicence ? document.expires_on : null,
-    driver_license_id: isLicence ? document.id : null,
-    driver_license_country: isLicence ? document.issuing_country : null,
-    driver_license_issued_on: isLicence ? document.issued_on : null,
-    driver_license_expires_on: isLicence ? document.expires_on : null,
-    driver_license_classes: isLicence ? document.license_classes : null,
-    has_driver_license: isLicence,
+    identity_document_count: identityDocs.length,
+    document_count: documents.length,
+    identity_expires_on: earliestIdentityExpiry,
+    driver_license_id: licence?.id ?? null,
+    driver_license_country: licence?.issuing_country ?? null,
+    driver_license_issued_on: licence?.issued_on ?? null,
+    driver_license_expires_on: licence?.expires_on ?? null,
+    driver_license_classes: licence?.license_classes ?? null,
+    has_driver_license: licence !== null,
     rental_count: 0,
     first_rental_at: null,
     last_rental_ends_at: null,
@@ -128,19 +140,33 @@ export function QuickCustomerDialog({
       }),
     [organization.country_code, organization.time_zone, locale],
   )
+  const regionPreset = resolveCustomerRegionPreset(defaultCountryCode)
+  const corporateLabels = useMemo(
+    () => getCorporateCustomerLabels(defaultCountryCode),
+    [defaultCountryCode],
+  )
+  const personDocOptions = useMemo(
+    () => getDocumentTypeOptions(defaultCountryCode, 'person'),
+    [defaultCountryCode],
+  )
   const buildDefaultCustomerForm = (): CustomerFormInput => ({
     ...emptyCustomerForm(),
     customerType: defaultCustomerType,
     nationalityCountryCode: defaultCustomerType === 'company' ? '' : defaultCountryCode,
   })
   const buildDefaultDocumentDraft = () =>
+    emptyInitialDocumentDraft('driver_license', defaultCountryCode)
+  const buildDefaultCrDraft = () =>
+    emptyInitialDocumentDraft('company_registration', defaultCountryCode)
+  const buildDefaultAuthorizedDraft = () =>
     emptyInitialDocumentDraft(
-      defaultCustomerType === 'company' ? 'other' : 'driver_license',
-      defaultCustomerType === 'company' ? '' : defaultCountryCode,
+      regionPreset === 'gcc' ? 'national_id' : 'driver_license',
+      defaultCountryCode,
     )
 
   const [formError, setFormError] = useState<string | null>(null)
   const [savedCustomer, setSavedCustomer] = useState<Customer | null>(null)
+  const [savedDocuments, setSavedDocuments] = useState<Record<string, CustomerDocument>>({})
   const [documentDraft, setDocumentDraft] =
     useState<InitialCustomerDocumentDraft>(buildDefaultDocumentDraft)
   const [docFieldError, setDocFieldError] = useState<{
@@ -148,6 +174,22 @@ export function QuickCustomerDialog({
     message: string
   } | null>(null)
   const [docFileError, setDocFileError] = useState<string | null>(null)
+
+  const [crDraft, setCrDraft] = useState<InitialCustomerDocumentDraft>(buildDefaultCrDraft)
+  const [crFieldError, setCrFieldError] = useState<{
+    field: keyof InitialCustomerDocumentDraft
+    message: string
+  } | null>(null)
+  const [crFileError, setCrFileError] = useState<string | null>(null)
+
+  const [authorizedDraft, setAuthorizedDraft] = useState<InitialCustomerDocumentDraft>(
+    buildDefaultAuthorizedDraft,
+  )
+  const [authorizedFieldError, setAuthorizedFieldError] = useState<{
+    field: keyof InitialCustomerDocumentDraft
+    message: string
+  } | null>(null)
+  const [authorizedFileError, setAuthorizedFileError] = useState<string | null>(null)
 
   const {
     control,
@@ -165,9 +207,16 @@ export function QuickCustomerDialog({
     if (!nextOpen) {
       setFormError(null)
       setSavedCustomer(null)
+      setSavedDocuments({})
       setDocumentDraft(buildDefaultDocumentDraft())
       setDocFieldError(null)
       setDocFileError(null)
+      setCrDraft(buildDefaultCrDraft())
+      setCrFieldError(null)
+      setCrFileError(null)
+      setAuthorizedDraft(buildDefaultAuthorizedDraft())
+      setAuthorizedFieldError(null)
+      setAuthorizedFileError(null)
       reset(buildDefaultCustomerForm())
     }
     onOpenChange(nextOpen)
@@ -181,17 +230,59 @@ export function QuickCustomerDialog({
 
   const submit = handleSubmit(
     async (values) => {
-      if (docFileError) {
-        setFormError(docFileError)
-        return
+      const documentsToAttach: Array<{
+        values: NonNullable<
+          ReturnType<typeof parseInitialCustomerDocument> & { kind: 'valid' }
+        >['values']
+        file: File | null
+      }> = []
+
+      if (!hideInitialDocument) {
+        if (values.customerType === 'company') {
+          if (crFileError || authorizedFileError) {
+            setFormError(crFileError ?? authorizedFileError)
+            return
+          }
+          const parsedCr = parseInitialCustomerDocument(crDraft, defaultCountryCode)
+          if (parsedCr.kind === 'error') {
+            setCrFieldError({ field: parsedCr.field, message: parsedCr.message })
+            setFormError(parsedCr.message)
+            return
+          }
+          const parsedAuthorized = parseInitialCustomerDocument(authorizedDraft, defaultCountryCode)
+          if (parsedAuthorized.kind === 'error') {
+            setAuthorizedFieldError({
+              field: parsedAuthorized.field,
+              message: parsedAuthorized.message,
+            })
+            setFormError(parsedAuthorized.message)
+            return
+          }
+          setCrFieldError(null)
+          setAuthorizedFieldError(null)
+          if (parsedCr.kind === 'valid') {
+            documentsToAttach.push({ values: parsedCr.values, file: parsedCr.file })
+          }
+          if (parsedAuthorized.kind === 'valid') {
+            documentsToAttach.push({ values: parsedAuthorized.values, file: parsedAuthorized.file })
+          }
+        } else {
+          if (docFileError) {
+            setFormError(docFileError)
+            return
+          }
+          const parsedDoc = parseInitialCustomerDocument(documentDraft, defaultCountryCode)
+          if (parsedDoc.kind === 'error') {
+            setDocFieldError({ field: parsedDoc.field, message: parsedDoc.message })
+            setFormError(parsedDoc.message)
+            return
+          }
+          setDocFieldError(null)
+          if (parsedDoc.kind === 'valid') {
+            documentsToAttach.push({ values: parsedDoc.values, file: parsedDoc.file })
+          }
+        }
       }
-      const parsedDoc = parseInitialCustomerDocument(documentDraft)
-      if (parsedDoc.kind === 'error') {
-        setDocFieldError({ field: parsedDoc.field, message: parsedDoc.message })
-        setFormError(parsedDoc.message)
-        return
-      }
-      setDocFieldError(null)
       setFormError(null)
 
       try {
@@ -204,14 +295,18 @@ export function QuickCustomerDialog({
         const created = savedCustomer ?? (await createCustomer.mutateAsync(sanitized))
         if (!savedCustomer) setSavedCustomer(created)
 
-        let createdDocument: CustomerDocument | null = null
-        if (parsedDoc.kind === 'valid') {
+        const createdDocuments: CustomerDocument[] = []
+        const nextSaved = { ...savedDocuments }
+        for (const docPayload of documentsToAttach) {
+          const docKey = `${docPayload.values.documentType}:${docPayload.values.documentNumber}`
           const result = await attachDocument.mutateAsync({
             customerId: created.id,
-            values: parsedDoc.values,
-            file: parsedDoc.file,
+            values: docPayload.values,
+            file: docPayload.file,
+            existingDocument: nextSaved[docKey] ?? null,
           })
-          createdDocument = result.document
+          nextSaved[docKey] = result.document
+          createdDocuments.push(result.document)
           if (result.uploadError) {
             toast.error(
               t('workspace.extra.rentalOps.customerSavedScanFailed'),
@@ -221,8 +316,9 @@ export function QuickCustomerDialog({
             )
           }
         }
+        setSavedDocuments(nextSaved)
 
-        const entry = customerToDirectoryEntry(created, createdDocument)
+        const entry = customerToDirectoryEntry(created, createdDocuments)
         toast.success(
           t('workspace.extra.rentalOps.customerAddedToast'),
           t('workspace.extra.rentalOps.selectedForContractBody', {
@@ -237,6 +333,16 @@ export function QuickCustomerDialog({
     },
     () => setFormError(t('workspace.extra.rentalOps.checkHighlightedFields')),
   )
+
+  const duplicateProbeDocs = !hideInitialDocument
+    ? (isCompany ? [crDraft, authorizedDraft] : [documentDraft])
+        .filter((draft) => draft.documentNumber.trim().length >= 2)
+        .map((draft) => ({
+          document_type: draft.documentType,
+          document_number: draft.documentNumber,
+          issuing_country: draft.issuingCountry || null,
+        }))
+    : []
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -271,17 +377,7 @@ export function QuickCustomerDialog({
           <DuplicateWarning
             email={email ?? ''}
             phone={phone ?? ''}
-            documents={
-              documentDraft.documentNumber.trim().length >= 2
-                ? [
-                    {
-                      document_type: documentDraft.documentType,
-                      document_number: documentDraft.documentNumber,
-                      issuing_country: documentDraft.issuingCountry || null,
-                    },
-                  ]
-                : undefined
-            }
+            documents={duplicateProbeDocs.length > 0 ? duplicateProbeDocs : undefined}
             excludeCustomerId={savedCustomer?.id}
           />
 
@@ -295,16 +391,8 @@ export function QuickCustomerDialog({
                     if (nextType === 'company') {
                       setValue('dateOfBirth', '')
                       setValue('nationalityCountryCode', '')
-                      if (!hasInitialDocumentInput(documentDraft)) {
-                        setDocumentDraft(emptyInitialDocumentDraft('other', ''))
-                      }
                     } else {
                       setValue('nationalityCountryCode', defaultCountryCode)
-                      if (!hasInitialDocumentInput(documentDraft)) {
-                        setDocumentDraft(
-                          emptyInitialDocumentDraft('driver_license', defaultCountryCode),
-                        )
-                      }
                     }
                   },
                 })}
@@ -341,6 +429,22 @@ export function QuickCustomerDialog({
             errors={errors}
           />
 
+          {isCompany ? (
+            <Field
+              label={corporateLabels.taxIdentifierLabel}
+              error={errors.taxIdentifier?.message}
+              hint={corporateLabels.taxIdentifierHint}
+            >
+              <Input
+                autoComplete="off"
+                spellCheck={false}
+                className="identifier"
+                placeholder={corporateLabels.taxIdentifierPlaceholder}
+                {...register('taxIdentifier')}
+              />
+            </Field>
+          ) : null}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('workspace.extra.rentalOps.phoneLabel')} error={errors.phone?.message}>
               <Input
@@ -373,18 +477,63 @@ export function QuickCustomerDialog({
           </div>
 
           {!hideInitialDocument ? (
-            <InitialDocumentSection
-              compact
-              draft={documentDraft}
-              onChange={(next) => {
-                setDocFieldError(null)
-                setDocumentDraft(next)
-              }}
-              fieldError={docFieldError}
-              fileError={docFileError}
-              onFileError={setDocFileError}
-              disabled={isBusy}
-            />
+            isCompany ? (
+              <>
+                <InitialDocumentSection
+                  compact
+                  draft={crDraft}
+                  onChange={(next) => {
+                    setCrFieldError(null)
+                    setCrDraft(next)
+                  }}
+                  fieldError={crFieldError}
+                  fileError={crFileError}
+                  onFileError={setCrFileError}
+                  disabled={isBusy}
+                  title={corporateLabels.crCardTitle}
+                  description={corporateLabels.crCardDescription}
+                  numberLabel={corporateLabels.crNumberLabel}
+                  numberPlaceholder={corporateLabels.crNumberPlaceholder}
+                  hideTypeSelect
+                  countryCode={defaultCountryCode}
+                />
+
+                <InitialDocumentSection
+                  compact
+                  draft={authorizedDraft}
+                  onChange={(next) => {
+                    setAuthorizedFieldError(null)
+                    setAuthorizedDraft(next)
+                  }}
+                  fieldError={authorizedFieldError}
+                  fileError={authorizedFileError}
+                  onFileError={setAuthorizedFileError}
+                  disabled={isBusy}
+                  title={corporateLabels.authorizedCardTitle}
+                  description={corporateLabels.authorizedCardDescription}
+                  documentTypeOptions={personDocOptions}
+                  showHolderName
+                  holderNameLabel={corporateLabels.authorizedPersonLabel}
+                  holderNamePlaceholder={corporateLabels.authorizedPersonPlaceholder}
+                  countryCode={defaultCountryCode}
+                />
+              </>
+            ) : (
+              <InitialDocumentSection
+                compact
+                draft={documentDraft}
+                onChange={(next) => {
+                  setDocFieldError(null)
+                  setDocumentDraft(next)
+                }}
+                fieldError={docFieldError}
+                fileError={docFileError}
+                onFileError={setDocFileError}
+                disabled={isBusy}
+                documentTypeOptions={personDocOptions}
+                countryCode={defaultCountryCode}
+              />
+            )
           ) : null}
         </form>
       </DialogContent>

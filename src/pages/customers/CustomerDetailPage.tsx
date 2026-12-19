@@ -41,6 +41,7 @@ import { useInvoices } from '@/features/finance/queries'
 import { CustomerActivityPanel } from '@/features/customers/components/CustomerActivityPanel'
 import { ArchivedBadge, DriverLicenceBadge } from '@/features/customers/components/CustomerBadges'
 import { CustomerDocumentsPanel } from '@/features/customers/components/CustomerDocumentsPanel'
+import { getCorporateCustomerLabels } from '@/features/customers/identity'
 import {
   useArchiveCustomer,
   useCustomer,
@@ -394,6 +395,17 @@ export function CustomerDetailPage() {
                     <span dir="rtl">{customer.name_ar}</span>
                   </DetailRow>
                 ) : null}
+                {customer.customer_type === 'company' || customer.tax_identifier ? (
+                  <DetailRow
+                    label={getCorporateCustomerLabels(organization.country_code).taxIdentifierLabel}
+                  >
+                    {customer.tax_identifier ? (
+                      <span className="identifier">{customer.tax_identifier}</span>
+                    ) : (
+                      '—'
+                    )}
+                  </DetailRow>
+                ) : null}
                 <DetailRow label={t('workspace.settingsGeneral.phone')}>
                   {customer.phone ?? '—'}
                 </DetailRow>
@@ -436,6 +448,7 @@ export function CustomerDetailPage() {
             <CustomerDocumentsPanel
               organizationId={organization.id}
               customerId={customer.customer_id}
+              customerType={customer.customer_type}
               compliance={compliance}
               locale={locale}
               canEdit={canManageDocuments && !isArchived}

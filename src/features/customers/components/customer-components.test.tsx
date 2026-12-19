@@ -464,3 +464,119 @@ describe('CustomerForm bilingual Name in English & Name in Arabic vs First/Last 
     )
   })
 })
+
+describe('CustomerForm corporate CR & authorized individual ID (GCC & India)', () => {
+  it('shows GCC CR & Authorized individual ID cards and submits both documents with taxIdentifier', async () => {
+    const user = userEvent.setup()
+    const onSubmit =
+      vi.fn<
+        (
+          values: CustomerFormValues,
+          doc?: InitialCustomerDocumentPayload,
+          extra?: readonly InitialCustomerDocumentPayload[],
+        ) => void
+      >()
+
+    render(
+      <MemoryRouter>
+        <CustomerForm
+          enableInitialDocument
+          countryCode="OM"
+          submitLabel="Add company"
+          onSubmit={onSubmit}
+          onCancel={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    await user.selectOptions(screen.getByLabelText(/Customer type/i), 'company')
+
+    expect(screen.getByLabelText(/VAT \/ TRN number/i)).toBeInTheDocument()
+    expect(screen.getByText('CR / Registration')).toBeInTheDocument()
+    expect(screen.getByText('Authorized individual ID')).toBeInTheDocument()
+
+    // CR card does not show Issued on / Expires on; Authorized Civil ID shows 1 pair of dates
+    expect(screen.getAllByLabelText(/Issued on/i)).toHaveLength(1)
+    expect(screen.getAllByLabelText(/Expires on/i)).toHaveLength(1)
+
+    const authorizedTypeSelect = screen.getByLabelText(/^Type$/i)
+    expect(
+      within(authorizedTypeSelect).getByRole('option', { name: 'Resident ID / Iqama' }),
+    ).toBeInTheDocument()
+    expect(
+      within(authorizedTypeSelect).getByRole('option', { name: 'Visit / Entry visa' }),
+    ).toBeInTheDocument()
+    expect(
+      within(authorizedTypeSelect).getByRole('option', { name: 'Authorization letter / NOC' }),
+    ).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/Company name/i), 'Muscat Fleet LLC')
+    await user.type(screen.getByLabelText(/VAT \/ TRN number/i), 'OM1100001234')
+    await user.type(screen.getByLabelText(/CR \/ Registration number/i), 'CR-445566')
+    await user.type(screen.getByLabelText(/Authorized individual name/i), 'Salim Al Balushi')
+
+    const idInputs = screen.getAllByLabelText(/Civil ID \/ Emirates ID \/ National ID number/i)
+    await user.type(idInputs[0]!, '11223344')
+
+    await user.click(screen.getByRole('button', { name: 'Add company' }))
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+    const call = onSubmit.mock.calls[0]
+    expect(call?.[0]).toMatchObject({
+      customerType: 'company',
+      companyName: 'Muscat Fleet LLC',
+      taxIdentifier: 'OM1100001234',
+    })
+    expect(call?.[1]?.values).toMatchObject({
+      documentType: 'company_registration',
+      documentNumber: 'CR-445566',
+    })
+    expect(call?.[2]?.[0]?.values).toMatchObject({
+      documentType: 'national_id',
+      documentNumber: '11223344',
+      holderName: 'Salim Al Balushi',
+    })
+  })
+
+  it('shows simple India labels and hides Issued on / Expires on for PAN and Aadhaar', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <MemoryRouter>
+        <CustomerForm
+          enableInitialDocument
+          countryCode="IN"
+          submitLabel="Add company"
+          onSubmit={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    await user.selectOptions(screen.getByLabelText(/Customer type/i), 'company')
+
+    expect(screen.getByLabelText(/GSTIN/i)).toBeInTheDocument()
+    expect(screen.getByText('Company registration')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Registration number$/i)).toBeInTheDocument()
+
+    const authorizedTypeSelect = screen.getByLabelText(/^Type$/i)
+    expect(
+      within(authorizedTypeSelect).getByRole('option', { name: 'PAN Card' }),
+    ).toBeInTheDocument()
+    expect(
+      within(authorizedTypeSelect).getByRole('option', { name: 'Aadhaar' }),
+    ).toBeInTheDocument()
+
+    // Driving licence (default authorized type in India) shows 1 pair of dates; switching to PAN hides them
+    expect(screen.getAllByLabelText(/Issued on/i)).toHaveLength(1)
+    expect(screen.getAllByLabelText(/Expires on/i)).toHaveLength(1)
+
+    await user.selectOptions(authorizedTypeSelect, 'tax_id')
+    expect(screen.queryByLabelText(/Issued on/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Expires on/i)).not.toBeInTheDocument()
+
+    await user.selectOptions(authorizedTypeSelect, 'national_id')
+    expect(screen.queryByLabelText(/Issued on/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Expires on/i)).not.toBeInTheDocument()
+  })
+})
