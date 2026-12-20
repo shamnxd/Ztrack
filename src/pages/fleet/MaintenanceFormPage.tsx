@@ -164,6 +164,29 @@ function MaintenanceFormBody({
   const vehicles = vehiclesQuery.data ?? []
   const vendors = vendorsQuery.data ?? []
   const components = componentsQuery.data ?? []
+  const selectedVehicle = vehicles.find((v) => v.id === form.vehicleId) ?? null
+  const [odoDirty, setOdoDirty] = useState(false)
+  const vehicleOdoKey =
+    !existing && selectedVehicle ? `${selectedVehicle.id}:${selectedVehicle.odometer ?? ''}` : null
+  const [syncedVehicleOdoKey, setSyncedVehicleOdoKey] = useState<string | null>(null)
+  if (vehicleOdoKey && vehicleOdoKey !== syncedVehicleOdoKey) {
+    setSyncedVehicleOdoKey(vehicleOdoKey)
+    if (!odoDirty) {
+      const nextOdoRaw =
+        selectedVehicle?.odometer !== null && selectedVehicle?.odometer !== undefined
+          ? String(selectedVehicle.odometer)
+          : ''
+      const odo = parseOptionalInt(nextOdoRaw)
+      setForm((f) => ({
+        ...f,
+        odometerKm: nextOdoRaw,
+        nextServiceOdometerKm:
+          selectedComponent?.interval_km && typeof odo === 'number' && !nextKmTouched
+            ? String(odo + selectedComponent.interval_km)
+            : f.nextServiceOdometerKm,
+      }))
+    }
+  }
   const selectedComponent = components.find((c) => c.id === form.componentId) ?? null
   const currentVendor = existing?.vendor_id
     ? (vendors.find((v) => v.id === existing.vendor_id) ?? null)
@@ -286,7 +309,18 @@ function MaintenanceFormBody({
               <Select
                 value={form.vehicleId}
                 options={vehicleOptions}
-                onChange={(e) => setForm((f) => ({ ...f, vehicleId: e.target.value }))}
+                onChange={(e) => {
+                  const nextVehicleId = e.target.value
+                  setOdoDirty(false)
+                  if (!existing && !nextVehicleId) {
+                    setSyncedVehicleOdoKey(null)
+                  }
+                  setForm((f) => ({
+                    ...f,
+                    vehicleId: nextVehicleId,
+                    ...(!existing && !nextVehicleId ? { odometerKm: '' } : {}),
+                  }))
+                }}
               />
             </Field>
             <Field label={t('workspace.extra.opsFinancingDeep.statusLabel')} required>
@@ -458,6 +492,7 @@ function MaintenanceFormBody({
                 inputMode="numeric"
                 value={form.odometerKm}
                 onChange={(e) => {
+                  setOdoDirty(true)
                   const nextOdoRaw = e.target.value
                   const odo = parseOptionalInt(nextOdoRaw)
                   setForm((f) => ({

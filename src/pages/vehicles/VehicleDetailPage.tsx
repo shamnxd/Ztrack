@@ -395,7 +395,14 @@ export function VehicleDetailPage() {
                   {vehicle.category ?? '—'}
                 </DetailRow>
                 <DetailRow label={t('workspace.extra.fleetOpsUi.fuel')}>
-                  {formatEnum(vehicle.fuel_type)}
+                  {vehicle.fuel_type ||
+                  (vehicle.fuel_percent !== null && vehicle.fuel_percent !== undefined)
+                    ? `${vehicle.fuel_type ? formatEnum(vehicle.fuel_type) : '—'}${
+                        vehicle.fuel_percent !== null && vehicle.fuel_percent !== undefined
+                          ? ` · ${vehicle.fuel_percent}%`
+                          : ''
+                      }`
+                    : '—'}
                 </DetailRow>
                 <DetailRow label={t('workspace.extra.fleetOpsUi.transmission')}>
                   {formatEnum(vehicle.transmission)}

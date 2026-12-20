@@ -67,7 +67,9 @@ function CloseNrmForm({
   const [odometerIn, setOdometerIn] = useState(() =>
     selected.odometer_out !== null ? String(selected.odometer_out) : '',
   )
-  const [fuelIn, setFuelIn] = useState('')
+  const [fuelIn, setFuelIn] = useState(() =>
+    selected.fuel_out !== null ? String(selected.fuel_out) : '',
+  )
   const [notes, setNotes] = useState(selected.notes ?? '')
   const [error, setError] = useState<string | null>(null)
 
@@ -76,7 +78,7 @@ function CloseNrmForm({
     const next = movements.find((m) => m.id === nextId)
     if (next) {
       setOdometerIn(next.odometer_out !== null ? String(next.odometer_out) : '')
-      setFuelIn('')
+      setFuelIn(next.fuel_out !== null ? String(next.fuel_out) : '')
       setNotes(next.notes ?? '')
     }
     setError(null)

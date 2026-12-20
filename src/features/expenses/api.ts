@@ -441,6 +441,8 @@ export interface VehicleOption {
   readonly make: string
   readonly model: string
   readonly archived_at: string | null
+  readonly odometer?: number | null
+  readonly fuel_percent?: number | null
   readonly insurance_expires_on?: string | null
   readonly inspection_expires_on?: string | null
   readonly registration_expires_on?: string | null
@@ -452,7 +454,7 @@ export async function fetchVehicleOptions(organizationId: string): Promise<Vehic
   const { data, error } = await getSupabaseClient()
     .from('vehicles')
     .select(
-      'id, registration_plate, make, model, archived_at, insurance_expires_on, inspection_expires_on, registration_expires_on',
+      'id, registration_plate, make, model, archived_at, odometer, fuel_percent, insurance_expires_on, inspection_expires_on, registration_expires_on',
     )
     .eq('organization_id', organizationId)
     .order('registration_plate', { ascending: true })

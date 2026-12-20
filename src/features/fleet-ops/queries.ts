@@ -42,6 +42,7 @@ function invalidateMaintenance(client: QueryClient, organizationId: string): Pro
   return Promise.all([
     client.invalidateQueries({ queryKey: fleetOpsKeys.maintenance(organizationId) }),
     client.invalidateQueries({ queryKey: vehicleKeys.all(organizationId) }),
+    client.invalidateQueries({ queryKey: ['organization', organizationId, 'vehicle-options'] }),
     client.invalidateQueries({
       predicate: (query) =>
         query.queryKey[0] === 'organization' &&

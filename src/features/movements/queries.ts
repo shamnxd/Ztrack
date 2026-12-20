@@ -79,6 +79,7 @@ async function invalidateMovementDependents(client: QueryClient, organizationId:
   await Promise.all([
     client.invalidateQueries({ queryKey: movementKeys.all(organizationId) }),
     client.invalidateQueries({ queryKey: vehicleKeys.all(organizationId) }),
+    client.invalidateQueries({ queryKey: ['organization', organizationId, 'vehicle-options'] }),
     client.invalidateQueries({ queryKey: rentalKeys.all(organizationId) }),
     client.invalidateQueries({
       predicate: (query) =>

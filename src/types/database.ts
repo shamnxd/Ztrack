@@ -420,6 +420,7 @@ type VehicleRow = {
   category: string | null
   odometer: number
   odometer_updated_at: string | null
+  fuel_percent?: number | null
   daily_rate_minor: number
   monthly_rate_minor?: number | null
   currency: string
@@ -532,6 +533,7 @@ type VehicleFleetRow = {
   transmission: TransmissionType | null
   seats: number | null
   odometer: number
+  fuel_percent?: number | null
   daily_rate_minor: number
   monthly_rate_minor?: number | null
   currency: string
@@ -980,6 +982,7 @@ type RentalBoardRow = {
   contract_pdf_path: string | null
   contract_signed_at: string | null
   vehicle_odometer?: number | null
+  vehicle_fuel_percent?: number | null
   assigned_driver_id?: string | null
   assigned_driver_name?: string | null
   assigned_driver_daily_minor?: number

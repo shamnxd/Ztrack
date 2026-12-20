@@ -1256,4 +1256,149 @@ describe('client customizations, commission AP sync, movements & receipts', () =
     expect(checkedOut?.status).toBe('active')
     expect(checkedOut?.pickup_odometer).toBe(153831)
   }, 60_000)
+
+  it('keeps vehicle odometer and fuel_percent synchronized across movements, rentals, swaps, and maintenance', async () => {
+    const owner = await signUp(db, {
+      email: 'owner@meter-fuel-sync.example',
+      fullName: 'Meter Fuel Sync Owner',
+      organizationName: 'Meter Fuel Sync Agency',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const orgId = owner.organizationId!
+
+    const [vehA] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+       values ($1, 'Hyundai', 'Elantra', '7111', 'OMR', 15000, 10000) returning id`,
+      [orgId],
+    )
+    const [vehB] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+       values ($1, 'Kia', 'Cerato', '7222', 'OMR', 16000, 5000) returning id`,
+      [orgId],
+    )
+    const [cust] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name)
+       values ($1, 'individual', 'Tariq', 'Al-Lawati') returning id`,
+      [orgId],
+    )
+
+    // 1. Open and close a non-revenue movement: advances both odometer and fuel_percent.
+    const [mov] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `insert into public.vehicle_movements
+           (organization_id, vehicle_id, operator_name, movement_type, status, started_at, odometer_out, fuel_out)
+         values ($1, $2, 'Fleet Runner', 'workshop', 'out', now() - interval '2 hours', 10100, 85)
+         returning id`,
+        [orgId, vehA!.id],
+      ),
+    )
+
+    const [afterOpen] = await db.sql<{ odometer: number; fuel_percent: number | null }>(
+      `select odometer, fuel_percent from public.vehicles where id = $1`,
+      [vehA!.id],
+    )
+    expect(afterOpen).toEqual({ odometer: 10100, fuel_percent: 85 })
+
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `update public.vehicle_movements
+            set status = 'returned',
+                ended_at = now() - interval '1 hour',
+                odometer_in = 10140,
+                fuel_in = 70
+          where id = $1`,
+        [mov!.id],
+      ),
+    )
+
+    const [fleetAfterClose] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ odometer: number; fuel_percent: number | null }>(
+        `select odometer, fuel_percent from public.vehicle_fleet where vehicle_id = $1`,
+        [vehA!.id],
+      ),
+    )
+    expect(fleetAfterClose).toEqual({ odometer: 10140, fuel_percent: 70 })
+
+    // 2. Reservation + Check-out + Swap + Check-in sync both odometer and fuel_percent.
+    const [rental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select id from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          now() + interval '1 hour',
+          now() + interval '3 days',
+          'Muscat', 'Muscat', 'OMR', 15000, 3, 0, 0, null, null,
+          '[{"kind":"base_rental","description":"3 days","quantity":3,"unit_amount_minor":15000,"amount_minor":45000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true
+        )`,
+        [orgId, vehA!.id, cust!.id],
+      ),
+    )
+
+    const [boardBeforeCheckout] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ vehicle_odometer: number; vehicle_fuel_percent: number | null }>(
+        `select vehicle_odometer, vehicle_fuel_percent from public.rental_board where id = $1`,
+        [rental!.id],
+      ),
+    )
+    expect(boardBeforeCheckout).toEqual({ vehicle_odometer: 10140, vehicle_fuel_percent: 70 })
+
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_check_out($1, 10140, 75::smallint, 'Out', now() - interval '30 minutes')`,
+        [rental!.id],
+      ),
+    )
+    const [vehAAfterCheckout] = await db.sql<{ odometer: number; fuel_percent: number | null }>(
+      `select odometer, fuel_percent from public.vehicles where id = $1`,
+      [vehA!.id],
+    )
+    expect(vehAAfterCheckout).toEqual({ odometer: 10140, fuel_percent: 75 })
+
+    // Swap from vehA to vehB updates both vehicles' odometer & fuel_percent.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_swap_vehicle($1, $2, 10300, 5200, 35::smallint, 95::smallint, 'customer_request', 'Swap', now() - interval '15 minutes', false)`,
+        [rental!.id, vehB!.id],
+      ),
+    )
+    const [vehAAfterSwap] = await db.sql<{ odometer: number; fuel_percent: number | null }>(
+      `select odometer, fuel_percent from public.vehicles where id = $1`,
+      [vehA!.id],
+    )
+    const [vehBAfterSwap] = await db.sql<{ odometer: number; fuel_percent: number | null }>(
+      `select odometer, fuel_percent from public.vehicles where id = $1`,
+      [vehB!.id],
+    )
+    expect(vehAAfterSwap).toEqual({ odometer: 10300, fuel_percent: 35 })
+    expect(vehBAfterSwap).toEqual({ odometer: 5200, fuel_percent: 95 })
+
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_check_in($1, 5400, 50::smallint, 'Back', now() - interval '5 minutes')`,
+        [rental!.id],
+      ),
+    )
+    const [vehBAfterCheckin] = await db.sql<{ odometer: number; fuel_percent: number | null }>(
+      `select odometer, fuel_percent from public.vehicles where id = $1`,
+      [vehB!.id],
+    )
+    expect(vehBAfterCheckin).toEqual({ odometer: 5400, fuel_percent: 50 })
+
+    // 3. Logging maintenance with a higher odometer_km advances vehicles.odometer.
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `insert into public.maintenance_records
+           (organization_id, vehicle_id, title, service_type, status, scheduled_on, odometer_km, currency)
+         values ($1, $2, 'Oil & Filter', 'preventive', 'completed', current_date, 5450, 'OMR')`,
+        [orgId, vehB!.id],
+      ),
+    )
+    const [vehBAfterMaint] = await db.sql<{ odometer: number; fuel_percent: number | null }>(
+      `select odometer, fuel_percent from public.vehicles where id = $1`,
+      [vehB!.id],
+    )
+    expect(vehBAfterMaint).toEqual({ odometer: 5450, fuel_percent: 50 })
+  }, 60_000)
 })

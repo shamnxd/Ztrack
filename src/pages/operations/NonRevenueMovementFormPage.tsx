@@ -97,7 +97,12 @@ function movementToForm(
           ? String(m.odometer_out)
           : '',
     fuelOut: m.fuel_out !== null ? String(m.fuel_out) : '',
-    fuelIn: m.fuel_in !== null ? String(m.fuel_in) : '',
+    fuelIn:
+      m.fuel_in !== null
+        ? String(m.fuel_in)
+        : prefillReturn && m.fuel_out !== null
+          ? String(m.fuel_out)
+          : '',
     purpose: m.purpose ?? '',
     notes: m.notes ?? '',
   }
@@ -136,6 +141,35 @@ function MovementFormBody({
   const [error, setError] = useState<string | null>(null)
 
   const selectedVehicleId = form.vehicleId || (!existing ? (vehicles[0]?.id ?? '') : '')
+  const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId) ?? null
+  const [meterDirty, setMeterDirty] = useState({ odoOut: false, fuelOut: false })
+  const vehicleMeterKey =
+    !existing && selectedVehicle
+      ? `${selectedVehicle.id}:${selectedVehicle.odometer ?? ''}:${selectedVehicle.fuel_percent ?? ''}`
+      : null
+  const [syncedVehicleMeterKey, setSyncedVehicleMeterKey] = useState<string | null>(null)
+  if (vehicleMeterKey && vehicleMeterKey !== syncedVehicleMeterKey) {
+    setSyncedVehicleMeterKey(vehicleMeterKey)
+    setForm((prev) => ({
+      ...prev,
+      ...(meterDirty.odoOut
+        ? {}
+        : {
+            odometerOut:
+              selectedVehicle?.odometer !== null && selectedVehicle?.odometer !== undefined
+                ? String(selectedVehicle.odometer)
+                : '',
+          }),
+      ...(meterDirty.fuelOut
+        ? {}
+        : {
+            fuelOut:
+              selectedVehicle?.fuel_percent !== null && selectedVehicle?.fuel_percent !== undefined
+                ? String(selectedVehicle.fuel_percent)
+                : '',
+          }),
+    }))
+  }
   const isPending = createMovement.isPending || updateMovement.isPending
 
   const handleSubmit = async (e: FormEvent) => {
@@ -227,9 +261,15 @@ function MovementFormBody({
               <Select
                 value={selectedVehicleId}
                 onChange={(e) => {
+                  const nextId = e.target.value
+                  setMeterDirty({ odoOut: false, fuelOut: false })
+                  if (!existing && !nextId) {
+                    setSyncedVehicleMeterKey(null)
+                  }
                   setForm((prev) => ({
                     ...prev,
-                    vehicleId: e.target.value,
+                    vehicleId: nextId,
+                    ...(!existing && !nextId ? { odometerOut: '', fuelOut: '' } : {}),
                   }))
                 }}
                 options={[
@@ -328,7 +368,10 @@ function MovementFormBody({
                 type="number"
                 min={0}
                 value={form.odometerOut}
-                onChange={(e) => setForm((prev) => ({ ...prev, odometerOut: e.target.value }))}
+                onChange={(e) => {
+                  setMeterDirty((prev) => ({ ...prev, odoOut: true }))
+                  setForm((prev) => ({ ...prev, odometerOut: e.target.value }))
+                }}
               />
             </Field>
 
@@ -338,7 +381,10 @@ function MovementFormBody({
                 min={0}
                 max={100}
                 value={form.fuelOut}
-                onChange={(e) => setForm((prev) => ({ ...prev, fuelOut: e.target.value }))}
+                onChange={(e) => {
+                  setMeterDirty((prev) => ({ ...prev, fuelOut: true }))
+                  setForm((prev) => ({ ...prev, fuelOut: e.target.value }))
+                }}
               />
             </Field>
 

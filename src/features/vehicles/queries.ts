@@ -69,6 +69,7 @@ export const vehicleKeys = {
 async function invalidateFleet(client: QueryClient, organizationId: string): Promise<void> {
   await Promise.all([
     client.invalidateQueries({ queryKey: vehicleKeys.all(organizationId) }),
+    client.invalidateQueries({ queryKey: ['organization', organizationId, 'vehicle-options'] }),
     client.invalidateQueries({
       predicate: (query) =>
         query.queryKey[0] === 'organization' &&

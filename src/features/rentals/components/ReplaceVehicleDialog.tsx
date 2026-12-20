@@ -177,6 +177,11 @@ export function ReplaceVehicleDialog({
   const handleSelectReplacement = (vehicle: VehicleFleetEntry) => {
     setChosen(vehicle)
     setNewOdometerOut(String(vehicle.odometer))
+    setNewFuelOut(
+      vehicle.fuel_percent !== null && vehicle.fuel_percent !== undefined
+        ? String(vehicle.fuel_percent)
+        : '',
+    )
     setSubmitError(null)
   }
 

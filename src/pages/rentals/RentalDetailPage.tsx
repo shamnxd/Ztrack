@@ -1848,6 +1848,14 @@ export function RentalDetailPage() {
           currentOdometer={
             handover === 'pickup' ? (board?.vehicle_odometer ?? null) : currentLegOdometerOut
           }
+          currentFuelPercent={
+            handover === 'pickup'
+              ? (board?.vehicle_fuel_percent ?? null)
+              : (openAssignment?.fuel_out ??
+                rental.pickup_fuel_percent ??
+                board?.vehicle_fuel_percent ??
+                null)
+          }
           endsAt={rental.ends_at}
           dailyRateMinor={rental.daily_rate_minor}
           currency={rental.currency}

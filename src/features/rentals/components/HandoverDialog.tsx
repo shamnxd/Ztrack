@@ -53,6 +53,7 @@ export interface HandoverDialogProps {
   distanceUnit: 'km' | 'mi'
   /** The last known reading, so the desk can see what it is starting from. */
   currentOdometer: number | null
+  currentFuelPercent?: number | null
   endsAt?: string | null
   dailyRateMinor?: number | null
   currency?: string | null
@@ -80,6 +81,7 @@ export function HandoverDialog({
   timeZone,
   distanceUnit,
   currentOdometer,
+  currentFuelPercent = null,
   endsAt = null,
   dailyRateMinor = null,
   currency = null,
@@ -112,7 +114,23 @@ export function HandoverDialog({
       setOdometer(currentOdometer === null ? '' : String(currentOdometer))
     }
   }
-  const [fuelPercent, setFuelPercent] = useState('')
+  const [fuelPercent, setFuelPercent] = useState(
+    currentFuelPercent === null || currentFuelPercent === undefined
+      ? ''
+      : String(currentFuelPercent),
+  )
+  const [syncedFuel, setSyncedFuel] = useState(currentFuelPercent)
+  const [isFuelDirty, setIsFuelDirty] = useState(false)
+  if (currentFuelPercent !== syncedFuel) {
+    setSyncedFuel(currentFuelPercent)
+    if (!isFuelDirty) {
+      setFuelPercent(
+        currentFuelPercent === null || currentFuelPercent === undefined
+          ? ''
+          : String(currentFuelPercent),
+      )
+    }
+  }
   const [notes, setNotes] = useState('')
   const [at, setAt] = useState(() => toDateTimeLocalValue(new Date(), timeZone))
   const [addLateFee, setAddLateFee] = useState(true)
@@ -409,6 +427,7 @@ export function HandoverDialog({
                 placeholder="100"
                 onChange={(event) => {
                   clearError('fuelPercent')
+                  setIsFuelDirty(true)
                   setFuelPercent(event.target.value)
                 }}
               />
