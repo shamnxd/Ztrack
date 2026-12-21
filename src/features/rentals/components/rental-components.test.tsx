@@ -1842,9 +1842,8 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
     expect(screen.getByLabelText(/Odometer/i)).toHaveValue('153900')
   })
 
-  it('shows replacement KM reading, condition notes, photo upload, and bilingual check report after picking replacement vehicle', async () => {
+  it('marks returning IN damages and fresh replacement OUT damages separately only when bilingual contract is active', async () => {
     const swapMutate = vi.fn().mockResolvedValue({})
-    const saveReportMutate = vi.fn().mockResolvedValue({})
     const issueMutate = vi.fn().mockResolvedValue({})
     const uploadMutate = vi.fn().mockResolvedValue({})
 
@@ -1856,10 +1855,6 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
       isPending: false,
       mutateAsync: issueMutate,
     } as unknown as ReturnType<typeof rentalQueries.useIssueContract>)
-    vi.spyOn(rentalQueries, 'useUpdateVehicleCheckReport').mockReturnValue({
-      isPending: false,
-      mutateAsync: saveReportMutate,
-    } as unknown as ReturnType<typeof rentalQueries.useUpdateVehicleCheckReport>)
     vi.spyOn(rentalQueries, 'useUploadConditionPhoto').mockReturnValue({
       isPending: false,
       mutateAsync: uploadMutate,
@@ -1882,6 +1877,7 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
             model_year: 2026,
             registration_plate: '5511-AB',
             odometer: 4200,
+            fuel_percent: 90,
             daily_rate_minor: 15_000,
             monthly_rate_minor: null,
             currency: 'OMR',
@@ -1905,15 +1901,25 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
         distanceUnit="km"
         locale="en"
         showVehicleCheckReport
+        initialVehicleCheckReport={{
+          out_marks: [{ kind: 'dent', x: 50, y: 19 }],
+          in_marks: [],
+          checklist: [true, false, false, false, false],
+        }}
       />,
     )
+
+    // Returning vehicle section renders IN diagram (without OUT diagram)
+    expect(screen.getByRole('img', { name: 'IN vehicle inspection diagram' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Rear bumper' }))
 
     // Pick replacement vehicle
     fireEvent.click(screen.getByRole('button', { name: /Toyota Corolla/i }))
 
-    // Replacement KM reading, fuel out, condition notes, photo upload, and Vehicle Check Report appear cleanly
+    // Replacement KM reading, prefilled fuel out, condition notes, photo upload, and fresh OUT Vehicle Check Report appear
     const odoOutInput = screen.getByLabelText(/Replacement odometer out \(km\)/i)
     expect(odoOutInput).toHaveValue('4200')
+    expect(screen.getByLabelText(/Replacement fuel out/i)).toHaveValue('90')
     fireEvent.change(odoOutInput, { target: { value: '4210' } })
 
     const conditionInput = screen.getByLabelText(/Replacement vehicle condition/i)
@@ -1921,7 +1927,9 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
 
     expect(screen.getAllByRole('button', { name: 'Add photos' })).toHaveLength(2)
     expect(screen.getByRole('img', { name: 'OUT vehicle inspection diagram' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Front bumper' }))
+    // Replacement diagram starts clean — only the newly tapped Front bumper mark is placed on it
+    const frontBumperButtons = screen.getAllByRole('button', { name: 'Front bumper' })
+    fireEvent.click(frontBumperButtons[frontBumperButtons.length - 1]!)
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement' }))
 
@@ -1930,9 +1938,104 @@ describe('VehicleCheckReportEditor and bilingual handover gating', () => {
       expect.objectContaining({
         replacementVehicleId: 'veh-2',
         newOdometerOut: 4210,
+        newFuelOut: 90,
         notes: 'Condition (5511-AB): Clean body, minor rear scuff',
+        updateCheckReport: true,
+        oldCheckReport: {
+          out_marks: [{ kind: 'dent', x: 50, y: 19 }],
+          in_marks: [
+            {
+              kind: 'scratch',
+              points: [
+                { x: 45.5, y: 117 },
+                { x: 54.5, y: 117 },
+              ],
+            },
+          ],
+          checklist: [true, false, false, false, false],
+        },
+        newCheckReport: {
+          out_marks: [
+            {
+              kind: 'scratch',
+              points: [
+                { x: 45.5, y: 19 },
+                { x: 54.5, y: 19 },
+              ],
+            },
+          ],
+          in_marks: [],
+          checklist: [false, false, false, false, false],
+        },
       }),
     )
-    expect(saveReportMutate).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides vehicle damage check report inside ReplaceVehicleDialog when bilingual contract is not active', async () => {
+    const swapMutate = vi.fn().mockResolvedValue({})
+    vi.spyOn(rentalQueries, 'useSwapVehicle').mockReturnValue({
+      isPending: false,
+      mutateAsync: swapMutate,
+    } as unknown as ReturnType<typeof rentalQueries.useSwapVehicle>)
+    vi.spyOn(rentalQueries, 'useIssueContract').mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn().mockResolvedValue({}),
+    } as unknown as ReturnType<typeof rentalQueries.useIssueContract>)
+    vi.spyOn(rentalQueries, 'useUploadConditionPhoto').mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn().mockResolvedValue({}),
+    } as unknown as ReturnType<typeof rentalQueries.useUploadConditionPhoto>)
+    vi.spyOn(rentalQueries, 'useAvailableVehicles').mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: ['veh-2'],
+    } as unknown as ReturnType<typeof rentalQueries.useAvailableVehicles>)
+    vi.spyOn(vehicleQueries, 'useVehicleList').mockReturnValue({
+      isPending: false,
+      isError: false,
+      data: {
+        rows: [
+          {
+            vehicle_id: 'veh-2',
+            organization_id: 'org-1',
+            make: 'Toyota',
+            model: 'Corolla',
+            model_year: 2026,
+            registration_plate: '5511-AB',
+            odometer: 4200,
+            fuel_percent: 80,
+            daily_rate_minor: 15_000,
+            monthly_rate_minor: null,
+            currency: 'OMR',
+            status: 'available',
+            archived_at: null,
+          },
+        ],
+        totalCount: 1,
+      },
+    } as unknown as ReturnType<typeof vehicleQueries.useVehicleList>)
+
+    renderWithWorkspace(
+      <ReplaceVehicleDialog
+        open
+        onOpenChange={vi.fn()}
+        rentalId="rental-1"
+        currentVehicleLabel="Nissan Sunny · 1234-AA"
+        currentLegOdometerOut={1200}
+        endsAt="2028-06-05T09:00:00Z"
+        timeZone="Asia/Muscat"
+        distanceUnit="km"
+        locale="en"
+        showVehicleCheckReport={false}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Toyota Corolla/i }))
+    expect(screen.queryByRole('img', { name: 'IN vehicle inspection diagram' })).toBeNull()
+    expect(screen.queryByRole('img', { name: 'OUT vehicle inspection diagram' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm replacement' }))
+    await waitFor(() => expect(swapMutate).toHaveBeenCalledTimes(1))
+    expect(swapMutate.mock.calls[0]?.[0]).not.toHaveProperty('updateCheckReport')
   })
 })

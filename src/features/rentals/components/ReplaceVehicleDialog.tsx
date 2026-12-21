@@ -17,14 +17,13 @@ import { useAppTranslation } from '@/lib/i18n/i18n'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalSwapReason, VehicleCheckReport, VehicleFleetEntry } from '@/types/database'
 
-import {
-  useIssueContract,
-  useSwapVehicle,
-  useUpdateVehicleCheckReport,
-  useUploadConditionPhoto,
-} from '../queries'
+import { useIssueContract, useSwapVehicle, useUploadConditionPhoto } from '../queries'
 import { PHOTO_MIME_TYPES } from '../storage'
-import { hasVehicleCheckReportData, normalizeVehicleCheckReport } from '../vehicle-check-report'
+import {
+  emptyVehicleCheckReport,
+  hasVehicleCheckReportData,
+  normalizeVehicleCheckReport,
+} from '../vehicle-check-report'
 import { VehicleCheckReportEditor } from './VehicleCheckReportEditor'
 import { VehiclePicker } from './VehiclePicker'
 
@@ -143,7 +142,6 @@ export function ReplaceVehicleDialog({
   const toast = useToast()
   const swapVehicle = useSwapVehicle(rentalId)
   const issueContract = useIssueContract(rentalId)
-  const saveCheckReport = useUpdateVehicleCheckReport(rentalId)
   const uploadPhoto = useUploadConditionPhoto(rentalId)
 
   const [swappedAtLocal, setSwappedAtLocal] = useState(() =>
@@ -154,13 +152,16 @@ export function ReplaceVehicleDialog({
   const [oldFuelIn, setOldFuelIn] = useState('')
   const [markMaintenance, setMarkMaintenance] = useState(true)
   const [returningPhotos, setReturningPhotos] = useState<File[]>([])
+  const [returningCheckReport, setReturningCheckReport] = useState<VehicleCheckReport>(() =>
+    normalizeVehicleCheckReport(initialVehicleCheckReport),
+  )
   const [chosen, setChosen] = useState<VehicleFleetEntry | null>(null)
   const [newOdometerOut, setNewOdometerOut] = useState('')
   const [newFuelOut, setNewFuelOut] = useState('')
   const [replacementConditionNotes, setReplacementConditionNotes] = useState('')
   const [replacementPhotos, setReplacementPhotos] = useState<File[]>([])
-  const [checkReport, setCheckReport] = useState<VehicleCheckReport>(() =>
-    normalizeVehicleCheckReport(initialVehicleCheckReport),
+  const [replacementCheckReport, setReplacementCheckReport] = useState<VehicleCheckReport>(() =>
+    emptyVehicleCheckReport(),
   )
   const [notes, setNotes] = useState('')
   const [reissueContract, setReissueContract] = useState(true)
@@ -182,6 +183,7 @@ export function ReplaceVehicleDialog({
         ? String(vehicle.fuel_percent)
         : '',
     )
+    setReplacementCheckReport(emptyVehicleCheckReport())
     setSubmitError(null)
   }
 
@@ -262,6 +264,17 @@ export function ReplaceVehicleDialog({
         notes: combinedNotes || null,
         swappedAt: swappedAtInstant.toISOString(),
         markOldMaintenance: markMaintenance,
+        ...(showVehicleCheckReport
+          ? {
+              oldCheckReport: hasVehicleCheckReportData(returningCheckReport)
+                ? returningCheckReport
+                : null,
+              newCheckReport: hasVehicleCheckReportData(replacementCheckReport)
+                ? replacementCheckReport
+                : null,
+              updateCheckReport: true,
+            }
+          : {}),
       })
 
       for (const file of returningPhotos) {
@@ -282,15 +295,6 @@ export function ReplaceVehicleDialog({
             caption: `Replacement (${chosen.registration_plate}) out`.slice(0, 160),
           })
           .catch(() => {})
-      }
-
-      if (
-        showVehicleCheckReport &&
-        (hasVehicleCheckReportData(checkReport) || initialVehicleCheckReport !== null)
-      ) {
-        await saveCheckReport.mutateAsync(
-          hasVehicleCheckReportData(checkReport) ? checkReport : null,
-        )
       }
 
       if (reissueContract) {
@@ -319,11 +323,7 @@ export function ReplaceVehicleDialog({
     }
   }
 
-  const busy =
-    swapVehicle.isPending ||
-    issueContract.isPending ||
-    saveCheckReport.isPending ||
-    uploadPhoto.isPending
+  const busy = swapVehicle.isPending || issueContract.isPending || uploadPhoto.isPending
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -427,6 +427,24 @@ export function ReplaceVehicleDialog({
                 setReturningPhotos((prev) => prev.filter((_, idx) => idx !== index))
               }
             />
+
+            {showVehicleCheckReport ? (
+              <div className="border-line bg-surface space-y-2 rounded-md border p-3">
+                <div>
+                  <p className="text-ink text-[0.8125rem] font-semibold">
+                    {t('workspace.extra.rentalOps.vehicleCheckReportTitle')} — {currentVehicleLabel}
+                  </p>
+                  <p className="text-ink-subtle text-[0.75rem]">
+                    {t('workspace.extra.rentalOps.vehicleCheckReportDesc')}
+                  </p>
+                </div>
+                <VehicleCheckReportEditor
+                  value={returningCheckReport}
+                  onChange={setReturningCheckReport}
+                  mode="return"
+                />
+              </div>
+            ) : null}
           </div>
 
           <div className="space-y-2">
@@ -531,16 +549,17 @@ export function ReplaceVehicleDialog({
                 <div className="border-line bg-surface space-y-2 rounded-md border p-3">
                   <div>
                     <p className="text-ink text-[0.8125rem] font-semibold">
-                      {t('workspace.extra.rentalOps.vehicleCheckReportTitle')}
+                      {t('workspace.extra.rentalOps.vehicleCheckReportTitle')} — {chosen.make}{' '}
+                      {chosen.model} · {chosen.registration_plate}
                     </p>
                     <p className="text-ink-subtle text-[0.75rem]">
                       {t('workspace.extra.rentalOps.vehicleCheckReportDesc')}
                     </p>
                   </div>
                   <VehicleCheckReportEditor
-                    value={checkReport}
-                    onChange={setCheckReport}
-                    mode="full"
+                    value={replacementCheckReport}
+                    onChange={setReplacementCheckReport}
+                    mode="pickup"
                   />
                 </div>
               ) : null}

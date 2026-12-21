@@ -253,6 +253,7 @@ export function RentalDetailPage() {
   const [agreementMetaDraft, setAgreementMetaDraft] = useState<AgreementMetaDraft | null>(null)
   const [editingCheckReport, setEditingCheckReport] = useState(false)
   const [checkReportDraft, setCheckReportDraft] = useState<VehicleCheckReport | null>(null)
+  const [expandedLegReportId, setExpandedLegReportId] = useState<string | null>(null)
   const [ratePlanDraft, setRatePlanDraft] = useState<RentalRatePlan>('daily')
   const [graceMinutesDraft, setGraceMinutesDraft] = useState<number>(0)
 
@@ -918,43 +919,70 @@ export function RentalDetailPage() {
                         const legVehicleName = leg.vehicle
                           ? `${leg.vehicle.make} ${leg.vehicle.model} · ${leg.vehicle.registration_plate}`
                           : t('workspace.ui.vehicle')
+                        const legReport = normalizeVehicleCheckReport(leg.vehicle_check_report)
+                        const hasLegReport =
+                          hasBilingualAgreement && hasVehicleCheckReportData(legReport)
+                        const legMarksCount = legReport.out_marks.length + legReport.in_marks.length
+                        const isLegReportExpanded = expandedLegReportId === leg.id
                         return (
                           <li
                             key={leg.id}
-                            className="border-line bg-surface-muted flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-[0.75rem]"
+                            className="border-line bg-surface-muted space-y-2 rounded-md border px-3 py-2 text-[0.75rem]"
                           >
-                            <div className="min-w-0">
-                              <p className="text-ink font-medium">
-                                #{leg.sequence_no} · {legVehicleName}
-                                {leg.ended_at === null
-                                  ? t('workspace.extra.rentalOps.currentSuffix')
-                                  : ''}
-                              </p>
-                              <p className="text-ink-subtle">
-                                {when(leg.started_at)}
-                                {leg.ended_at
-                                  ? ` → ${when(leg.ended_at)}`
-                                  : t('workspace.extra.rentalOps.activeArrow')}
-                                {leg.swap_reason !== 'initial'
-                                  ? t('workspace.extra.rentalOps.reasonPrefix', {
-                                      reason: leg.swap_reason,
-                                    })
-                                  : ''}
-                              </p>
-                            </div>
-                            <div className="numeric text-end">
-                              <p className="text-ink">
-                                {leg.odometer_out.toLocaleString(locale)} →{' '}
-                                {leg.odometer_in !== null
-                                  ? `${leg.odometer_in.toLocaleString(locale)} ${distanceUnit}`
-                                  : t('workspace.extra.rentalOps.outLabel')}
-                              </p>
-                              {legDriven !== null ? (
-                                <p className="text-ink-muted">
-                                  {legDriven.toLocaleString(locale)} {distanceUnit}
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-ink font-medium">
+                                  #{leg.sequence_no} · {legVehicleName}
+                                  {leg.ended_at === null
+                                    ? t('workspace.extra.rentalOps.currentSuffix')
+                                    : ''}
                                 </p>
-                              ) : null}
+                                <p className="text-ink-subtle">
+                                  {when(leg.started_at)}
+                                  {leg.ended_at
+                                    ? ` → ${when(leg.ended_at)}`
+                                    : t('workspace.extra.rentalOps.activeArrow')}
+                                  {leg.swap_reason !== 'initial'
+                                    ? t('workspace.extra.rentalOps.reasonPrefix', {
+                                        reason: leg.swap_reason,
+                                      })
+                                    : ''}
+                                </p>
+                              </div>
+                              <div className="numeric flex items-center gap-3 text-end">
+                                {hasLegReport ? (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() =>
+                                      setExpandedLegReportId(isLegReportExpanded ? null : leg.id)
+                                    }
+                                  >
+                                    {t('workspace.extra.rentalOps.vehicleCheckReportTitle')}
+                                    {legMarksCount > 0 ? ` (${legMarksCount})` : ''}
+                                  </Button>
+                                ) : null}
+                                <div>
+                                  <p className="text-ink">
+                                    {leg.odometer_out.toLocaleString(locale)} →{' '}
+                                    {leg.odometer_in !== null
+                                      ? `${leg.odometer_in.toLocaleString(locale)} ${distanceUnit}`
+                                      : t('workspace.extra.rentalOps.outLabel')}
+                                  </p>
+                                  {legDriven !== null ? (
+                                    <p className="text-ink-muted">
+                                      {legDriven.toLocaleString(locale)} {distanceUnit}
+                                    </p>
+                                  ) : null}
+                                </div>
+                              </div>
                             </div>
+                            {isLegReportExpanded && hasLegReport ? (
+                              <div className="border-line bg-surface rounded-md border p-2">
+                                <VehicleCheckReportEditor value={legReport} mode="readonly" />
+                              </div>
+                            ) : null}
                           </li>
                         )
                       })}

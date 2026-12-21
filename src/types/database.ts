@@ -835,6 +835,7 @@ export type ContractSnapshot = {
     driven_km: number | null
     swap_reason: RentalSwapReason
     notes: string | null
+    vehicle_check_report?: VehicleCheckReport | null
   }>
   renter: {
     id: string
@@ -1184,6 +1185,7 @@ type RentalVehicleAssignmentRow = {
   fuel_in: number | null
   swap_reason: RentalSwapReason
   notes: string | null
+  vehicle_check_report?: VehicleCheckReport | null
   created_by: string | null
   created_at: string
 }

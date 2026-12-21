@@ -899,6 +899,9 @@ export interface SwapVehicleInput {
   readonly notes: string | null
   readonly swappedAt: string
   readonly markOldMaintenance: boolean
+  readonly oldCheckReport?: VehicleCheckReport | null
+  readonly newCheckReport?: VehicleCheckReport | null
+  readonly updateCheckReport?: boolean
 }
 
 export async function swapVehicle(input: SwapVehicleInput): Promise<Rental> {
@@ -913,6 +916,11 @@ export async function swapVehicle(input: SwapVehicleInput): Promise<Rental> {
     p_notes: input.notes,
     p_swapped_at: input.swappedAt,
     p_mark_old_maintenance: input.markOldMaintenance,
+    ...(input.oldCheckReport !== undefined ? { p_old_check_report: input.oldCheckReport } : {}),
+    ...(input.newCheckReport !== undefined ? { p_new_check_report: input.newCheckReport } : {}),
+    ...(input.updateCheckReport !== undefined
+      ? { p_update_check_report: input.updateCheckReport }
+      : {}),
   })
   if (error) throw toAppError(error)
   return firstRow(data)

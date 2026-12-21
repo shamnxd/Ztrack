@@ -1401,4 +1401,147 @@ describe('client customizations, commission AP sync, movements & receipts', () =
     )
     expect(vehBAfterMaint).toEqual({ odometer: 5450, fuel_percent: 50 })
   }, 60_000)
+
+  it('stores separate vehicle_check_report marks on returning and replacement vehicle legs and updates bilingual contract snapshots', async () => {
+    const owner = await signUp(db, {
+      email: 'owner@swap-damage-report.example',
+      fullName: 'Swap Damage Owner',
+      organizationName: 'Swap Damage Agency',
+      currency: 'OMR',
+      timeZone: 'Asia/Muscat',
+      countryCode: 'OM',
+    })
+    const orgId = owner.organizationId!
+
+    await db.sql(
+      `update public.organization_settings set agreement_template = 'bilingual_om' where organization_id = $1`,
+      [orgId],
+    )
+
+    const [vehA] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+       values ($1, 'Nissan', 'Sunny', '8111', 'OMR', 12000, 2000) returning id`,
+      [orgId],
+    )
+    const [vehB] = await db.sql<{ id: string }>(
+      `insert into public.vehicles (organization_id, make, model, registration_plate, currency, daily_rate_minor, odometer)
+       values ($1, 'Toyota', 'Corolla', '8222', 'OMR', 15000, 4500) returning id`,
+      [orgId],
+    )
+    const [cust] = await db.sql<{ id: string }>(
+      `insert into public.customers (organization_id, customer_type, first_name, last_name)
+       values ($1, 'individual', 'Hamed', 'Al-Riyami') returning id`,
+      [orgId],
+    )
+
+    const [rental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{ id: string }>(
+        `select id from public.rental_create(
+          $1, $2, $3, $3, '{}'::uuid[],
+          now() - interval '2 days',
+          now() + interval '3 days',
+          'Muscat', 'Muscat', 'OMR', 12000, 5, 0, 0, null, null,
+          '[{"kind":"base_rental","description":"5 days","quantity":5,"unit_amount_minor":12000,"amount_minor":60000,"is_taxable":true,"sort_order":0}]'::jsonb,
+          true
+        )`,
+        [orgId, vehA!.id, cust!.id],
+      ),
+    )
+
+    const initialOutReport = {
+      out_marks: [{ kind: 'dent', x: 50, y: 19 }],
+      in_marks: [],
+      checklist: [true, false, false, false, false],
+    }
+    const returningInReport = {
+      out_marks: [{ kind: 'dent', x: 50, y: 19 }],
+      in_marks: [{ kind: 'scratch', zone: 'rear_bumper' }],
+      checklist: [true, false, false, false, false],
+    }
+    const replacementOutReport = {
+      out_marks: [{ kind: 'missing', zone: 'wheel_fl' }],
+      in_marks: [],
+      checklist: [true, true, true, true, true],
+    }
+
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_check_out($1, 2000, 80::smallint, 'Out', now() - interval '1 day')`,
+        [rental!.id],
+      ),
+    )
+    await db.asUser(owner.userId, (session) =>
+      session.sql(`update public.rentals set vehicle_check_report = $2::jsonb where id = $1`, [
+        rental!.id,
+        JSON.stringify(initialOutReport),
+      ]),
+    )
+
+    await db.asUser(owner.userId, (session) =>
+      session.sql(
+        `select public.rental_swap_vehicle($1, $2, 2250, 4500, 60::smallint, 95::smallint, 'maintenance', 'Swap', now() - interval '5 minutes', true, $3::jsonb, $4::jsonb, true)`,
+        [
+          rental!.id,
+          vehB!.id,
+          JSON.stringify(returningInReport),
+          JSON.stringify(replacementOutReport),
+        ],
+      ),
+    )
+
+    const legs = await db.asUser(owner.userId, (session) =>
+      session.sql<{
+        sequence_no: number
+        vehicle_id: string
+        vehicle_check_report: {
+          out_marks: unknown[]
+          in_marks: unknown[]
+          checklist: boolean[]
+        } | null
+      }>(
+        `select sequence_no, vehicle_id, vehicle_check_report
+           from public.rental_vehicle_assignments
+          where rental_id = $1
+          order by sequence_no`,
+        [rental!.id],
+      ),
+    )
+    expect(legs).toHaveLength(2)
+    expect(legs[0]?.vehicle_check_report).toEqual(returningInReport)
+    expect(legs[1]?.vehicle_check_report).toEqual(replacementOutReport)
+
+    const [updatedRental] = await db.asUser(owner.userId, (session) =>
+      session.sql<{
+        vehicle_id: string
+        vehicle_check_report: {
+          out_marks: unknown[]
+          in_marks: unknown[]
+          checklist: boolean[]
+        } | null
+      }>(`select vehicle_id, vehicle_check_report from public.rentals where id = $1`, [rental!.id]),
+    )
+    expect(updatedRental?.vehicle_id).toBe(vehB!.id)
+    expect(updatedRental?.vehicle_check_report).toEqual(replacementOutReport)
+
+    const [reissued] = await db.asUser(owner.userId, (session) =>
+      session.sql<{
+        snapshot: {
+          vehicle: { id: string }
+          handover: { vehicle_check_report: { out_marks: unknown[]; in_marks: unknown[] } }
+          vehicle_assignments: Array<{
+            sequence_no: number
+            vehicle_check_report: { out_marks: unknown[]; in_marks: unknown[] } | null
+          }>
+        }
+      }>(`select snapshot from public.rental_issue_contract($1, 'Replacement')`, [rental!.id]),
+    )
+    expect(reissued?.snapshot.vehicle.id).toBe(vehB!.id)
+    expect(reissued?.snapshot.handover.vehicle_check_report).toEqual(replacementOutReport)
+    expect(reissued?.snapshot.vehicle_assignments[0]?.vehicle_check_report).toEqual(
+      returningInReport,
+    )
+    expect(reissued?.snapshot.vehicle_assignments[1]?.vehicle_check_report).toEqual(
+      replacementOutReport,
+    )
+  }, 60_000)
 })
