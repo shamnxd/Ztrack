@@ -13,7 +13,7 @@ import { openPdfBlobInTab } from '@/lib/pdf/pdf-assets'
 import { toErrorMessage } from '@/lib/supabase/errors'
 import type { RentalContract } from '@/types/database'
 
-import { resolveContractTemplate } from '../contract-templates'
+import { resolveActiveHandover, resolveContractTemplate } from '../contract-templates'
 import { CHARGE_KIND_LABELS, RENTAL_RATE_PLAN_LABELS } from '../pricing'
 import { resolveAndRenderContractPdf, signContractImageUrl } from '../storage'
 import { normalizeVehicleCheckReport } from '../vehicle-check-report'
@@ -113,15 +113,8 @@ export function ContractPreviewDialog({
     Boolean(entry[2]),
   )
 
-  const totalDriven = handover
-    ? (handover.total_driven_km ??
-      (handover.pickup_odometer !== null &&
-      handover.pickup_odometer !== undefined &&
-      handover.return_odometer !== null &&
-      handover.return_odometer !== undefined
-        ? Math.max(0, handover.return_odometer - handover.pickup_odometer)
-        : null))
-    : null
+  const activeHandover = resolveActiveHandover(snapshot)
+  const totalDriven = handover ? activeHandover.totalDrivenKm : null
 
   const handleOpenPdf = async () => {
     setIsOpeningPdf(true)
@@ -575,17 +568,17 @@ export function ContractPreviewDialog({
                     <InfoRow
                       label="Odometer"
                       value={
-                        handover.pickup_odometer === null
+                        activeHandover.pickupOdometer === null
                           ? '—'
-                          : `${handover.pickup_odometer.toLocaleString(locale)} ${distanceUnit}`
+                          : `${activeHandover.pickupOdometer.toLocaleString(locale)} ${distanceUnit}`
                       }
                     />
                     <InfoRow
                       label="Fuel"
                       value={
-                        handover.pickup_fuel_percent === null
+                        activeHandover.pickupFuelPercent === null
                           ? '—'
-                          : `${handover.pickup_fuel_percent}%`
+                          : `${activeHandover.pickupFuelPercent}%`
                       }
                     />
                     {handover.pickup_condition_notes ? (

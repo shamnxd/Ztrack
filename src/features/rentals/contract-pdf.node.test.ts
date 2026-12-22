@@ -892,4 +892,126 @@ describe('the contract PDF', () => {
     expect(draws[0]).toBeGreaterThanOrEqual(1)
     expect(draws[1]).toBeGreaterThanOrEqual(1)
   }, 60_000)
+
+  it('shows replacement vehicle Kms Out instead of the initial vehicle odometer across bilingual and standard PDFs', async () => {
+    const base = snapshot()
+    const replacementSnapshot = snapshot({
+      agency: {
+        ...base.agency,
+        country_code: 'OM',
+        time_zone: 'Asia/Muscat',
+        agreement_template: 'bilingual_om',
+        bilingual_agreement_enabled: true,
+      },
+      vehicle: {
+        ...base.vehicle,
+        id: 'veh-replacement',
+        make: 'Toyota',
+        model: 'Yaris',
+        registration_plate: '879 AT',
+      },
+      // Simulate an already-issued snapshot whose top-level handover still carried Car 1's initial odometer
+      handover: {
+        ...base.handover,
+        pickup_odometer: 367531,
+        pickup_fuel_percent: 25,
+        total_driven_km: 19,
+      },
+      vehicle_assignments: [
+        {
+          sequence_no: 1,
+          vehicle_id: 'veh-initial',
+          make: 'Nissan',
+          model: 'Sunny',
+          model_year: 2025,
+          registration_plate: '100 AA',
+          started_at: '2028-04-02T09:15:00.000Z',
+          ended_at: '2028-04-03T12:21:00.000Z',
+          odometer_out: 367531,
+          odometer_in: 367550,
+          fuel_out: 25,
+          fuel_in: 25,
+          driven_km: 19,
+          swap_reason: 'maintenance',
+          notes: null,
+        },
+        {
+          sequence_no: 2,
+          vehicle_id: 'veh-replacement',
+          make: 'Toyota',
+          model: 'Yaris',
+          model_year: 2026,
+          registration_plate: '879 AT',
+          started_at: '2028-04-03T12:21:00.000Z',
+          ended_at: null,
+          odometer_out: 299448,
+          odometer_in: null,
+          fuel_out: 100,
+          fuel_in: null,
+          driven_km: null,
+          swap_reason: 'maintenance',
+          notes: null,
+        },
+      ],
+    })
+
+    const bilingualCompact = compact(extractText(await render(replacementSnapshot)))
+    // `leftCol` renders REMARKS (`Vehicles: ...`) before `rightCol` renders `Kms Out`
+    expect(bilingualCompact.match(/299448/g)?.length).toBe(2)
+    expect(bilingualCompact.match(/367531/g)?.length).toBe(1)
+    const kmsOutIdx = bilingualCompact.indexOf('KmsOut')
+    expect(kmsOutIdx).toBeGreaterThan(-1)
+    expect(bilingualCompact.lastIndexOf('299448')).toBeGreaterThan(kmsOutIdx)
+
+    const standardText = compact(
+      extractText(
+        await render({
+          ...replacementSnapshot,
+          agency: {
+            ...replacementSnapshot.agency,
+            agreement_template: 'standard',
+            bilingual_agreement_enabled: false,
+          },
+        }),
+      ),
+    )
+    expect(standardText).toContain('Odometer299,448km')
+    expect(standardText).not.toContain('Odometer367,531km')
+  }, 60_000)
+
+  it('line-breaks long English and Arabic customer names in bilingual PDF boxes while keeping Page 1 and Page 2 on 2 pages', async () => {
+    const base = snapshot()
+    const longNamesBilingual = snapshot({
+      agency: {
+        ...base.agency,
+        country_code: 'OM',
+        time_zone: 'Asia/Muscat',
+        agreement_template: 'bilingual_om',
+        bilingual_agreement_enabled: true,
+      },
+      renter: {
+        ...base.renter,
+        display_name: 'MOHAMMED RAKIB MOHAMMED',
+        name_ar: 'محمد رقيب محمد ابراهيم خليل',
+      },
+      drivers: [
+        {
+          ...base.drivers[0]!,
+          display_name: 'MOHAMMED RAKIB MOHAMMED',
+          name_ar: 'محمد رقيب محمد ابراهيم خليل',
+        },
+        {
+          ...base.drivers[1]!,
+          display_name: 'ABDULLAH SALIM AL HARTHY',
+          name_ar: 'عبدالله سالم الحارثي',
+        },
+      ],
+    })
+
+    const pdf = await render(longNamesBilingual)
+    const raw = pdf.toString('latin1')
+    const pageMatches = [...raw.matchAll(/\/Type\s*\/Page\b[\s\S]*?\/Contents\s+(\d+)\s+0\s+R/g)]
+    expect(pageMatches).toHaveLength(2)
+    expect(extractText(pdf)).toContain('MOHAMMED RAKIB MOHAMMED')
+  }, 60_000)
 })

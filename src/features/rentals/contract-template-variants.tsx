@@ -11,6 +11,7 @@ import {
 } from '@/lib/pdf/arabic-font'
 import type { ContractSnapshot } from '@/types/database'
 
+import { resolveActiveHandover } from './contract-templates'
 import { CHARGE_KIND_LABELS, RENTAL_RATE_PLAN_LABELS } from './pricing'
 
 ensureArabicPdfFontsRegistered()
@@ -34,17 +35,6 @@ function collectPolicies(terms: ContractSnapshot['terms']): Array<[string, strin
     ['Deposit', terms.deposit_policy],
   ]
   return entries.filter((entry): entry is [string, string] => Boolean(entry[1]))
-}
-
-function computeTotalDriven(snapshot: ContractSnapshot): number | null {
-  const { handover } = snapshot
-  if (handover.total_driven_km !== undefined && handover.total_driven_km !== null) {
-    return handover.total_driven_km
-  }
-  if (handover.pickup_odometer !== null && handover.return_odometer !== null) {
-    return Math.max(0, handover.return_odometer - handover.pickup_odometer)
-  }
-  return null
 }
 
 // -----------------------------------------------------------------------------
@@ -293,7 +283,8 @@ export function ClassicCorporateContractDocument({
   const zone = { locale: pdfLocale, timeZone: agency.time_zone || 'UTC' }
   const cash = (minor: number) => formatPdfMoney(minor, pricing.currency, locale)
   const statedPolicies = collectPolicies(terms)
-  const totalDriven = computeTotalDriven(snapshot)
+  const activeHandover = resolveActiveHandover(snapshot)
+  const totalDriven = activeHandover.totalDrivenKm
 
   return (
     <Document
@@ -447,11 +438,11 @@ export function ClassicCorporateContractDocument({
                 </Text>
               </View>
             ) : null}
-            {handover.pickup_odometer !== null || handover.return_odometer !== null ? (
+            {activeHandover.pickupOdometer !== null || handover.return_odometer !== null ? (
               <View style={classicStyles.kvRow}>
                 <Text style={classicStyles.kvLabel}>Odometer</Text>
                 <Text style={classicStyles.kvValue}>
-                  Out {handover.pickup_odometer ?? '—'} · In {handover.return_odometer ?? '—'}
+                  Out {activeHandover.pickupOdometer ?? '—'} · In {handover.return_odometer ?? '—'}
                   {totalDriven !== null ? ` · Driven ${totalDriven} ${units.distance}` : ''}
                 </Text>
               </View>
@@ -755,7 +746,8 @@ export function CompactDeskContractDocument({
   const zone = { locale: pdfLocale, timeZone: agency.time_zone || 'UTC' }
   const cash = (minor: number) => formatPdfMoney(minor, pricing.currency, locale)
   const statedPolicies = collectPolicies(terms)
-  const totalDriven = computeTotalDriven(snapshot)
+  const activeHandover = resolveActiveHandover(snapshot)
+  const totalDriven = activeHandover.totalDrivenKm
   const primaryDriver = drivers.find((d) => d.role === 'primary') ?? drivers[0] ?? null
 
   return (
@@ -908,8 +900,8 @@ export function CompactDeskContractDocument({
           <View style={[compactStyles.card, { flex: 0, marginBottom: 6 }]}>
             <Text style={compactStyles.cardTitle}>Handover &amp; Vehicle Movement</Text>
             <Text style={compactStyles.line}>
-              Out: {handover.pickup_odometer ?? '—'} {units.distance} · Fuel{' '}
-              {handover.pickup_fuel_percent ?? '—'}% | In: {handover.return_odometer ?? '—'}{' '}
+              Out: {activeHandover.pickupOdometer ?? '—'} {units.distance} · Fuel{' '}
+              {activeHandover.pickupFuelPercent ?? '—'}% | In: {handover.return_odometer ?? '—'}{' '}
               {units.distance} · Fuel {handover.return_fuel_percent ?? '—'}%
             </Text>
             {vehicleAssignments && vehicleAssignments.length > 1 ? (

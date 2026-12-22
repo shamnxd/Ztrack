@@ -456,6 +456,10 @@ export function RentalDetailPage() {
       0,
     )
   const openAssignment = assignments.find((leg) => leg.ended_at === null) ?? null
+  const latestAssignment =
+    openAssignment ?? (assignments.length > 0 ? assignments[assignments.length - 1] : null)
+  const displayOdometerOut = latestAssignment?.odometer_out ?? rental.pickup_odometer
+  const displayFuelOut = latestAssignment?.fuel_out ?? rental.pickup_fuel_percent
   const currentLegOdometerOut =
     openAssignment?.odometer_out ?? rental.pickup_odometer ?? board?.vehicle_odometer ?? 0
   const priorSegmentsKm = openAssignment ? closedSegmentsKm : 0
@@ -1502,12 +1506,12 @@ export function RentalDetailPage() {
                       : t('workspace.extra.rentalOps.notYet')}
                   </Detail>
                   <Detail label={t('workspace.extra.rentalOps.odometerOut')}>
-                    {rental.pickup_odometer === null
+                    {displayOdometerOut === null
                       ? '—'
-                      : `${rental.pickup_odometer.toLocaleString(locale)} ${distanceUnit}`}
+                      : `${displayOdometerOut.toLocaleString(locale)} ${distanceUnit}`}
                   </Detail>
                   <Detail label={t('workspace.extra.rentalOps.fuelOut')}>
-                    {rental.pickup_fuel_percent === null ? '—' : `${rental.pickup_fuel_percent}%`}
+                    {displayFuelOut === null ? '—' : `${displayFuelOut}%`}
                   </Detail>
                   {rental.pickup_condition_notes ? (
                     <Detail label={t('workspace.extra.rentalOps.conditionOut')}>

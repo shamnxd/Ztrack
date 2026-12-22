@@ -16,7 +16,7 @@ import {
   ClassicCorporateContractDocument,
   CompactDeskContractDocument,
 } from './contract-template-variants'
-import { resolveContractTemplate } from './contract-templates'
+import { resolveActiveHandover, resolveContractTemplate } from './contract-templates'
 import { CHARGE_KIND_LABELS, RENTAL_RATE_PLAN_LABELS } from './pricing'
 
 ensureArabicPdfFontsRegistered()
@@ -275,6 +275,7 @@ export function ContractDocument({
   const pdfLocale = isWinAnsiLocale(locale) ? locale : 'en'
   const zone = { locale: pdfLocale, timeZone: agency.time_zone || 'UTC' }
   const cash = (minor: number) => formatPdfMoney(minor, pricing.currency, locale)
+  const activeHandover = resolveActiveHandover(snapshot)
 
   const policies: ReadonlyArray<[string, string | null]> = [
     ['Fuel', terms.fuel_policy],
@@ -557,17 +558,17 @@ export function ContractDocument({
                   <Row
                     label="Odometer"
                     value={
-                      handover.pickup_odometer === null
+                      activeHandover.pickupOdometer === null
                         ? '—'
-                        : `${handover.pickup_odometer.toLocaleString(locale)} ${units.distance}`
+                        : `${activeHandover.pickupOdometer.toLocaleString(locale)} ${units.distance}`
                     }
                   />
                   <Row
                     label="Fuel"
                     value={
-                      handover.pickup_fuel_percent === null
+                      activeHandover.pickupFuelPercent === null
                         ? '—'
-                        : `${handover.pickup_fuel_percent}%`
+                        : `${activeHandover.pickupFuelPercent}%`
                     }
                   />
                   {handover.pickup_condition_notes ? (
@@ -608,11 +609,7 @@ export function ContractDocument({
               </View>
             </View>
             {(() => {
-              const totalDriven =
-                handover.total_driven_km ??
-                (handover.pickup_odometer !== null && handover.return_odometer !== null
-                  ? Math.max(0, handover.return_odometer - handover.pickup_odometer)
-                  : null)
+              const totalDriven = activeHandover.totalDrivenKm
               if (totalDriven === null) return null
               const excessDist =
                 rental.kms_allowed !== null && rental.kms_allowed !== undefined

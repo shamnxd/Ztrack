@@ -28,6 +28,7 @@ import {
 import type { ContractSnapshot } from '@/types/database'
 
 import { resolveBilingualClauses } from './bilingual-terms'
+import { resolveActiveHandover } from './contract-templates'
 import {
   type VehicleCheckMark,
   normalizeVehicleCheckReport,
@@ -233,6 +234,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  bilingualNameStack: {
+    flexDirection: 'column',
+    gap: 0.5,
+  },
   nameValueLeft: {
     fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
     fontSize: 8.4,
@@ -240,6 +245,14 @@ const styles = StyleSheet.create({
     color: INK,
     textAlign: 'left',
     flexShrink: 1,
+  },
+  nameValueLeftStacked: {
+    fontFamily: PDF_MIXED_BOLD_FONT as unknown as string,
+    fontSize: 8.0,
+    lineHeight: 1.22,
+    color: INK,
+    textAlign: 'left',
+    width: '100%',
   },
   nameValueRight: {
     fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
@@ -249,6 +262,15 @@ const styles = StyleSheet.create({
     color: INK,
     textAlign: 'right',
     flexShrink: 1,
+  },
+  nameValueRightStacked: {
+    fontFamily: PDF_ARABIC_BOLD_FONT as unknown as string,
+    fontSize: 8.2,
+    lineHeight: 1.28,
+    paddingHorizontal: 1.5,
+    color: INK,
+    textAlign: 'right',
+    width: '100%',
   },
   valueNormal: {
     fontSize: 8.2,
@@ -809,9 +831,10 @@ export function BilingualContractDocument({
   const licenceSource = primaryDriver
   const identityDoc = renter.identity_documents[0] ?? null
 
+  const activeHandover = resolveActiveHandover(snapshot)
   const checkReport = normalizeVehicleCheckReport(handover.vehicle_check_report)
-  const outFuel = fuelBucket(handover.pickup_fuel_percent)
-  const inFuel = fuelBucket(handover.return_fuel_percent)
+  const outFuel = fuelBucket(activeHandover.pickupFuelPercent)
+  const inFuel = fuelBucket(activeHandover.returnFuelPercent)
 
   const pickupDt = handover.picked_up_at ?? rental.starts_at
   const returnDt = handover.returned_at ?? rental.ends_at
@@ -825,11 +848,7 @@ export function BilingualContractDocument({
       ? formatDate(new Date(signedAt), zone)
       : null
 
-  const kmsDriven =
-    handover.total_driven_km ??
-    (handover.pickup_odometer !== null && handover.return_odometer !== null
-      ? Math.max(0, handover.return_odometer - handover.pickup_odometer)
-      : null)
+  const kmsDriven = activeHandover.totalDrivenKm
   const excessKmsCount =
     kmsDriven !== null && rental.kms_allowed !== null && rental.kms_allowed !== undefined
       ? Math.max(0, kmsDriven - rental.kms_allowed)
@@ -1067,6 +1086,7 @@ export function BilingualContractDocument({
                   <BilingualNameValue
                     primary={additionalDriver.display_name}
                     arabic={additionalDriver.name_ar}
+                    halfWidth
                   />
                 ) : (
                   <Text style={styles.valueStrong}> </Text>
@@ -1228,7 +1248,9 @@ export function BilingualContractDocument({
               <View style={styles.table3CellLast}>
                 <BilingualLabel en="Kms Out" ar="كم عند الخروج" />
                 <Text style={styles.valueStrong}>
-                  {handover.pickup_odometer !== null ? String(handover.pickup_odometer) : ' '}
+                  {activeHandover.pickupOdometer !== null
+                    ? String(activeHandover.pickupOdometer)
+                    : ' '}
                 </Text>
               </View>
             </View>
@@ -1581,11 +1603,30 @@ function resolveLeftRightNames(
 function BilingualNameValue({
   primary,
   arabic,
+  halfWidth = false,
 }: {
   primary: string | null | undefined
   arabic: string | null | undefined
+  halfWidth?: boolean
 }) {
   const { left, right } = resolveLeftRightNames(primary, arabic)
+  const needsLineBreak = Boolean(
+    left &&
+    right &&
+    (halfWidth
+      ? left.length + right.length > 14
+      : left.length + right.length > 28 || left.length > 18 || right.length > 18),
+  )
+
+  if (needsLineBreak) {
+    return (
+      <View style={styles.bilingualNameStack}>
+        <Text style={styles.nameValueLeftStacked}>{left}</Text>
+        <Text style={styles.nameValueRightStacked}>{right}</Text>
+      </View>
+    )
+  }
+
   return (
     <View style={styles.bilingualNameRow}>
       <Text style={styles.nameValueLeft}>{left ?? (right ? '' : '—')}</Text>

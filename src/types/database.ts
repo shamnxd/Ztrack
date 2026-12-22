@@ -832,6 +832,8 @@ export type ContractSnapshot = {
     ended_at: string | null
     odometer_out: number
     odometer_in: number | null
+    fuel_out?: number | null
+    fuel_in?: number | null
     driven_km: number | null
     swap_reason: RentalSwapReason
     notes: string | null

@@ -71,3 +71,39 @@ export function isBilingualContractTemplateActive(
   }
   return hasBilingualFeature
 }
+
+/**
+ * Resolves the effective handover readings for the vehicle currently on the contract.
+ * When a contract has mid-rental replacement legs (`vehicle_assignments`), uses the
+ * current/matching replacement leg's outgoing odometer & fuel instead of the initial
+ * vehicle's starting reading.
+ */
+export function resolveActiveHandover(
+  snapshot: Pick<ContractSnapshot, 'vehicle' | 'handover' | 'vehicle_assignments'>,
+) {
+  const { vehicle, handover, vehicle_assignments: assignments } = snapshot
+  const activeLeg =
+    assignments && assignments.length > 0
+      ? ([...assignments].reverse().find((leg) => vehicle && leg.vehicle_id === vehicle.id) ??
+        assignments[assignments.length - 1] ??
+        null)
+      : null
+
+  const pickupOdometer = activeLeg?.odometer_out ?? handover?.pickup_odometer ?? null
+  const pickupFuelPercent = activeLeg?.fuel_out ?? handover?.pickup_fuel_percent ?? null
+  const returnOdometer = handover?.return_odometer ?? null
+  const returnFuelPercent = handover?.return_fuel_percent ?? null
+  const totalDrivenKm =
+    handover?.total_driven_km ??
+    (pickupOdometer !== null && returnOdometer !== null
+      ? Math.max(0, returnOdometer - pickupOdometer)
+      : null)
+
+  return {
+    pickupOdometer,
+    pickupFuelPercent,
+    returnOdometer,
+    returnFuelPercent,
+    totalDrivenKm,
+  }
+}

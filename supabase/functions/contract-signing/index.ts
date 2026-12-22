@@ -298,6 +298,25 @@ Deno.serve(
       }
     })
 
+    const assignmentsRaw = Array.isArray(snapshot.vehicle_assignments)
+      ? snapshot.vehicle_assignments.map((entry) => asRecord(entry))
+      : []
+    const activeVehicleId = asString(snapVehicle.id)
+    const activeAssignment =
+      assignmentsRaw.length > 0
+        ? ([...assignmentsRaw]
+            .reverse()
+            .find((leg) => activeVehicleId !== null && asString(leg.vehicle_id) === activeVehicleId) ??
+          assignmentsRaw[assignmentsRaw.length - 1] ??
+          null)
+        : null
+    const effectiveOdometerOut =
+      (activeAssignment ? asNumber(activeAssignment.odometer_out) : null) ??
+      asNumber(snapHandover.pickup_odometer)
+    const effectiveFuelOut =
+      (activeAssignment ? asNumber(activeAssignment.fuel_out) : null) ??
+      asNumber(snapHandover.pickup_fuel_percent)
+
     return json({
       ok: true,
       state: 'pending',
@@ -339,8 +358,8 @@ Deno.serve(
           plate: asString(snapVehicle.registration_plate) ?? '',
           color: asString(snapVehicle.color),
           colorAr: asString(snapVehicle.color_ar),
-          odometerOut: asNumber(snapHandover.pickup_odometer),
-          fuelOutPercent: asNumber(snapHandover.pickup_fuel_percent),
+          odometerOut: effectiveOdometerOut,
+          fuelOutPercent: effectiveFuelOut,
           vehicleCheckReport:
             snapHandover.vehicle_check_report && typeof snapHandover.vehicle_check_report === 'object'
               ? snapHandover.vehicle_check_report

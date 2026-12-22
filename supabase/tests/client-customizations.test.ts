@@ -1527,19 +1527,27 @@ describe('client customizations, commission AP sync, movements & receipts', () =
       session.sql<{
         snapshot: {
           vehicle: { id: string }
-          handover: { vehicle_check_report: { out_marks: unknown[]; in_marks: unknown[] } }
+          handover: {
+            pickup_odometer: number
+            pickup_fuel_percent: number | null
+            vehicle_check_report: { out_marks: unknown[]; in_marks: unknown[] }
+          }
           vehicle_assignments: Array<{
             sequence_no: number
+            fuel_out: number | null
             vehicle_check_report: { out_marks: unknown[]; in_marks: unknown[] } | null
           }>
         }
       }>(`select snapshot from public.rental_issue_contract($1, 'Replacement')`, [rental!.id]),
     )
     expect(reissued?.snapshot.vehicle.id).toBe(vehB!.id)
+    expect(reissued?.snapshot.handover.pickup_odometer).toBe(4500)
+    expect(reissued?.snapshot.handover.pickup_fuel_percent).toBe(95)
     expect(reissued?.snapshot.handover.vehicle_check_report).toEqual(replacementOutReport)
     expect(reissued?.snapshot.vehicle_assignments[0]?.vehicle_check_report).toEqual(
       returningInReport,
     )
+    expect(reissued?.snapshot.vehicle_assignments[1]?.fuel_out).toBe(95)
     expect(reissued?.snapshot.vehicle_assignments[1]?.vehicle_check_report).toEqual(
       replacementOutReport,
     )
